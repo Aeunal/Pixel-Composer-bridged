@@ -13,54 +13,73 @@ const Session = (() => {
       this.solo=false;this.frame=0;
       this.past.length=this.future.length=0;
     }
-    // Keep large immutable payloads out of the serialized edit history.
-    // Imported desktop data is read-only. Desktop.patch works on a copy.
+    // Temporary checkpoints are taken once at the start of a gesture.
+    // Only changed records survive commit. Immutable images are shared.
     snapshot(){
-      const {desktop,nodes,...meta}=this.doc,images=new Map();
-      const stripped=nodes.map(n=>{
-        if(n.type!=='image')return n;
-        const {rgba,...light}=n;
-        images.set(n.id,rgba);
-        return light;
-      });
-      return {data:JSON.stringify({...meta,nodes:stripped}),images,desktop,selected:this.selected};
+      const {desktop,nodes,...meta}=this.doc;
+      const records=new Map(nodes.map(({rgba,...node})=>[node.id,{data:JSON.stringify(node),rgba}]));
+      return {records,meta:JSON.stringify(meta),order:[...records.keys()],selected:this.selected};
     }
-    remember(stack,item) {
-      stack.push(item);
+    difference(before,after){
+      const records=new Map();
+      for(const id of new Set([...before.order,...after.order])){
+        const a=before.records.get(id),b=after.records.get(id);
+        if(a?.data!==b?.data||a?.rgba!==b?.rgba)records.set(id,a);
+      }
+      const order=before.order.join()===after.order.join()?null:before.order;
+      const meta=before.meta===after.meta?null:before.meta;
+      return records.size||meta||order?{records,order,meta,selected:before.selected}:null;
+    }
+    remember(stack,patch) {
+      stack.push(patch);
       const unique=new Set();
-      let chars=0;
+      let bytes=0;
       for(let i=stack.length-1;i>=0;i--){
-        chars+=stack[i].data.length;
-        for(const image of stack[i].images.values()){
-          if(!unique.has(image)){unique.add(image);chars+=image.length;}
+        const item=stack[i];
+        bytes+=(item.meta?.length||0)*2+(item.order?.length||0)*8;
+        for(const record of item.records.values()){
+          if(!record)continue;
+          bytes+=record.data.length*2;
+          if(record.rgba&&!unique.has(record.rgba)){
+            unique.add(record.rgba);bytes+=record.rgba.length;
+          }
         }
-        if(chars>6000000||stack.length-i>40){stack.splice(0,i+1);break;}
+        if(bytes>E.limits.history||stack.length-i>40){stack.splice(0,i+1);break;}
       }
     }
-    restore(item) {
-      this.doc=JSON.parse(item.data);
-      if(item.desktop!==undefined)this.doc.desktop=item.desktop;
-      for(const n of this.doc.nodes)if(n.type==='image')n.rgba=item.images.get(n.id);
-      this.selected=item.selected;this.solo=false;
+    restore(patch) {
+      const {nodes,desktop,...meta}=this.doc;
+      const byId=new Map(nodes.map(n=>[n.id,n]));
+      for(const [id,record] of patch.records){
+        if(!record){byId.delete(id);continue;}
+        const node=JSON.parse(record.data);
+        if(record.rgba!==undefined)node.rgba=record.rgba;
+        byId.set(id,node);
+      }
+      const ids=patch.order||nodes.map(n=>n.id);
+      this.doc={...(patch.meta?JSON.parse(patch.meta):meta),nodes:ids.map(id=>byId.get(id))};
+      if(desktop!==undefined)this.doc.desktop=desktop;
+      this.selected=patch.selected;this.solo=false;
     }
     commit(before) {
       try{ E.validate(this.doc); }
       catch(err){this.restore(before);throw err;}
-      const after=this.snapshot();
-      if(before.data===after.data&&before.images.size===after.images.size&&
-        [...before.images].every(([id,image])=>after.images.get(id)===image))return false;
-      this.remember(this.past,before);this.future.length=0;return true;
+      const patch=this.difference(before,this.snapshot());
+      if(!patch)return false;
+      this.remember(this.past,patch);this.future.length=0;return true;
     }
     travel(redo) {
       const [from,to]=redo?[this.future,this.past]:[this.past,this.future];
       if(!from.length)return false;
-      this.remember(to,this.snapshot());this.restore(from.pop());return true;
+      const before=this.snapshot();
+      this.restore(from.pop());
+      this.remember(to,this.difference(before,this.snapshot()));return true;
     }
     // An effect added to an intermediate result previews a new branch. An
     // insertion into a wire affects only that consumer, even on a fan-out.
     add(type,options={}) {
       const d=this.doc, spec=E.types[type];
-      if(d.nodes.length>=E.maxNodes)throw Error('Maximum 32 nodes per project');
+      if(d.nodes.length>=E.maxNodes)throw Error('Maximum '+E.maxNodes+' nodes per project');
       let id=1;while(d.nodes.some(v=>v.id===id))id++;
       const {target,port,rgba,point}=options;
       const source=options.source??this.selected;

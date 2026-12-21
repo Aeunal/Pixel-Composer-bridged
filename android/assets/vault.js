@@ -1,14 +1,17 @@
 'use strict';
-// Autosave data, thumbnail and previous valid revision share one transaction.
+// Asset IDs are local to a project. One transaction retains exactly the
+// blobs used by the current and previous revisions, including shared ones.
 const Vault=(()=>{
   let database;
+  const keys=new WeakMap();
   const request=req=>new Promise((resolve,reject)=>{
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
   });
   async function open() {
-    const req=indexedDB.open('PixelComposer',1);
+    const req=indexedDB.open('PixelComposer',2);
     req.onupgradeneeded=()=>{
-      for(const name of ['projects','meta','index'])req.result.createObjectStore(name);
+      for(const name of ['projects','meta','index','assets'])
+        if(!req.result.objectStoreNames.contains(name))req.result.createObjectStore(name);
     };
     database=await request(req);
     database.onversionchange=()=>database.close();
@@ -17,25 +20,55 @@ const Vault=(()=>{
   const read=id=>request(database.transaction('projects').objectStore('projects').get(id));
   const list=async()=> (await request(database.transaction('index').objectStore('index').getAll()))
     .sort((a,b)=>b.modified-a.modified);
-  function save(id,data,info) {
+  function pack(doc){
+    const images=new Map();
+    const lightweight=Engine.split(doc,value=>{
+      const raw=Engine.bytes(value);
+      if(!keys.has(raw))keys.set(raw,crypto.randomUUID());
+      const key=keys.get(raw);
+      images.set(key,raw);
+      return key;
+    });
+    return {data:JSON.stringify(lightweight),images};
+  }
+  async function unpack(id,row,previous=false){
+    const doc=JSON.parse(previous?row.previous:row.data);
+    const refs=previous?row.previousRefs:row.refs;
+    if(!refs?.length)return binary(doc);
+    const store=database.transaction('assets').objectStore('assets');
+    const images=new Map(await Promise.all(refs.map(async key=>{
+      const raw=await request(store.get([id,key]));
+      if(!(raw instanceof Uint8ClampedArray))throw Error('Missing image asset');
+      keys.set(raw,key);return [key,raw];
+    })));
+    return Engine.validate(Engine.split(doc,key=>images.get(key)));
+  }
+  function binary(doc){return Engine.split(Engine.validate(doc),Engine.bytes);}
+  function save(id,document,info) {
+    const {data,images}=typeof document==='string'?{data:document,images:new Map()}:pack(document);
     return new Promise((resolve,reject)=>{
-      const tx=database.transaction(['projects','meta','index'],'readwrite');
+      const tx=database.transaction(['projects','meta','index','assets'],'readwrite');
       tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Save cancelled'));
-      const store=tx.objectStore('projects'), req=store.get(id);
-      req.onsuccess=()=>{
-        const last=req.result;
+      const store=tx.objectStore('projects'),assets=tx.objectStore('assets');
+      store.get(id).onsuccess=e=>{
+        const last=e.target.result;
         if(last?.data!==data) {
-          let previous=last?.data;
-          if(previous) {
-            try {
-              const old=JSON.parse(previous);
-              const migrated=Engine.validate(old);
-              // A schema-only upgrade is not an edit. Keep the recovery slot.
-              if(old!==migrated&&JSON.stringify(migrated)===data)previous=last.previous;
-            }
-            catch {previous=last.previous;}
+          let previous=last?.data,previousRefs=last?.refs||[];
+          if(previous&&!previousRefs.length){
+            try{
+              const old=JSON.parse(previous),migrated=Engine.validate(old);
+              // A format migration must not displace the recovery revision.
+              if((old!==migrated||migrated.nodes.some(n=>n.type==='image'))&&
+                 JSON.stringify(migrated)===JSON.stringify(Engine.split(JSON.parse(data),key=>Pipeline.base64(images.get(key))))) {
+                previous=last.previous;previousRefs=last.previousRefs||[];
+              }
+            }catch{previous=last.previous;previousRefs=last.previousRefs||[];}
           }
-          store.put({data,previous},id);
+          const refs=[...images.keys()];
+          const existing=new Set([...(last?.refs||[]),...(last?.previousRefs||[])]);
+          for(const [key,raw] of images)if(!existing.has(key))assets.put(raw,[id,key]);
+          for(const key of existing)if(!images.has(key)&&!previousRefs.includes(key))assets.delete([id,key]);
+          store.put({data,previous,refs,previousRefs},id);
           const index=tx.objectStore('index');
           const update=thumb=>index.put({...info,thumb,id,modified:Date.now()},id);
           if(info.thumb)update(info.thumb);
@@ -57,10 +90,12 @@ const Vault=(()=>{
   }
   function remove(id) {
     return new Promise((resolve,reject)=>{
-      const tx=database.transaction(['projects','index'],'readwrite');
+      const tx=database.transaction(['projects','index','assets'],'readwrite');
       tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
-      tx.objectStore('projects').delete(id);tx.objectStore('index').delete(id);
+      tx.objectStore('assets').delete(IDBKeyRange.bound([id],[id,[]]));
+      tx.objectStore('projects').delete(id);
+      tx.objectStore('index').delete(id);
     });
   }
-  return {open,read,list,save,thumbnail,remove};
+  return {open,read,list,save,thumbnail,remove,unpack,binary};
 })();

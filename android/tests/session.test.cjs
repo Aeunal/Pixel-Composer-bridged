@@ -41,7 +41,7 @@ test('40 undo steps share an embedded image and keep the original desktop payloa
     assert.ok(s.commit(before));
   }
   assert.equal(s.past.length,40);
-  assert.ok(s.past.every(item=>item.data.length<500&&item.desktop===d.desktop));
+  assert.ok(s.past.every(item=>item.records.size===1&&item.records.get(2).data.length<500&&!item.meta&&!item.order));
   const before=s.snapshot();
   s.doc.nodes[0].rgba=Buffer.alloc(256*256*4,11).toString('base64');
   assert.ok(s.commit(before));

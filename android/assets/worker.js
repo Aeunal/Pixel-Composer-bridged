@@ -1,5 +1,5 @@
 'use strict';
-importScripts('motion.js','effects.js','registry.js','engine.js','execution.js','pipeline.js');
+importScripts('resources.js','motion.js','effects.js','registry.js','engine.js','execution.js','pipeline.js');
 const frames=new Pipeline.Frames();
 self.onmessage=async({data})=>{
   try{

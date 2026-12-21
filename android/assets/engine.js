@@ -3,7 +3,23 @@
 const Engine = (() => {
   const registry=typeof module==='undefined'?Registry:require('./registry.js');
   const {types,schema}=registry;
-  const maxNodes = 32;
+  const resources=typeof module==='undefined'?Resources:require('./resources.js');
+  const limits=resources.profile,maxNodes=limits.nodes;
+  function bytes(value) {
+    if(value instanceof Uint8ClampedArray)return value;
+    const raw=atob(value),buf=new Uint8ClampedArray(raw.length);
+    for(let i=0;i<raw.length;i++)buf[i]=raw.charCodeAt(i);
+    return buf;
+  }
+  function split(doc,reference){
+    return {...doc,nodes:doc.nodes.map(n=>n.type==='image'?{...n,rgba:reference(n.rgba)}:n)};
+  }
+  function copyNode(n){
+    const {rgba,...rest}=n;
+    const copy=JSON.parse(JSON.stringify(rest));
+    if(rgba!==undefined)copy.rgba=rgba;
+    return copy;
+  }
   function node(id, type, inputs = [], params = {}) {
     const p = {};
     for (const [k,v] of Object.entries(types[type].params)) p[k] = v.value;
@@ -46,10 +62,13 @@ const Engine = (() => {
   }
   function validate(doc) {
     doc=registry.migrate(doc);
+    if(doc.width>limits.edge||doc.height>limits.edge||doc.nodes.length>limits.nodes)
+      throw Error('Device limit is '+limits.edge+' px per side and '+limits.nodes+' nodes');
     const fail = () => { throw Error('Invalid mobile project'); };
     if (!doc || doc.format !== 'pcm-1' || typeof doc.title !== 'string' || doc.title.length > 40 ||
-        !int(doc.width,1,512) || !int(doc.height,1,512) || !Array.isArray(doc.nodes) ||
+        !int(doc.width,1,limits.edge) || !int(doc.height,1,limits.edge) || !Array.isArray(doc.nodes) ||
         !int(doc.nodes.length,1,maxNodes) || !int(doc.output,1,999999)) fail();
+    let assets=0;
     const ids = new Set();
     for (const n of doc.nodes) {
       if (!n || !int(n.id,1,999999) || ids.has(n.id) || typeof n.type !== 'string' ||
@@ -70,13 +89,19 @@ const Engine = (() => {
         if (param.options ? !param.options.includes(val) : typeof param.value === 'number' ?
           !int(val,param.min,param.max) : typeof val !== 'string' || !/^#[0-9a-f]{6}$/i.test(val)) fail();
       }
-      if (n.type === 'image' && (typeof n.rgba !== 'string' ||
-          n.rgba.length !== 4*Math.ceil(doc.width*doc.height*4/3) ||
-          atob(n.rgba).length !== doc.width*doc.height*4)) fail();
+      if(n.type==='image'){
+        const length=doc.width*doc.height*4;
+        assets+=length;
+        if(assets>limits.assets)throw Error('Image budget exceeded. Use a smaller canvas or fewer images.');
+        if(n.rgba instanceof Uint8ClampedArray){if(n.rgba.length!==length)fail();}
+        else if(typeof n.rgba!=='string'||n.rgba.length!==4*Math.ceil(length/3)||atob(n.rgba).length!==length)fail();
+      }
     }
-    order(doc);
+    const peak=resources.liveCount(order(doc));
+    if(peak*doc.width*doc.height*4>limits.budget)
+      throw Error('Too many simultaneous surfaces for this device. Reduce branches or canvas size.');
     (typeof module==="undefined"?Motion:require("./motion.js")).validate(doc,types);
-    if (JSON.stringify(doc).length > 2000000) throw Error('Project exceeds the 2 MB limit');
+    if (JSON.stringify(split(doc,()=>null)).length > 2000000) throw Error('Project metadata exceeds 2 million characters');
     return doc;
   }
   function connect(doc,id,port,target) {
@@ -130,8 +155,7 @@ const Engine = (() => {
     }
     const buf = new Uint8ClampedArray(w*h*4), p = n.p;
     if (n.type === 'image') {
-      const raw = atob(n.rgba);
-      for (let i=0;i<raw.length;i++) buf[i] = raw.charCodeAt(i);
+      buf.set(bytes(n.rgba));
       return buf;
     }
     if (n.type === 'ridge') { ridge(buf,w,h,p); return buf; }
@@ -299,6 +323,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {types,maxNodes,node,blank,example,order,validate,connect,canConnect,render};
+  return {types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

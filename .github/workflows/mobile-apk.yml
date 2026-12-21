@@ -52,7 +52,7 @@ jobs:
           retention-days: 7
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
-      - name: Check out the shipped v0.6 editor for upgrade testing
+      - name: Check out the shipped v0.6 pixel reference
         uses: actions/checkout@v4
         with:
           ref: ca02a05718a87fa5c44c800267417d7c4f228b7a
@@ -61,15 +61,22 @@ jobs:
           persist-credentials: false
       - name: Compare all v0.6 node outputs, preview transfers and retained undo steps
         run: node android/tests/compatibility.cjs
+      - name: Check out the v0.7 upgrade fixture
+        uses: actions/checkout@v4
+        with:
+          ref: 3e57baa6e681fd7cdadc9ac4a1707ffcb80cacc3
+          path: upgrade
+          sparse-checkout: android
+          persist-credentials: false
       - name: Assemble and verify APK
         env:
           BUILD_CODE: ${{ github.run_number }}
           MOBILE_KEYSTORE_B64: ${{ secrets.MOBILE_KEYSTORE_B64 }}
           MOBILE_STORE_PASSWORD: ${{ secrets.MOBILE_STORE_PASSWORD }}
         run: |
-          BUILD_CODE=6015 bash previous/android/build.sh
-          mv previous/android/build/*.apk "$RUNNER_TEMP/previous.apk"
-          BUILD_CODE=$((7000 + BUILD_CODE)) bash android/build.sh
+          BUILD_CODE=7019 bash upgrade/android/build.sh
+          mv upgrade/android/build/*.apk "$RUNNER_TEMP/previous.apk"
+          BUILD_CODE=$((7500 + BUILD_CODE)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Pixel-Composer-Mobile-${{ github.run_number }}

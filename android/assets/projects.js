@@ -27,7 +27,7 @@ function autosave() {
   needsThumbnail=!!runner.active;
   const summary={name:d.title,dimensions:d.width+' × '+d.height,
     thumb:needsThumbnail?null:previewURL(),nodes:d.nodes.length};
-  const pending=Vault.save(id,JSON.stringify(d),summary);
+  const pending=Vault.save(id,d,summary);
   lastSave=pending.then(()=>{
     if(generation===saveGeneration)$('saved').textContent='Saved on device';
     return true;
@@ -58,18 +58,18 @@ async function launch() {
       const row=await Vault.read(id);
       if(row) {
         try {
-          const d=Engine.validate(JSON.parse(row.data));
+          const d=await Vault.unpack(id,row);
           projectId=id;state.open(d);
         } catch {
           if(row.previous) {
-            state.open(Engine.validate(JSON.parse(row.previous)));
+            state.open(await Vault.unpack(id,row,true));
             toast('Recovered the previous revision in a new project');
           } else toast('Unreadable draft retained. Opening the example.');
         }
       }
     } else {
       const old=localStorage.getItem('pixel-composer.mobile.1');
-      if(old)state.open(Engine.validate(JSON.parse(old)));
+      if(old)state.open(Vault.binary(JSON.parse(old)));
     }
   } catch {toast('Project storage could not be opened');}
   projectId=projectId||uuid();
@@ -81,7 +81,7 @@ async function openStored(id,mode='open') {
     const row=await Vault.read(id);
     const data=mode==='recover'?row.previous:row.data;
     if(!data)return toast('No previous revision yet');
-    const d=Engine.validate(JSON.parse(data));
+    const d=await Vault.unpack(id,row,mode==='recover');
     if(mode!=='open')d.title=(d.title.slice(0,27)+(mode==='recover'?' · recovered':' · copy'));
     await loadProject(d,mode==='open'?id:uuid());
   } catch {toast('Could not open this revision');}

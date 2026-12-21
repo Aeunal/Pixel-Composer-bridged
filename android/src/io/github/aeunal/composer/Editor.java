@@ -52,7 +52,7 @@ public final class Editor extends Activity {
                         case "index.html": type = "text/html"; break;
                         case "style.css": type = "text/css"; break;
                         case "worker.js": case "pipeline.js": case "scheduler.js":
-                        case "registry.js": case "session.js": case "execution.js": case "vault.js":
+                        case "resources.js": case "registry.js": case "session.js": case "execution.js": case "vault.js":
                         case "studio.js": case "graph.js": case "projects.js":
                         case "effects.js": case "desktop.js": case "motion.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
                     }
@@ -93,6 +93,10 @@ public final class Editor extends Activity {
         runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_SHORT).show());
     }
     public final class Documents {
+        @JavascriptInterface public int memoryClass() {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            return am.isLowRamDevice() ? -am.getMemoryClass() : am.getMemoryClass();
+        }
         @JavascriptInterface public void save(String kind, String data) {
             boolean pxc = "pxc".equals(kind);
             boolean gif = "gif".equals(kind);

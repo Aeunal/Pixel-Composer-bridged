@@ -295,7 +295,7 @@ function palette(n,key,label) {
   },'tile primary');
 }
 function nextId() {
-  if (state.doc.nodes.length>=Engine.maxNodes) throw Error('Maximum 32 nodes per project');
+  if (state.doc.nodes.length>=Engine.maxNodes) throw Error('Maximum '+Engine.maxNodes+' nodes per project');
   let id=1;
   while (get(id)) id++;
   return id;
@@ -316,7 +316,7 @@ function actions(n) {
   try {preset=localStorage.getItem('preset.'+n.type);} catch {}
   if(preset) button(sheet,'Apply saved preset',()=>edit(()=>{n.p=JSON.parse(preset);}));
   button(sheet,'Duplicate',()=>edit(()=>{
-    const copy=JSON.parse(JSON.stringify(n));
+    const copy=Engine.copyNode(n);
     copy.id=nextId();delete copy.position;delete copy.desktopIndex;state.doc.nodes.push(copy);state.selected=copy.id;state.solo=true;
   }));
   button(sheet,'Reset parameters',()=>edit(()=>{n.p=Engine.node(n.id,n.type).p;}));
@@ -341,18 +341,20 @@ function field(name,type,value) {
 }
 function newProject() {
   panel('New project');
-  el(sheet,'p','','Choose a canvas up to 512 × 512 pixels. Your other projects stay in Assets.');
+  const edge=Engine.limits.edge;
+  el(sheet,'p','','Up to '+edge+' × '+edge+' pixels and '+Engine.maxNodes+' nodes on this device.');
   const name=field('Name','text','Untitled');
   const w=field('Width','number',128), h=field('Height','number',128);
   const grid=el(sheet,'div','grid');
-  [32,64,128,512].forEach(size=>button(grid,size+' × '+size,()=>{w.value=h.value=size;}));
+  w.max=h.max=edge;
+  [...new Set([32,64,128,256,512,edge])].forEach(size=>button(grid,size+' × '+size,()=>{w.value=h.value=size;}));
   button(sheet,'Create',()=>{
-    if (!w.value || !h.value || !w.checkValidity() || !h.checkValidity()) return toast('Use whole numbers from 1 to 512');
+    if (!w.value || !h.value || !w.checkValidity() || !h.checkValidity()) return toast('Use whole numbers from 1 to '+edge);
     const d=Engine.blank(+w.value,+h.value);d.title=name.value.trim()||'Untitled';loadProject(d);
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.7');
+  panel('Pixel Composer  ·  0.7.5');
   button(sheet,'Browse projects',()=>{closePanel();workspace('assets');},'tile','folder');
   button(sheet,'Touch & pen settings',settings);
   const name=field('Title','text',state.doc.title);
@@ -383,7 +385,7 @@ function encode(bytes) {
 }
 function save(kind) {
   if(kind==='png')return sequence('still');
-  deliver(kind,encode(new TextEncoder().encode(JSON.stringify(state.doc))));
+  deliver(kind,encode(new TextEncoder().encode(JSON.stringify(Engine.split(state.doc,Pipeline.base64)))));
 }
 function deliver(kind,data) {
   if(data.length>8000000) return toast('Reduce the frame count or canvas size');
@@ -409,9 +411,9 @@ $('jsonFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';
   if (!file) return;
   try {
-    if (file.size>4000000) throw Error();
+    if (file.size>36000000) throw Error('Project exceeds 36 MB');
     const parsed=await Desktop.read(new Uint8Array(await file.arrayBuffer()));
-    if(parsed?.format==='pcm-1')loadProject(Engine.validate(parsed));
+    if(parsed?.format==='pcm-1')await loadProject(Vault.binary(parsed));
     else desktopReport(Desktop.convert(parsed).doc,true);
   } catch(err) {toast('Cannot open project. '+err.message);}
 };
@@ -427,7 +429,7 @@ $('imageFile').onchange=async e=>{
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
     ctx.drawImage(source,0,0,w,h);source.close();
-    const rgba=encode(ctx.getImageData(0,0,w,h).data);
+    const rgba=ctx.getImageData(0,0,w,h).data;
     if (imageRequest.replace) edit(()=>{get(imageRequest.replace).rgba=rgba;});
     else addNode('image',imageRequest,rgba);
   } catch {toast('Image could not be decoded');}
@@ -466,8 +468,7 @@ function paintEditor(n,port) {
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(n){
     // The worker may still be rendering a different selection.
-    const raw=atob(n.rgba);
-    ctx.putImageData(new ImageData(Uint8ClampedArray.from(raw,c=>c.charCodeAt(0)),w,h),0,0);
+    ctx.putImageData(new ImageData(Engine.bytes(n.rgba),w,h),0,0);
   }
   const options=el(sheet,'div','tools-paint');
   const sizes=el(options,'select');sizes.setAttribute('aria-label','Brush size');
@@ -542,7 +543,7 @@ function paintEditor(n,port) {
   if(prefs.penOnly)el(sheet,'p','','Pen only is on. Change this in Touch & pen settings.');
   canvas.onlostpointercapture=()=>{if(mode==='Select')switchTo('Pen');origin=null;};
   button(sheet,'Apply drawing',()=>{
-    const rgba=encode(pixels().data);
+    const rgba=pixels().data;
     if(n) edit(()=>{n.rgba=rgba;});else addNode('image',port||{},rgba);
   },'tile primary');
 }
@@ -679,7 +680,7 @@ function duplicateGroup(name) {
     const members=state.doc.nodes.filter(n=>n.group===name);
     const ids=new Map(), copies=[];
     for(const src of members) {
-      const copy=JSON.parse(JSON.stringify(src));
+      const copy=Engine.copyNode(src);
       copy.id=nextId();delete copy.position;delete copy.desktopIndex;ids.set(src.id,copy.id);
       copy.group=name.slice(0,30)+' '+(members[0].id)+'-'+(copies[0]?.id||copy.id);
       copies.push(copy);state.doc.nodes.push(copy);
@@ -719,6 +720,6 @@ function stats() {
     el(sheet,'p','',info.updates+' updated previews · '+(info.transferred/1024).toFixed(1)+' KiB of preview data · '+info.skipped+' superseded requests');
     el(sheet,'p','',(info.bytes/1048576).toFixed(2)+' MiB in cached surfaces. This excludes thumbnails, history and WebView memory.');
   }else el(sheet,'p','','Waiting for the first frame.');
-  el(sheet,'p','','Project schema '+state.doc.schema+' · '+(new TextEncoder().encode(JSON.stringify(state.doc)).length/1024).toFixed(1)+' KiB');
+  el(sheet,'p','','Project schema '+state.doc.schema+' · '+(new TextEncoder().encode(JSON.stringify(Engine.split(state.doc,()=>null))).length/1024).toFixed(1)+' KiB');
   el(sheet,'p','',Object.keys(Engine.types).length+' mobile node types · '+Object.keys(Desktop.mappings).length+' desktop mappings');
 }

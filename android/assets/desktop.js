@@ -4,7 +4,7 @@ const Desktop=(()=>{
   const E=typeof module==='undefined'?Engine:require('./engine.js');
   const {mappings}=typeof module==='undefined'?Registry:require('./registry.js');
   async function read(bytes) {
-    if(bytes.length>4000000)throw Error('File exceeds 4 MB');
+    if(bytes.length>36000000)throw Error('File exceeds 36 MB');
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     const offset=bytes.length>=8&&view.getUint32(0)===0x50584358?view.getUint32(4,true):0;
     if(offset>=bytes.length)throw Error('Invalid PXC header');

@@ -93,6 +93,6 @@ const Pipeline=(()=>{
     const blob=await canvas.convertToBlob({type:'image/png'});
     return base64(new Uint8Array(await blob.arrayBuffer()));
   }
-  return {pack,Frames,output};
+  return {pack,Frames,output,base64};
 })();
 if(typeof module!=='undefined')module.exports=Pipeline;
