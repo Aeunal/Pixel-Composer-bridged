@@ -105,6 +105,21 @@ Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached an
 
 The five browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
 
+## Verified checks for 0.7.5
+
+[Actions run 50804646849](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50804646849) built [the mobile sources](https://github.com/Aeunal/Pixel-Composer-bridged/commit/ec321fae2f0a66f14ea18f9539a8294d27e47476) as build 7526. All 38 unit tests and five Chrome suites passed.
+
+| Check | Result |
+| --- | --- |
+| Mobile CPU reference | 35 graphs at four frames matched v0.6 byte for byte |
+| Chrome software WebGL 2 | 46 of 48 comparisons were exact. The largest channel difference was 1 on a scale of 0–255 |
+| 20-node GPU chain with three textures' worth of cache | One readback for the requested output. A separate mixed graph recovered on the CPU after simulated context loss |
+| Three 512 × 512 images | Reused the same three asset records on rename, recovered the old pixels after replacement and reimported a portable project larger than 4 MB |
+| Streamed export | The encoder handled 24 frames at 512 × 512. The PNG test checked frame pixels and transparent sheet padding |
+| Android 15 emulator | An 11-node v0.7 draft reopened after the update. The Android picker saved a 128 × 80 GIF and an independent decoder loaded all 24 frames |
+
+The emulator used a shared test certificate for both installations. The separately signed release uses the v0.7 release certificate. All 24 entries of the signed APK matched the test package payload. See [SHA256SUMS](SHA256SUMS) for the release checksum. Results cover these fixtures on the runner. Check actual phone latency under **Project menu → Render statistics → Profile this device**.
+
 ## Verified checks for 0.7.0
 
 [Actions run 50777149500](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50777149500) built [a255b45](https://github.com/Aeunal/Pixel-Composer-bridged/commit/a255b453e88127da71dd65962a8658041ea33fac). All 28 unit tests and three Chrome suites passed. The tests exercised rapid edits, preview pixel equality, switching projects while rendering, export cancellation, compatibility mode, migration, an unreadable draft and all 12 static desktop adapters. The [UI checks and benchmarks](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50777149500/artifacts/17427830614) expire after seven days.
