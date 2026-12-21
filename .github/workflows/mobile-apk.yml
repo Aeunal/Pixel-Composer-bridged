@@ -59,6 +59,8 @@ jobs:
           path: previous
           sparse-checkout: android
           persist-credentials: false
+      - name: Compare all v0.6 node outputs, preview transfers and retained undo steps
+        run: node android/tests/compatibility.cjs
       - name: Assemble and verify APK
         env:
           BUILD_CODE: ${{ github.run_number }}

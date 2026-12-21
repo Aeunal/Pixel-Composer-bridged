@@ -104,7 +104,9 @@ const Registry=(()=>{
     if(!doc||doc.format!=='pcm-1'||!Array.isArray(doc.nodes))throw Error('Invalid mobile project');
     const revision=doc.schema===undefined?1:doc.schema;
     if(revision!==1&&revision!==schema)throw Error('Unsupported project schema '+revision);
-    if(revision===schema)return doc;
+    // Older editors preserve the document metadata but create unversioned
+    // nodes when a new effect is added after opening a schema 2 document.
+    if(revision===schema&&doc.nodes.every(n=>n?.version!==undefined))return doc;
     return {...doc,schema,nodes:doc.nodes.map(n=>{
       if(!n||!Object.hasOwn(types,n.type))throw Error('Unknown node type');
       if(n.version!==undefined&&n.version!==1)throw Error('Unsupported node version');
