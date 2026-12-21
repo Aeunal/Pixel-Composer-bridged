@@ -18,7 +18,7 @@ const Session = (() => {
     snapshot(){
       const {desktop,nodes,...meta}=this.doc;
       const records=new Map(nodes.map(({rgba,...node})=>[node.id,{data:JSON.stringify(node),rgba}]));
-      return {records,meta:JSON.stringify(meta),order:[...records.keys()],selected:this.selected};
+      return {records,meta:JSON.stringify(meta),order:[...records.keys()],selected:this.selected,solo:this.solo};
     }
     difference(before,after){
       const records=new Map();
@@ -28,7 +28,7 @@ const Session = (() => {
       }
       const order=before.order.join()===after.order.join()?null:before.order;
       const meta=before.meta===after.meta?null:before.meta;
-      return records.size||meta||order?{records,order,meta,selected:before.selected}:null;
+      return records.size||meta||order?{records,order,meta,selected:before.selected,solo:before.solo}:null;
     }
     remember(stack,patch) {
       stack.push(patch);
@@ -59,7 +59,7 @@ const Session = (() => {
       const ids=patch.order||nodes.map(n=>n.id);
       this.doc={...(patch.meta?JSON.parse(patch.meta):meta),nodes:ids.map(id=>byId.get(id))};
       if(desktop!==undefined)this.doc.desktop=desktop;
-      this.selected=patch.selected;this.solo=false;
+      this.selected=patch.selected;this.solo=!!patch.solo;
     }
     commit(before) {
       try{ E.validate(this.doc); }

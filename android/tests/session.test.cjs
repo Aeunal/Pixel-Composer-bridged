@@ -62,3 +62,10 @@ test('changing inputs while a downstream branch is idle refreshes its cached res
   assert.deepEqual(b,new Execution().evaluate(d,0));
   assert.ok([...r.cache.values()].every(entry=>entry.deps.every(v=>typeof v==='symbol')));
 });
+test('undo and redo restore the solo preview and selection of a new branch',()=>{
+  const state=new Model(E.example(),3);
+  const before=state.snapshot(),added=state.add('invert');
+  state.commit(before);state.travel(false);
+  assert.deepEqual([state.solo,state.selected],[false,3]);
+  state.travel(true);assert.deepEqual([state.solo,state.selected],[true,added.id]);
+});

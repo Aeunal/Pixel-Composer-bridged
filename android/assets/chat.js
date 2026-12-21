@@ -91,7 +91,7 @@
   async function open(){
     panel('Project assistant');
     const id=projectId;
-    let closed=false,busy=false;
+    let closed=false,busy=false,stopped=false;
     window.closeChat=()=>{closed=true;cancel();window.closeChat=null;};
     try{
       const sessions=await Vault.chats(id);
@@ -122,6 +122,7 @@
       const meta=el(root,'div','connection');
       const setupButton=button(meta,c.ready?c.label:'Set up connection',()=>{window.closeChat();setup();},'','tune');
       const docs=button(meta,'Guide',()=>{window.closeChat();help();},'');
+      if(!c.ready)root.classList.add('offline');
       const log=el(root,'div','messages');log.setAttribute('role','log');
       const status=el(root,'small','tokens');
       const context=el(root,'details');
@@ -139,23 +140,30 @@
       const vision=toggle('Preview'),editable=toggle('Allow edits');
       reference.onchange=()=>summary.textContent='Shared context · '+(reference.value?'Two projects':'Current project');
       const compose=el(root,'div','compose');
+      if(!c.ready){options.hidden=true;context.hidden=true;compose.hidden=true;}
       const prompt=el(compose,'textarea');prompt.rows=2;prompt.maxLength=4000;prompt.placeholder='Ask about '+state.doc.title+'…';
       prompt.setAttribute('aria-label','Message');
-      const send=button(compose,'Send',run,'primary');
+      const send=button(compose,c.ready?'Send':'Set up',run,'primary');
+      if(!c.ready){prompt.placeholder='Connect a model first';prompt.disabled=true;vision.disabled=editable.disabled=true;}
       function update(tool){
         const u=session.usage;
         status.textContent=(tool?tool.replaceAll('_',' ')+' · ':'')+u.total+' tokens · '+u.input+' in · '+u.output+' out'+(u.missing?' · '+u.missing+' unreported':'');
       }
       function bubble(text,cls){el(log,'div','bubble '+cls,text);log.scrollTop=log.scrollHeight;}
       function render(){
-        picker.replaceChildren();manage.dataset.confirm='';manage.replaceChildren(icon('close'));
+        picker.replaceChildren();manage.dataset.confirm='';manage.replaceChildren(icon('trash'));
         for(const s of sessions)el(picker,'option','',s.name).value=s.id;
         picker.value=session.id;log.replaceChildren();
+        add.disabled=!session.messages.length;
         if(!session.messages.length){
           el(log,'h2','','Work on '+state.doc.title);
           el(log,'p','',c.ready?'Start with a question or allow one undoable edit.':'Connect a model to send messages. The tool guide works offline.');
+          if(!c.ready){
+            const img=el(log,'img');img.alt='Current project';img.src=previewURL();
+            el(log,'p','','Use the Guide to explore node parameters and editing tools. Your artwork stays on your device until you send a request.');
+          }
           for(const hint of ['Explain my graph','Animate the selected node','Suggest a color palette']){
-            button(log,hint,()=>{prompt.value=hint;prompt.focus();},'suggestion');
+            if(c.ready)button(log,hint,()=>{prompt.value=hint;prompt.focus();},'suggestion');
           }
         }
         for(const m of session.messages)bubble(m.content,m.role);
@@ -164,20 +172,21 @@
       function lock(value){
         busy=value;
         for(const control of [picker,add,manage,prompt,vision,editable,reference,setupButton,docs])control.disabled=value;
+        add.disabled=value||!session.messages.length;
         send.textContent=value?'Stop':'Send';
       }
       async function run(){
-        if(busy){cancel();return;}
+        if(busy){stopped=true;cancel();return;}
         if(!c.ready){window.closeChat();setup();return;}
         const text=prompt.value.trim();
         if(!text){prompt.focus();return;}
         const original=state.doc;
-        lock(true);
+        stopped=false;lock(true);
         try{
           const image=vision.checked?outputImage():null;
           const ref=reference.value;
           const shared=ref?await Vault.unpack(ref,await Vault.read(ref)):null;
-          if(closed)return;
+          if(closed||stopped)return;
           if(!session.messages.length)log.replaceChildren();
           bubble(text,'user');update('Thinking');
           const result=await ComposerTools.turn({doc:original,selected:state.selected,frame:state.frame,

@@ -43,6 +43,21 @@ const assert=require('node:assert/strict');
     await page.screenshot({path:'pen.png'});
     await page.tap('#close');
     assert.equal(await page.evaluate(()=>!!window.brushPen),false);
+    // Undo is single-step by default. Opting in repeats only while held.
+    await page.evaluate(()=>{
+      for(let i=1;i<7;i++)edit(()=>{state.doc.title='Hold '+i;});
+    });
+    const undo=await page.locator('#undo').boundingBox();
+    await page.mouse.move(undo.x+16,undo.y+16);
+    await page.mouse.down();await page.waitForTimeout(720);await page.mouse.up();
+    assert.equal(await page.evaluate(()=>state.doc.title),'Hold 5');
+    await page.tap('#options');await page.getByLabel('Hold undo or redo to repeat').check();await page.tap('#close');
+    await page.mouse.move(undo.x+16,undo.y+16);
+    await page.mouse.down();await page.waitForFunction(()=>state.doc.title==='Hold 3');
+    await page.mouse.up();
+    const after=await page.evaluate(()=>state.doc.title);
+    await page.waitForTimeout(380);
+    assert.equal(await page.evaluate(()=>state.doc.title),after);
     assert.deepEqual(errors,[]);
     console.log('Signed editing, compact timeline, pivot handles, hover, pressure and cancelled pen strokes passed');
   }catch(e){await page.screenshot({path:'input-error.png'});throw e;}

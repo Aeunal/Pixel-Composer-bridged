@@ -30,6 +30,7 @@ const path=require('node:path');
     await page.waitForSelector('#nodes .selected');
     assert.equal(await page.locator('#nodes button').count(),11);
     await page.setViewportSize({width:825,height:390});
+    await page.waitForSelector('#preview[aria-busy=false]');
     await page.screenshot({path:'landscape.png'});
     await page.tap('#export');
     const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('Save PNG',{exact:true}).tap()]);

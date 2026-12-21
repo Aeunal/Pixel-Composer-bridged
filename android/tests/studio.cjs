@@ -98,6 +98,7 @@ const path=require('node:path');
     await page.waitForSelector('#nodes .selected');
     assert.deepEqual(await page.evaluate(()=>[state.doc.title,prefs.penOnly,prefs.left,favorites.has('invert')]),['Dusk ridge',true,true,true]);
     await page.tap('#time');
+    await page.waitForSelector('#preview[aria-busy=false]');
     await page.screenshot({path:'timeline.png'});
     assert.deepEqual(errors,[]);
     console.log('Draft recovery and project isolation passed');

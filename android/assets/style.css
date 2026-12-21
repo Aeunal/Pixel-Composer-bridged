@@ -284,3 +284,6 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .compose textarea{min-width:0;flex:1;color:white;font:15px system-ui;border-radius:14px;border:1px solid #454955;background:#121319;resize:none;padding:10px;user-select:text}
 @media(max-width:395px){#export svg,#project>i{display:none}#export{padding-inline:8px;margin-left:2px}#project{gap:5px}header{padding:0 6px}}
 @media(max-height:570px){#sheet:has(.chat){display:block}.chat{min-height:430px}}
+.offline .messages img{display:block;width:100%;max-height:165px;object-fit:contain;image-rendering:pixelated;margin:12px 0}
+.offline .connection button:first-child{background:var(--mint);color:#14221e;padding:0 12px;flex:0 1 auto}
+.offline .connection{justify-content:space-between}

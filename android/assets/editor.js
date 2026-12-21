@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const icons = {
+  trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   chat:'M4 4h16a1 1 0 0 1 1 1v12H10l-6 4v-4H3V5a1 1 0 0 1 1-1ZM8 9h8m-8 4h5',
   canvas:'M3 3h18v18H3zM7 16l4-5 3 3 2-2 3 4M8 7h1v1H8z',
   time:'M4 3h16v18H4zM4 8h16M4 16h16M10 3v18',
@@ -88,6 +89,7 @@ function travel(redo) {
 }
 
 function panel(text) {
+  $('toast').hidden=true;
   stopPlayback();
   $('heading').textContent=text;
   $('tabs').inert=true;
@@ -231,7 +233,7 @@ function pickInput(n,port) {
   button(sheet,'Add new source',()=>library({target:n.id,port}),'tile','plus');
 }
 function range(parent,label,value,min,max,update,commit) {
-  const row=el(parent,'label','field range');
+  const row=el(parent,'div','field range');
   el(row,'span','',label);
   const input=el(row,'input');
   input.type='range';input.min=min;input.max=max;input.value=value;
@@ -282,8 +284,9 @@ function inspect() {
       const row=inspector.lastElementChild;
       const out=row.querySelector('output');
       out.setAttribute('role','button');out.tabIndex=0;
+      out.setAttribute('aria-label','Set exact '+param.label);
       out.onclick=e=>{e.preventDefault();precise(n,key,Number(out.value));};
-      out.onkeydown=e=>{if(e.key==='Enter')out.click();};
+      out.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();out.click();}};
       row.querySelector('span').ondblclick=()=>edit(()=>parameter(n,key,param.value));
       const diamond=button(row,'',e=>{e.preventDefault();timeline(key);},'key'+(animated?' lit':''),'key');
       diamond.setAttribute('aria-label','Animate '+param.label);
@@ -551,7 +554,7 @@ function paintEditor(n,port) {
     canvas.style.outlineColor=rect?'var(--mint)':'';
     status.textContent=rect?'Selection '+rect.join(', ')+' · Draw inside or tap All.':'Select a rectangle to restrict strokes.';
   }
-  button(options,'Undo',()=>{if(history.length)ctx.putImageData(history.pop(),0,0);},'');
+  button(options,'Undo',()=>{if(active===null&&history.length)ctx.putImageData(history.pop(),0,0);},'');
   button(options,'All',()=>showSelection(null),'');
   const status=el(sheet,'p','','Select a rectangle to restrict strokes.');
   const colors=el(sheet,'div','tools-paint');
@@ -576,8 +579,7 @@ function paintEditor(n,port) {
   function indicate(e,hover=false){
     const [x,y]=point(e);
     const size=hover?(+sizes.value||(prefs.pressure?6:1)):width(e);
-    const rgb=ctx.getImageData(x,y,1,1).data;
-    const shade='#'+Array.from(rgb,c=>c.toString(16).padStart(2,'0')).join('');
+    const shade=hover?'#'+Array.from(ctx.getImageData(x,y,1,1).data,c=>c.toString(16).padStart(2,'0')).join(''):'';
     info.textContent=x+', '+y+' · '+(hover?shade+' · up to ':e.pointerType==='pen'?'Pressure '+Math.round(100*e.pressure)+'% · ':'')+size+' px';
     cursor.hidden=false;
     Object.assign(cursor.style,{left:(x-(size>>1))*100/w+'%',top:(y-(size>>1))*100/h+'%',width:size*100/w+'%',height:size*100/h+'%'});
@@ -618,9 +620,9 @@ function paintEditor(n,port) {
     if(mode!=='Select'&&history.length>Math.max(1,Math.floor(Engine.limits.history/(w*h*4))))history.shift();
     stroke(e);indicate(e);
   }
-  function move(e){
+  function move(e,show=true){
     if(active!==e.pointerId)return;
-    stroke(e);indicate(e);
+    stroke(e);if(show)indicate(e);
   }
   function finish(cancel){
     if(active===null)return;
@@ -632,7 +634,7 @@ function paintEditor(n,port) {
   canvas.onpointermove=e=>{
     if(active===null&&e.pointerType==='pen'){indicate(e,true);return;}
     const batch=e.getCoalescedEvents?.();
-    if(batch?.length)batch.forEach(move);else move(e);
+    if(batch?.length)batch.forEach((sample,i)=>move(sample,i===batch.length-1));else move(e);
   };
   canvas.onpointerup=e=>{if(active===e.pointerId)finish(false);};
   canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(active===e.pointerId)finish(true);};
@@ -648,7 +650,7 @@ function paintEditor(n,port) {
     if(action==='hover')indicate(e,true);
     if(action==='leave')cursor.hidden=true;
     if(action==='down')begin(e);
-    if(action==='move')move(e);
+    if(action==='move')move(e,e.last);
     if(active===-1&&(action==='up'||action==='cancel'))finish(action==='cancel');
   };
   window.releaseBrush=()=>{
