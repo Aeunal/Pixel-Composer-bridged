@@ -68,9 +68,26 @@ const Archive=(()=>{
           el(sheet,'small','','Saved desktop preview');
         }
         el(sheet,'p','',result.count+' of '+data.nodes.length+' nodes approximated. '+(result.outputMapped?'':'Original output unavailable. ')+
-          'Mobile controls can differ. Simulations, scripts and desktop animation stay in the original graph.');
-        if(result.count)button(sheet,'Open mobile graph',()=>loadProject(result.doc),'tile primary');
+          'Mobile controls can differ. Supported keyframes use linear interpolation. Original simulations, expressions and scripts are retained without execution.');
+        if(result.folded)el(sheet,'p','',result.folded+' linked value nodes evaluated at import.');
+        if(result.slots.length&&result.count){
+          el(sheet,'p','',result.slots.length===1?'Try with a demo gradient or use the selected layer from your current project.':'Use the selected layer and current output as the two inputs, or try the demo surfaces.');
+          button(sheet,'Apply to a copy of my project',async()=>{
+            try{
+              const d=Desktop.apply(result,state.doc,state.selected);
+              d.title=(state.doc.title+' · '+e.title).slice(0,40);
+              await loadProject(d);
+            }catch(err){toast(err.message);}
+          },'tile primary');
+        }
+        if(result.count)button(sheet,result.slots.length?'Try with demo input':'Open mobile graph',()=>loadProject(result.doc),'tile primary');
         button(sheet,'Explore original graph',()=>inspect(data,e.title,show));
+        if(e.title==='Canvas'&&e.section==='Templates')button(sheet,'Start drawing',async()=>{
+          const canvas=result.doc.nodes.find(n=>n.type==='image');
+          if(!canvas)return;
+          await loadProject(result.doc,uuid(),canvas.id);
+          if(state.doc.desktop===data)paintEditor(current());
+        });
         if(e.image)button(sheet,'Edit preview as pixels',async()=>{
           try{
             const img=new Image();img.src=e.image;await img.decode();
@@ -98,9 +115,11 @@ const Archive=(()=>{
       panel('Desktop catalog');
       el(sheet,'p','',nodes.length+' definitions. Tap an adapter to add its mobile equivalent. Graph only entries are editable in imported files.');
       search(nodes.map(n=>({...n,text:[n.key,n.title,n.category,n.desc].join(' ')})),'Search desktop nodes',(list,n)=>{
-        const id=Desktop.mappings[n.key.toLowerCase()]?.[0],t=Engine.types[id];
+        const key=n.key.toLowerCase(),id=Desktop.mappings[key]?.[0],t=Engine.types[id];
+        const status=id?'Adapter':Values.types.includes(key)?'Static value':
+          ['node_group','node_group_input','node_group_output','node_pin','node_tunnel_in','node_tunnel_out','node_export'].includes(key)?'Routing':'Graph only';
         const row=el(list,'details','archiveRow');
-        el(row,'summary','',n.title+' · '+n.category+' · '+(id?'Adapter':'Graph only'));
+        el(row,'summary','',n.title+' · '+n.category+' · '+status);
         el(row,'p','',n.desc||n.key);
         el(row,'small','',Object.entries(n.ports).map(([k,[label]])=>k+' '+label).join(' · '));
         if(id&&!(options.insert&&t.inputs.length!==1)&&!(options.target!==undefined&&!options.insert&&t.inputs.length)&&
@@ -141,7 +160,7 @@ const Archive=(()=>{
             if(port.from_node!=null){
               el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));return;
             }
-            const v=port.r?.d;
+            const raw=port.r??port.raw_value,v=raw?.d;
             if(v==null||kind==='Surface')return;
             const simple=Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<2000||
               Array.isArray(v)&&v.length>0&&v.length<=4&&v.every(Number.isFinite);
@@ -159,11 +178,11 @@ const Archive=(()=>{
                 if(typeof value==='boolean')next=input.checked;
                 if(typeof value==='number'){
                   if(!next.trim()||!Number.isFinite(Number(next))){
-                    input.value=String(Array.isArray(v)?v[k]:port.r.d);toast('Enter a finite number');return;
+                    input.value=String(Array.isArray(v)?v[k]:raw.d);toast('Enter a finite number');return;
                   }
                   next=Number(next);
                 }
-                if(Array.isArray(v))v[k]=next;else port.r.d=next;
+                if(Array.isArray(v))v[k]=next;else raw.d=next;
               };
             });
           });

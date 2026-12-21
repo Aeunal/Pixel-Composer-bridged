@@ -10,7 +10,7 @@ apk="$out/Pixel-Composer-Mobile-0.9.0.apk"
 rm -rf "$out"
 mkdir -p "$out"/{classes,dex}
 cp -R assets "$out/assets"
-python3 pack.py "$out/assets/archive.js"
+"${PYTHON:-python3}" pack.py "$out/assets/archive.js"
 if [[ -f "${SEALED_ASSISTANT:-}" ]]; then cp "$SEALED_ASSISTANT" "$out/assets/assistant.pca"; fi
 "$tools/aapt2" compile --dir res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml \

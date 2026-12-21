@@ -26,7 +26,7 @@ const Resources=(()=>{
     let live=0,peak=0;
     for(const n of order){
       live++;
-      peak=Math.max(peak,live+(n.type==='blur'?4:0));
+      peak=Math.max(peak,live+(['blur','blobify','high_pass','deblur','bloom','glow','blur_contrast'].includes(n.type)?6:['gaussian','bevel','sdf','region_fill','blur_simple','erode','dilate'].includes(n.type)?1:0));
       for(const id of n.inputs){
         refs.set(id,refs.get(id)-1);
         if(!refs.get(id))live--;

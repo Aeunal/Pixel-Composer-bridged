@@ -23,7 +23,7 @@ const Registry=(()=>{
       gravity:num('Gravity',40,-100,100),radius:num('Spread',48,1,200),direction:num('Direction',0,-180,180),arc:num('Arc',360,1,360),x,y,color:lightColor}),
     life: effect('Game of Life',{steps:num('Steps',1,0,32),cut:num('Threshold',60),color:lightColor}),
     mask: {title:'Mask', inputs:['Surface','Matte'],params:{channel:choice('Use',['Alpha','Luminance','Inverse alpha','Inverse light'])}},
-    transform: effect('Transform',{angle:num('Angle',0,-180,180),scale:num('Scale %',100,1,400),x,y}),
+    transform: effect('Transform',{angle:num('Angle',0,-180,180),scale:num('Scale %',100,1,400),x:num('Center X',50,-200,300),y:num('Center Y',50,-200,300)}),
     ramp: effect('Gradient map',{a:color('Shadows','#272143'),b:color('Lights','#ffca8c'),mix}),
     threshold: effect('Threshold',{cut:num('Cutoff',50),a:color('Dark','#181524'),b:color('Light','#ffda87')}),
     hue: effect('Hue shift',{angle:num('Degrees',45,-180,180)}),

@@ -823,7 +823,8 @@ function desktopReport(d,opening) {
     panel('Desktop compatibility');
     button(sheet,'Explore original graph',()=>Archive.inspect(patch.data,d.title,()=>desktopReport(d,opening)));
     el(sheet,'h2','',result.count+' of '+d.desktop.nodes.length+' nodes approximated');
-    el(sheet,'p','','Preview uses mobile defaults for unmapped parameters. Desktop animation, external assets, expressions and scripts are not evaluated. Unsupported branches do not render.');
+    el(sheet,'p','','Preview uses mobile defaults for unmapped parameters. Mapped keyframes use linear interpolation. External assets, expressions and scripts are not evaluated. Unsupported branches do not render.');
+    if(result.folded)el(sheet,'p','',result.folded+' linked value nodes evaluated at import.');
     if(!result.count)el(sheet,'p','','No renderable branch. The mobile preview is a placeholder.');
     if(result.skipped.length) {
       el(sheet,'h3','','Unsupported or disconnected');

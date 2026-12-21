@@ -7,6 +7,7 @@ import re
 import struct
 import sys
 import zlib
+from PIL import Image
 
 
 def b64(data):
@@ -70,17 +71,29 @@ def catalog(root):
                    category=f.relative_to(base).parts[0], ports=ports)
 
 
-def build(root, target):
+def images(root):
+    # Resolve only explicitly bundled files. Never follow paths in project data.
+    result = {}
+    files = ['Assets/corners/corner06_1.png', 'Assets/frames/frame_01.png',
+             'Assets/shapes/circle basic/circle_04.png', 'Assets/pixel.png',
+             'Welcome files/Getting started/100 Nodes/arrowRight.png']
+    for name in files:
+        with Image.open(root/'datasrc'/name) as im:
+            result[Path(name).name] = [*im.size, b64(im.convert('RGBA').tobytes())]
+    return result
+
+
+def build(root):
     examples = []
     for name, ext in [('Welcome files', '*.pxc'), ('Collections', '*.pxcc')]:
         base = root/'datasrc'/name
         examples.extend(project(p, base) for p in sorted(base.rglob(ext)))
     nodes = list(catalog(root))
     print(len(examples), 'example graphs and', len(nodes), 'desktop descriptors')
-    return 'globalThis.PCArchive=' + json.dumps(dict(nodes=nodes, examples=examples), separators=(',', ':')) + ';\n'
+    return 'globalThis.PCArchive=' + json.dumps(dict(nodes=nodes, examples=examples, images=images(root)), separators=(',', ':')) + ';\n'
 
 
 if __name__ == '__main__':
     target = Path(sys.argv[1])
     root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[1]
-    target.write_text(build(root, target), encoding='utf-8')
+    target.write_text(build(root), encoding='utf-8')

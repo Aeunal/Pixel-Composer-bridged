@@ -12,7 +12,10 @@ test('bundled desktop library, offline conversions and unmodified round trips',a
     assert.deepEqual(D.patch(result.doc).data,data,item.title);
     mapped+=result.count;total+=data.nodes.length;outputs+=Number(result.outputMapped);graphs+=Number(!!result.count);
     // Keep the same topology but bound the smoke render on CI.
-    E.render({...result.doc,width:15,height:13});
+    const hasImage=result.doc.nodes.some(n=>n.type==='image');
+    const pixels=E.render(hasImage?result.doc:{...result.doc,width:15,height:13});
+    assert.ok(pixels.has(result.doc.output));
+    if(result.slots.length&&result.count)E.validate(D.apply(result,E.example(),3));
   }
   console.log('Archive:',examples.length,'projects,',graphs,'with mobile branches,',outputs,'output adapters,',mapped,'of',total,'nodes mapped,',nodes.length,'definitions');
   if(!process.env.ARCHIVE_FILE){

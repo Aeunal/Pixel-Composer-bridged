@@ -22,6 +22,10 @@ jobs:
             /datafiles/ffmpeg/hlsl.pxc
             /datasrc/Welcome files/
             /datasrc/Collections/
+            /datasrc/Assets/corners/corner06_1.png
+            /datasrc/Assets/frames/frame_01.png
+            /datasrc/Assets/shapes/circle basic/circle_04.png
+            /datasrc/Assets/pixel.png
             /datasrc/Nodes/Internal/**/info.json
             /scripts/[nN]ode_*/*.gml
           sparse-checkout-cone-mode: false
@@ -33,7 +37,10 @@ jobs:
         with:
           node-version: '22'
       - name: Compile desktop library
-        run: python3 android/pack.py android/assets/archive.js
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil python3-cryptography
+          /usr/bin/python3 android/pack.py android/assets/archive.js
       - name: Test editor
         run: node --test android/tests/*.test.cjs
       - name: Benchmark graph evaluation
@@ -81,8 +88,6 @@ jobs:
           persist-credentials: false
       - name: Verify encrypted configuration with a disposable key
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-cryptography
           /usr/bin/python3 android/tests/provision.py
       - name: Assemble and verify APK
         env:
@@ -92,7 +97,7 @@ jobs:
         run: |
           BUILD_CODE=8031 bash upgrade/android/build.sh
           mv upgrade/android/build/*.apk "$RUNNER_TEMP/previous.apk"
-          BUILD_CODE=$((9000 + BUILD_CODE)) bash android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=$((9000 + BUILD_CODE)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Pixel-Composer-Mobile-${{ github.run_number }}

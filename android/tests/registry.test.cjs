@@ -36,22 +36,22 @@ test('pre-0.7 projects upgrade without changing pixels or the source file',()=>{
 test('all desktop mappings round trip static inputs and opaque metadata',()=>{
   for(const [type,[id,fields]] of Object.entries(R.mappings)){
     const inputs=Array.from({length:80},()=>({r:{d:1},custom:'retain'}));
-    R.types[id].inputs.forEach((_,i)=>inputs[i]={from_node:1});
+    R.types[id].inputs.forEach((_,i)=>inputs[type==='node_normal_light'?1:type==='node_3d_mesh_extrude'?4:type==='node_composite'?4+i*8:type==='node_3d_transform_image'?4:type==='node_pixel_math'&&i===1?2:i]={from_node:1});
     const data={attributes:{surface_dimension:[7,3]},nodes:[
       {type:'node_solid',id:1,inputs:[{}, {r:{d:0xff001122}}]},
       {type,id:2,inputs,plugin:{unknown:true}}
     ],previewNode:2};
     const doc=D.convert(data).doc;
-    assert.equal(doc.nodes[1].type,id);
+    assert.equal(doc.nodes.at(-1).type,id);
     assert.deepEqual(D.patch(doc).data,data);
     for(const [key,[port,kind]] of Object.entries(fields)){
       const p=R.types[id].params[key];
-      const value=kind==='color'?'#123456':doc.nodes[1].p[key]===p.min?p.max:p.min;
-      doc.nodes[1].p[key]=value;
+      const value=kind==='color'?'#123456':doc.nodes.at(-1).p[key]===p.min?p.max:p.min;
+      doc.nodes.at(-1).p[key]=value;
       const copy=D.patch(doc).data;
       assert.deepEqual(copy.nodes[1].plugin,data.nodes[1].plugin);
       assert.equal(copy.nodes[1].inputs[port].custom,'retain');
-      assert.equal(D.convert(copy).doc.nodes[1].p[key],value,type+' '+key);
+      assert.equal(D.convert(copy).doc.nodes.at(-1).p[key],value,type+' '+key);
     }
   }
 });
