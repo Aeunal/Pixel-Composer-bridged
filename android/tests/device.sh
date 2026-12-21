@@ -3,7 +3,16 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 image='system-images;android-35;google_apis;x86_64'
 sdkmanager emulator platform-tools "$image"
-echo no | avdmanager create avd -n phone -k "$image" --force
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+avdmanager create avd --name phone --package "$image" --device pixel_6 \
+  --path "$ANDROID_AVD_HOME/phone.avd" --force </dev/null
+test -s "$ANDROID_AVD_HOME/phone.avd/config.ini"
+if [[ ! -f "$ANDROID_AVD_HOME/phone.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s/phone.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/phone.ini"
+fi
+emulator -list-avds | grep -x phone
 df -h "$HOME"
 adb start-server
 "$ANDROID_HOME/emulator/emulator" -avd phone -no-metrics -cores 2 -memory 2048 -partition-size 2048 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader > emulator.log 2>&1 &
