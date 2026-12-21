@@ -16,7 +16,8 @@ test('all node defaults render at odd dimensions', () => {
     d.output=2;
     const result=E.render(E.validate(d)).get(2);
     assert.equal(result.length,84,type);
-    assert.ok(result.some(v=>v>0),type);
+    if(type==="life") assert.ok(result.every(v=>v===0),"A full board dies from overcrowding");
+    else assert.ok(result.some(v=>v>0),type);
   }
 });
 test('rejects cycles and missing links without mutating connections', () => {
@@ -76,4 +77,31 @@ test('blur uses premultiplied alpha, identity transform keeps pixels',()=>{
   const r=E.render(E.validate(d));
   assert.deepEqual([...r.get(2).slice(4,8)],[255,0,0,85]);
   assert.deepEqual(r.get(2),r.get(3));
+});
+test('Life blinker rotates and returns to its starting state',()=>{
+  const d=E.blank(5,5),raw=Buffer.alloc(100);
+  for(const i of [11,12,13])raw.fill(255,i*4,i*4+4);
+  const n=E.node(1,'image');n.rgba=raw.toString('base64');
+  d.nodes=[n,E.node(2,'life',[1])];
+  function alive(){
+    const pixels=E.render(d).get(2);
+    return [...Array(25).keys()].filter(i=>pixels[i*4+3]!==0);
+  }
+  assert.deepEqual(alive(),[7,12,17]);
+  d.nodes[1].p.steps=2;
+  assert.deepEqual(alive(),[11,12,13]);
+});
+test('3D surface masks corners and keeps lit central pixels',()=>{
+  for(const type of ['sphere','cube']) {
+    const d=E.blank(32,32);
+    d.nodes.push(E.node(2,type,[1]));
+    const pixels=E.render(d).get(2);
+    assert.equal(pixels[3],0);
+    assert.equal(pixels[(16*32+16)*4+3],255);
+  }
+});
+test('shader scanlines affect odd rows only and preserve alpha',()=>{
+  const d=E.blank(1,2);
+  d.nodes.push(E.node(2,'shader',[1],{mode:'Scanlines',strength:100}));
+  assert.deepEqual([...E.render(d).get(2)],[255,145,104,255,0,0,0,255]);
 });

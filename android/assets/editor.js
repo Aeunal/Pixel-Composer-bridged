@@ -184,6 +184,7 @@ function draw() {
   document.querySelectorAll('#nodes canvas').forEach(c=>paint(c,Number(c.dataset.id)));
   $('mode').replaceChildren(icon('eye'),solo?'Solo #'+selected:'Output #'+doc.output);
   $('mode').classList.toggle('solo',solo);
+  $('mode').setAttribute('aria-label',solo?'Preview final output':'Solo selected node');
   $('size').textContent=doc.width+' × '+doc.height;
   position();
 }
@@ -201,6 +202,7 @@ function rebuild() {
   for (const n of doc.nodes) {
     const card=button($('nodes'),'',()=>choose(n.id),'card');
     card.setAttribute('aria-label',caption(n));
+    card.setAttribute('aria-pressed',String(n.id===selected));
     if (n.id===selected) {card.classList.add('selected');active=card;}
     el(card,'canvas').dataset.id=n.id;
     el(card,'b','',n.group || title(n));
@@ -264,6 +266,9 @@ function inspect() {
     button(inspector,'Replace image',()=>pickImage({replace:n.id}));
   }
   if (n.group) button(inspector,'Group · '+n.group,()=>showGroup(n.group));
+  if(n.type==='shader')el(inspector,'p','',Effects.backend()+' · Built-in shaders');
+  if(n.type==='normal')el(inspector,'p','','Uses the red channel as a height field.');
+  if(n.type==='relight')el(inspector,'p','','Connect a normal map as the surface input.');
   for (const [key,param] of Object.entries(spec.params)) {
     if (typeof param.value==='number') {
       const animated=n.keys?.some(k=>k.key===key);
@@ -353,6 +358,7 @@ function append(type,port,rgba) {
     const inputs=Engine.types[type].inputs.length===2?[doc.output,selected]:Engine.types[type].inputs.length?[selected]:[];
     const n=Engine.node(id,type,inputs);
     if (rgba) n.rgba=rgba;
+    if(type==='particles')n.keys=[{frame:0,key:'phase',value:0},{frame:Math.max(1,(doc.frames||24)-1),key:'phase',value:100}];
     if(type==='sheet') n.keys=[{frame:0,key:'frame',value:0},{frame:15,key:'frame',value:15}];
     doc.nodes.push(n);
     if (port!==undefined) Engine.connect(doc,parent.id,port,id);
@@ -442,13 +448,23 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.4');
+  panel('Pixel Composer  ·  0.5');
   const name=field('Title','text',doc.title);
   button(sheet,'Project variables',variables);
   button(sheet,'Rename',()=>edit(()=>{doc.title=name.value.trim()||'Untitled';}));
   button(sheet,'New project',newProject,'tile','plus');
   button(sheet,'Open project (.json or .pxc)',()=>$('jsonFile').click());
   button(sheet,'Save mobile project',()=>save('json'),'tile','save');
+  button(sheet,'Load Orbit example',()=>{
+    const d=Engine.blank(128,128);d.title='Orbit';
+    d.nodes=[Engine.node(1,'checker',[],{size:12,a:'#69d7bc',b:'#594c92'}),
+      Engine.node(2,'sphere',[1],{radius:40}),Engine.node(3,'particles',[],{count:200,radius:65,gravity:5}),
+      Engine.node(4,'blend',[2,3]),Engine.node(5,'shader',[4],{mode:'Scanlines',strength:25})];
+    d.nodes[1].keys=[{key:'angle',value:-180,frame:0},{key:'angle',value:180,frame:23}];
+    d.nodes[2].keys=[{key:'phase',value:0,frame:0},{key:'phase',value:100,frame:23}];
+    d.output=5;loadProject(d);
+  });
+  button(sheet,'Render statistics',stats);
   button(sheet,'Load Dusk ridge example',()=>loadProject(Engine.example()));
   el(sheet,'p','','One draft autosaves on this device. Save a project before clearing data or uninstalling. Desktop import is experimental. Keep originals.');
   el(sheet,'h3','','Touch guide');
@@ -649,7 +665,7 @@ function timeline(key) {
   const slider=el(row,'input');slider.type='range';slider.min=0;slider.max=frames-1;
   slider.setAttribute('aria-label','Frame');
   const counter=el(row,'small');
-  const config=button(row,fps+' fps',()=>{
+  button(row,fps+' fps',()=>{
     closePanel();panel('Timing');
     const count=field('Frames','number',frames), rate=field('FPS','number',fps);
     count.max=120;rate.max=30;
@@ -786,4 +802,20 @@ function desktopReport(d,opening) {
       button(sheet,'Export experimental .pxc copy',()=>deliver('pxc',encode(new TextEncoder().encode(JSON.stringify(patch.data)))),'tile primary');
     }
   } catch(error) {toast('Desktop conversion failed. '+error.message);}
+}
+
+function stats() {
+  panel('Render statistics');
+  const label=el(sheet,'p','','Timing a fresh frame…');
+  setTimeout(()=>{
+    if(!label.isConnected||$('shade').hidden)return;
+    const start=performance.now();
+    const output=Engine.render(Motion.sample(doc,frame));
+    const duration=performance.now()-start;
+    const bytes=Array.from(output.values()).reduce((n,b)=>n+b.byteLength,0);
+    label.textContent=doc.nodes.length+' nodes · '+duration.toFixed(1)+' ms for a fresh frame · '+(bytes/1048576).toFixed(2)+' MiB in output buffers. Canvas copies, history and the WebView use additional memory.';
+    el(sheet,'p','','Shader backend · '+Effects.backend()+' (GPU initializes when a shader runs).');
+    el(sheet,'p','','Project JSON · '+(new TextEncoder().encode(JSON.stringify(doc)).length/1024).toFixed(1)+' KiB');
+    el(sheet,'p','',Object.keys(Engine.types).length+' mobile node types · '+Object.keys(Desktop.mappings).length+' desktop mappings');
+  },50);
 }

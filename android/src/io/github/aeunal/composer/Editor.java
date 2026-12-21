@@ -51,7 +51,7 @@ public final class Editor extends Activity {
                     switch (name) {
                         case "index.html": type = "text/html"; break;
                         case "style.css": type = "text/css"; break;
-                        case "desktop.js": case "motion.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
+                        case "effects.js": case "desktop.js": case "motion.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
                     }
                     if (type != null) {
                         try {

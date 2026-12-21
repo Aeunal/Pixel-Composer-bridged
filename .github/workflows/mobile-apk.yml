@@ -44,3 +44,8 @@ jobs:
           path: android/build/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Launch installed editor on Android 15
+        timeout-minutes: 8
+        run: |
+          sudo chown "$USER" /dev/kvm
+          bash android/tests/device.sh

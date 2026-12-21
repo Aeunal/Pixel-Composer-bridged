@@ -55,6 +55,13 @@ const {pathToFileURL}=require('node:url');
     await page.setInputFiles("#jsonFile",path.resolve("datafiles/ffmpeg/hlsl.pxc"));
     await page.getByText("Import a mobile copy",{exact:true}).tap();
     assert.equal(await page.locator("#nodes button").count(),1);
+    await page.tap("#project");
+    await page.getByText("Load Orbit example").tap();
+    assert.equal(await page.locator("#nodes button").count(),5);
+    await page.tap("#time");
+    await page.getByText("Play",{exact:true}).tap();
+    await page.waitForSelector("#time:not([disabled])",{state:"attached"});
+    await page.tap("#close");
     assert.deepEqual(errors,[]);
     console.log('Touch editor, undo, reload, PNG and project round trip passed');
   } finally {await browser.close();}

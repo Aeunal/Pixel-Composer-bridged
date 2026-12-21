@@ -9,7 +9,19 @@ const Engine = (() => {
   const seed = num('Seed', 17, 0, 999);
   const x = num('Center X', 50), y = num('Center Y', 50);
   const mix = num('Mix', 100);
+  const angle=num('Angle',30,-180,180),ambient=num('Ambient',35);
+  const lightColor=color('Light','#ffdb9c');
+  const solid={angle,ambient,radius:num('Radius',35,1,70)};
   const types = {
+    shader: effect('Shader',{mode:choice('Preset',['Vignette','Scanlines','RGB split']),strength:num('Strength',80)}),
+    sphere: effect('3D sphere',solid),
+    cube: effect('3D cube',solid),
+    light: effect('Point light',{x,y,radius:num('Radius',65,1,200),power:num('Power',160,0,400),ambient,color:lightColor}),
+    normal: effect('Normal map',{depth:num('Depth',4,1,32)}),
+    relight: effect('Normal light',{angle,ambient,color:lightColor}),
+    particles: source('Particles',{phase:num('Time',10),seed,count:num('Count',120,1,500),size:num('Size',1,1,10),
+      gravity:num('Gravity',40,-100,100),radius:num('Spread',48,1,200),x,y,color:lightColor}),
+    life: effect('Game of Life',{steps:num('Steps',1,0,32),cut:num('Threshold',60),color:lightColor}),
     mask: {title:'Mask', inputs:['Surface','Matte'],params:{channel:choice('Use',['Alpha','Luminance','Inverse alpha','Inverse light'])}},
     transform: effect('Transform',{angle:num('Angle',0,-180,180),scale:num('Scale %',100,1,400),x,y}),
     ramp: effect('Gradient map',{a:color('Shadows','#272143'),b:color('Lights','#ffca8c'),mix}),
@@ -160,6 +172,10 @@ const Engine = (() => {
     }
   }
   function process(n,w,h,src,fg) {
+    if(['sphere','cube','shader','light','normal','relight','particles','life'].includes(n.type)){
+      const effects=typeof module==='undefined'?Effects:require('./effects.js');
+      return effects.render(n.type,w,h,n.p,src);
+    }
     const buf = new Uint8ClampedArray(w*h*4), p = n.p;
     if (n.type === 'image') {
       const raw = atob(n.rgba);
