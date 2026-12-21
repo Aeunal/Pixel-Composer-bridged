@@ -14,7 +14,7 @@ function settings(){
   panel('Touch & pen');
   for(const [key,label] of Object.entries({
     left:'Left-handed controls',penOnly:'Draw and move handles with pen only',pressure:'Pen pressure changes brush size',
-    handles:'Show canvas handles',gestures:'Two-finger undo / three-finger redo',zoom:'Double-tap preview to zoom',grid:'Pixel grid'
+    handles:'Show canvas handles',gestures:'Two-finger undo / three-finger redo',zoom:'Double-tap preview to zoom',repeat:'Hold undo or redo to repeat'
   })){
     const row=el(sheet,'label','field',label);
     const toggle=el(row,'input');toggle.type='checkbox';toggle.checked=prefs[key];
@@ -28,7 +28,37 @@ function applyPrefs(){
   $('grid').setAttribute('aria-pressed',String(prefs.grid));
   storePreference('input',prefs);position();
 }
-$('grid').onclick=()=>{prefs.grid=!prefs.grid;applyPrefs();};
+$('grid').onclick=()=>{prefs.grid=!prefs.grid;applyPrefs();toast(prefs.grid?gridDescription():'Grid off');};
+function gridDescription(){
+  const step=+$('pixelGrid').dataset.step||1;
+  return step===1?'Pixel grid':'Grid every '+step+' pixels · Zoom in for individual pixels';
+}
+function holdHistory(id,redo){
+  const b=$(id);
+  let held=false,timeout;
+  function stop(){clearTimeout(timeout);}
+  b.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    held=false;stop();
+    if(!prefs.repeat)return;
+    b.setPointerCapture(e.pointerId);
+    function tick(){
+      if(b.disabled||document.hidden||!$('shade').hidden)return;
+      held=true;travel(redo);timeout=setTimeout(tick,190);
+    }
+    timeout=setTimeout(tick,550);
+  };
+  b.onpointermove=e=>{
+    const r=b.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)stop();
+  };
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;
+  window.addEventListener('blur',stop);
+  document.addEventListener('visibilitychange',stop);
+  b.onkeydown=e=>{if(e.repeat)e.preventDefault();};
+  b.onclick=e=>{if(!held||!e.detail)travel(redo);held=false;};
+}
+holdHistory('undo',false);holdHistory('redo',true);
 $('options').onclick=settings;
 const tabs={canvas:'canvasTab',graph:'graph',timeline:'time',assets:'assets'};
 function setDock(level){
@@ -75,7 +105,7 @@ const {categories}=Registry;
 const favorites=new Set(preference('favorites',[]));
 let recent=preference('recent',[]);
 function addNode(type,options,rgba){
-  if(space==='assets')workspace('canvas');
+  if(space==='assets'||space==='timeline')workspace('canvas');
   if(edit(()=>{
     state.add(type,{...options,rgba});
     if(options.insert){
@@ -155,11 +185,41 @@ function parameter(n,key,value){
   const v=Math.max(spec.min,Math.min(spec.max,Math.round(value)));
   if(n.keys?.some(k=>k.key===key))setKey(n,key,v);else n.p[key]=v;
 }
+function signButton(parent,input){
+  // Numeric IMEs may omit the sign. Remember a minus even before typing a digit.
+  const b=button(parent,'±',()=>{
+    if(+input.value)input.value=-Number(input.value);
+    else input.dataset.negative=input.dataset.negative?'':'1';
+    sync();input.focus();input.select();
+  },'sign');
+  b.setAttribute('aria-label','Change sign');
+  function sync(){
+    const minus=+input.value<0||(!+input.value&&!!input.dataset.negative);
+    b.setAttribute('aria-pressed',String(minus));
+    b.textContent=minus?'−':'±';
+  }
+  input.oninput=()=>{
+    if(+input.value>0&&input.dataset.negative)input.value=-Number(input.value);
+    if(+input.value)input.dataset.negative=+input.value<0?'1':'';
+    sync();
+  };
+  input.syncSign=sync;sync();
+}
 function precise(n,key,shown){
   const spec=Engine.types[n.type].params[key];
   panel(spec.label);
   const input=field(spec.min+' to '+spec.max,'number',shown);
   input.min=spec.min;input.max=spec.max;
+  input.inputMode='numeric';
+  input.setAttribute('aria-label',spec.label);
+  const controls=el(sheet,'div','steps');
+  function set(v){
+    input.value=Math.max(spec.min,Math.min(spec.max,v));
+    input.dataset.negative='';input.syncSign?.();
+  }
+  if(spec.min<0)signButton(controls,input);
+  for(const step of [-10,-1,1,10])button(controls,(step>0?'+':'')+step,()=>set(+input.value+step),'');
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sheet.querySelector('.primary').click();}};
   button(sheet,'Apply value',()=>{
     if(!input.value||!input.checkValidity())return toast('Use a whole number in range');
     edit(()=>parameter(n,key,+input.value));
@@ -176,8 +236,13 @@ function position(){
   ty=Math.sign(ty)*Math.min(Math.abs(ty),Math.max(0,(ph-h)/2+10));
   surface.style.width=pw+'px';surface.style.height=ph+'px';
   surface.style.transform='translate(-50%,-50%) translate('+tx+'px,'+ty+'px)';
-  $('pixelGrid').hidden=!prefs.grid||scale<4;
-  $('pixelGrid').style.backgroundSize=scale+'px '+scale+'px';
+  let step=1;
+  while(scale*step<5&&step<Math.max(d.width,d.height))step*=2;
+  const grid=$('pixelGrid');
+  grid.hidden=!prefs.grid;
+  grid.dataset.step=step;
+  grid.style.backgroundSize=scale*step+'px '+scale*step+'px';
+  $('grid').title=prefs.grid?gridDescription():'Show grid';
   const n=current(),p=Motion.sample(d,state.frame).nodes.find(v=>v.id===n.id).p;
   const controls=$('handles');
   controls.replaceChildren();
@@ -207,7 +272,11 @@ function position(){
 }
 function resetView(){zoom=1;tx=ty=0;position();}
 new ResizeObserver(position).observe(view);
-$('fit').onclick=resetView;
+$('fit').onclick=()=>{resetView();toast('Fit to view');};
+$('zoomIn').onclick=()=>{
+  const prev=zoom;zoom=Math.min(64,zoom*2);tx*=zoom/prev;ty*=zoom/prev;position();
+  toast(zoom+'×'+(prefs.grid?' · '+gridDescription():''));
+};
 $('expand').onclick=()=>{document.body.classList.toggle('large');resetView();};
 const fingers=new Map();
 let movement,taps,maxFingers,moved;
@@ -256,7 +325,7 @@ view.onpointermove=e=>{
       if(k){input.value=sampled[k];input.parentElement.querySelector('output').value=input.value;}
     }
   } else {
-    if(prior)zoom=Math.max(1,Math.min(24,zoom*pair()/prior));
+    if(prior)zoom=Math.max(1,Math.min(64,zoom*pair()/prior));
     if(zoom>1){tx+=dx/fingers.size;ty+=dy/fingers.size;}
     position();
   }

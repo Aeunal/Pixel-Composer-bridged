@@ -6,12 +6,12 @@ sdk="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}"
 tools="$sdk/build-tools/35.0.0"
 platform="$sdk/platforms/android-35/android.jar"
 out=build
-apk="$out/Pixel-Composer-Mobile-0.7.5.apk"
+apk="$out/Pixel-Composer-Mobile-0.8.0.apk"
 rm -rf "$out"
 mkdir -p "$out"/{classes,dex}
 "$tools/aapt2" compile --dir res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml \
-  --version-code "${BUILD_CODE:-7500}" --replace-version -A assets -o "$out/base.zip" "$out/resources.zip"
+  --version-code "${BUILD_CODE:-8000}" --replace-version -A assets -o "$out/base.zip" "$out/resources.zip"
 javac --release 8 -classpath "$platform" -d "$out/classes" src/io/github/aeunal/composer/*.java
 jar cf "$out/classes.jar" -C "$out/classes" .
 "$tools/d8" --min-api 26 --lib "$platform" --output "$out/dex" "$out/classes.jar"
@@ -34,7 +34,7 @@ else
     keytool -genkeypair -keystore "$key" -alias androiddebugkey -keyalg RSA -keysize 2048 \
       -validity 10000 -storepass android -keypass android -dname 'CN=Android Debug,O=Android,C=US'
   fi
-  apk="$out/Pixel-Composer-Mobile-0.7.5-test.apk"
+  apk="$out/Pixel-Composer-Mobile-0.8.0-test.apk"
 fi
 "$tools/apksigner" sign --ks "$key" --ks-pass env:MOBILE_STORE_PASSWORD --out "$apk" "$out/aligned.zip"
 "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$out/cert.txt"

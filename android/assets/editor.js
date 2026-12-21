@@ -13,7 +13,7 @@ const icons = {
   redo:'M15 5l6 6-6 6M21 11H10a6 6 0 0 0-6 6v2',
   down:'M5 9l7 7 7-7', save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
-  fit:'M4 4h16v16H4zM8 12h8m-4-4v8', plus:'M12 4v16M4 12h16',
+  fit:'M3 7V3h4m10 0h4v4M3 17v4h4m10 0h4v-4M7 8h10v8H7z', plus:'M12 4v16M4 12h16',
   graph:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9M3 15h6v6H3zM9 18h6',
   eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   more:'M5 12h.2M12 12h.2M19 12h.2', close:'M5 5l14 14M5 19 19 5',
@@ -54,7 +54,11 @@ function toast(message) {
 const get=id=>state.doc.nodes.find(n=>n.id===id);
 const current=()=>get(state.selected);
 const title=n=>Engine.types[n.type].title;
-const caption=n=>'#'+n.id+' '+(n.label||title(n));
+// Display positions follow dependencies. Persistent IDs remain stable for
+// connections, animation, cached surfaces, desktop imports and undo.
+const numberOf=id=>layers().findIndex(n=>n.id===id)+1;
+function layers(){return Engine.order(state.doc,state.doc.nodes.map(n=>n.id));}
+const caption=n=>'#'+numberOf(n.id)+' '+(n.label||title(n));
 const snapshot=()=>state.snapshot();
 function historyButtons() {
   $('undo').disabled=!state.past.length;
@@ -81,8 +85,7 @@ function edit(fn) {
 function travel(redo) {
   if(state.travel(redo)) {rebuild();autosave();}
 }
-$('undo').onclick=()=>travel(false);
-$('redo').onclick=()=>travel(true);
+
 function panel(text) {
   stopPlayback();
   $('heading').textContent=text;
@@ -155,7 +158,7 @@ function present(next,stats) {
   preview.setAttribute('aria-busy',String(!!runner.active));
   preview.dataset.renderer=runner.fallback?'local':'worker';
   preview.setAttribute('aria-label','Composition preview · '+(runner.fallback?'Compatibility mode':'Background renderer'));
-  $('size').textContent=stats.reduced?'Draft '+stats.width+' × '+stats.height:state.doc.width+' × '+state.doc.height;
+  $('size').textContent=(stats.reduced?'Draft ':'')+stats.width+'×'+stats.height;
   if(!stats.reduced&&!runner.active)refreshThumbnail();
 }
 function draw(changing=false) {
@@ -169,10 +172,10 @@ function draw(changing=false) {
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
   const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
   runner.submit(state.doc,state.frame,state.selected,!!playing,{profile,visible,edge});
-  $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+state.selected:'Output #'+state.doc.output);
+  $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+numberOf(state.selected):'Output #'+numberOf(state.doc.output));
   $('mode').classList.toggle('solo',state.solo);
   $('mode').setAttribute('aria-label',state.solo?'Preview final output':'Solo selected node');
-  $('size').textContent=state.doc.width+' × '+state.doc.height;
+  if(!$('size').textContent)$('size').textContent=state.doc.width+'×'+state.doc.height;
   position();
 }
 $('mode').onclick=()=>{state.solo=!state.solo;draw();};
@@ -189,17 +192,18 @@ function rebuild() {
   $('count').textContent='NODES  /  '+state.doc.nodes.length;
   $('nodes').replaceChildren();
   let active;
-  for (const n of state.doc.nodes) {
+  if(space==='canvas')for (const n of layers()) {
     const card=button($('nodes'),'',()=>choose(n.id),'card');
     card.setAttribute('aria-label',caption(n));
     card.setAttribute('aria-pressed',String(n.id===state.selected));
     if (n.id===state.selected) {card.classList.add('selected');active=card;}
     watchCard(el(card,'canvas'),n.id);
     el(card,'b','',n.label || title(n));
-    el(card,'span','serial',n.id);
+    el(card,'span','serial',numberOf(n.id));
+    if(n.bypass)card.classList.add('off');
     if (n.id===state.doc.output) el(card,'span','pin','OUT');
   }
-  $('nodes').scrollLeft=active.offsetLeft-$('nodes').clientWidth/2+active.offsetWidth/2-$('nodes').getBoundingClientRect().left;
+  if(active)$('nodes').scrollLeft=active.offsetLeft-$('nodes').clientWidth/2+active.offsetWidth/2-$('nodes').getBoundingClientRect().left;
   draw();
   inspect();
   if(space==='graph')Graph.show();
@@ -216,7 +220,7 @@ function displayNode(parent,n,action) {
 function pickInput(n,port) {
   panel(Engine.types[n.type].inputs[port]+' input');
   el(sheet,'p','','Choose a source. Nodes that would create a loop are hidden.');
-  for (const src of state.doc.nodes) {
+  for (const src of layers()) {
     if (!Engine.canConnect(state.doc,n.id,port,src.id)) continue;
     const b=displayNode(sheet,src,()=>edit(()=>Engine.connect(state.doc,n.id,port,src.id)));
     b.classList.toggle('selected',n.inputs[port]===src.id);
@@ -244,7 +248,7 @@ function inspect() {
   inspector.dataset.node=n.id;
   inspector.replaceChildren();
   const top=el(inspector,'div','row title');
-  el(top,'span','serial','#'+n.id);
+  el(top,'span','serial','#'+numberOf(n.id));
   el(top,'h2','',n.label||title(n));
   const pinned=state.doc.output===n.id;
   const output=button(top,pinned?'Output':'Set output',()=>edit(()=>{state.doc.output=n.id;state.solo=false;}),
@@ -328,7 +332,10 @@ function nextId() {
 }
 function actions(n) {
   panel(caption(n));
-  button(sheet,state.solo?'Preview final output':'Preview this node',()=>{state.solo=!state.solo;closePanel();draw();},'tile','eye');
+  if(n.inputs.length===2)button(sheet,'Swap inputs',()=>edit(()=>n.inputs.reverse()));
+  for(const [port,src] of n.inputs.entries()){
+    button(sheet,'Insert before '+Engine.types[n.type].inputs[port],()=>library({source:src,target:n.id,port,insert:true}),'tile','plus');
+  }
   const label=field('Node label','text',n.label||'');
   button(sheet,'Rename node',()=>edit(()=>{n.label=label.value.trim();}));
   if(n.inputs.length)button(sheet,n.bypass?'Enable effect':'Bypass effect',()=>edit(()=>{n.bypass=!n.bypass;}));
@@ -380,26 +387,13 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.7.5');
-  button(sheet,'Browse projects',()=>{closePanel();workspace('assets');},'tile','folder');
-  button(sheet,'Touch & pen settings',settings);
-  const name=field('Title','text',state.doc.title);
+  panel('Pixel Composer  ·  0.8.0');
+  el(sheet,'h3','','Project settings');
   button(sheet,'Project variables',variables);
+  const name=field('Title','text',state.doc.title);
   button(sheet,'Rename',()=>edit(()=>{state.doc.title=name.value.trim()||'Untitled';}));
-  button(sheet,'New project',newProject,'tile','plus');
-  button(sheet,'Open project (.json or .pxc)',()=>$('jsonFile').click());
-  button(sheet,'Save mobile project',()=>save('json'),'tile','save');
-  button(sheet,'Load Orbit example',()=>{
-    const d=Engine.blank(128,128);d.title='Orbit';
-    d.nodes=[Engine.node(1,'checker',[],{size:12,a:'#69d7bc',b:'#594c92'}),
-      Engine.node(2,'sphere',[1],{radius:40}),Engine.node(3,'particles',[],{count:200,radius:65,gravity:5}),
-      Engine.node(4,'blend',[2,3]),Engine.node(5,'shader',[4],{mode:'Scanlines',strength:25})];
-    d.nodes[1].keys=[{key:'angle',value:-180,frame:0},{key:'angle',value:180,frame:23}];
-    d.nodes[2].keys=[{key:'phase',value:0,frame:0},{key:'phase',value:100,frame:23}];
-    d.output=5;loadProject(d);
-  });
   button(sheet,'Render statistics',stats);
-  button(sheet,'Load Dusk ridge example',()=>loadProject(Engine.example()));
+  el(sheet,'p','','Create or open projects in Assets. Use Export to save a portable copy. Touch and pen preferences are on the inspector toolbar.');
   el(sheet,'p','','Projects autosave separately on this device. Save a project before clearing data or uninstalling. Desktop import is experimental. Keep originals.');
   el(sheet,'h3','','Touch guide');
   el(sheet,'p','','Pinch or double-tap the preview to zoom. Drag to pan. Tap Output to solo the selected node. Swipe the node strip or use Graph. To blend two sources, set one as output, select the other, then add Blend.');
@@ -458,7 +452,7 @@ function deliver(kind,data) {
 }
 $('export').onclick=()=>{
   panel('Export');
-  el(sheet,'p','','PNG uses output #'+state.doc.output+' at '+state.doc.width+' × '+state.doc.height+' pixels, even in solo view.');
+  el(sheet,'p','','PNG uses output #'+numberOf(state.doc.output)+' at '+state.doc.width+' × '+state.doc.height+' pixels, even in solo view.');
   if(state.doc.desktop)button(sheet,'Desktop compatibility report',()=>desktopReport(state.doc,false));
   button(sheet,'Animated GIF',()=>sequence('gif'));
   button(sheet,'PNG sprite sheet',()=>sequence('png'));
@@ -625,7 +619,11 @@ function timeline(key) {
   key=key||params[0];
   const frames=state.doc.frames||24, fps=state.doc.fps||12;
   clearInterval(playing);playing=null;
-  el(sheet,'h2','',caption(n));
+  const target=el(sheet,'select','trackTarget');
+  target.setAttribute('aria-label','Animate node');
+  for(const item of layers())el(target,'option','',caption(item)+(item.keys?.length?' ◆':'')).value=item.id;
+  target.value=n.id;
+  target.onchange=()=>choose(+target.value);
   const row=el(sheet,'div','row');
   const play=button(row,'Play',()=>{
     if(playing){timeline(key);inspect();return;}
@@ -652,7 +650,7 @@ function timeline(key) {
     draw(scrub);
     if(key) {
       const v=Motion.sample(state.doc,f).nodes.find(v=>v.id===state.selected).p[key];
-      value.value=v;
+      value.value=v;value.dataset.negative='';value.syncSign?.();
       const k=n.keys?.find(k=>k.key===key&&k.frame===f);
       hold.checked=Boolean(k?.hold);
     }
@@ -666,6 +664,7 @@ function timeline(key) {
     names.value=key;names.onchange=()=>timeline(names.value);
     value=el(line,'input');value.type='number';value.min=spec.params[key].min;value.max=spec.params[key].max;
     value.setAttribute('aria-label','Key value');
+    if(+value.min<0)signButton(line,value);
     const label=el(line,'label','','Hold ');
     hold=el(label,'input');hold.type='checkbox';
     const buttons=el(sheet,'div','grid');

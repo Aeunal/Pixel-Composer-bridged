@@ -225,3 +225,33 @@ input[type=checkbox] {min-width:22px;accent-color:var(--accent)}
   body:not(.large).left #shelf{grid-column:1/3}
   #panel{max-height:96%}
 }
+
+/* Workspace-specific controls */
+.tools{padding-inline:5px;gap:0}
+.tools button{padding:0 6px;min-width:40px}
+#mode{white-space:nowrap}
+#size{font-size:11px;text-align:center;margin:0 4px}
+#pixelGrid{filter:drop-shadow(1px 1px 0 #0006)}
+#grid.lit{background:#ff9c731f}
+.card.off canvas{opacity:.28}
+body[data-space=timeline] #nodes{display:none}
+body[data-space=timeline] main{grid-template-rows:26px minmax(0,1fr)}
+#track .trackTarget{width:100%;margin-bottom:10px;color:var(--mint)}
+#track .field{flex-wrap:wrap}
+#track .field select{flex:1 1 110px}
+body[data-space=assets] #undo,body[data-space=assets] #redo{display:none}
+.example canvas,.openSaved img{width:100%;height:98px;object-fit:contain;margin-bottom:5px;background:#11121a}
+#shelf .row button{width:auto;white-space:nowrap;font-size:14px}
+.steps{display:flex;gap:6px;margin:8px 0 14px}
+.steps button,.sign{flex:1;background:var(--tile);font-weight:600}
+button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
+.sign[aria-pressed=true]{background:var(--mint);color:#111218}
+.range output{min-height:40px;display:grid;place-items:center}
+#undo,#redo{touch-action:none;-webkit-touch-callout:none}
+@media(max-width:350px){#mode i{display:none}.tools button{padding:0 3px;min-width:38px}}
+@media(min-aspect-ratio:6/5),(min-width:840px){
+  body:not(.large)[data-space=timeline] main{grid-template-rows:28px minmax(0,1fr)}
+  #track{grid-row:2}
+  #workspace{container-type:inline-size}
+}
+@container (max-width:310px){#size,#mode i{display:none}.tools button{min-width:36px;padding:0 3px}}

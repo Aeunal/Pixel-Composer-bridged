@@ -88,7 +88,6 @@ async function openStored(id,mode='open') {
 }
 function projectMenu(item) {
   panel(item.name);
-  button(sheet,'Open project',()=>openStored(item.id));
   button(sheet,'Duplicate project',()=>openStored(item.id,'copy'));
   button(sheet,'Recover previous as copy',()=>openStored(item.id,'recover'));
   if(item.id!==projectId) button(sheet,'Delete…',()=>{
@@ -106,17 +105,21 @@ async function showShelf() {
   list.replaceChildren();
   const bar=el(list,'div','row');
   el(bar,'h2','','Projects');
-  button(bar,'New project',newProject,'primary','plus');
-  const actions=el(list,'div','grid');
+  const actions=el(bar,'div','row');
+  button(actions,'New',newProject,'primary','plus');
   button(actions,'Open file',()=>$('jsonFile').click(),'tile','folder');
-  button(actions,'Save a copy',()=>save('json'),'tile','save');
+  el(list,'h3','','Saved on device');
   const gallery=el(list,'div','gallery');
-  el(list,'h3','','In this composition');
-  const images=el(list,'div','grid');
-  button(images,'Import image',()=>pickImage({}),'tile','plus');
-  button(images,'Draw pixels',()=>paintEditor(null,{}),'tile','canvas');
-  for(const n of state.doc.nodes.filter(v=>!v.inputs.length)) {
-    displayNode(list,n,()=>{workspace('canvas');choose(n.id);});
+  el(list,'h3','','Examples');
+  const examples=el(list,'div','gallery');
+  for(const doc of [Engine.example(),orbitExample()]){
+    const card=el(examples,'article');
+    const b=button(card,'',()=>loadProject(doc),'openSaved example');
+    const canvas=el(b,'canvas');
+    canvas.width=doc.width;canvas.height=doc.height;
+    canvas.getContext('2d').putImageData(new ImageData(Engine.render(doc).get(doc.output),doc.width,doc.height),0,0);
+    el(b,'strong','',doc.title);
+    el(b,'small','','Open a fresh copy');
   }
   try {
     await lastSave;
@@ -124,7 +127,7 @@ async function showShelf() {
     if(generation!==shelfGeneration)return;
     for(const item of items){
       const card=el(gallery,'article',item.id===projectId?'active':'');
-      const b=button(card,'',()=>openStored(item.id),'openSaved');
+      const b=button(card,'',()=>item.id===projectId?workspace('canvas'):openStored(item.id),'openSaved');
       const img=el(b,'img');img.alt='';if(item.thumb)img.src=item.thumb;
       el(b,'strong','',item.name);
       el(b,'small','',item.dimensions+' · '+item.nodes+' nodes');
@@ -132,4 +135,14 @@ async function showShelf() {
       menu.setAttribute('aria-label','Manage '+item.name);
     }
   } catch {el(gallery,'p','','Storage unavailable');}
+}
+
+function orbitExample(){
+    const d=Engine.blank(128,128);d.title='Orbit';
+    d.nodes=[Engine.node(1,'checker',[],{size:12,a:'#69d7bc',b:'#594c92'}),
+      Engine.node(2,'sphere',[1],{radius:40}),Engine.node(3,'particles',[],{count:200,radius:65,gravity:5}),
+      Engine.node(4,'blend',[2,3]),Engine.node(5,'shader',[4],{mode:'Scanlines',strength:25})];
+    d.nodes[1].keys=[{key:'angle',value:-180,frame:0},{key:'angle',value:180,frame:23}];
+    d.nodes[2].keys=[{key:'phase',value:0,frame:0},{key:'phase',value:100,frame:23}];
+    d.output=5;return d;
 }
