@@ -55,3 +55,16 @@ test('all desktop mappings round trip static inputs and opaque metadata',()=>{
     }
   }
 });
+test('legacy 3D and emitter defaults preserve pixels, new pivots and arc change them',()=>{
+  for(const type of ['sphere','cube','particles']){
+    const d=E.blank(64,40),n=E.node(2,type,type==='particles'?[]:[1]);
+    d.nodes.push(n);d.output=2;
+    if(type==='particles'){delete n.p.arc;delete n.p.direction;}
+    else{delete n.p.x;delete n.p.y;}
+    const old=E.render(d).get(2);
+    const next=E.validate(d);
+    assert.deepEqual(E.render(next).get(2),old);
+    next.nodes[1].p[type==='particles'?'arc':'x']=15;
+    assert.notDeepEqual(E.render(next).get(2),old);
+  }
+});

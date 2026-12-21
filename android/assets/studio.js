@@ -20,7 +20,7 @@ function settings(){
     const toggle=el(row,'input');toggle.type='checkbox';toggle.checked=prefs[key];
     toggle.onchange=()=>{prefs[key]=toggle.checked;applyPrefs();};
   }
-  el(sheet,'p','','Pinch to zoom. Drag the ring to move a shape, light, transform or emitter. Drag the diamond to resize. In pen-only mode your fingers navigate the preview.');
+  el(sheet,'p','','Pinch to zoom. Drag the ring to move a shape, light, transform or emitter. Drag the diamond to resize and slide the mint rotation control horizontally to change an angle. In pen-only mode your fingers navigate the preview.');
 }
 function applyPrefs(){
   document.body.classList.toggle('left',!!prefs.left);
@@ -267,7 +267,14 @@ function position(){
     const radius=Math.min(pw,ph)*p[key]/(key==='radius'?100:200);
     const distance=Math.max(p.x===undefined?0:40,radius);
     const sign=cx*pw+distance>pw+4&&cx>.5?-1:1;
-    handle('radius',cx*pw+sign*Math.min(distance,Math.max(0,pw*(sign<0?cx:1-cx))),cy*ph,'Resize '+title(n),key);
+    const extent=Math.max(0,pw*(sign<0?cx:1-cx)-6);
+    handle('radius',cx*pw+sign*Math.min(distance,extent),cy*ph,Engine.types[n.type].params[key].label+' · '+p[key]+'%',key);
+  }
+  const rotation=p.angle!==undefined?'angle':p.direction!==undefined?'direction':n.type==='wave'?'phase':null;
+  if(rotation){
+    const sign=cy>.5?-1:1;
+    const rise=Math.min(Math.max(46,Math.min(pw,ph)*.32),Math.max(0,ph*(sign<0?cy:1-cy)-6));
+    handle('rotate',cx*pw,cy*ph+sign*rise,Engine.types[n.type].params[rotation].label+' · '+p[rotation]+'°',rotation);
   }
 }
 function resetView(){zoom=1;tx=ty=0;position();}
@@ -312,6 +319,8 @@ view.onpointermove=e=>{
       const offset=n.type==='offset';
       parameter(n,offset?'dx':'x',(offset?p.dx:p.x)+(e.clientX-x)/r.width*(offset?d.width:100));
       parameter(n,offset?'dy':'y',(offset?p.dy:p.y)+(e.clientY-y)/r.height*(offset?d.height:100));
+    }else if(key==='angle'||key==='direction'||key==='phase'){
+      parameter(n,key,p[key]+(e.clientX-x)*360/Math.max(140,r.width));
     }else{
       const cx=r.left+(p.x??50)*r.width/100,cy=r.top+(p.y??50)*r.height/100;
       const delta=Math.hypot(e.clientX-cx,e.clientY-cy)-Math.hypot(x-cx,y-cy);
@@ -344,3 +353,28 @@ view.ondblclick=()=>{if(prefs.zoom){if(zoom>1)resetView();else{zoom=3;position()
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlayback();});
 applyPrefs();
 launch();
+
+// Native pen events use WebView-local pixels. CSS width accounts for screen density.
+window.penPacket=(action,width,samples,eraser)=>{
+  for(let i=0;i<samples.length;i+=3){
+    const e={pointerType:'pen',pointerId:-1,clientX:samples[i]*innerWidth/width,
+      clientY:samples[i+1]*innerWidth/width,pressure:samples[i+2],eraser};
+    if(action==='hover'||action==='leave')hoverInfo(e,action==='leave');
+    if(action!=='hover'||document.elementFromPoint(e.clientX,e.clientY)===$('brush'))window.brushPen?.(action,e);
+    else window.brushPen?.('leave',e);
+  }
+};
+const tooltip=el(document.body,'div','penTip');tooltip.hidden=true;
+function hoverInfo(e,leave){
+  const target=leave?null:document.elementFromPoint(e.clientX,e.clientY);
+  const control=target?.closest('button,output,select,input');
+  const text=control?.getAttribute('aria-label')||control?.title||
+    (control?.tagName==='OUTPUT'?'Set exact value':control?.textContent.trim());
+  tooltip.hidden=!text;
+  if(!text)return;
+  tooltip.textContent=text.slice(0,90);
+  tooltip.style.left=Math.max(6,Math.min(innerWidth-tooltip.offsetWidth-6,e.clientX-tooltip.offsetWidth/2))+'px';
+  tooltip.style.top=(e.clientY>68?e.clientY-tooltip.offsetHeight-16:e.clientY+22)+'px';
+}
+document.addEventListener('pointermove',e=>{if(e.pointerType==='pen'&&!e.buttons)hoverInfo(e,false);});
+for(const event of ['pointerdown','pointerleave','visibilitychange'])document.addEventListener(event,()=>tooltip.hidden=true);

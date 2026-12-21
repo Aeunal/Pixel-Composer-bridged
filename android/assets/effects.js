@@ -27,7 +27,7 @@ const Effects=(()=>{
       let seed=p.seed;
       const rand=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
       for(let i=0;i<p.count;i++) {
-        const t=(p.phase/100+rand())%1, angle=rand()*Math.PI*2;
+        const t=(p.phase/100+rand())%1, angle=rand()*Math.PI*2*(p.arc??360)/360+((p.direction??0)+((p.arc??360)===360?0:-p.arc/2))*Math.PI/180;
         const r=(.3+rand()*.7)*radius*t;
         const x=Math.floor(w*p.x/100+Math.cos(angle)*r),y=Math.floor(h*p.y/100+Math.sin(angle)*r+t*t*h*p.gravity/100);
         for(let j=0;j<p.size;j++)for(let a=0;a<p.size;a++){
@@ -66,7 +66,7 @@ const Effects=(()=>{
         out[k+3]=src[k+3];
       } else {
         // Orthographic ray intersection with a sphere or a Y-rotated box.
-        const x=(i+.5-w/2)/radius,y=(j+.5-h/2)/radius;
+        const x=(i+.5-w*(p.x??50)/100)/radius,y=(j+.5-h*(p.y??50)/100)/radius;
         let a,b,normal;
         if(type==='sphere') {
           const square=1-x*x-y*y;

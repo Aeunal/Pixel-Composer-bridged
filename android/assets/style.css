@@ -255,3 +255,10 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
   #workspace{container-type:inline-size}
 }
 @container (max-width:310px){#size,#mode i{display:none}.tools button{min-width:36px;padding:0 3px}}
+.paintPad{position:relative;margin:8px auto;overflow:hidden;outline:1px solid var(--line)}
+#brush{margin:0;outline:0}
+.penInfo{font:12px monospace;color:var(--mint);padding:8px 0;min-height:30px}
+.penCursor,.selectionBox{position:absolute;pointer-events:none;outline:1px solid white;box-shadow:0 0 0 2px #111}
+.selectionBox{outline:1px dashed var(--mint)}
+.penTip{position:fixed;pointer-events:none;z-index:10;max-width:min(270px,90vw);padding:8px 12px;font-size:13px;background:#eff3fa;color:#191b22;border-radius:8px;box-shadow:0 2px 12px #0006}
+#handles .rotate:before{content:"↔";background:#122922;border-color:var(--mint);color:var(--mint);width:26px;height:20px;line-height:17px;border-radius:8px;font-size:16px}

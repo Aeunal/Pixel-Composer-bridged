@@ -11,7 +11,7 @@ const Registry=(()=>{
   const mix = num('Mix', 100);
   const angle=num('Angle',30,-180,180),ambient=num('Ambient',35);
   const lightColor=color('Light','#ffdb9c');
-  const solid={angle,ambient,radius:num('Radius',35,1,70)};
+  const solid={angle,ambient,radius:num('Radius',35,1,70),x,y};
   const types = {
     shader: effect('Shader',{mode:choice('Preset',['Vignette','Scanlines','RGB split']),strength:num('Strength',80)}),
     sphere: effect('3D sphere',solid),
@@ -20,7 +20,7 @@ const Registry=(()=>{
     normal: effect('Normal map',{depth:num('Depth',4,1,32)}),
     relight: effect('Normal light',{angle,ambient,color:lightColor}),
     particles: source('Particles',{phase:num('Time',10),seed,count:num('Count',120,1,500),size:num('Size',1,1,10),
-      gravity:num('Gravity',40,-100,100),radius:num('Spread',48,1,200),x,y,color:lightColor}),
+      gravity:num('Gravity',40,-100,100),radius:num('Spread',48,1,200),direction:num('Direction',0,-180,180),arc:num('Arc',360,1,360),x,y,color:lightColor}),
     life: effect('Game of Life',{steps:num('Steps',1,0,32),cut:num('Threshold',60),color:lightColor}),
     mask: {title:'Mask', inputs:['Surface','Matte'],params:{channel:choice('Use',['Alpha','Luminance','Inverse alpha','Inverse light'])}},
     transform: effect('Transform',{angle:num('Angle',0,-180,180),scale:num('Scale %',100,1,400),x,y}),
@@ -98,6 +98,7 @@ const Registry=(()=>{
     for(const v of Object.values(value))freeze(v);
     return Object.freeze(value);
   }
+  const extended={sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
   // The pcm-1 envelope stays readable by 0.6. A missing revision denotes
   // the original schema. Never infer unknown future versions or mutate input.
   function migrate(doc){
@@ -106,11 +107,11 @@ const Registry=(()=>{
     if(revision!==1&&revision!==schema)throw Error('Unsupported project schema '+revision);
     // Older editors preserve the document metadata but create unversioned
     // nodes when a new effect is added after opening a schema 2 document.
-    if(revision===schema&&doc.nodes.every(n=>n?.version!==undefined))return doc;
+    if(revision===schema&&doc.nodes.every(n=>n?.version!==undefined&&(!Object.hasOwn(extended,n.type)||Object.keys(extended[n.type]).every(k=>n.p?.[k]!==undefined))))return doc;
     return {...doc,schema,nodes:doc.nodes.map(n=>{
       if(!n||!Object.hasOwn(types,n.type))throw Error('Unknown node type');
       if(n.version!==undefined&&n.version!==1)throw Error('Unsupported node version');
-      return {...n,version:1};
+      return {...n,version:1,p:{...extended[n.type],...n.p}};
     })};
   }
   return freeze({schema,types,categories,mappings,migrate});

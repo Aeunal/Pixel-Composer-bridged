@@ -101,6 +101,7 @@ function panel(text) {
   $('close').focus();
 }
 function closePanel() {
+  if(window.releaseBrush)window.releaseBrush();
   if(cancelTask){cancelTask();cancelTask=null;}
   if (!$('shade').hidden) {
     $('shade').hidden=true;
@@ -514,9 +515,13 @@ function paintEditor(n,port) {
   panel('Draw pixels');
   const w=state.doc.width,h=state.doc.height;
   const toolbar=el(sheet,'div','tools-paint');
-  const canvas=el(sheet,'canvas');canvas.id='brush';
+  const info=el(sheet,'div','penInfo','Hover with a pen to inspect a pixel');
+  const pad=el(sheet,'div','paintPad');
+  const canvas=el(pad,'canvas');canvas.id='brush';
+  const cursor=el(pad,'div','penCursor');cursor.hidden=true;
+  const box=el(pad,'div','selectionBox');box.hidden=true;
   canvas.width=w;canvas.height=h;
-  canvas.style.width='min(100%, '+(43*w/h)+'vh)';
+  pad.style.width='min(100%, '+(43*w/h)+'vh)';
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(n){
     // The worker may still be rendering a different selection.
@@ -524,6 +529,7 @@ function paintEditor(n,port) {
   }
   const options=el(sheet,'div','tools-paint');
   const sizes=el(options,'select');sizes.setAttribute('aria-label','Brush size');
+  el(sizes,'option','','Auto · pen up to 6 px').value=0;
   for(const s of [1,2,3,5,8,16,32]) el(sizes,'option','',s+' px').value=s;
   const hex=el(options,'input');hex.type='text';hex.value='#ff956b';hex.maxLength=7;hex.style.width='104px';
   hex.setAttribute('aria-label','Brush hex color');
@@ -538,7 +544,8 @@ function paintEditor(n,port) {
   const pixels=()=>ctx.getImageData(0,0,w,h);
   function showSelection(rect) {
     selection=rect;
-    canvas.style.clipPath='';
+    box.hidden=!rect;
+    if(rect)Object.assign(box.style,{left:100*rect[0]/w+'%',top:100*rect[1]/h+'%',width:100*rect[2]/w+'%',height:100*rect[3]/h+'%'});
     canvas.style.outlineColor=rect?'var(--mint)':'';
     status.textContent=rect?'Selection '+rect.join(', ')+' · Draw inside or tap All.':'Select a rectangle to restrict strokes.';
   }
@@ -558,6 +565,21 @@ function paintEditor(n,port) {
   function rect(a,b) {
     return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0])+1,Math.abs(a[1]-b[1])+1];
   }
+  let active=null,lastSize=1,priorSelection;
+  function width(e){
+    const pressure=e.pointerType==='pen'&&prefs.pressure;
+    const maximum=+sizes.value||(pressure?6:1);
+    return pressure?Math.max(1,Math.round(maximum*Math.min(1,e.pressure||0))):maximum;
+  }
+  function indicate(e,hover=false){
+    const [x,y]=point(e);
+    const size=hover?(+sizes.value||(prefs.pressure?6:1)):width(e);
+    const rgb=ctx.getImageData(x,y,1,1).data;
+    const shade='#'+Array.from(rgb,c=>c.toString(16).padStart(2,'0')).join('');
+    info.textContent=x+', '+y+' · '+(hover?shade+' · up to ':e.pointerType==='pen'?'Pressure '+Math.round(100*e.pressure)+'% · ':'')+size+' px';
+    cursor.hidden=false;
+    Object.assign(cursor.style,{left:(x-(size>>1))*100/w+'%',top:(y-(size>>1))*100/h+'%',width:size*100/w+'%',height:size*100/h+'%'});
+  }
   function stroke(e) {
     const pos=point(e);
     if(mode==='Select') {showSelection(rect(origin,pos));return;}
@@ -569,16 +591,17 @@ function paintEditor(n,port) {
     else {
       const [x,y]=mode==='Line'?origin:prev;
       const steps=Math.max(1,Math.abs(x-pos[0]),Math.abs(y-pos[1]));
-      const size=Math.max(1,Math.round(Number(sizes.value)*(prefs.pressure&&e.pointerType==='pen'?Math.max(.1,e.pressure):1)));
+      const next=width(e);
       for(let i=0;i<=steps;i++) {
+        const size=mode==='Line'?next:Math.round(lastSize+(next-lastSize)*i/steps);
         const a=Math.round(x+(pos[0]-x)*i/steps)-(size>>1);
         const b=Math.round(y+(pos[1]-y)*i/steps)-(size>>1);
-        if(mode==='Erase') ctx.clearRect(a,b,size,size);else ctx.fillRect(a,b,size,size);
+        if(mode==='Erase'||e.eraser) ctx.clearRect(a,b,size,size);else ctx.fillRect(a,b,size,size);
       }
     }
-    ctx.restore();prev=pos;
+    ctx.restore();prev=pos;lastSize=width(e);
   }
-  canvas.onpointerdown=e=>{
+  function begin(e){
     if(origin||prefs.penOnly&&e.pointerType!=='pen')return;
     if(mode==='Pick') {
       const data=ctx.getImageData(...point(e),1,1).data;
@@ -586,14 +609,51 @@ function paintEditor(n,port) {
       switchTo('Pen');return;
     }
     if(!/^#[0-9a-f]{6}$/i.test(hex.value)) return toast('Use a color like #FF956B');
-    canvas.setPointerCapture(e.pointerId);
+    if(e.pointerId!==-1)canvas.setPointerCapture(e.pointerId);
+    active=e.pointerId;priorSelection=selection;lastSize=width(e);
     prev=origin=point(e);
     if(mode!=='Select') {history.push(pixels());if(history.length>10)history.shift();}
-    stroke(e);
+    if(mode!=='Select'&&history.length>Math.max(1,Math.floor(Engine.limits.history/(w*h*4))))history.shift();
+    stroke(e);indicate(e);
+  }
+  function move(e){
+    if(active!==e.pointerId)return;
+    stroke(e);indicate(e);
+  }
+  function finish(cancel){
+    if(active===null)return;
+    if(mode==='Select'){if(cancel)showSelection(priorSelection);switchTo('Pen');}
+    else if(cancel&&history.length)ctx.putImageData(history.pop(),0,0);
+    origin=active=null;cursor.hidden=true;
+  }
+  canvas.onpointerdown=begin;
+  canvas.onpointermove=e=>{
+    if(active===null&&e.pointerType==='pen'){indicate(e,true);return;}
+    const batch=e.getCoalescedEvents?.();
+    if(batch?.length)batch.forEach(move);else move(e);
   };
-  canvas.onpointermove=e=>{if(origin&&canvas.hasPointerCapture(e.pointerId))stroke(e);};
+  canvas.onpointerup=e=>{if(active===e.pointerId)finish(false);};
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(active===e.pointerId)finish(true);};
+  canvas.onpointerleave=()=>{if(active===null)cursor.hidden=true;};
   if(prefs.penOnly)el(sheet,'p','','Pen only is on. Change this in Touch & pen settings.');
-  canvas.onlostpointercapture=()=>{if(mode==='Select')switchTo('Pen');origin=null;};
+  const bounds=()=>{
+    const r=canvas.getBoundingClientRect(),s=sheet.getBoundingClientRect();
+    window.AndroidFiles?.brushBounds?.(r.left/innerWidth,Math.max(r.top,s.top)/innerWidth,r.right/innerWidth,Math.min(r.bottom,s.bottom)/innerWidth);
+  };
+  const observer=new ResizeObserver(bounds);observer.observe(canvas);observer.observe(sheet);
+  sheet.addEventListener('scroll',bounds);
+  window.brushPen=(action,e)=>{
+    if(action==='hover')indicate(e,true);
+    if(action==='leave')cursor.hidden=true;
+    if(action==='down')begin(e);
+    if(action==='move')move(e);
+    if(active===-1&&(action==='up'||action==='cancel'))finish(action==='cancel');
+  };
+  window.releaseBrush=()=>{
+    observer.disconnect();sheet.removeEventListener('scroll',bounds);
+    window.AndroidFiles?.brushBounds?.(0,0,0,0);
+    window.releaseBrush=window.brushPen=null;
+  };
   button(sheet,'Apply drawing',()=>{
     const rgba=pixels().data;
     if(n) edit(()=>{n.rgba=rgba;});else addNode('image',port||{},rgba);

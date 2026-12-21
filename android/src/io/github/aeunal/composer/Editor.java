@@ -32,6 +32,13 @@ public final class Editor extends Activity {
             if (files != null) for (File f : files) if (f.lastModified() < cutoff) f.delete();
         });
         editor = new WebView(this);
+        // Android can expose pressure and hover even when WebView flattens
+        // the stroke to mouse input. Own only pen strokes inside the pad.
+        editor.setOnTouchListener(this::drawWithPen);
+        editor.setOnHoverListener((v, e) -> {
+            if (isPen(e)) sendPen(e, e.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT ? "leave" : "hover");
+            return false;
+        });
         editor.setBackgroundColor(0xff171921);
         // Keep controls clear of cutouts and Android 15 edge-to-edge system bars.
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
@@ -94,6 +101,42 @@ public final class Editor extends Activity {
         editor.loadUrl(ORIGIN + "index.html");
     }
 
+    private volatile android.graphics.RectF pad;
+    private boolean drawing;
+    private static boolean isPen(MotionEvent event) {
+        int tool = event.getToolType(0);
+        return tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER;
+    }
+    private boolean drawWithPen(View view, MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            android.graphics.RectF hit = pad;
+            drawing = isPen(event) && hit != null && hit.contains(
+                event.getX()/view.getWidth(), event.getY()/view.getWidth());
+        }
+        if (!drawing) return false;
+        if (action == MotionEvent.ACTION_MOVE) sendPen(event, "move");
+        if (action == MotionEvent.ACTION_DOWN) sendPen(event, "down");
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            sendPen(event, action == MotionEvent.ACTION_UP ? "up" : "cancel");
+            drawing = false;
+        }
+        return true;
+    }
+    private void sendPen(MotionEvent e, String action) {
+        if (editor.getWidth() <= 0) return;
+        StringBuilder js = new StringBuilder("window.penPacket && penPacket('");
+        js.append(action).append("',").append(editor.getWidth()).append(",[");
+        int last = e.getHistorySize();
+        for (int i = "move".equals(action) ? 0 : last; i <= last; i++) {
+            if (i < last) js.append(e.getHistoricalX(i)).append(',').append(e.getHistoricalY(i))
+                .append(',').append(e.getHistoricalPressure(i)).append(',');
+            else js.append(e.getX()).append(',').append(e.getY()).append(',').append(e.getPressure());
+        }
+        js.append("],").append(e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER).append(")");
+        editor.evaluateJavascript(js.toString(), null);
+    }
+
     private Intent document(String action, String mime) {
         return new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType(mime);
     }
@@ -101,6 +144,9 @@ public final class Editor extends Activity {
         runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_SHORT).show());
     }
     public final class Documents {
+        @JavascriptInterface public void brushBounds(float left, float top, float right, float bottom) {
+            pad = right > left && bottom > top ? new android.graphics.RectF(left, top, right, bottom) : null;
+        }
         @JavascriptInterface public int memoryClass() {
             android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
             return am.isLowRamDevice() ? -am.getMemoryClass() : am.getMemoryClass();
