@@ -148,6 +148,7 @@ function library(options={}){
   let category='All';
   const choices=['All','Favorites','Recent',...Object.keys(categories)];
   for(const name of choices)button(filters,name,()=>{category=name;render();},'');
+  button(filters,'Desktop catalog',()=>Archive.catalog(options),'');
   function render(){
     list.replaceChildren();
     for(const b of filters.children)b.classList.toggle('selected',b.textContent===category);

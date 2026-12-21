@@ -393,7 +393,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.8.0');
+  panel('Pixel Composer  ·  0.9.0');
   el(sheet,'h3','','Project settings');
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);
@@ -821,6 +821,7 @@ function desktopReport(d,opening) {
     const result=Desktop.convert(d.desktop);
     const patch=Desktop.patch(d);
     panel('Desktop compatibility');
+    button(sheet,'Explore original graph',()=>Archive.inspect(patch.data,d.title,()=>desktopReport(d,opening)));
     el(sheet,'h2','',result.count+' of '+d.desktop.nodes.length+' nodes approximated');
     el(sheet,'p','','Preview uses mobile defaults for unmapped parameters. Desktop animation, external assets, expressions and scripts are not evaluated. Unsupported branches do not render.');
     if(!result.count)el(sheet,'p','','No renderable branch. The mobile preview is a placeholder.');

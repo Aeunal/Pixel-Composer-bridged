@@ -111,6 +111,7 @@ async function showShelf() {
   el(list,'h3','','Saved on device');
   const gallery=el(list,'div','gallery');
   el(list,'h3','','Examples');
+  button(list,'Desktop examples and collections',()=>Archive.gallery(),'tile','folder');
   const examples=el(list,'div','gallery');
   for(const doc of [Engine.example(),orbitExample()]){
     const card=el(examples,'article');

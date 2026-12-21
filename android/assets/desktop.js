@@ -25,8 +25,8 @@ const Desktop=(()=>{
   }
   const color=v=>'#'+[0,8,16].map(shift=>((v>>>shift)&255).toString(16).padStart(2,'0')).join('');
   function convert(data) {
-    if(!Array.isArray(data?.nodes)||!data.attributes||!data.nodes.length)throw Error('Not a desktop project');
-    const dims=data.attributes.surface_dimension||[32,32];
+    if(!Array.isArray(data?.nodes)||(!data.attributes&&!data.versionStr&&!data.version)||!data.nodes.length)throw Error('Not a desktop project');
+    const dims=data.attributes?.surface_dimension||[32,32];
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,Math.round(v)));
     const d=E.blank(clamp(dims[0],1,E.limits.edge),clamp(dims[1],1,E.limits.edge));
     d.title='Imported project';
@@ -66,7 +66,7 @@ const Desktop=(()=>{
     const count=d.nodes.length;
     if(!count)d.nodes.push(E.node(1,'flat'));
     d.output=ids.get(data.previewNode)||d.nodes[d.nodes.length-1].id;
-    return {doc:E.validate(d),skipped,count};
+    return {doc:E.validate(d),skipped,count,outputMapped:data.previewNode!=null&&ids.has(data.previewNode)};
   }
   // Export an uncompressed JSON copy as accepted by readProjectFileContent.
   // Patch only static inputs of original nodes. Preserve every other desktop field.

@@ -4,3 +4,4 @@ build/
 *.keystore
 .signing/
 __pycache__/
+assets/archive.js

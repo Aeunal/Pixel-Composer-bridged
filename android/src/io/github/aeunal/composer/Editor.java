@@ -69,7 +69,7 @@ public final class Editor extends Activity {
                         case "style.css": type = "text/css"; break;
                         case "worker.js": case "pipeline.js": case "scheduler.js":
                         case "streams.js": case "gpu.js": case "resources.js": case "registry.js": case "session.js": case "execution.js": case "vault.js":
-                        case "tools.js": case "chat.js": case "studio.js": case "graph.js": case "projects.js":
+                        case "tools.js": case "chat.js": case "studio.js": case "graph.js": case "projects.js": case "archive.js": case "library.js":
                         case "effects.js": case "desktop.js": case "motion.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
                     }
                     if (type != null) {
