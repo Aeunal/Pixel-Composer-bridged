@@ -18,7 +18,9 @@ jar cf "$out/classes.jar" -C "$out/classes" .
 (cd "$out/dex" && zip -q ../base.zip classes.dex)
 "$tools/zipalign" -f -p 4 "$out/base.zip" "$out/aligned.zip"
 cp "$out/aligned.zip" "$out/unsigned.bin"
-if [[ -n "${MOBILE_KEYSTORE_B64:-}" ]]; then
+if [[ -n "${MOBILE_KEYSTORE_B64:-}" || -n "${MOBILE_STORE_PASSWORD:-}" ]]; then
+  : "${MOBILE_KEYSTORE_B64:?Set the PKCS12 signing keystore}"
+  pin=$(cat release-cert.sha256)
   : "${MOBILE_STORE_PASSWORD:?Set the signing password}"
   key="$(mktemp)"
   trap 'rm -f "$key"' EXIT
@@ -35,7 +37,14 @@ else
   apk="$out/Pixel-Composer-Mobile-0.7.0-test.apk"
 fi
 "$tools/apksigner" sign --ks "$key" --ks-pass env:MOBILE_STORE_PASSWORD --out "$apk" "$out/aligned.zip"
-"$tools/apksigner" verify --verbose --print-certs "$apk"
+"$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$out/cert.txt"
+if [[ -n "${pin:-}" ]]; then
+  [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
+  grep -Fqx "Signer #1 certificate SHA-256 digest: $pin" "$out/cert.txt" || {
+    echo 'Release certificate mismatch. Refusing to publish an incompatible update.' >&2
+    exit 1
+  }
+fi
 "$tools/aapt" dump badging "$apk" | grep -E '^package:|^launchable-activity:'
 unzip -tq "$apk"
 sha256sum "$apk" "$out/unsigned.bin"

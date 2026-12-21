@@ -11,4 +11,13 @@ keytool -genkeypair -keystore "$testkey" -storetype PKCS12 -alias mobile -keyalg
   -validity 1 -storepass:env MOBILE_STORE_PASSWORD -dname 'CN=CI'
 java -cp build/apksig.jar Sign.java build/unsigned.bin "$testkey" "$RUNNER_TEMP/verify.apk"
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$RUNNER_TEMP/verify.apk"
-rm -f "$testkey" "$RUNNER_TEMP/verify.apk"
+# Two builds signed with the same temporary certificate must pass verification.
+pin=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/verify.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+java -cp build/apksig.jar Sign.java build/unsigned.bin "$testkey" "$RUNNER_TEMP/update.apk" "$pin" "$RUNNER_TEMP/verify.apk"
+if java -cp build/apksig.jar Sign.java build/unsigned.bin "$testkey" "$RUNNER_TEMP/bad.apk" "$(cat release-cert.sha256)" "$RUNNER_TEMP/verify.apk" 2>"$RUNNER_TEMP/rejected.log"; then
+  echo 'Test key was accepted as the release signer' >&2
+  exit 1
+fi
+grep -q 'Unexpected release certificate' "$RUNNER_TEMP/rejected.log"
+echo 'Release certificate mismatch check passed'
+rm -f "$testkey" "$RUNNER_TEMP/verify.apk" "$RUNNER_TEMP/update.apk"
