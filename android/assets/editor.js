@@ -1,0 +1,476 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const icons = {
+  undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
+  redo:'M15 5l6 6-6 6M21 11H10a6 6 0 0 0-6 6v2',
+  down:'M5 9l7 7 7-7', save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+  fit:'M4 4h16v16H4zM8 12h8m-4-4v8', plus:'M12 4v16M4 12h16',
+  graph:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9M3 15h6v6H3zM9 18h6',
+  eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  more:'M5 12h.2M12 12h.2M19 12h.2', close:'M5 5l14 14M5 19 19 5',
+  output:'M4 4h16v12H4zM12 16v4m-5 0h10',
+  tune:'M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6m8 6v6'
+};
+function icon(name) {
+  const i=document.createElement('i');
+  i.innerHTML='<svg fill="none" stroke="currentColor" stroke-width="'+(name==='more'?4:1.9)+
+    '" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
+  return i;
+}
+document.querySelectorAll('[data-icon]').forEach(i=>i.replaceWith(icon(i.dataset.icon)));
+function el(parent,tag,cls='',text='') {
+  const v=document.createElement(tag);
+  v.className=cls; v.textContent=text; parent.append(v);
+  return v;
+}
+function button(parent,text,action,cls='tile',symbol) {
+  const b=el(parent,'button',cls,text);
+  if (symbol) b.prepend(icon(symbol));
+  b.onclick=action;
+  return b;
+}
+const sheet=$('sheet'), inspector=$('inspector'), view=$('view'), preview=$('preview');
+const past=[], future=[], cache=new Map();
+const draft='pixel-composer.mobile.1';
+let doc=Engine.example(), selected=3, solo=false, results, timer;
+function toast(message) {
+  $('toast').textContent=message;
+  $('toast').hidden=false;
+  clearTimeout(timer);
+  timer=setTimeout(()=>$('toast').hidden=true,3000);
+}
+try {
+  const stored=localStorage.getItem(draft);
+  if (stored) {
+    doc=Engine.validate(JSON.parse(stored));
+    selected=doc.output;
+  }
+} catch { toast('Draft unavailable. Open a saved mobile project.'); }
+const get=id=>doc.nodes.find(n=>n.id===id);
+const current=()=>get(selected);
+const title=n=>Engine.types[n.type].title;
+const caption=n=>'#'+n.id+' '+title(n);
+const snapshot=()=>({data:JSON.stringify(doc),selected});
+function remember(stack,state) {
+  stack.push(state);
+  let length=0;
+  for (let i=stack.length-1;i>=0;i--) {
+    length+=stack[i].data.length;
+    if (length>6000000 || stack.length-i>40) {stack.splice(0,i+1);break;}
+  }
+}
+function persist() {
+  try { localStorage.setItem(draft,JSON.stringify(doc)); }
+  catch { toast('Draft storage full. Export your project.'); }
+  $('undo').disabled=!past.length;
+  $('redo').disabled=!future.length;
+}
+function record(before) {
+  if (before.data===JSON.stringify(doc)) return;
+  remember(past,before);
+  future.length=0;
+  persist();
+}
+function restore(state) {
+  doc=JSON.parse(state.data);
+  selected=state.selected;
+  solo=false;
+  resetView();
+  rebuild();
+}
+function edit(fn) {
+  const before=snapshot();
+  try {
+    fn();
+    Engine.validate(doc);
+  } catch (error) {
+    restore(before);
+    toast(error.message);
+    return;
+  }
+  record(before);
+  closePanel();
+  rebuild();
+}
+function travel(from,to) {
+  if (!from.length) return;
+  remember(to,snapshot());
+  restore(from.pop());
+  persist();
+}
+$('undo').onclick=()=>travel(past,future);
+$('redo').onclick=()=>travel(future,past);
+function panel(text) {
+  $('heading').textContent=text;
+  $('shade').hidden=false;
+  document.querySelector('main').inert=true;
+  document.querySelector('header').inert=true;
+  $('workspace').inert=true;
+  sheet.replaceChildren();
+  sheet.scrollTop=0;
+  $('close').focus();
+}
+function closePanel() {
+  if (!$('shade').hidden) {
+    $('shade').hidden=true;
+    document.querySelectorAll('[inert]').forEach(e=>e.inert=false);
+    return true;
+  }
+  if (document.body.classList.contains('large')) {
+    document.body.classList.remove('large');
+    resetView();
+    return true;
+  }
+  return false;
+}
+window.closePanel=closePanel;
+$('close').onclick=closePanel;
+$('shade').onclick=e=>{if(e.target===$('shade'))closePanel();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+
+// Zoom belongs to the viewport. It never changes exported pixels.
+let zoom=1, tx=0, ty=0;
+function position() {
+  const w=view.clientWidth, h=view.clientHeight;
+  const scale=Math.max(.01,Math.min((w-24)/doc.width,(h-20)/doc.height))*zoom;
+  const pw=doc.width*scale, ph=doc.height*scale;
+  const clamp=(n,m)=>Math.min(m,Math.max(-m,n));
+  tx=clamp(tx,Math.max(0,(pw-w)/2));
+  ty=clamp(ty,Math.max(0,(ph-h)/2));
+  preview.style.width=pw+'px';preview.style.height=ph+'px';
+  preview.style.transform='translate(-50%,-50%) translate('+tx+'px,'+ty+'px)';
+}
+function resetView() {zoom=1;tx=ty=0;position();}
+new ResizeObserver(position).observe(view);
+$('fit').onclick=resetView;
+$('expand').onclick=()=>{document.body.classList.toggle('large');resetView();};
+const pointers=new Map();
+function distance() {
+  const [a,b]=pointers.values();
+  return b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0;
+}
+view.onpointerdown=e=>{
+  view.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,e);
+};
+view.onpointermove=e=>{
+  const last=pointers.get(e.pointerId);
+  if (!last) return;
+  const prev=distance();
+  pointers.set(e.pointerId,e);
+  if (prev) zoom=Math.max(1,Math.min(16,zoom*distance()/prev));
+  else {tx+=e.clientX-last.clientX;ty+=e.clientY-last.clientY;}
+  position();
+};
+view.onlostpointercapture=view.onpointercancel=view.onpointerup=e=>pointers.delete(e.pointerId);
+view.ondblclick=()=>{ if (zoom>1) resetView(); else {zoom=3;position();} };
+function paint(canvas,id) {
+  const buf=results.get(id);
+  if (canvas.pixels===buf) return;
+  canvas.width=doc.width; canvas.height=doc.height;
+  canvas.getContext('2d').putImageData(new ImageData(buf,doc.width,doc.height),0,0);
+  canvas.pixels=buf;
+}
+function draw() {
+  results=Engine.render(doc,cache);
+  paint(preview,solo?selected:doc.output);
+  document.querySelectorAll('#nodes canvas').forEach(c=>paint(c,Number(c.dataset.id)));
+  $('mode').replaceChildren(icon('eye'),solo?'Solo #'+selected:'Output #'+doc.output);
+  $('mode').classList.toggle('solo',solo);
+  $('size').textContent=doc.width+' × '+doc.height;
+  position();
+}
+$('mode').onclick=()=>{solo=!solo;draw();};
+function choose(id) {
+  selected=id;
+  closePanel();
+  rebuild();
+}
+function rebuild() {
+  document.querySelector('#project strong').textContent=doc.title;
+  $('count').textContent=doc.nodes.length;
+  $('nodes').replaceChildren();
+  let active;
+  for (const n of doc.nodes) {
+    const card=button($('nodes'),'',()=>choose(n.id),'card');
+    card.setAttribute('aria-label',caption(n));
+    if (n.id===selected) {card.classList.add('selected');active=card;}
+    el(card,'canvas').dataset.id=n.id;
+    el(card,'b','',title(n));
+    el(card,'span','serial',n.id);
+    if (n.id===doc.output) el(card,'span','pin','OUT');
+  }
+  $('nodes').scrollLeft=active.offsetLeft-$('nodes').clientWidth/2+active.offsetWidth/2-$('nodes').getBoundingClientRect().left;
+  draw();
+  inspect();
+}
+function displayNode(parent,n,action) {
+  const line=button(parent,caption(n),action);
+  const c=document.createElement('canvas');
+  line.prepend(c);paint(c,n.id);
+  if (doc.output===n.id) el(line,'span','end','OUTPUT');
+  return line;
+}
+function pickInput(n,port) {
+  panel(Engine.types[n.type].inputs[port]+' input');
+  el(sheet,'p','','Choose a source. Nodes that would create a loop are hidden.');
+  for (const src of doc.nodes) {
+    if (!Engine.canConnect(doc,n.id,port,src.id)) continue;
+    const b=displayNode(sheet,src,()=>edit(()=>Engine.connect(doc,n.id,port,src.id)));
+    b.classList.toggle('selected',n.inputs[port]===src.id);
+  }
+  button(sheet,'Add new source',()=>library(port),'tile','plus');
+}
+function range(parent,label,value,min,max,update,commit) {
+  const row=el(parent,'label','field range');
+  el(row,'span','',label);
+  const input=el(row,'input');
+  input.type='range';input.min=min;input.max=max;input.value=value;
+  input.setAttribute('aria-label',label);
+  const out=el(row,'output','',value);
+  let start;
+  input.oninput=()=>{
+    if (!start) start=snapshot();
+    out.value=input.value;
+    update(Number(input.value));
+  };
+  input.onchange=()=>{ if (start && commit) commit(start);start=null; };
+}
+function inspect() {
+  const n=current(), spec=Engine.types[n.type];
+  inspector.replaceChildren();inspector.scrollTop=0;
+  const top=el(inspector,'div','row title');
+  el(top,'span','serial','#'+n.id);
+  el(top,'h2','',title(n));
+  const pinned=doc.output===n.id;
+  const output=button(top,pinned?'Output':'Set output',()=>edit(()=>{doc.output=n.id;solo=false;}),
+    pinned?'pinned':'','output');
+  output.disabled=pinned;
+  const more=button(top,'',()=>actions(n),'','more');
+  more.setAttribute('aria-label','Node options');
+  spec.inputs.forEach((label,i)=>{
+    const row=el(inspector,'div','field',label);
+    button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
+  });
+  if (n.type==='image') button(inspector,'Replace image',()=>pickImage({replace:n.id}));
+  for (const [key,param] of Object.entries(spec.params)) {
+    if (typeof param.value==='number') {
+      range(inspector,param.label,n.p[key],param.min,param.max,v=>{n.p[key]=v;draw();},record);
+    } else if (param.options) {
+      const row=el(inspector,'label','field',param.label);
+      const select=el(row,'select');
+      for (const opt of param.options) el(select,'option','',opt);
+      select.value=n.p[key];
+      select.onchange=()=>edit(()=>{n.p[key]=select.value;});
+    } else {
+      const row=el(inspector,'div','field',param.label);
+      const b=button(row,n.p[key].toUpperCase(),()=>palette(n,key,param.label),'');
+      el(b,'span','swatch').style.background=n.p[key];
+    }
+  }
+}
+function palette(n,key,label) {
+  panel(label+' color');
+  const grid=el(sheet,'div','palette');
+  const apply=value=>edit(()=>{n.p[key]=value;});
+  for (const value of ['#181524','#382960','#5247a5','#8082ec','#bdabff','#ffffff',
+    '#561f42','#9b4065','#ed6265','#ff956b','#ffda87','#fff6c1',
+    '#102836','#1f5563','#258e95','#7de4c2','#bbe472','#66934a']) {
+    const b=button(grid,'',()=>apply(value),'');
+    b.style.background=value;
+    b.setAttribute('aria-label',value);
+  }
+  const row=el(sheet,'label','field','Hex');
+  const text=el(row,'input');text.type='text';text.maxLength=7;text.value=n.p[key];
+  const rgb=[1,3,5].map(i=>parseInt(n.p[key].slice(i,i+2),16));
+  const swatch=el(row,'span','swatch');swatch.style.background=text.value;
+  text.oninput=()=>{if (/^#[0-9a-f]{6}$/i.test(text.value)) swatch.style.background=text.value;};
+  rgb.forEach((v,i)=>range(sheet,['Red','Green','Blue'][i],v,0,255,value=>{
+    rgb[i]=value;
+    text.value='#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
+    swatch.style.background=text.value;
+  }));
+  button(sheet,'Apply color',()=>{
+    if (/^#[0-9a-f]{6}$/i.test(text.value)) apply(text.value);
+    else toast('Enter a color like #FF956B');
+  },'tile primary');
+}
+function nextId() {
+  if (doc.nodes.length>=Engine.maxNodes) throw Error('Maximum 32 nodes per project');
+  let id=1;
+  while (get(id)) id++;
+  return id;
+}
+function actions(n) {
+  panel(caption(n));
+  button(sheet,solo?'Preview final output':'Preview this node',()=>{solo=!solo;closePanel();draw();},'tile','eye');
+  button(sheet,'Duplicate',()=>edit(()=>{
+    const copy=JSON.parse(JSON.stringify(n));
+    copy.id=nextId();doc.nodes.push(copy);selected=copy.id;solo=true;
+  }));
+  button(sheet,'Reset parameters',()=>edit(()=>{n.p=Engine.node(n.id,n.type).p;}));
+  const used=doc.nodes.filter(v=>v.inputs.includes(n.id));
+  const remove=button(sheet,'Delete node',()=>edit(()=>{
+    const replacement=n.inputs[0] || doc.nodes.find(v=>v.id!==n.id).id;
+    for (const v of used) v.inputs=v.inputs.map(i=>i===n.id?replacement:i);
+    if (doc.output===n.id) doc.output=replacement;
+    doc.nodes.splice(doc.nodes.indexOf(n),1);
+    selected=replacement;
+  }),'tile danger');
+  remove.disabled=doc.nodes.length===1 || (!n.inputs.length && used.length>0);
+  if (remove.disabled) el(sheet,'p','',used.length?'Reconnect dependent nodes first.':'Keep at least one node.');
+  else if (used.length) el(sheet,'p','','Deleting bypasses this node using its first input.');
+}
+function append(type,port,rgba) {
+  const parent=current();
+  edit(()=>{
+    const id=nextId();
+    const inputs=type==='blend'?[doc.output,selected]:Engine.types[type].inputs.length?[selected]:[];
+    const n=Engine.node(id,type,inputs);
+    if (rgba) n.rgba=rgba;
+    doc.nodes.push(n);
+    if (port!==undefined) Engine.connect(doc,parent.id,port,id);
+    else doc.output=id;
+    selected=id; solo=false;
+  });
+}
+function library(port) {
+  panel(port===undefined?'Add node':'Add input');
+  el(sheet,'p','',port===undefined?'Effects use '+caption(current())+'. Blend layers it over the output. New nodes become the output.':'The new source will connect to '+caption(current())+'.');
+  for (const group of port===undefined?['Effects','Sources']:['Sources']) {
+    el(sheet,'h3','',group);
+    const grid=el(sheet,'div','grid');
+    for (const [type,spec] of Object.entries(Engine.types)) {
+      if ((group==='Effects')!==Boolean(spec.inputs.length)) continue;
+      button(grid,spec.title,()=>type==='image'?pickImage({port}):append(type,port),'tile',
+        type==='blend'?'graph':spec.inputs.length?'tune':'plus');
+    }
+  }
+}
+$('add').onclick=()=>library();
+$('graph').onclick=()=>{
+  panel('Node graph');
+  el(sheet,'p','','Tap a node to edit it. Change its input buttons to reconnect the graph.');
+  const map=el(sheet,'div');map.id='map';
+  const area=el(map,'div');
+  const levels=new Map(), locations=new Map(), widths=[];
+  for (const n of Engine.order(doc)) levels.set(n.id,1+Math.max(-1,...n.inputs.map(i=>levels.get(i))));
+  const max=Math.max(...levels.values());
+  for (const n of [...Engine.order(doc)].reverse()) {
+    const row=n.inputs.length?levels.get(n.id):Math.min(max,...doc.nodes.filter(v=>v.inputs.includes(n.id)).map(v=>levels.get(v.id)-1));
+    const col=widths[row]||0;
+    widths[row]=col+1;
+    locations.set(n.id,{x:10+col*150,y:14+row*90});
+  }
+  area.style.width=(Math.max(...widths.filter(Boolean))*150+6)+'px';
+  area.style.height=(max*90+86)+'px';
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  area.append(svg);
+  for (const n of doc.nodes) {
+    const pos=locations.get(n.id);
+    for (const [idx,id] of n.inputs.entries()) {
+      const other=locations.get(id);
+      const path=document.createElementNS(svg.namespaceURI,'path');
+      const x=other.x+68, y=other.y+56, end=pos.x+(idx+1)*136/(n.inputs.length+1);
+      path.setAttribute('d','M'+x+' '+y+' C'+x+' '+(y+20)+' '+end+' '+(pos.y-20)+' '+end+' '+pos.y);
+      path.setAttribute('stroke',idx?'#ff9c73':'#79e0be');
+      path.setAttribute('stroke-width',2);
+      path.setAttribute('fill','none');svg.append(path);
+    }
+    const b=displayNode(area,n,()=>choose(n.id));
+    if (n.id===doc.output) {
+      b.querySelector('.end').remove();b.style.borderColor='var(--mint)';
+    }
+    b.classList.toggle('selected',n.id===selected);
+    b.style.left=pos.x+'px';b.style.top=pos.y+'px';
+  }
+  map.scrollTop=locations.get(selected).y-map.clientHeight/2+28;
+  map.scrollLeft=locations.get(selected).x-map.clientWidth/2+68;
+};
+function loadProject(next) {
+  edit(()=>{doc=next;selected=doc.output;solo=false;resetView();});
+}
+function field(name,type,value) {
+  const label=el(sheet,'label','field',name);
+  const input=el(label,'input');input.type=type;input.value=value;
+  if (type==='number') {input.min=1;input.max=256;}
+  else input.maxLength=40;
+  return input;
+}
+function newProject() {
+  panel('New project');
+  el(sheet,'p','','Choose a canvas up to 256 × 256 pixels. Export your current project to keep a separate copy.');
+  const name=field('Name','text','Untitled');
+  const w=field('Width','number',128), h=field('Height','number',128);
+  const grid=el(sheet,'div','grid');
+  [32,64,128,256].forEach(size=>button(grid,size+' × '+size,()=>{w.value=h.value=size;}));
+  button(sheet,'Create',()=>{
+    if (!w.value || !h.value || !w.checkValidity() || !h.checkValidity()) return toast('Use whole numbers from 1 to 256');
+    const d=Engine.blank(+w.value,+h.value);d.title=name.value.trim()||'Untitled';loadProject(d);
+  },'tile primary');
+}
+$('project').onclick=()=>{
+  panel('Pixel Composer  ·  0.1');
+  const name=field('Title','text',doc.title);
+  button(sheet,'Rename',()=>edit(()=>{doc.title=name.value.trim()||'Untitled';}));
+  button(sheet,'New project',newProject,'tile','plus');
+  button(sheet,'Open mobile project',()=>$('jsonFile').click());
+  button(sheet,'Save mobile project',()=>save('json'),'tile','save');
+  button(sheet,'Load Dusk ridge example',()=>loadProject(Engine.example()));
+  el(sheet,'p','','One draft autosaves on this device. Save a project before clearing data or uninstalling. Desktop files are not supported yet.');
+  el(sheet,'h3','','Touch guide');
+  el(sheet,'p','','Pinch or double-tap the preview to zoom. Drag to pan. Tap Output to solo the selected node. Swipe the node strip or use Graph. To blend two sources, set one as output, select the other, then add Blend.');
+};
+function encode(bytes) {
+  let binary='';
+  for (let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(binary);
+}
+function save(kind) {
+  const png=kind==='png';
+  let data;
+  if (png) {
+    const c=document.createElement('canvas');paint(c,doc.output);
+    data=c.toDataURL('image/png').split(',')[1];
+  } else data=encode(new TextEncoder().encode(JSON.stringify(doc)));
+  closePanel();
+  if (window.AndroidFiles) window.AndroidFiles.save(kind,data);
+  else {
+    const a=document.createElement('a');
+    a.download=png?'composition.png':'composition.pcm.json';
+    a.href='data:'+(png?'image/png':'application/json')+';base64,'+data;a.click();
+  }
+}
+$('export').onclick=()=>{
+  panel('Export');
+  el(sheet,'p','','PNG uses output #'+doc.output+' at '+doc.width+' × '+doc.height+' pixels, even in solo view.');
+  button(sheet,'Save PNG',()=>save('png'),'tile primary','save');
+  button(sheet,'Save editable project (.pcm.json)',()=>save('json'),'tile','save');
+};
+$('jsonFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if (!file) return;
+  try {
+    if (file.size>4000000) throw Error();
+    loadProject(Engine.validate(JSON.parse(await file.text())));
+  } catch {toast('Cannot open this file. Choose a valid .pcm.json project.');}
+};
+let imageRequest;
+function pickImage(request) {imageRequest=request;$('imageFile').click();}
+$('imageFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if (!file) return;
+  try {
+    if (file.size>16000000) return toast('Please use an image under 16 MB');
+    const w=doc.width,h=doc.height;
+    const source=await createImageBitmap(file,{resizeWidth:w,resizeHeight:h,resizeQuality:'pixelated'});
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(source,0,0,w,h);source.close();
+    const rgba=encode(ctx.getImageData(0,0,w,h).data);
+    if (imageRequest.replace) edit(()=>{get(imageRequest.replace).rgba=rgba;});
+    else append('image',imageRequest.port,rgba);
+  } catch {toast('Image could not be decoded');}
+};
+rebuild();
