@@ -40,7 +40,7 @@ function button(parent,text,action,cls='tile',symbol) {
 }
 const sheet=$('sheet'), inspector=$('inspector'), view=$('view'), preview=$('preview');
 const state=new Session.Model(Engine.example(),3);
-let playing,timer,cancelExport,results=new Map();
+let playing,timer,cancelTask,results=new Map();
 const runner=new PreviewQueue(present,message=>{
   preview.setAttribute('aria-busy','false');
   stopPlayback();toast('Render failed. '+message);
@@ -98,7 +98,7 @@ function panel(text) {
   $('close').focus();
 }
 function closePanel() {
-  if(cancelExport){cancelExport();cancelExport=null;}
+  if(cancelTask){cancelTask();cancelTask=null;}
   if (!$('shade').hidden) {
     $('shade').hidden=true;
     document.querySelectorAll('[inert]').forEach(e=>e.inert=false);
@@ -126,7 +126,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')back();});
 // The strip, graph, project shelf and input picker are scrollable. Only
 // request additional surfaces for cards actually intersecting the viewport.
 const visibleCards=new Set();
-let settling,interactive=false;
+let settling,interactive=false,measuredEdge;
 const visibility=new IntersectionObserver(entries=>{
   let changed=false;
   for(const {target,isIntersecting} of entries){
@@ -167,7 +167,7 @@ function draw(changing=false) {
   const profile=Engine.limits;
   const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected).map(c=>+c.dataset.id);
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
-  const edge=changing||playing?Math.round(profile.previewEdge*(slow ? .67 : 1)):0;
+  const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
   runner.submit(state.doc,state.frame,state.selected,!!playing,{profile,visible,edge});
   $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+state.selected:'Output #'+state.doc.output);
   $('mode').classList.toggle('solo',state.solo);
@@ -699,11 +699,11 @@ function sequence(kind) {
   const bar=el(sheet,'progress');bar.value=0;bar.style.width='100%';
   button(sheet,'Cancel export',closePanel);
   const request={doc:Pipeline.pack(state.doc).doc,kind,frame:state.frame,profile};
-  cancelExport=exportJob(request,(i,total)=>{
+  cancelTask=exportJob(request,(i,total)=>{
     label.textContent='Frame '+i+' of '+total;
     bar.max=total;bar.value=i;
   },sink,result=>{
-    cancelExport=null;
+    cancelTask=null;
     deliver(format,result);
   },message=>{closePanel();toast('Unable to export. '+message);});
 }
@@ -777,6 +777,7 @@ function desktopReport(d,opening) {
 function stats() {
   panel('Render statistics');
   const info=runner.stats;
+  button(sheet,'Profile this device',profileDevice,'tile primary');
   el(sheet,'h3','',runner.fallback?'Compatibility mode':'Background renderer');
   if(info){
     el(sheet,'p','',state.doc.nodes.length+' nodes · '+info.ms.toFixed(1)+' ms for the last evaluation · '+info.backend);
@@ -791,8 +792,52 @@ function stats() {
   }
   const profile=Engine.limits;
   el(sheet,'h3','','Device limits');
+  el(sheet,'p','','Interaction preview up to '+(measuredEdge||profile.previewEdge)+' px. Full resolution returns after edits.');
   el(sheet,'p','',profile.heap+' MiB memory class · '+profile.cache/1048576+' MiB cache per job · '+profile.assets/1048576+' MiB image budget');
   el(sheet,'p','',profile.edge+' px per side · '+profile.nodes+' nodes · '+profile.gifPixels/1048576+' Mi pixels per GIF');
   el(sheet,'p','','Project schema '+state.doc.schema+' · '+(new TextEncoder().encode(JSON.stringify(Engine.split(state.doc,()=>null))).length/1024).toFixed(1)+' KiB');
   el(sheet,'p','',Object.keys(Engine.types).length+' mobile node types · '+Object.keys(Desktop.mappings).length+' desktop mappings');
+}
+
+// Use the same queue as the live editor, but keep this project's cache,
+// selection, undo stack, original images and save status untouched.
+function profileDevice(){
+  panel('Profile this device');
+  const profile=Engine.limits,sizes=[128,256,512],doc=Engine.example();
+  const label=el(sheet,'p','','Measuring Dusk ridge…');
+  const progress=el(sheet,'progress');progress.max=sizes.length*7;progress.value=0;
+  progress.style.width='100%';
+  const results=el(sheet,'div');
+  const cancel=button(sheet,'Stop test',closePanel);
+  const times=[];
+  let index=0,pass=0,recommended=128;
+  const queue=new PreviewQueue((tiles,info)=>{
+    if(cancelTask!==stop)return;
+    if(pass>=2)times.push(info.elapsed);
+    progress.value++;
+    if(++pass===7){
+      const median=times.sort((a,b)=>a-b)[2];
+      el(results,'p','',sizes[index]+' × '+sizes[index]+' · '+median.toFixed(1)+' ms · '+info.backend);
+      if(median<=33)recommended=sizes[index];
+      pass=0;index++;times.length=0;
+    }
+    if(index===sizes.length){
+      stop();cancelTask=null;
+      measuredEdge=Math.min(profile.previewEdge,recommended);
+      label.textContent='Median of five edits per size after two warm-ups, including worker delivery. This session will use up to '+measuredEdge+' px while dragging.';
+      cancel.textContent='Done';
+      results.id='profileResults';
+      return;
+    }
+    requestAnimationFrame(next);
+  },err=>{closePanel();toast('Profile failed. '+err);});
+  function stop(){queue.clear();}
+  function next(){
+    if(cancelTask!==stop)return;
+    doc.width=doc.height=sizes[index];
+    doc.nodes[2].p.x=35+pass*5;
+    label.textContent='Testing '+sizes[index]+' × '+sizes[index]+'…';
+    queue.submit(doc,0,3,false,{profile,visible:[]});
+  }
+  cancelTask=stop;next();
 }

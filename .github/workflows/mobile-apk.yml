@@ -42,6 +42,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/mobile.cjs
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/studio.cjs
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/architecture.cjs
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/resources.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -101,6 +102,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libgl1
           bash android/tests/device.sh
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Android-screen-${{ github.run_number }}
           path: |
