@@ -35,11 +35,18 @@ launch_editor() {
   adb shell am start -W -n "$app/io.github.aeunal.composer.Editor"
 }
 wait_for_control() {
-  for i in {1..10}; do
+  for i in {1..12}; do
     sleep 2
     adb shell uiautomator dump /sdcard/window.xml || continue
     adb exec-out cat /sdcard/window.xml > window.xml
-    if grep -Eiq "$1" window.xml; then return 0; fi
+    # Cold emulators can put a Pixel Launcher ANR over a healthy app.
+    if grep -q "Pixel Launcher isn" window.xml; then
+      echo 'Closing the unresponsive emulator launcher'
+      tap_control 'Close app'
+      launch_editor
+      continue
+    fi
+    if grep -Eiq "$1" window.xml; then echo "Found $1"; return 0; fi
   done
   adb logcat -d -t 500 | grep -E 'AndroidRuntime|chromium|aeunal' || true
   cat window.xml || true
@@ -59,14 +66,17 @@ else:
 PYTHON
 }
 launch_editor
-wait_for_control 'Saved on device'
+wait_for_control 'Add node'
 grep -q 'Export' window.xml
 adb exec-out screencap -p > android15.png
 tap_control 'Add node'
 wait_for_control 'Solid color'
 tap_control 'Solid color'
 wait_for_control 'NODES */ *11'
-wait_for_control 'Saved on device'
+# Some WebViews expose only the parent button's label for the
+# live region. Allow the IndexedDB transaction to finish, then verify
+# the persisted document from the restarted process.
+sleep 3
 adb shell am force-stop "$app"
 adb install -r android/build/*.apk
 launch_editor
