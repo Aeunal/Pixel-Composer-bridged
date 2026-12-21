@@ -1,0 +1,65 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const E = require('../assets/engine.js');
+
+test('mobile JSON round trip retains all rendered pixels', () => {
+  const d=E.example();
+  const copy=E.validate(JSON.parse(JSON.stringify(d)));
+  assert.deepEqual(E.render(copy), E.render(d));
+});
+test('all node defaults render at odd dimensions', () => {
+  for (const [type,spec] of Object.entries(E.types)) {
+    const d=E.blank(7,3);
+    const n=E.node(2,type,spec.inputs.map(()=>1));
+    if (type==='image') n.rgba=Buffer.alloc(7*3*4,127).toString('base64');
+    d.nodes.push(n);
+    d.output=2;
+    const result=E.render(E.validate(d)).get(2);
+    assert.equal(result.length,84,type);
+    assert.ok(result.some(v=>v>0),type);
+  }
+});
+test('rejects cycles and missing links without mutating connections', () => {
+  const d=E.example();
+  assert.throws(()=>E.connect(d,2,0,9), /loop/);
+  assert.throws(()=>E.connect(d,2,0,42), /Missing/);
+  assert.equal(E.canConnect(d,4,0,9),false);
+  assert.deepEqual(d,E.example());
+  E.connect(d,2,0,3);
+  assert.equal(d.nodes[1].inputs[0],3);
+});
+test('rejects invalid projects including disconnected cycles', () => {
+  for (const corrupt of [
+    d=>d.width=65536,d=>d.output=42,d=>d.nodes[0].type='constructor',
+    d=>d.nodes[0].p.top='invalid',d=>d.nodes[1].p.levels=1,
+    d=>d.nodes.push(E.node(42,'gray',[42])),d=>d.nodes.push(d.nodes[0]),
+    d=>d.nodes.push(E.node(42,'image')),d=>d.nodes[0].inputs=[2]
+  ]) {
+    const d=E.example(); corrupt(d); assert.throws(()=>E.validate(d));
+  }
+});
+test('inverting and moving pixels preserves RGBA', () => {
+  const d=E.blank(2,1);
+  const image=E.node(1,'image');
+  image.rgba=Buffer.from([1,2,3,100,10,20,30,255]).toString('base64');
+  d.nodes=[image,E.node(2,'invert',[1]),E.node(3,'offset',[2],{dx:-1})];
+  assert.deepEqual([...E.render(E.validate(d)).get(3)],[245,235,225,255,254,253,252,100]);
+});
+test('source over uses straight alpha on transparent backgrounds', () => {
+  const d=E.blank(1,1);
+  d.nodes[0].p.color='#0000ff';
+  d.nodes.push(E.node(2,'flat',[],{color:'#ff0000'}), E.node(3,'blend',[1,2],{opacity:50}));
+  assert.deepEqual([...E.render(d).get(3)],[128,0,128,255]);
+  d.nodes[0]=E.node(1,'image');
+  d.nodes[0].rgba='AAAAAA==';
+  assert.deepEqual([...E.render(d).get(3)],[255,0,0,128]);
+});
+test('cached rendering invalidates only downstream surfaces', () => {
+  const d=E.example(), cache=new Map();
+  const orig=E.render(d,cache);
+  d.nodes[2].p.x=0;
+  const next=E.render(d,cache);
+  assert.equal(next.get(2),orig.get(2));
+  assert.notDeepEqual(next.get(9),orig.get(9));
+  assert.deepEqual(next,E.render(d));
+});
