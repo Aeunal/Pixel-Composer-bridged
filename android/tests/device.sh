@@ -4,10 +4,17 @@ export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/c
 image='system-images;android-35;google_apis;x86_64'
 sdkmanager emulator platform-tools "$image"
 echo no | avdmanager create avd -n phone -k "$image" --force
-emulator -avd phone -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator.log 2>&1 &
+df -h "$HOME"
+adb start-server
+"$ANDROID_HOME/emulator/emulator" -avd phone -no-metrics -cores 2 -memory 2048 -partition-size 2048 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader > emulator.log 2>&1 &
 pid=$!
-trap 'kill "$pid" || true' EXIT
-timeout 150 adb wait-for-device
+trap 'tail -100 emulator.log; kill "$pid" 2>/dev/null || true' EXIT
+for i in {1..60}; do
+  kill -0 "$pid" || exit 1
+  if adb devices | grep -q '^emulator-'; then break; fi
+  sleep 2
+done
+timeout 60 adb wait-for-device
 for i in {1..100}; do
   if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
   sleep 2
