@@ -1,4 +1,5 @@
 'use strict';
+const pipelineApi=typeof module==='undefined'?Pipeline:require('./pipeline.js');
 // There is one in-flight render and at most one pending request. Late deltas
 // update the transport cache, but only the newest complete frame is presented.
 class PreviewQueue {
@@ -26,8 +27,8 @@ class PreviewQueue {
       this.timer=setTimeout(()=>{
         if(request!==this.active)return;
         try{
-          this.local??=new Pipeline.Frames();
-          this.receive(this.local.render({...request,doc:Pipeline.pack(request.doc).doc}));
+          this.local??=new pipelineApi.Frames();
+          this.receive(this.local.render({...request,doc:pipelineApi.pack(request.doc).doc}));
         }catch(error){this.failed(error.message);}
       },0);
       return;
@@ -39,7 +40,7 @@ class PreviewQueue {
         worker.onerror=e=>{e.preventDefault();if(worker===this.worker)this.useLocal();};
         worker.onmessageerror=()=>{if(worker===this.worker)this.useLocal();};
       }
-      const packed=Pipeline.pack(request.doc,this.images);
+      const packed=pipelineApi.pack(request.doc,this.images);
       this.images=packed.images;
       this.worker.postMessage({...request,doc:packed.doc});
       this.timer=setTimeout(()=>this.useLocal(),20000);
@@ -82,7 +83,7 @@ function exportJob(request,progress,done,fail){
   function error(message){if(!cancelled){cancel();fail(message);}}
   async function local(){
     worker?.terminate();worker=null;
-    try{finish(await Pipeline.output(request,progress,()=>cancelled));}
+    try{finish(await pipelineApi.output(request,progress,()=>cancelled));}
     catch(err){error(err.message);}
   }
   try{

@@ -1,0 +1,78 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  const page=await browser.newPage({viewport:{width:390,height:825},isMobile:true,hasTouch:true});
+  const errors=[];
+  page.on('pageerror',err=>{errors.push(err.message);console.error(err);});
+  page.setDefaultTimeout(15000);
+  const ready=()=>page.waitForFunction(()=>document.querySelector('#preview')?.dataset.renderer==='worker'&&
+    !runner.active&&$('saved').textContent==='Saved on device');
+  const url='http://127.0.0.1:8765/index.html';
+  try{
+    await page.goto(url);await ready();
+    await page.evaluate(async()=>{
+      const doc=Engine.example();
+      delete doc.schema;doc.nodes.forEach(n=>delete n.version);
+      const info={name:'Legacy',dimensions:'128 × 80',nodes:10};
+      doc.title='Before edit';
+      await Vault.save('legacy',JSON.stringify(doc),info);
+      doc.title='Legacy';
+      await Vault.save('legacy',JSON.stringify(doc),info);
+    });
+    await page.reload();await ready();
+    assert.deepEqual(await page.evaluate(async()=>{
+      const row=await Vault.read(projectId);
+      return [projectId,JSON.parse(row.data).schema,JSON.parse(row.previous).title,
+        (await Vault.list()).find(x=>x.id===projectId).thumb?.startsWith('data:image/png')];
+    }),['legacy',2,'Before edit',true]);
+    await page.evaluate(async()=>{
+      await Vault.save('corrupt',JSON.stringify(state.doc),{name:'Legacy'});
+      await Vault.save('corrupt','broken',{name:'Interrupted'});
+    });
+    await page.reload();await ready();
+    assert.deepEqual(await page.evaluate(async()=>[projectId!=='corrupt',state.doc.title,(await Vault.read('corrupt')).data]),
+      [true,'Legacy','broken']);
+    console.log('Schema migration, retained recovery revision and interrupted draft recovery passed');
+    await page.evaluate(()=>{
+      for(let i=0;i<50;i++){get(3).p.x=i;draw();}
+    });
+    await ready();
+    assert.ok(await page.evaluate(()=>{
+      const expected=Engine.render(state.doc).get(9);
+      const visible=preview.getContext('2d').getImageData(0,0,128,80).data;
+      return runner.skipped>=49&&expected.every((v,i)=>v===visible[i]);
+    }));
+    await page.evaluate(async()=>{
+      const d=Engine.example();d.width=512;d.height=512;
+      await loadProject(d);
+      await loadProject(Engine.blank(24,17));
+    });
+    await ready();
+    assert.deepEqual(await page.evaluate(()=>[preview.width,preview.height,results.size]),[24,17,1]);
+    await page.evaluate(()=>{
+      state.doc.frames=120;
+      window.sentFiles=0;
+      const old=deliver;
+      window.deliver=(...args)=>{window.sentFiles++;old(...args);};
+      sequence('gif');closePanel();
+    });
+    const [sheet]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>sequence('png'))]);
+    const data=await fs.readFile(await sheet.path());
+    assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[264,187]);
+    assert.equal(await page.evaluate(()=>window.sentFiles),1);
+    console.log('Latest frame parity, project switch, cancellation and sprite sheet export passed');
+    await page.addInitScript(()=>{window.Worker=class{constructor(){throw Error('Worker unavailable');}};});
+    await page.reload();
+    await page.waitForSelector('#preview[data-renderer=local][aria-busy=false]');
+    const [fallback]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>sequence('still'))]);
+    const png=await fs.readFile(await fallback.path());
+    assert.equal(png.readUInt32BE(16),24);
+    assert.deepEqual(errors,[]);
+    console.log('Worker fallback preview and PNG export passed');
+  }catch(error){
+    await page.screenshot({path:'architecture-error.png'});
+    throw error;
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
