@@ -3,10 +3,10 @@ const Effects=(()=>{
   let gl,program,texture;
   let disabled=false;
   function gpu(src,w,h,p) {
-    if(disabled||typeof document==='undefined')return;
+    if(disabled||(typeof document==='undefined'&&typeof OffscreenCanvas==='undefined'))return;
     try {
       if(!gl) {
-        gl=document.createElement('canvas').getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false});
+        gl=(typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas')).getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false});
         if(!gl)throw Error('WebGL unavailable');
         function shader(kind,code){
           const s=gl.createShader(kind);

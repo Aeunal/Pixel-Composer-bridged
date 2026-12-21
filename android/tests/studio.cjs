@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {pathToFileURL}=require('node:url');
+
 
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -31,7 +31,8 @@ const {pathToFileURL}=require('node:url');
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }
   try{
-    await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+    await page.goto('http://127.0.0.1:8765/index.html');
+    await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
     await page.waitForSelector('.pivot');
     await page.screenshot({path:'narrow.png'});
     await drag('.pivot',-40,0);

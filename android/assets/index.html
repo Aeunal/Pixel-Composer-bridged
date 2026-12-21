@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
 <title>Pixel Composer</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="motion.js"></script>
@@ -13,6 +13,8 @@
 <script defer src="desktop.js"></script>
 <script defer src="session.js"></script>
 <script defer src="execution.js"></script>
+<script defer src="pipeline.js"></script>
+<script defer src="scheduler.js"></script>
 <script defer src="vault.js"></script>
 <script defer src="editor.js"></script>
 <script defer src="projects.js"></script>

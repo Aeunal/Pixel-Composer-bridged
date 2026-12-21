@@ -36,9 +36,22 @@ const Vault=(()=>{
             catch {previous=last.previous;}
           }
           store.put({data,previous},id);
-          tx.objectStore('index').put({...info,id,modified:Date.now()},id);
+          const index=tx.objectStore('index');
+          const update=thumb=>index.put({...info,thumb,id,modified:Date.now()},id);
+          if(info.thumb)update(info.thumb);
+          else index.get(id).onsuccess=e=>update(e.target.result?.thumb||null);
         }
         tx.objectStore('meta').put(id,'current');
+      };
+    });
+  }
+  function thumbnail(id,thumb){
+    return new Promise((resolve,reject)=>{
+      const tx=database.transaction('index','readwrite'),index=tx.objectStore('index');
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Thumbnail cancelled'));
+      index.get(id).onsuccess=e=>{
+        const item=e.target.result;
+        if(item)index.put({...item,thumb},id);
       };
     });
   }
@@ -49,5 +62,5 @@ const Vault=(()=>{
       tx.objectStore('projects').delete(id);tx.objectStore('index').delete(id);
     });
   }
-  return {open,read,list,save,remove};
+  return {open,read,list,save,thumbnail,remove};
 })();

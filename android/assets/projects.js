@@ -1,6 +1,15 @@
 'use strict';
 let projectId, lastSave=Promise.resolve(), saveGeneration=0, shelfGeneration=0;
 const uuid=()=>crypto.randomUUID();
+let needsThumbnail=false;
+function refreshThumbnail(){
+  if(!needsThumbnail||!projectId)return;
+  needsThumbnail=false;
+  const thumb=previewURL();
+  Vault.thumbnail(projectId,thumb).catch(()=>toast('Could not update project thumbnail'));
+  const img=document.querySelector('.gallery .active img');
+  if(img)img.src=thumb;
+}
 function previewURL() {
   const thumb=document.createElement('canvas'),source=document.createElement('canvas');
   paint(source,state.doc.output);
@@ -14,7 +23,10 @@ function autosave() {
   const generation=++saveGeneration;
   const id=projectId,d=state.doc;
   $('saved').textContent='Saving…';
-  const summary={name:d.title,dimensions:d.width+' × '+d.height,thumb:previewURL(),nodes:d.nodes.length};
+  // Commit the document immediately. A slow preview must never delay persistence.
+  needsThumbnail=!!runner.active;
+  const summary={name:d.title,dimensions:d.width+' × '+d.height,
+    thumb:needsThumbnail?null:previewURL(),nodes:d.nodes.length};
   const pending=Vault.save(id,JSON.stringify(d),summary);
   lastSave=pending.then(()=>{
     if(generation===saveGeneration)$('saved').textContent='Saved on device';
@@ -35,7 +47,8 @@ async function loadProject(next,id=uuid(),selection) {
   closePanel();
   projectId=id;
   state.open(next,selection);
-  runner.clear();Graph.reset();resetView();
+  runner.clear();results.clear();preview.width=1;preview.tile=null;
+  Graph.reset();resetView();
   workspace('canvas');autosave();
 }
 async function launch() {
@@ -112,7 +125,7 @@ async function showShelf() {
     for(const item of items){
       const card=el(gallery,'article',item.id===projectId?'active':'');
       const b=button(card,'',()=>openStored(item.id),'openSaved');
-      const img=el(b,'img');img.alt='';img.src=item.thumb;
+      const img=el(b,'img');img.alt='';if(item.thumb)img.src=item.thumb;
       el(b,'strong','',item.name);
       el(b,'small','',item.dimensions+' · '+item.nodes+' nodes');
       const menu=button(card,'',()=>projectMenu(item),'manage','more');

@@ -40,8 +40,11 @@ function button(parent,text,action,cls='tile',symbol) {
 }
 const sheet=$('sheet'), inspector=$('inspector'), view=$('view'), preview=$('preview');
 const state=new Session.Model(Engine.example(),3);
-const runner=new Execution();
-let playing,results,timer;
+let playing,timer,cancelExport,results=new Map();
+const runner=new PreviewQueue(present,message=>{
+  preview.setAttribute('aria-busy','false');
+  stopPlayback();toast('Render failed. '+message);
+});
 function toast(message) {
   $('toast').textContent=message;
   $('toast').hidden=false;
@@ -94,6 +97,7 @@ function panel(text) {
   $('close').focus();
 }
 function closePanel() {
+  if(cancelExport){cancelExport();cancelExport=null;}
   if (!$('shade').hidden) {
     $('shade').hidden=true;
     document.querySelectorAll('[inert]').forEach(e=>e.inert=false);
@@ -119,24 +123,32 @@ $('shade').onclick=e=>{if(e.target===$('shade'))closePanel();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')back();});
 
 function paint(canvas,id) {
-  const buf=results.get(id);
-  if(!buf)return;
-  if (canvas.pixels===buf) return;
-  canvas.width=state.doc.width; canvas.height=state.doc.height;
-  canvas.getContext('2d').putImageData(new ImageData(buf,state.doc.width,state.doc.height),0,0);
-  canvas.pixels=buf;
+  const tile=results.get(id);
+  if(!tile||canvas.tile===tile)return;
+  const {width,height,pixels}=tile;
+  canvas.width=width;canvas.height=height;
+  canvas.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0);
+  canvas.tile=tile;
+}
+function present(next,stats) {
+  results=next;
+  paint(preview,state.solo?state.selected:state.doc.output);
+  document.querySelectorAll('#nodes canvas, .tile canvas[data-id]').forEach(c=>paint(c,+c.dataset.id));
+  if(space==='graph')Graph.repaint();
+  preview.setAttribute('aria-busy','false');
+  preview.dataset.renderer=runner.fallback?'local':'worker';
+  preview.setAttribute('aria-label','Composition preview · '+(runner.fallback?'Compatibility mode':'Background renderer'));
+  refreshThumbnail();
 }
 function draw() {
   state.frame=Math.min(state.frame,(state.doc.frames||24)-1);
-  results=runner.evaluate(state.doc,state.frame,playing?[state.doc.output,state.selected]:state.doc.nodes.map(n=>n.id));
-  paint(preview,state.solo?state.selected:state.doc.output);
-  document.querySelectorAll('#nodes canvas').forEach(c=>paint(c,Number(c.dataset.id)));
+  preview.setAttribute('aria-busy','true');
+  runner.submit(state.doc,state.frame,state.selected,!!playing);
   $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+state.selected:'Output #'+state.doc.output);
   $('mode').classList.toggle('solo',state.solo);
   $('mode').setAttribute('aria-label',state.solo?'Preview final output':'Solo selected node');
   $('size').textContent=state.doc.width+' × '+state.doc.height;
   position();
-  if(space==='graph')Graph.repaint();
 }
 $('mode').onclick=()=>{state.solo=!state.solo;draw();};
 function choose(id) {
@@ -171,7 +183,7 @@ function rebuild() {
 function displayNode(parent,n,action) {
   const line=button(parent,caption(n),action);
   const c=document.createElement('canvas');
-  line.prepend(c);paint(c,n.id);
+  c.dataset.id=n.id;line.prepend(c);paint(c,n.id);
   if (state.doc.output===n.id) el(line,'span','end','OUTPUT');
   return line;
 }
@@ -223,7 +235,7 @@ function inspect() {
     button(inspector,'Replace image',()=>pickImage({replace:n.id}));
   }
   if (n.group) button(inspector,'Group · '+n.group,()=>showGroup(n.group));
-  if(n.type==='shader')el(inspector,'p','',Effects.backend()+' · Built-in shaders');
+  if(n.type==='shader')el(inspector,'p','',(runner.stats?.backend||'Renderer')+' · Built-in shaders');
   if(n.type==='normal')el(inspector,'p','','Uses the red channel as a height field.');
   if(n.type==='relight')el(inspector,'p','','Connect a normal map as the surface input.');
   for (const [key,param] of Object.entries(spec.params)) {
@@ -340,7 +352,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.6');
+  panel('Pixel Composer  ·  0.7');
   button(sheet,'Browse projects',()=>{closePanel();workspace('assets');},'tile','folder');
   button(sheet,'Touch & pen settings',settings);
   const name=field('Title','text',state.doc.title);
@@ -370,13 +382,8 @@ function encode(bytes) {
   return btoa(binary);
 }
 function save(kind) {
-  const png=kind==='png';
-  let data;
-  if (png) {
-    const c=document.createElement('canvas');paint(c,state.doc.output);
-    data=c.toDataURL('image/png').split(',')[1];
-  } else data=encode(new TextEncoder().encode(JSON.stringify(state.doc)));
-  deliver(kind,data);
+  if(kind==='png')return sequence('still');
+  deliver(kind,encode(new TextEncoder().encode(JSON.stringify(state.doc))));
 }
 function deliver(kind,data) {
   if(data.length>8000000) return toast('Reduce the frame count or canvas size');
@@ -457,7 +464,11 @@ function paintEditor(n,port) {
   canvas.width=w;canvas.height=h;
   canvas.style.width='min(100%, '+(43*w/h)+'vh)';
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  if(n) ctx.putImageData(new ImageData(results.get(n.id),w,h),0,0);
+  if(n){
+    // The worker may still be rendering a different selection.
+    const raw=atob(n.rgba);
+    ctx.putImageData(new ImageData(Uint8ClampedArray.from(raw,c=>c.charCodeAt(0)),w,h),0,0);
+  }
   const options=el(sheet,'div','tools-paint');
   const sizes=el(options,'select');sizes.setAttribute('aria-label','Brush size');
   for(const s of [1,2,3,5,8,16,32]) el(sizes,'option','',s+' px').value=s;
@@ -558,7 +569,7 @@ function timeline(key) {
   const play=button(row,'Play',()=>{
     if(playing){timeline(key);inspect();return;}
     play.textContent='Pause';
-    playing=setInterval(()=>seek((state.frame+1)%frames),1000/fps);
+    playing=setInterval(()=>{if(!runner.active)seek((state.frame+1)%frames);},1000/fps);
   },'primary');
   play.id='play';
   const slider=el(row,'input');slider.type='range';slider.min=0;slider.max=frames-1;
@@ -614,27 +625,23 @@ function timeline(key) {
   } else el(sheet,'p','','Select a node with numeric parameters to add keys.');
   seek(state.frame);
 }
-async function sequence(kind) {
-  const w=state.doc.width,h=state.doc.height,length=state.doc.frames||24;
-  if(w*h*length>3000000) return toast('Sequence limit is 3 million pixels. Reduce frame count.');
-  const columns=Math.ceil(Math.sqrt(length)),rows=Math.ceil(length/columns);
-  const gif=kind==='gif'?Motion.gif(w,h,state.doc.fps||12):null;
-  const canvas=document.createElement('canvas');
-  if(!gif){canvas.width=columns*w;canvas.height=rows*h;}
-  panel('Rendering '+(gif?'GIF':'sprite sheet'));
-  const label=el(sheet,'p');
-  const frames=new Execution();
-  try {
-    for(let f=0;f<length;f++) {
-      if(!label.isConnected||$('shade').hidden)return;
-      label.textContent='Frame '+(f+1)+' of '+length+' · Close to cancel';
-      const surface=frames.evaluate(state.doc,f).get(state.doc.output);
-      if(gif)gif.add(surface);
-      else canvas.getContext('2d').putImageData(new ImageData(surface,w,h),f%columns*w,Math.floor(f/columns)*h);
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-    }
-    if(label.isConnected&&!$('shade').hidden) deliver(kind,gif?encode(gif.finish()):canvas.toDataURL('image/png').split(',')[1]);
-  } catch {closePanel();toast('Unable to export. Try a smaller sequence.');}
+function sequence(kind) {
+  const {width,height}=state.doc;
+  if(kind!=='still'&&width*height*(state.doc.frames||24)>3000000)
+    return toast('Sequence limit is 3 million pixels. Reduce frame count.');
+  panel('Rendering '+({still:'PNG',gif:'GIF',png:'sprite sheet'})[kind]);
+  const label=el(sheet,'p','','Preparing frames…');
+  const bar=el(sheet,'progress');bar.value=0;bar.style.width='100%';
+  button(sheet,'Cancel export',closePanel);
+  const request={doc:Pipeline.pack(state.doc).doc,kind,frame:state.frame};
+  cancelExport=exportJob(request,(i,total)=>{
+    label.textContent='Frame '+i+' of '+total;
+    bar.max=total;bar.value=i;
+  },encoded=>{
+    cancelExport=null;
+    if(encoded.length>8000000){closePanel();toast('Reduce the frame count or canvas size');return;}
+    deliver(kind==='gif'?'gif':'png',encoded);
+  },message=>{closePanel();toast('Unable to export. '+message);});
 }
 function variables() {
   panel('Project variables');
@@ -705,16 +712,13 @@ function desktopReport(d,opening) {
 
 function stats() {
   panel('Render statistics');
-  const label=el(sheet,'p','','Timing a fresh frame…');
-  setTimeout(()=>{
-    if(!label.isConnected||$('shade').hidden)return;
-    const start=performance.now();
-    const output=Engine.render(Motion.sample(state.doc,state.frame));
-    const duration=performance.now()-start;
-    const bytes=Array.from(output.values()).reduce((n,b)=>n+b.byteLength,0);
-    label.textContent=state.doc.nodes.length+' nodes · '+duration.toFixed(1)+' ms for a fresh frame · '+(bytes/1048576).toFixed(2)+' MiB in output buffers. Canvas copies, history and the WebView use additional memory.';
-    el(sheet,'p','','Shader backend · '+Effects.backend()+' (GPU initializes when a shader runs).');
-    el(sheet,'p','','Project JSON · '+(new TextEncoder().encode(JSON.stringify(state.doc)).length/1024).toFixed(1)+' KiB');
-    el(sheet,'p','',Object.keys(Engine.types).length+' mobile node types · '+Object.keys(Desktop.mappings).length+' desktop mappings');
-  },50);
+  const info=runner.stats;
+  el(sheet,'h3','',runner.fallback?'Compatibility mode':'Background renderer');
+  if(info){
+    el(sheet,'p','',state.doc.nodes.length+' nodes · '+info.ms.toFixed(1)+' ms for the last evaluation · '+info.backend);
+    el(sheet,'p','',info.updates+' updated previews · '+(info.transferred/1024).toFixed(1)+' KiB of preview data · '+info.skipped+' superseded requests');
+    el(sheet,'p','',(info.bytes/1048576).toFixed(2)+' MiB in cached surfaces. This excludes thumbnails, history and WebView memory.');
+  }else el(sheet,'p','','Waiting for the first frame.');
+  el(sheet,'p','','Project schema '+state.doc.schema+' · '+(new TextEncoder().encode(JSON.stringify(state.doc)).length/1024).toFixed(1)+' KiB');
+  el(sheet,'p','',Object.keys(Engine.types).length+' mobile node types · '+Object.keys(Desktop.mappings).length+' desktop mappings');
 }

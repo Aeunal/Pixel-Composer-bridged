@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {pathToFileURL}=require('node:url');
+
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   let page;
@@ -10,7 +10,8 @@ const {pathToFileURL}=require('node:url');
     page=await browser.newPage({viewport:{width:390,height:825},isMobile:true,hasTouch:true});
     page.setDefaultTimeout(5000);
     page.on('pageerror',err=>{errors.push(err.message);console.error(err);});
-    await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+    await page.goto('http://127.0.0.1:8765/index.html');
+    await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
     await page.waitForSelector('#nodes .selected');
     assert.equal(await page.locator('#nodes button').count(),10);
     await page.screenshot({path:'portrait.png'});
