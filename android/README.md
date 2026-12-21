@@ -1,10 +1,46 @@
 # Pixel Composer Mobile
 
-The Android prototype runs a local WebView editor and an independent RGBA renderer. It uses Android's document picker and declares no internet or storage permissions. Android 8 or newer and an up-to-date Android System WebView are recommended. Use 0.5 for the full mobile feature set.
+The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker and declares no internet or storage permissions. Use Android 8 or newer with a current Android System WebView.
 
-## Install a test build
+## Getting started with 0.6.0
 
-Sign in to GitHub, download a ZIP, extract the APK and tap it on Android. Each milestone has its own app ID and draft storage. Export an editable project before changing versions or uninstalling. Clean Actions runners create fresh debug certificates, so a rebuild of the same milestone can require uninstalling the previous build.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.6 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+
+- **Canvas** opens Dusk ridge on first launch. Drag the ring to move the sun and the diamond to resize it. Tap a number for an exact value or the diamond in the inspector to animate it. Pinch or double-tap to zoom. The grid appears when each pixel spans at least four screen pixels.
+- **Graph** lets you move cards, pan, pinch, use the minimap and fit the graph. Drag an output to an input, or tap the two sockets in order. Drag an output to empty space to add an effect. Tap the plus on a wire to insert an effect on that connection. The multi-select tool lets you group and move cards together.
+- **Timeline** offers playback, scrubbing and keyframes. Choose a parameter, enter a value and set a key. Repeat at another frame. Hold disables interpolation until the next key. Tap the frame rate to change the duration and playback speed.
+- **Assets** shows projects with thumbnails and the current composition's sources. Open a card's menu to duplicate it or recover its previous saved revision as a separate copy. The current project cannot be deleted until another project is open. Local drafts are erased if you clear app data or uninstall. Save editable copies outside the app regularly.
+- **+** opens a searchable node library. Browse categories, star favorites and revisit recent additions. The list filters by compatible inputs when adding from the graph.
+
+Drag or tap the inspector grip to collapse, open or expand it. In landscape the inspector moves to the side. Under **Project menu → Touch & pen settings**, choose left-handed controls, pressure-sensitive brush sizing or pen-only drawing and handles. Fingers still navigate the preview. Two-finger tap undoes and three-finger tap redoes. Gestures and handles can be disabled.
+
+### Compositing
+
+Tap the preview's output label to isolate the selected node. Adding a source or branching from an intermediate result previews it separately. Tap **Set output** to export that branch. Adding a filter to the final output advances the output to the filter. To composite, set the background as output, select the foreground and add Blend. Mask uses the same order. You can also reconnect each input in the inspector. Loops are rejected.
+
+Use **+ → Draw pixels** for pen, eraser, line, filled box, eyedropper and rectangular selection. All clears the selection. Apply drawing creates an Image node. Draw on image edits its pixels.
+
+Node options include naming, bypass, presets and expressions. Expressions accept arithmetic such as `base + 12*sin(frame*pi/12)`. Variables can be single numbers or lists that repeat by frame. Expressions use a bounded grammar.
+
+## Signing and updates
+
+The app ID from 0.6 onward is `io.github.aeunal.composer.mobile`. Updates need the same signing key and a higher version code. Keep a protected backup of the key outside Git. The original 0.6 signing certificate has this SHA-256 fingerprint.
+
+```
+E2:48:4F:1B:04:1B:A7:C6:D1:60:D5:03:78:54:08:B8:3F:87:5C:57:97:B2:C5:A4:61:83:D9:B0:79:22:07:82
+```
+
+Actions accepts `MOBILE_KEYSTORE_B64` (a base64-encoded PKCS12 keystore with one private key under alias `mobile`) and `MOBILE_STORE_PASSWORD` as repository secrets. Without them, the workflow labels the APK `-test.apk` and uses a disposable key. These test packages cannot update a signed installation. Avoid mixing the two.
+
+For offline signing, download the matching Offline-signing artifact from a trusted workflow run, compare the unsigned file hash against the build log, and verify the JAR against the pin in `android/tests/signing.sh`. With the password in the environment and both extracted files in the working directory, run the following from the repository root.
+
+```sh
+java -cp apksig.jar android/Sign.java unsigned.bin /private/mobile.p12 Pixel-Composer-Mobile-0.6.0.apk
+```
+
+## Earlier milestones
+
+Sign in to GitHub, download a ZIP, extract the APK and tap it on Android. These older packages each have their own app ID and storage.
 
 | APK | Source | What to try |
 | --- | --- | --- |
@@ -15,16 +51,6 @@ Sign in to GitHub, download a ZIP, extract the APK and tap it on Android. Each m
 | [0.5.0](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50710571071/artifacts/17400660189) | [9faec62](https://github.com/Aeunal/Pixel-Composer-bridged/commit/9faec62d149a02025380d0a7225f3a4b7611fc0a) | Load Orbit, play it, edit the sphere and inspect render statistics. |
 
 [SHA-256 hashes](SHA256SUMS) apply to the five linked APKs. Artifacts expire after 30 days. A push to mobile that changes android/ or the mobile workflow builds a new APK. The checked-in GameMaker project remains separate.
-
-## Editing on a phone
-
-- Tap the project title for files, samples, variables and performance. The app keeps one local draft. Save .pcm.json copies for separate projects. Newer files may contain nodes that older versions cannot open.
-- Pinch or double-tap to zoom and drag to pan. Tap the preview's output label to isolate the selected node. Export always uses the output at project resolution.
-- Swipe the node strip or tap Graph. Select a node, then tap an input in its inspector to reconnect it. Cycles are rejected. Set output chooses the final surface. Adding a node sets it as output.
-- To composite, set the background as output, select the foreground and add Blend. Mask uses the same order. Change either input from its inspector. Node options include group membership, presets, duplication and deletion.
-- Use Add node → Draw pixels for pen, eraser, line, filled box, eyedropper and rectangular selection. All clears the selection. Apply drawing creates an Image node. Draw on image edits its pixels.
-- Tap the frame counter to open the timeline. Select a numeric parameter, enter a value and tap Set key. Repeat at a different frame. Hold disables interpolation until the next key. The FPS button changes frame count and rate. Sheet frame samples a grid on an input surface, starting with a 4 × 4 sheet.
-- Under node options, Expressions accepts arithmetic such as base + 12*sin(frame*pi/12). Variables can be single numbers or lists that repeat by frame. Expressions are interpreted with a bounded grammar, without executing scripts.
 
 ## Limits and interoperability
 
@@ -43,7 +69,17 @@ node --test android/tests/*.test.cjs
 bash android/build.sh
 ```
 
-The browser suite uses playwright-core and Chrome. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+The session model in `assets/session.js` manages edits and history. `assets/execution.js` samples motion and owns separate evaluation caches for preview and export. `assets/vault.js` stores project data, a previous revision and thumbnail metadata in one IndexedDB transaction. UI bindings remain in the editor, studio, graph and projects scripts.
+
+Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
+
+The two browser suites use playwright-core and Chrome. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Verified checks for 0.6.0
+
+[Actions run 50755058959](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50755058959) at [4fd9fea](https://github.com/Aeunal/Pixel-Composer-bridged/commit/4fd9fea29096099d99e59374e3807a1b1dd30d8a) passed all 20 unit tests and both Chrome suites. An Android 15 Pixel 6 emulator added a solid color to Dusk ridge, stopped the app, upgraded from build 6014 to 6015 and reopened the 11-node draft. These packages were compiled from the same source and signed with the same temporary test key. The [UI checks and benchmarks](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50755058959/artifacts/17418565169) and [emulator screenshot](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50755058959/artifacts/17417678519) expire after seven days.
+
+The separately signed 0.6.0 APK uses the aligned output from that run. Its v2 and v3 signatures were verified and all 17 package entries matched the test build byte for byte. The [0.6.0 checksum](SHA256SUMS) identifies this offline-signed file. The test APK has a different hash and certificate. Stylus testing used simulated pen events in Chrome. Physical S Pen behavior and native file picker flows remain device checks.
 
 ## Verified checks for 0.5.0
 
