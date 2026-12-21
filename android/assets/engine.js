@@ -149,6 +149,7 @@ const Engine = (() => {
     }
   }
   function process(n,w,h,src,fg,reuse) {
+    if(types[n.type].backend==='kernel')return (typeof module==='undefined'?Kernels:require('./kernels.js')).render(n,w,h,src,fg,reuse,process);
     if(types[n.type].backend==='effects'){
       const effects=typeof module==='undefined'?Effects:require('./effects.js');
       return effects.render(n.type,w,h,n.p,src,reuse);

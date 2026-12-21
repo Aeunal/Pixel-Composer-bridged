@@ -35,7 +35,7 @@ test('pre-0.7 projects upgrade without changing pixels or the source file',()=>{
 });
 test('all desktop mappings round trip static inputs and opaque metadata',()=>{
   for(const [type,[id,fields]] of Object.entries(R.mappings)){
-    const inputs=Array.from({length:16},()=>({r:{d:1},custom:'retain'}));
+    const inputs=Array.from({length:80},()=>({r:{d:1},custom:'retain'}));
     R.types[id].inputs.forEach((_,i)=>inputs[i]={from_node:1});
     const data={attributes:{surface_dimension:[7,3]},nodes:[
       {type:'node_solid',id:1,inputs:[{}, {r:{d:0xff001122}}]},

@@ -78,13 +78,15 @@ const Registry=(()=>{
     node_color_adjust:['adjust',{}]
   };
 
+  const kernels=typeof module==='undefined'?Kernels:require('./kernels.js');
+  kernels.register({types,categories,mappings,num,color,choice});
   const schema=2;
   const effects=new Set(['sphere','cube','shader','light','normal','relight','particles','life']);
   for(const [category,list] of Object.entries(categories)){
     for(const id of list){
       const type=types[id];
       if(!type||type.category)throw Error('Invalid category entry '+id);
-      Object.assign(type,{id,version:1,category,backend:effects.has(id)?'effects':'pixels'});
+      Object.assign(type,{id,version:1,category,backend:kernels.has(id)?'kernel':effects.has(id)?'effects':'pixels'});
     }
   }
   for(const [name,[id,fields]] of Object.entries(mappings)){

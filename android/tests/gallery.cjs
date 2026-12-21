@@ -1,0 +1,43 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:825},isMobile:true,hasTouch:true});
+    page.setDefaultTimeout(9000);
+    const errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto('http://127.0.0.1:8765/index.html');
+    await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
+    const tap=text=>page.getByText(text,{exact:true}).tap();
+    await page.tap('#assets');
+    await tap('Desktop examples and collections');
+    await page.waitForSelector('#sheet .openSaved img');
+    await page.evaluate(()=>Promise.all([...document.querySelectorAll('#sheet img')].map(img=>{img.loading='eager';return img.decode();})));
+    await page.screenshot({path:'examples.png'});
+    await tap('Wood Floor');
+    await tap('Explore original graph');
+    await page.locator('summary').first().tap();
+    await tap('Back without changes');
+    await tap('Edit preview as pixels');
+    await page.waitForFunction(()=>state.doc.nodes[0].type==='image'&&state.doc.title==='Wood Floor');
+    await page.tap('#assets');
+    await tap('Desktop examples and collections');
+    await page.locator('#sheet .filters button').filter({hasText:'Collections'}).tap();
+    await page.locator('#sheet .search').fill('Starfield');
+    await tap('Starfield');
+    await tap('Explore original graph');
+    await page.waitForSelector('summary');
+    await page.tap('#close');
+    await page.tap('#canvasTab');
+    await page.tap('#add');
+    await tap('Desktop catalog');
+    await page.locator('#sheet .search').fill('Node_Perlin');
+    await page.locator('summary').first().tap();
+    await tap('Add Perlin');
+    await page.waitForFunction(()=>state.doc.nodes.some(n=>n.type==='perlin'));
+    await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
+    assert.deepEqual(errors,[]);
+    console.log('Offline gallery, original graphs, preview editing and catalog passed');
+  }finally{await browser.close();}
+})();
