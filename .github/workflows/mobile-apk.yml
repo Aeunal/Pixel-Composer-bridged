@@ -42,6 +42,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/mobile.cjs
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/studio.cjs
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/input.cjs
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/assistant.cjs
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/architecture.cjs
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/resources.cjs
       - uses: actions/upload-artifact@v4
@@ -114,4 +115,5 @@ jobs:
           path: |
             android15.png
             picker.png
+            chat-android.png
           retention-days: 7

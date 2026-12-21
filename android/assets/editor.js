@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const icons = {
+  chat:'M4 4h16a1 1 0 0 1 1 1v12H10l-6 4v-4H3V5a1 1 0 0 1 1-1ZM8 9h8m-8 4h5',
   canvas:'M3 3h18v18H3zM7 16l4-5 3 3 2-2 3 4M8 7h1v1H8z',
   time:'M4 3h16v18H4zM4 8h16M4 16h16M10 3v18',
   folder:'M2 6V4h8l2 3h10v13H2z',
@@ -101,6 +102,7 @@ function panel(text) {
   $('close').focus();
 }
 function closePanel() {
+  if(window.closeChat)window.closeChat();
   if(window.releaseBrush)window.releaseBrush();
   if(cancelTask){cancelTask();cancelTask=null;}
   if (!$('shade').hidden) {

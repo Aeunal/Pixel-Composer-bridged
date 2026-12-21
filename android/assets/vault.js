@@ -90,12 +90,21 @@ const Vault=(()=>{
   }
   function remove(id) {
     return new Promise((resolve,reject)=>{
-      const tx=database.transaction(['projects','index','assets'],'readwrite');
+      const tx=database.transaction(['projects','index','assets','meta'],'readwrite');
       tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
       tx.objectStore('assets').delete(IDBKeyRange.bound([id],[id,[]]));
+      tx.objectStore('meta').delete(['chats',id]);
       tx.objectStore('projects').delete(id);
       tx.objectStore('index').delete(id);
     });
   }
-  return {open,read,list,save,thumbnail,remove,unpack,binary};
+  async function chats(id,session){
+    if(!session)return (await request(database.transaction('meta').objectStore('meta').get(['chats',id])))||[];
+    return new Promise((resolve,reject)=>{
+      const tx=database.transaction('meta','readwrite');
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+      tx.objectStore('meta').put(session,['chats',id]);
+    });
+  }
+  return {open,read,list,save,thumbnail,remove,unpack,binary,chats};
 })();

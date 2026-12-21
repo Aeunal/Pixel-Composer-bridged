@@ -262,3 +262,25 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .selectionBox{outline:1px dashed var(--mint)}
 .penTip{position:fixed;pointer-events:none;z-index:10;max-width:min(270px,90vw);padding:8px 12px;font-size:13px;background:#eff3fa;color:#191b22;border-radius:8px;box-shadow:0 2px 12px #0006}
 #handles .rotate:before{content:"↔";background:#122922;border-color:var(--mint);color:var(--mint);width:26px;height:20px;line-height:17px;border-radius:8px;font-size:16px}
+#assistant,.connection button{color:var(--mint)}
+#panel:has(.chat){height:min(90dvh,820px)}
+#sheet:has(.chat){display:flex;flex:1;min-height:0}
+.chat{display:flex;flex-direction:column;gap:6px;width:100%;min-height:320px}
+.chat select,.chat .row select{font-size:14px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
+.chat .row button{background:var(--tile)}
+.chat .connection,.chatOptions,.compose{display:flex;align-items:center;gap:8px}
+.connection button{font-size:13px;min-height:36px;padding:0;overflow:hidden;text-align:left}
+.connection button:first-child{flex:1;justify-content:flex-start;overflow-wrap:anywhere}
+.messages{overflow:auto;flex:1 1 200px;min-height:115px;padding:12px;background:#111319;border-radius:16px}
+.messages h2{font-size:17px;margin:4px 0}
+.messages .suggestion{color:var(--mint);font-size:14px;background:#1a2929;margin:3px 0;display:flex;text-align:left}
+.bubble{margin:4px 0 10px;padding:12px;white-space:pre-wrap;user-select:text;font-size:14px;line-height:1.48;background:var(--tile);border-radius:14px 14px 14px 3px;width:fit-content;max-width:94%}
+.bubble.user{margin-left:auto;background:#49322d;border-radius:14px 14px 3px 14px}
+.bubble.error{color:#ffada5}
+.tokens{padding:4px 0}
+.chat summary{font-size:13px;min-height:32px;padding:7px 0;color:var(--mint)}
+.chat details select{width:100%}
+.chatOptions label{display:flex;align-items:center;min-height:38px;gap:3px;font-size:14px}
+.compose textarea{min-width:0;flex:1;color:white;font:15px system-ui;border-radius:14px;border:1px solid #454955;background:#121319;resize:none;padding:10px;user-select:text}
+@media(max-width:395px){#export svg,#project>i{display:none}#export{padding-inline:8px;margin-left:2px}#project{gap:5px}header{padding:0 6px}}
+@media(max-height:570px){#sheet:has(.chat){display:block}.chat{min-height:430px}}

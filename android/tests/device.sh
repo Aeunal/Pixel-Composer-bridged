@@ -133,3 +133,15 @@ with Image.open(path) as image:
         image.load()
 print('Streamed Android GIF export passed',len(data),'bytes, 24 decoded frames')
 PYTHON
+
+# Verify that the local assistant opens without an endpoint. No data is sent.
+wait_for_control 'Project assistant'
+tap_control 'Project assistant'
+wait_for_control 'Set up connection'
+adb exec-out screencap -p > chat-android.png
+tap_control 'Set up connection'
+wait_for_control 'Connect a model'
+tap_control 'Connect a model'
+wait_for_control 'API key'
+grep -q 'android.widget.EditText' window.xml
+echo 'Android native model settings passed'
