@@ -1,10 +1,10 @@
 # Pixel Composer Mobile
 
-The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker and declares no internet or storage permissions. Use Android 8 or newer with a current Android System WebView.
+The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.7.5
+## Updating to 0.8.0
 
-If you installed the signed 0.6.0 or 0.7.0 APK, install the signed 0.7.5 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0 or 0.7.5 APK, install the signed 0.8.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,17 +12,23 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.7.5 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.8.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
 
 ## Editing on a phone
 
-- **Canvas** opens Dusk ridge on first launch. Drag the ring to move the sun and the diamond to resize it. Tap a number for an exact value or the diamond in the inspector to animate it. Pinch or double-tap to zoom. The grid appears when each pixel spans at least four screen pixels.
-- **Graph** lets you move cards, pan, pinch, use the minimap and fit the graph. Drag an output to an input, or tap the two sockets in order. Drag an output to empty space to add an effect. Tap the plus on a wire to insert an effect on that connection. The multi-select tool lets you group and move cards together.
-- **Timeline** offers playback, scrubbing and keyframes. Choose a parameter, enter a value and set a key. Repeat at another frame. Hold disables interpolation until the next key. Tap the frame rate to change the duration and playback speed.
-- **Assets** shows projects with thumbnails and the current composition's sources. Open a card's menu to duplicate it or recover its previous saved revision as a separate copy. The current project cannot be deleted until another project is open. Local drafts are erased if you clear app data or uninstall. Save editable copies outside the app regularly.
+- **Canvas** opens Dusk ridge on first launch. Drag the ring to move the sun and the diamond to resize it. Tap a number for an exact value or the diamond in the inspector to animate it. Pinch or double-tap to zoom. The preview plus zooms in. Fit restores the entire canvas. Grid shows coarser divisions when zoomed out, then individual pixels as you zoom in. The ± control works even when your keyboard has no minus key.
+- **Graph** lets you move cards, pan, pinch, use the minimap and fit the graph. Drag an output to an input, or tap the two sockets in order. Drag an output to empty space to add an effect. Tap the plus on a wire to insert an effect on that connection. Visible layer numbers update after inserting or rewiring. Internal IDs stay stable. The multi-select tool lets you group and move cards together.
+- **Timeline** offers playback, scrubbing and keyframes. Choose a node from the compact selector, choose a parameter, enter a value and set a key. Repeat at another frame. Hold disables interpolation until the next key. Tap the frame rate to change the duration and playback speed.
+- **Assets** contains New, Open file, saved projects and the Dusk ridge and Orbit examples. An example opens a fresh copy. Open a card's menu to duplicate it or recover its previous saved revision as a separate copy. The current project cannot be deleted until another project is open. Local drafts are erased if you clear app data or uninstall. Save editable copies outside the app regularly.
 - **+** opens a searchable node library. Browse categories, star favorites and revisit recent additions. The list filters by compatible inputs when adding from the graph.
 
-Drag or tap the inspector grip to collapse, open or expand it. In landscape the inspector moves to the side. Under **Project menu → Touch & pen settings**, choose left-handed controls, pressure-sensitive brush sizing or pen-only drawing and handles. Fingers still navigate the preview. Two-finger tap undoes and three-finger tap redoes. Gestures and handles can be disabled.
+Drag or tap the inspector grip to collapse, open or expand it. In landscape the inspector moves to the side. Under **Inspector toolbar → sliders icon**, choose left-handed controls, pressure-sensitive brush sizing or pen-only drawing and handles. Fingers still navigate the preview. Two-finger tap undoes and three-finger tap redoes. Gestures and handles can be disabled. Undo and redo advance once per tap by default. Enable hold-to-repeat for a 550 ms delay followed by one step every 190 ms.
+
+Hover over a control for its label. In Draw pixels, hover to inspect coordinates and color. With pressure enabled, Auto gives a pen 1–6 px and fingers 1 px. A numeric size sets the pressure ceiling. A 1 px ceiling always draws one pixel. The readout shows pen pressure and actual width. Hardware hover and pressure depend on the pen and Android input driver.
+
+Sphere and cube have center, radius and rotation handles. Particles have position, spread, direction and arc controls. Slide the mint handle horizontally for angle. The older defaults are preserved when opening old files. Save a separate copy before editing, since older releases may reject projects containing the expanded node parameters.
+
+The speech bubble opens the [assistant and its offline node guide](ASSISTANT.md). Model requests are opt-in. Sessions stay with their project and edits can be undone as one operation.
 
 ### Compositing
 
@@ -47,7 +53,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.7.0.apk Pixel-Composer-Mobile-0.7.5.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.7.5.apk Pixel-Composer-Mobile-0.8.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -103,7 +109,21 @@ bash android/build.sh
 
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
-The five browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+The seven browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Verified checks for 0.8.0
+
+[Actions run 50880995231](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/50880995231) built [ec66f76](https://github.com/Aeunal/Pixel-Composer-bridged/commit/ec66f7609ca37d7e3b0a577c78960ef39b8ca16c) as build 8031. All 44 unit tests and seven Chrome suites passed. The signed update matches the 0.7.5 certificate and the 26 payload entries in the tested package. Use the [release checksum](SHA256SUMS) to identify the update. The disposable test APK uses another certificate.
+
+| Coverage | What was exercised |
+| --- | --- |
+| Touch editing | Negative value replacement, signed timeline keys, grid, zoom, fit, undo hold and release, solo restoration, and wire insertion with display numbers 3 → 4 → 5 |
+| Stylus | Simulated hover, pen-only gestures, a one-pixel light mark, a six-pixel heavy mark and cancelled-stroke rollback |
+| Compatibility | 140 mobile reference frames, legacy default positions, shader fallback and the desktop fixture |
+| Assistant | Simulated Chat Completions responses, preview attachment, scoped tools, invalid edit rejection, undo, session reload and usage totals |
+| Android 15 emulator | Updated 0.7.5 in place, reopened the 11-node project, saved a GIF through the system picker, decoded all 24 frames and opened the native connection form |
+
+For a physical-device check, open **Assets → Orbit**, select **3D sphere** and drag each handle. Try a negative angle in the exact editor and in Timeline. Open **+ → Draw pixels**, leave the size on Auto and hover before touching the pad. Check that the coordinates and swatch follow the pen, and compare light and firm strokes. These tests still need a physical pen. The assistant also needs testing against your live model provider.
 
 ## Verified checks for 0.7.5
 
