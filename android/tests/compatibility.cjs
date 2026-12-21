@@ -30,7 +30,7 @@ for(const [id,spec] of Object.entries(old.types)){
   }
   graphs++;
 }
-console.log('0.6 vs 0.7 and back',graphs,'graphs',checks,'matching frames');
+console.log('0.6 vs 0.7.5 and back',graphs,'graphs',checks,'matching frames');
 const pipeline=new P.Frames(),doc=E.example();doc.width=doc.height=512;
 for(const x of [64,64,67]){
  doc.nodes[2].p.x=x;
@@ -40,7 +40,7 @@ for(const x of [64,64,67]){
  console.log('512x512',x,'preview bytes',sent,'full surfaces',data.bytes);
 }
 const legacy=new (require(referenceRoot+'/session.js').Model)(old.blank(256,256)),latest=new Model(E.blank(256,256));
-for(const [name,engine,state] of [['0.6',old,legacy],['0.7',E,latest]]){
+for(const [name,engine,state] of [['0.6',old,legacy],['0.7.5',E,latest]]){
  const doc=state.doc;
  doc.nodes=[engine.node(1,'image'),engine.node(2,'invert',[1])];doc.output=2;
  doc.nodes[0].rgba=Buffer.alloc(256*256*4,10).toString('base64');

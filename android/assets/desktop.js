@@ -28,7 +28,7 @@ const Desktop=(()=>{
     if(!Array.isArray(data?.nodes)||!data.attributes||!data.nodes.length)throw Error('Not a desktop project');
     const dims=data.attributes.surface_dimension||[32,32];
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,Math.round(v)));
-    const d=E.blank(clamp(dims[0],1,512),clamp(dims[1],1,512));
+    const d=E.blank(clamp(dims[0],1,E.limits.edge),clamp(dims[1],1,E.limits.edge));
     d.title='Imported project';
     d.frames=clamp(data.animator?.frames_total||24,1,120);
     d.fps=clamp(data.animator?.framerate||12,1,30);

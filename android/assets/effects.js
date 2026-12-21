@@ -1,75 +1,8 @@
 'use strict';
 const Effects=(()=>{
-  let gl,program,texture;
-  let disabled=false;
-  function gpu(src,w,h,p) {
-    if(disabled||(typeof document==='undefined'&&typeof OffscreenCanvas==='undefined'))return;
-    try {
-      if(!gl) {
-        gl=(typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas')).getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false});
-        if(!gl)throw Error('WebGL unavailable');
-        function shader(kind,code){
-          const s=gl.createShader(kind);
-          gl.shaderSource(s,code);gl.compileShader(s);
-          if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
-          gl.attachShader(program,s);gl.deleteShader(s);
-        }
-        program=gl.createProgram();
-        shader(gl.VERTEX_SHADER,`#version 300 es
-        void main(){
-          vec2 pos=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
-          gl_Position=vec4(pos*2.0-1.0,0.0,1.0);
-        }`);
-        shader(gl.FRAGMENT_SHADER,`#version 300 es
-        precision highp float;
-        uniform highp sampler2D tex;
-        uniform float strength;
-        uniform int mode;
-        out vec4 color;
-        void main(){
-          ivec2 pt=ivec2(gl_FragCoord.xy);
-          vec2 size=vec2(textureSize(tex,0));
-          vec2 uv=gl_FragCoord.xy/size;
-          vec4 raw=texelFetch(tex,pt,0);
-          vec3 rgb=raw.rgb;
-          if(mode==0) rgb*=1.0-strength*min(1.0,2.0*dot(uv-0.5,uv-0.5));
-          if(mode==1 && (pt.y%2)==1)rgb*=1.0-strength;
-          if(mode==2){
-            int delta=int(round(strength*8.0));
-            rgb.r=texelFetch(tex,ivec2(max(0,pt.x-delta),pt.y),0).r;
-            rgb.b=texelFetch(tex,ivec2(min(int(size.x)-1,pt.x+delta),pt.y),0).b;
-          }
-          color=vec4(rgb,raw.a);
-        }`);
-        gl.linkProgram(program);
-        if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Shader link failed');
-        gl.useProgram(program);
-        texture=gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D,texture);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
-        gl.disable(gl.DITHER);
-      }
-      if(gl.isContextLost())throw Error('Context lost');
-      if(gl.canvas.width!==w)gl.canvas.width=w;
-      if(gl.canvas.height!==h)gl.canvas.height=h;
-      gl.viewport(0,0,w,h);
-      gl.uniform1i(gl.getUniformLocation(program,'mode'),['Vignette','Scanlines','RGB split'].indexOf(p.mode));
-      gl.uniform1f(gl.getUniformLocation(program,'strength'),p.strength/100);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(src.buffer));
-      gl.drawArrays(gl.TRIANGLES,0,3);
-      const result=new Uint8Array(src.length);
-      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,result);
-      if(gl.getError()!==gl.NO_ERROR)throw Error('Readback failed');
-      return new Uint8ClampedArray(result.buffer);
-    } catch {disabled=true;}
-  }
-  function render(type,w,h,p,src) {
-    if(type==='shader') {
-      const out=gpu(src,w,h,p);
-      if(out)return out;
-    }
-    const out=new Uint8ClampedArray(w*h*4);
+  // WebGL passes live in TextureGraph. This path must still work after context loss.
+  function render(type,w,h,p,src,reuse) {
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     const radius=Math.min(w,h)*p.radius/100;
     const co=Math.cos(p.angle*Math.PI/180),si=Math.sin(p.angle*Math.PI/180);
     const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
@@ -165,6 +98,6 @@ const Effects=(()=>{
     }
     return out;
   }
-  return {render,backend:()=>gl&&!disabled?'WebGL 2':'CPU'};
+  return {render};
 })();
 if(typeof module!=='undefined')module.exports=Effects;

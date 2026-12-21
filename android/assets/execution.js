@@ -94,7 +94,7 @@ class Execution {
         }else if(device&&device.supports(n)){
           surface=device.run(n,inputs);stats.gpu++;
         }else{
-          const spare=E.types[n.type].backend==='pixels'?this.pool.pop():null;
+          const spare=this.pool.pop();
           if(spare)stats.reused++;
           surface=E.process(n,w,h,readIf(inputs[0]),readIf(inputs[1]),spare);
           stats.cpu++;

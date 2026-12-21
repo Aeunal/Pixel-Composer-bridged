@@ -47,3 +47,9 @@ test('arithmetic variables and arrays sample per frame, without JS access',()=>{
     assert.throws(()=>E.validate(d));
   }
 });
+test('desktop conversion follows this device canvas limit without changing the desktop file',()=>{
+  const data={attributes:{surface_dimension:[2048,600]},nodes:[{type:'Node_Solid',inputs:[]}]};
+  const {doc}=D.convert(data);
+  assert.deepEqual([doc.width,doc.height],[E.limits.edge,Math.min(E.limits.edge,600)]);
+  assert.deepEqual(D.patch(doc).data.attributes.surface_dimension,[2048,600]);
+});

@@ -1,7 +1,8 @@
 'use strict';
 const pipelineApi=typeof module==='undefined'?Pipeline:require('./pipeline.js');
 // There is one in-flight render and at most one pending request. Late deltas
-// update the transport cache, but only the newest complete frame is presented.
+// update the transport cache. During a continuous drag, present each completed
+// draft until the user releases the control and requests full resolution.
 class PreviewQueue {
   constructor(present,fail,create=()=>new Worker('worker.js')){
     this.present=present;this.fail=fail;this.create=create;
@@ -60,10 +61,11 @@ class PreviewQueue {
     if(data.error)return this.failed(data.error);
     for(const id of this.tiles.keys())if(!data.ids.includes(id))this.tiles.delete(id);
     for(const tile of data.updates)this.tiles.set(tile.id,tile);
-    this.active=null;
-    if(this.pending){
-      const next=this.pending;this.pending=null;this.skipped++;
-      this.start(next);return;
+    const current=this.active,next=this.pending;
+    this.active=this.pending=null;
+    if(next){
+      const continuing=current.edge&&next.edge&&current.doc===next.doc&&current.selected===next.selected;
+      if(!continuing){this.skipped++;this.start(next);return;}
     }
     const elapsed=performance.now()-this.started;
     if(data.updates.length&&!data.metrics?.reduced){
@@ -74,6 +76,7 @@ class PreviewQueue {
     this.stats={...data.metrics,elapsed,median:times[Math.floor(times.length/2)]||0,
       p95:times[Math.floor(times.length*.95)]||0,samples:times.length,ms:data.ms,bytes:data.bytes,backend:data.backend,updates:data.updates.length,
       transferred:data.updates.reduce((sum,t)=>sum+t.pixels.byteLength,0),skipped:this.skipped};
+    if(next)this.start(next);
     this.present(new Map(this.tiles),this.stats);
   }
 }

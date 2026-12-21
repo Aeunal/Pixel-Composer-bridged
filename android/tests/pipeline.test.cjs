@@ -59,3 +59,20 @@ test('a burst of requests presents only the newest complete frame and ignores pr
   workers[1].finish();assert.equal(presentations.at(-1).size,1);
   assert.ok(workers[0].dead);q.clear();
 });
+test('continuous drags show intermediate drafts but release suppresses a late draft',()=>{
+  const frames=new Pipeline.Frames(),widths=[];
+  const worker={
+    postMessage(msg){this.job=structuredClone(msg);},
+    finish(){this.onmessage({data:frames.render(this.job)});},
+    terminate(){}
+  };
+  const doc=E.example(),q=new Queue(data=>widths.push(data.get(9).width),assert.fail,()=>worker);
+  function move(x,edge=64){doc.nodes[2].p.x=x;q.submit(doc,0,3,false,{edge,visible:[]});}
+  move(10);move(20);move(30);worker.finish();
+  assert.deepEqual(widths,[64]);
+  move(40);worker.finish();
+  move(50,0);worker.finish();worker.finish();
+  assert.deepEqual(widths,[64,64,128]);
+  assert.deepEqual(q.tiles.get(9).pixels,E.render(doc).get(9));
+  q.clear();
+});

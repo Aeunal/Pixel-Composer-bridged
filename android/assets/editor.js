@@ -42,7 +42,7 @@ const sheet=$('sheet'), inspector=$('inspector'), view=$('view'), preview=$('pre
 const state=new Session.Model(Engine.example(),3);
 let playing,timer,cancelTask,results=new Map();
 const runner=new PreviewQueue(present,message=>{
-  preview.setAttribute('aria-busy','false');
+  preview.setAttribute('aria-busy',String(!!runner.active));
   stopPlayback();toast('Render failed. '+message);
 });
 function toast(message) {
@@ -152,11 +152,11 @@ function present(next,stats) {
   paint(preview,state.solo?state.selected:state.doc.output);
   document.querySelectorAll('#nodes canvas, .tile canvas[data-id]').forEach(c=>paint(c,+c.dataset.id));
   if(space==='graph')Graph.repaint();
-  preview.setAttribute('aria-busy','false');
+  preview.setAttribute('aria-busy',String(!!runner.active));
   preview.dataset.renderer=runner.fallback?'local':'worker';
   preview.setAttribute('aria-label','Composition preview · '+(runner.fallback?'Compatibility mode':'Background renderer'));
   $('size').textContent=stats.reduced?'Draft '+stats.width+' × '+stats.height:state.doc.width+' × '+state.doc.height;
-  if(!stats.reduced)refreshThumbnail();
+  if(!stats.reduced&&!runner.active)refreshThumbnail();
 }
 function draw(changing=false) {
   clearTimeout(settling);

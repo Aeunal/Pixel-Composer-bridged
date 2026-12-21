@@ -24,6 +24,13 @@ public final class Editor extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        // A killed process may leave an unfinished export in the app cache.
+        io.execute(() -> {
+            long cutoff = System.currentTimeMillis() - 86400000L;
+            File[] files = getCacheDir().listFiles((dir, name) ->
+                    name.startsWith("pcm-export-") && name.endsWith(".part"));
+            if (files != null) for (File f : files) if (f.lastModified() < cutoff) f.delete();
+        });
         editor = new WebView(this);
         editor.setBackgroundColor(0xff171921);
         // Keep controls clear of cutouts and Android 15 edge-to-edge system bars.
