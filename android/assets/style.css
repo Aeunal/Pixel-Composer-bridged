@@ -75,7 +75,7 @@ h3 {font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim
 p {color:var(--dim);font-size:14px;line-height:1.5;margin:6px 0 14px}
 .palette {display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0}
 .palette button {min-width:0;border:1px solid #ffffff33}
-#toast {position:fixed;z-index:5;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#e8e8ec;color:#191a20;box-shadow:0 2px 12px #0005;padding:12px 18px;font-size:14px;border-radius:18px;pointer-events:none}
+#toast {position:fixed;z-index:5;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#e8e8ec;color:#191a20;box-shadow:0 2px 12px #0005;padding:12px 18px;font-size:14px;border-radius:18px;pointer-events:none}
 input.search {width:100%;margin:6px 0}
 #brush {display:block;width:100%;height:auto;max-height:43vh;object-fit:fill;touch-action:none;margin:8px auto;outline:1px solid var(--line)}
 .tools-paint {display:flex;gap:4px;flex-wrap:wrap;align-items:center}
@@ -110,6 +110,10 @@ body[data-space="assets"] #shelf {display:block;grid-row:2/4;overflow:auto;paddi
 body[data-space="graph"] #board {display:block}
 body[data-space="timeline"] #track {display:block;overflow:auto;padding:12px 16px 24px}
 #track h2 {margin-bottom:12px}
+#track label {display:flex;align-items:center;gap:4px}
+#track .field {gap:6px}
+#track .field select {min-width:0;flex:1}
+#track input[type=checkbox] {margin:0}
 #track .field select {max-width:48%}
 #track .row input {min-width:28px}
 #track input[type=number]{width:72px}
@@ -153,6 +157,7 @@ input[type=checkbox] {min-width:22px;accent-color:var(--accent)}
 .gallery article.active {border-color:var(--accent)}
 .openSaved {display:grid;grid-template-columns:1fr;gap:4px;text-align:left;width:100%;padding:0 0 12px}
 .openSaved strong,.openSaved small {padding:0 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.openSaved small {font:11px system-ui}
 .openSaved img {background:#262834;image-rendering:pixelated;width:100%;margin-bottom:5px}
 .manage {position:absolute;right:4px;top:4px;background:#171921c9;border-radius:50%}
 .filters {display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:6px 0}

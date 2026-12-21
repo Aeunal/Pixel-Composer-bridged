@@ -30,20 +30,49 @@ for i in {1..100}; do
 done
 adb shell input keyevent 82
 adb install "$RUNNER_TEMP/previous.apk"
-adb install -r android/build/*.apk
 app=io.github.aeunal.composer.mobile
-adb shell am start -W -n "$app/io.github.aeunal.composer.Editor"
-for i in {1..12}; do
-  sleep 3
-  adb shell uiautomator dump /sdcard/window.xml || continue
-  adb exec-out cat /sdcard/window.xml > window.xml
-  if grep -q 'Add node' window.xml && grep -q 'Export' window.xml; then
-    adb exec-out screencap -p > android15.png
-    adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
-    echo "Android 15 launched the editor and exposed the node and export controls."
-    exit 0
-  fi
-done
-adb logcat -d -t 500 | grep -E 'AndroidRuntime|chromium|aeunal' || true
-cat window.xml || true
-exit 1
+launch_editor() {
+  adb shell am start -W -n "$app/io.github.aeunal.composer.Editor"
+}
+wait_for_control() {
+  for i in {1..10}; do
+    sleep 2
+    adb shell uiautomator dump /sdcard/window.xml || continue
+    adb exec-out cat /sdcard/window.xml > window.xml
+    if grep -Eiq "$1" window.xml; then return 0; fi
+  done
+  adb logcat -d -t 500 | grep -E 'AndroidRuntime|chromium|aeunal' || true
+  cat window.xml || true
+  return 1
+}
+tap_control() {
+  python3 - "$1" <<'PYTHON'
+import re, subprocess, sys, xml.etree.ElementTree as ET
+for element in ET.parse('window.xml').iter('node'):
+    if any(sys.argv[1] in element.get(attr,'') for attr in ('text','content-desc')):
+        l,t,r,b = map(int,re.findall(r'-?\d+',element.get('bounds')))
+        if l < r and t < b:
+            subprocess.run(['adb','shell','input','tap',str((l+r)//2),str((t+b)//2)],check=True)
+            break
+else:
+    raise SystemExit('Control unavailable: '+sys.argv[1])
+PYTHON
+}
+launch_editor
+wait_for_control 'Saved on device'
+grep -q 'Export' window.xml
+adb exec-out screencap -p > android15.png
+tap_control 'Add node'
+wait_for_control 'Solid color'
+tap_control 'Solid color'
+wait_for_control 'NODES */ *11'
+wait_for_control 'Saved on device'
+adb shell am force-stop "$app"
+adb install -r android/build/*.apk
+launch_editor
+wait_for_control 'NODES */ *11'
+grep -q 'Add node' window.xml
+grep -q 'Export' window.xml
+echo 'The 11-node draft survived the APK update.'
+adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
+echo "Android 15 launched the editor and exposed the node and export controls."

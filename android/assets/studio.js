@@ -45,8 +45,9 @@ function workspace(next){
   rebuild();
 }
 for(const [key,id] of Object.entries(tabs))$(id).onclick=()=>workspace(key);
-let grip;
+let grip,draggedGrip=false;
 $('grip').onpointerdown=e=>{
+  draggedGrip=false;
   $('grip').setPointerCapture(e.pointerId);
   grip={start:wide.matches?e.clientX:e.clientY,size:wide.matches?document.querySelector('main').clientWidth:document.querySelector('main').clientHeight};
 };
@@ -61,12 +62,14 @@ $('grip').onpointermove=e=>{
   }
 };
 $('grip').onpointerup=()=>{
-  if(grip?.moved)setDock(grip.ratio<.24?0:grip.ratio<.57?1:2);
-  else setDock((dock+1)%3);
+  draggedGrip=!!grip?.moved;
+  if(draggedGrip)setDock(grip.ratio<.24?0:grip.ratio<.57?1:2);
   grip=null;
 };
 $('grip').onpointercancel=()=>{grip=null;setDock(dock);};
-$('grip').onclick=e=>{if(e.detail===0)setDock((dock+1)%3);};
+// Toggling on pointerup can deliver the following tap to a newly
+// revealed slider at the old grip position on Android.
+$('grip').onclick=e=>{if(!draggedGrip||!e.detail)setDock((dock+1)%3);};
 
 const categories={
   'Generate':['image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
@@ -204,8 +207,9 @@ function position(){
   const key=p.radius!==undefined?'radius':n.type==='transform'?'scale':null;
   if(key){
     const radius=Math.min(pw,ph)*p[key]/(key==='radius'?100:200);
-    const sign=(cx*pw+radius>pw+4)?-1:1;
-    handle('radius',cx*pw+sign*Math.min(radius,Math.max(30,pw*(sign<0?cx:1-cx))),cy*ph,'Resize '+title(n),key);
+    const distance=Math.max(p.x===undefined?0:40,radius);
+    const sign=cx*pw+distance>pw+4&&cx>.5?-1:1;
+    handle('radius',cx*pw+sign*Math.min(distance,Math.max(0,pw*(sign<0?cx:1-cx))),cy*ph,'Resize '+title(n),key);
   }
 }
 function resetView(){zoom=1;tx=ty=0;position();}
@@ -247,8 +251,9 @@ view.onpointermove=e=>{
       parameter(n,offset?'dx':'x',(offset?p.dx:p.x)+(e.clientX-x)/r.width*(offset?d.width:100));
       parameter(n,offset?'dy':'y',(offset?p.dy:p.y)+(e.clientY-y)/r.height*(offset?d.height:100));
     }else{
-      const radius=Math.hypot(e.clientX-r.left-(p.x??50)*r.width/100,e.clientY-r.top-(p.y??50)*r.height/100);
-      parameter(n,key,radius/Math.min(r.width,r.height)*(key==='scale'?200:100));
+      const cx=r.left+(p.x??50)*r.width/100,cy=r.top+(p.y??50)*r.height/100;
+      const delta=Math.hypot(e.clientX-cx,e.clientY-cy)-Math.hypot(x-cx,y-cy);
+      parameter(n,key,p[key]+delta/Math.min(r.width,r.height)*(key==='scale'?200:100));
     }
     draw();
     const sampled=Motion.sample(d,state.frame).nodes.find(v=>v.id===n.id).p;
