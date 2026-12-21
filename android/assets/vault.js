@@ -27,7 +27,12 @@ const Vault=(()=>{
         if(last?.data!==data) {
           let previous=last?.data;
           if(previous) {
-            try {Engine.validate(JSON.parse(previous));}
+            try {
+              const old=JSON.parse(previous);
+              const migrated=Engine.validate(old);
+              // A schema-only upgrade is not an edit. Keep the recovery slot.
+              if(old!==migrated&&JSON.stringify(migrated)===data)previous=last.previous;
+            }
             catch {previous=last.previous;}
           }
           store.put({data,previous},id);

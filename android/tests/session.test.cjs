@@ -29,3 +29,36 @@ test('invalid edits roll back without consuming history',()=>{
   s.doc.nodes[1].inputs[0]=9;
   assert.throws(()=>s.commit(before));assert.deepEqual(s.doc,E.example());assert.equal(s.past.length,0);
 });
+test('40 undo steps share an embedded image and keep the original desktop payload',()=>{
+  const d=E.blank(256,256),src=Buffer.alloc(256*256*4,42).toString('base64');
+  d.desktop={metadata:'x'.repeat(240000)};
+  d.nodes=[E.node(1,'image'),E.node(2,'invert',[1])];
+  d.nodes[0].rgba=src;d.output=2;
+  const s=new Model(d);
+  for(let i=0;i<45;i++){
+    const before=s.snapshot();
+    s.doc.nodes[1].p.mix=i;
+    assert.ok(s.commit(before));
+  }
+  assert.equal(s.past.length,40);
+  assert.ok(s.past.every(item=>item.data.length<500&&item.desktop===d.desktop));
+  const before=s.snapshot();
+  s.doc.nodes[0].rgba=Buffer.alloc(256*256*4,11).toString('base64');
+  assert.ok(s.commit(before));
+  s.travel(false);assert.equal(s.doc.nodes[0].rgba,src);
+  s.travel(true);assert.notEqual(s.doc.nodes[0].rgba,src);
+  for(let i=0;i<40;i++)assert.ok(s.travel(false));
+  assert.equal(s.doc.nodes[0].rgba,src);
+  assert.equal(s.doc.desktop,d.desktop);
+  assert.equal(s.travel(false),false);
+});
+test('changing inputs while a downstream branch is idle refreshes its cached result',()=>{
+  const d=E.example(),r=new Execution();
+  const a=r.evaluate(d,0);
+  d.nodes[2].p.x=10;
+  r.evaluate(d,0,[3]);
+  const b=r.evaluate(d,0);
+  assert.notEqual(a.get(9),b.get(9));
+  assert.deepEqual(b,new Execution().evaluate(d,0));
+  assert.ok([...r.cache.values()].every(entry=>entry.deps.every(v=>typeof v==='symbol')));
+});

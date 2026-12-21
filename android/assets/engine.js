@@ -281,15 +281,20 @@ const Engine = (() => {
     return buf;
   }
   function render(doc,cache=new Map(),targets) {
-    const results = new Map();
+    const results = new Map(),versions=new Map();
     for (const n of order(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
       const key=JSON.stringify([doc.width,doc.height,n.type,n.p,!!n.bypass]);
+      // Keep dependency identities, never retain old upstream pixel arrays
+      // via a downstream cache entry that is currently out of view.
+      const deps=n.inputs.map(id=>versions.get(id));
       const prev=cache.get(n.id);
-      const hit=prev && prev.key===key && prev.image===n.rgba && inputs.every((v,i)=>prev.inputs[i]===v);
+      const hit=prev && prev.key===key && prev.image===n.rgba && deps.length===prev.deps.length && deps.every((v,i)=>prev.deps[i]===v);
       const surface=n.bypass&&inputs.length?inputs[0]:hit?prev.surface:process(n,doc.width,doc.height,...inputs);
       results.set(n.id,surface);
-      cache.set(n.id,{key,inputs,image:n.rgba,surface});
+      const version=hit?prev.version:Symbol();
+      versions.set(n.id,version);
+      if(!hit)cache.set(n.id,{key,deps,version,image:n.rgba,surface});
     }
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;

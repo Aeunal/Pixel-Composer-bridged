@@ -13,22 +13,42 @@ const Session = (() => {
       this.solo=false;this.frame=0;
       this.past.length=this.future.length=0;
     }
-    snapshot(){return {data:JSON.stringify(this.doc),selected:this.selected};}
+    // Keep large immutable payloads out of the serialized edit history.
+    // Imported desktop data is read-only. Desktop.patch works on a copy.
+    snapshot(){
+      const {desktop,nodes,...meta}=this.doc,images=new Map();
+      const stripped=nodes.map(n=>{
+        if(n.type!=='image')return n;
+        const {rgba,...light}=n;
+        images.set(n.id,rgba);
+        return light;
+      });
+      return {data:JSON.stringify({...meta,nodes:stripped}),images,desktop,selected:this.selected};
+    }
     remember(stack,item) {
       stack.push(item);
-      let bytes=0;
+      const unique=new Set();
+      let chars=0;
       for(let i=stack.length-1;i>=0;i--){
-        bytes+=stack[i].data.length;
-        if(bytes>6000000||stack.length-i>40){stack.splice(0,i+1);break;}
+        chars+=stack[i].data.length;
+        for(const image of stack[i].images.values()){
+          if(!unique.has(image)){unique.add(image);chars+=image.length;}
+        }
+        if(chars>6000000||stack.length-i>40){stack.splice(0,i+1);break;}
       }
     }
     restore(item) {
-      this.doc=JSON.parse(item.data);this.selected=item.selected;this.solo=false;
+      this.doc=JSON.parse(item.data);
+      if(item.desktop!==undefined)this.doc.desktop=item.desktop;
+      for(const n of this.doc.nodes)if(n.type==='image')n.rgba=item.images.get(n.id);
+      this.selected=item.selected;this.solo=false;
     }
     commit(before) {
       try{ E.validate(this.doc); }
       catch(err){this.restore(before);throw err;}
-      if(before.data===JSON.stringify(this.doc))return false;
+      const after=this.snapshot();
+      if(before.data===after.data&&before.images.size===after.images.size&&
+        [...before.images].every(([id,image])=>after.images.get(id)===image))return false;
       this.remember(this.past,before);this.future.length=0;return true;
     }
     travel(redo) {
