@@ -8,13 +8,21 @@ const Graph=(()=>{
   const output=id=>[pos.get(id)[0]+W/2,pos.get(id)[1]+H];
   function layout(ignore=false) {
     const levels=new Map(),columns=new Map(),coords=new Map();
-    for(const n of Engine.order(state.doc)){
-      const level=1+Math.max(-1,...n.inputs.map(i=>levels.get(i)));
-      levels.set(n.id,level);
+    // Place shorter branches next to their consumer. A chain of blends
+    // can then be read in two columns without wires crossing other cards.
+    const sorted=Engine.order(state.doc);
+    for(const n of [...sorted].reverse()){
+      const depth=levels.get(n.id)||0;
+      levels.set(n.id,depth);
+      for(const id of n.inputs)levels.set(id,Math.max(levels.get(id)||0,depth+1));
+    }
+    const high=Math.max(...levels.values());
+    for(const n of sorted){
+      const level=high-levels.get(n.id);
       const col=columns.get(level)||0;
       columns.set(level,col+1);
       if(!ignore&&n.position)coords.set(n.id,[...n.position]);
-      else coords.set(n.id,[col*192,level*174]);
+      else coords.set(n.id,[col*192,level*192]);
     }
     // Keep new nodes out of manually positioned cards.
     for(const n of state.doc.nodes.filter(n=>ignore||!n.position)){
@@ -128,7 +136,7 @@ const Graph=(()=>{
       b.setAttribute('aria-label',caption(n));
       const c=el(b,'canvas');c.dataset.id=id;
       el(b,'strong','',caption(n));
-      el(b,'small','',n.bypass?'BYPASS':state.doc.output===id?'OUTPUT':n.group||title(n));
+      el(b,'small','',n.bypass?'BYPASS':state.doc.output===id?'OUTPUT':n.group||(n.inputs.length?Engine.types[n.type].inputs.join(' · '):'Source'));
       const socket=button(box,'',()=>{wire=wire===id?null:id;hint();},'socket out');
       socket.dataset.src=id;socket.setAttribute('aria-label','Connect from '+id);
       n.inputs.forEach((src,i)=>{
@@ -146,7 +154,16 @@ const Graph=(()=>{
       });
     }
     route();repaint();hint();
-    if(!started){started=true;focus();}else transform();
+    if(!started){
+      started=true;
+      const [x,y,r,b]=bounds(),p=pos.get(state.selected);
+      camera.z=Math.min(1,(map.clientWidth-18)/Math.min(390,r-x));
+      // Show the surrounding connections and leave space for the toolbar.
+      const half=map.clientWidth/2/camera.z;
+      const cx=r-x<=2*half?(x+r)/2:Math.max(x+half-20,Math.min(r-half+20,p[0]+W/2));
+      const cy=Math.max(y+(map.clientHeight/2-48)/camera.z,p[1]+H/2);
+      center(cx,Math.min(cy,(b+y)/2+Math.max(0,(b-y-map.clientHeight/camera.z)/2)));
+    }else transform();
   }
   function pair(){
     const [a,b]=[...pointers.values()];
@@ -212,6 +229,14 @@ const Graph=(()=>{
   $('overview').onclick=fit;
   $('centerGraph').onclick=focus;
   $('multi').onclick=()=>{if(multi)cancel();else{wire=null;multi=true;hint();}};
+  new ResizeObserver(()=>{
+    if(space==='graph'&&pos.size&&map.clientWidth){
+      const p=pos.get(state.selected);
+      if(p && (camera.x+p[0]*camera.z>map.clientWidth || camera.y+p[1]*camera.z>map.clientHeight ||
+        camera.x+(p[0]+W)*camera.z<0 || camera.y+(p[1]+H)*camera.z<0)) focus();
+      else minimap();
+    }
+  }).observe(map);
   function reset(){started=false;cancel();pointers.clear();drag=null;}
   return {show,reset,focus,repaint,cancel,layout};
 })();

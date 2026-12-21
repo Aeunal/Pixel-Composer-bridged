@@ -83,8 +83,24 @@ function addNode(type,options,rgba){
   if(edit(()=>{
     state.add(type,{...options,rgba});
     if(options.insert){
-      const layout=Graph.layout(true);
-      for(const n of state.doc.nodes)n.position=layout.get(n.id);
+      // Respect user placement when inserting. Move only the target and
+      // its downstream nodes if the new card needs another row.
+      const layout=Graph.layout();
+      if(!state.doc.nodes.some(n=>n.id!==state.selected&&n.position)){
+        delete current().position;
+      } else {
+        const target=get(options.target);
+        const [x,y]=target.position||layout.get(target.id);
+        const downstream=new Set([target.id]);
+        for(const n of Engine.order(state.doc)){
+          if(n.inputs.some(id=>downstream.has(id)))downstream.add(n.id);
+          if(downstream.has(n.id)){
+            const [left,top]=n.position||layout.get(n.id);
+            n.position=[left,top+192];
+          }
+        }
+        current().position=[x,y];
+      }
     }
   })){
     recent=[type,...recent.filter(k=>k!==type)].slice(0,8);
@@ -198,6 +214,7 @@ $('fit').onclick=resetView;
 $('expand').onclick=()=>{document.body.classList.toggle('large');resetView();};
 const fingers=new Map();
 let movement,taps,maxFingers,moved;
+const starts=new Map();
 function pair(){
   const [a,b]=fingers.values();
   return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
@@ -205,7 +222,7 @@ function pair(){
 view.onpointerdown=e=>{
   if(!fingers.size){taps=performance.now();maxFingers=0;moved=false;}
   view.setPointerCapture(e.pointerId);
-  fingers.set(e.pointerId,e);maxFingers=Math.max(maxFingers,fingers.size);
+  starts.set(e.pointerId,e);fingers.set(e.pointerId,e);maxFingers=Math.max(maxFingers,fingers.size);
   if(fingers.size>1){
     if(movement){state.restore(movement.before);movement=null;draw();inspect();}
     return;
@@ -221,7 +238,8 @@ view.onpointermove=e=>{
   const prior=fingers.size===2?pair():0;
   fingers.set(e.pointerId,e);
   const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
-  if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
+  const start=starts.get(e.pointerId);
+  if(Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)moved=true;
   if(movement){
     const n=current(),d=state.doc,r=surface.getBoundingClientRect(),{key,p,x,y}=movement;
     if(key==='move'){
@@ -233,10 +251,11 @@ view.onpointermove=e=>{
       parameter(n,key,radius/Math.min(r.width,r.height)*(key==='scale'?200:100));
     }
     draw();
+    const sampled=Motion.sample(d,state.frame).nodes.find(v=>v.id===n.id).p;
     for(const input of inspector.querySelectorAll('input[type=range]')){
       const spec=Engine.types[n.type].params;
       const k=Object.keys(spec).find(k=>spec[k].label===input.getAttribute('aria-label').replace('◆ ',''));
-      if(k){input.value=n.p[k];input.parentElement.querySelector('output').value=input.value;}
+      if(k){input.value=sampled[k];input.parentElement.querySelector('output').value=input.value;}
     }
   } else {
     if(prior)zoom=Math.max(1,Math.min(24,zoom*pair()/prior));
@@ -245,12 +264,13 @@ view.onpointermove=e=>{
   }
 };
 view.onpointerup=e=>{
+  starts.delete(e.pointerId);
   if(!fingers.delete(e.pointerId)||fingers.size)return;
   if(movement){record(movement.before);movement=null;inspect();}
   if(prefs.gestures&&!moved&&performance.now()-taps<350&&maxFingers>=2)travel(maxFingers===3);
 };
 view.onpointercancel=e=>{
-  fingers.delete(e.pointerId);moved=true;
+  starts.delete(e.pointerId);fingers.delete(e.pointerId);moved=true;
   if(movement){state.restore(movement.before);movement=null;rebuild();}
 };
 view.ondblclick=()=>{if(prefs.zoom){if(zoom>1)resetView();else{zoom=3;position();}}};
