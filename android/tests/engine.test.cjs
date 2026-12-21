@@ -63,3 +63,17 @@ test('cached rendering invalidates only downstream surfaces', () => {
   assert.notDeepEqual(next.get(9),orig.get(9));
   assert.deepEqual(next,E.render(d));
 });
+test('mask uses selected matte channel and preserves source color',()=>{
+  const d=E.blank(1,1);
+  d.nodes.push(E.node(2,'flat',[],{color:'#000000'}),E.node(3,'mask',[1,2],{channel:'Luminance'}));
+  assert.deepEqual([...E.render(d).get(3)],[255,145,104,0]);
+});
+test('blur uses premultiplied alpha, identity transform keeps pixels',()=>{
+  const d=E.blank(3,1);
+  const img=E.node(1,'image');
+  img.rgba=Buffer.from([0,0,0,0,255,0,0,255,0,0,0,0]).toString('base64');
+  d.nodes=[img,E.node(2,'blur',[1],{radius:1}),E.node(3,'transform',[2])];
+  const r=E.render(E.validate(d));
+  assert.deepEqual([...r.get(2).slice(4,8)],[255,0,0,85]);
+  assert.deepEqual(r.get(2),r.get(3));
+});

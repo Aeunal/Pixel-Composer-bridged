@@ -197,7 +197,7 @@ function rebuild() {
     card.setAttribute('aria-label',caption(n));
     if (n.id===selected) {card.classList.add('selected');active=card;}
     el(card,'canvas').dataset.id=n.id;
-    el(card,'b','',title(n));
+    el(card,'b','',n.group || title(n));
     el(card,'span','serial',n.id);
     if (n.id===doc.output) el(card,'span','pin','OUT');
   }
@@ -253,7 +253,11 @@ function inspect() {
     const row=el(inspector,'div','field',label);
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
-  if (n.type==='image') button(inspector,'Replace image',()=>pickImage({replace:n.id}));
+  if (n.type==='image') {
+    button(inspector,'Draw on image',()=>paintEditor(n));
+    button(inspector,'Replace image',()=>pickImage({replace:n.id}));
+  }
+  if (n.group) button(inspector,'Group · '+n.group,()=>showGroup(n.group));
   for (const [key,param] of Object.entries(spec.params)) {
     if (typeof param.value==='number') {
       range(inspector,param.label,n.p[key],param.min,param.max,v=>{n.p[key]=v;draw();},record);
@@ -305,6 +309,14 @@ function nextId() {
 function actions(n) {
   panel(caption(n));
   button(sheet,solo?'Preview final output':'Preview this node',()=>{solo=!solo;closePanel();draw();},'tile','eye');
+  button(sheet,'Group nodes',()=>groupPanel(n));
+  button(sheet,'Save parameter preset',()=>{
+    try { localStorage.setItem('preset.'+n.type,JSON.stringify(n.p));toast('Saved '+title(n)+' preset'); }
+    catch {toast('No space for preset');}
+  });
+  let preset;
+  try {preset=localStorage.getItem('preset.'+n.type);} catch {}
+  if(preset) button(sheet,'Apply saved preset',()=>edit(()=>{n.p=JSON.parse(preset);}));
   button(sheet,'Duplicate',()=>edit(()=>{
     const copy=JSON.parse(JSON.stringify(n));
     copy.id=nextId();doc.nodes.push(copy);selected=copy.id;solo=true;
@@ -326,7 +338,7 @@ function append(type,port,rgba) {
   const parent=current();
   edit(()=>{
     const id=nextId();
-    const inputs=type==='blend'?[doc.output,selected]:Engine.types[type].inputs.length?[selected]:[];
+    const inputs=Engine.types[type].inputs.length===2?[doc.output,selected]:Engine.types[type].inputs.length?[selected]:[];
     const n=Engine.node(id,type,inputs);
     if (rgba) n.rgba=rgba;
     doc.nodes.push(n);
@@ -337,7 +349,12 @@ function append(type,port,rgba) {
 }
 function library(port) {
   panel(port===undefined?'Add node':'Add input');
-  el(sheet,'p','',port===undefined?'Effects use '+caption(current())+'. Blend layers it over the output. New nodes become the output.':'The new source will connect to '+caption(current())+'.');
+  el(sheet,'p','',port===undefined?'Effects use '+caption(current())+'. Blend and Mask use it over the output. New nodes become the output.':'The new source will connect to '+caption(current())+'.');
+  button(sheet,'Draw pixels',()=>paintEditor(null,port),'tile','plus');
+  const search=el(sheet,'input','search');search.type='search';search.placeholder='Find a node';
+  search.oninput=()=>sheet.querySelectorAll('.grid button').forEach(b=>{
+    b.hidden=!b.textContent.toLowerCase().includes(search.value.toLowerCase());
+  });
   for (const group of port===undefined?['Effects','Sources']:['Sources']) {
     el(sheet,'h3','',group);
     const grid=el(sheet,'div','grid');
@@ -394,24 +411,24 @@ function loadProject(next) {
 function field(name,type,value) {
   const label=el(sheet,'label','field',name);
   const input=el(label,'input');input.type=type;input.value=value;
-  if (type==='number') {input.min=1;input.max=256;}
+  if (type==='number') {input.min=1;input.max=512;}
   else input.maxLength=40;
   return input;
 }
 function newProject() {
   panel('New project');
-  el(sheet,'p','','Choose a canvas up to 256 × 256 pixels. Export your current project to keep a separate copy.');
+  el(sheet,'p','','Choose a canvas up to 512 × 512 pixels. Export your current project to keep a separate copy.');
   const name=field('Name','text','Untitled');
   const w=field('Width','number',128), h=field('Height','number',128);
   const grid=el(sheet,'div','grid');
-  [32,64,128,256].forEach(size=>button(grid,size+' × '+size,()=>{w.value=h.value=size;}));
+  [32,64,128,512].forEach(size=>button(grid,size+' × '+size,()=>{w.value=h.value=size;}));
   button(sheet,'Create',()=>{
-    if (!w.value || !h.value || !w.checkValidity() || !h.checkValidity()) return toast('Use whole numbers from 1 to 256');
+    if (!w.value || !h.value || !w.checkValidity() || !h.checkValidity()) return toast('Use whole numbers from 1 to 512');
     const d=Engine.blank(+w.value,+h.value);d.title=name.value.trim()||'Untitled';loadProject(d);
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.1');
+  panel('Pixel Composer  ·  0.2');
   const name=field('Title','text',doc.title);
   button(sheet,'Rename',()=>edit(()=>{doc.title=name.value.trim()||'Untitled';}));
   button(sheet,'New project',newProject,'tile','plus');
@@ -474,3 +491,111 @@ $('imageFile').onchange=async e=>{
   } catch {toast('Image could not be decoded');}
 };
 rebuild();
+
+function groupPanel(n) {
+  panel('Group nodes');
+  const name=field('Group','text',n.group||'Group 1');
+  const members=new Set(doc.nodes.filter(v=>v===n||n.group && n.group===v.group).map(v=>v.id));
+  button(sheet,'Apply group',()=>edit(()=>{
+    for(const v of doc.nodes) {
+      if(members.has(v.id)) v.group=name.value.trim();
+      else if(n.group && v.group===n.group) delete v.group;
+    }
+  }),'tile primary');
+  for(const v of doc.nodes) {
+    const b=displayNode(sheet,v,()=>{
+      if(members.has(v.id)) members.delete(v.id);else members.add(v.id);
+      b.classList.toggle('selected',members.has(v.id));
+    });
+    b.classList.toggle('selected',members.has(v.id));
+  }
+}
+function showGroup(name) {
+  panel(name);
+  for(const n of doc.nodes.filter(v=>v.group===name)) displayNode(sheet,n,()=>choose(n.id));
+}
+function paintEditor(n,port) {
+  panel('Draw pixels');
+  const w=doc.width,h=doc.height;
+  const toolbar=el(sheet,'div','tools-paint');
+  const canvas=el(sheet,'canvas');canvas.id='brush';
+  canvas.width=w;canvas.height=h;
+  canvas.style.width='min(100%, '+(43*w/h)+'vh)';
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(n) ctx.putImageData(new ImageData(results.get(n.id),w,h),0,0);
+  const options=el(sheet,'div','tools-paint');
+  const sizes=el(options,'select');sizes.setAttribute('aria-label','Brush size');
+  for(const s of [1,2,3,5,8,16,32]) el(sizes,'option','',s+' px').value=s;
+  const hex=el(options,'input');hex.type='text';hex.value='#ff956b';hex.maxLength=7;hex.style.width='104px';
+  hex.setAttribute('aria-label','Brush hex color');
+  const history=[];
+  let mode='Pen',selection=null,origin=null,prev=null;
+  function switchTo(next) {
+    mode=next;
+    for(const b of toolbar.children) b.classList.toggle('selected',b.textContent===next);
+  }
+  for(const tool of ['Pen','Erase','Line','Box','Pick','Select']) button(toolbar,tool,()=>switchTo(tool),'');
+  switchTo(mode);
+  const pixels=()=>ctx.getImageData(0,0,w,h);
+  function showSelection(rect) {
+    selection=rect;
+    canvas.style.clipPath='';
+    canvas.style.outlineColor=rect?'var(--mint)':'';
+    status.textContent=rect?'Selection '+rect.join(', ')+' · Draw inside or tap All.':'Select a rectangle to restrict strokes.';
+  }
+  button(options,'Undo',()=>{if(history.length)ctx.putImageData(history.pop(),0,0);},'');
+  button(options,'All',()=>showSelection(null),'');
+  const status=el(sheet,'p','','Select a rectangle to restrict strokes.');
+  const colors=el(sheet,'div','tools-paint');
+  for(const c of ['#ffffff','#181524','#7de4c2','#ff956b','#e74965','#7864e8','#ffda87']) {
+    const b=button(colors,'',()=>{hex.value=c;switchTo('Pen');},'');
+    b.style.background=c;b.setAttribute('aria-label',c);
+  }
+  function point(e) {
+    const r=canvas.getBoundingClientRect();
+    return [Math.max(0,Math.min(w-1,Math.floor((e.clientX-r.left)*w/r.width))),
+      Math.max(0,Math.min(h-1,Math.floor((e.clientY-r.top)*h/r.height)))];
+  }
+  function rect(a,b) {
+    return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0])+1,Math.abs(a[1]-b[1])+1];
+  }
+  function stroke(e) {
+    const pos=point(e);
+    if(mode==='Select') {showSelection(rect(origin,pos));return;}
+    ctx.save();
+    if(selection) {ctx.beginPath();ctx.rect(...selection);ctx.clip();}
+    ctx.fillStyle=hex.value;
+    if(mode==='Line'||mode==='Box') ctx.putImageData(history[history.length-1],0,0);
+    if(mode==='Box') ctx.fillRect(...rect(origin,pos));
+    else {
+      const [x,y]=mode==='Line'?origin:prev;
+      const steps=Math.max(1,Math.abs(x-pos[0]),Math.abs(y-pos[1]));
+      const size=Number(sizes.value);
+      for(let i=0;i<=steps;i++) {
+        const a=Math.round(x+(pos[0]-x)*i/steps)-(size>>1);
+        const b=Math.round(y+(pos[1]-y)*i/steps)-(size>>1);
+        if(mode==='Erase') ctx.clearRect(a,b,size,size);else ctx.fillRect(a,b,size,size);
+      }
+    }
+    ctx.restore();prev=pos;
+  }
+  canvas.onpointerdown=e=>{
+    if(origin) return;
+    if(mode==='Pick') {
+      const data=ctx.getImageData(...point(e),1,1).data;
+      hex.value='#'+[...data.slice(0,3)].map(x=>x.toString(16).padStart(2,'0')).join('');
+      switchTo('Pen');return;
+    }
+    if(!/^#[0-9a-f]{6}$/i.test(hex.value)) return toast('Use a color like #FF956B');
+    canvas.setPointerCapture(e.pointerId);
+    prev=origin=point(e);
+    if(mode!=='Select') {history.push(pixels());if(history.length>10)history.shift();}
+    stroke(e);
+  };
+  canvas.onpointermove=e=>{if(origin&&canvas.hasPointerCapture(e.pointerId))stroke(e);};
+  canvas.onlostpointercapture=()=>{if(mode==='Select')switchTo('Pen');origin=null;};
+  button(sheet,'Apply drawing',()=>{
+    const rgba=encode(pixels().data);
+    if(n) edit(()=>{n.rgba=rgba;});else append('image',port,rgba);
+  },'tile primary');
+}

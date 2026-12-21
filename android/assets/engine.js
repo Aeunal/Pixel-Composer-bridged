@@ -10,6 +10,15 @@ const Engine = (() => {
   const x = num('Center X', 50), y = num('Center Y', 50);
   const mix = num('Mix', 100);
   const types = {
+    mask: {title:'Mask', inputs:['Surface','Matte'],params:{channel:choice('Use',['Alpha','Luminance','Inverse alpha','Inverse light'])}},
+    transform: effect('Transform',{angle:num('Angle',0,-180,180),scale:num('Scale %',100,1,400),x,y}),
+    ramp: effect('Gradient map',{a:color('Shadows','#272143'),b:color('Lights','#ffca8c'),mix}),
+    threshold: effect('Threshold',{cut:num('Cutoff',50),a:color('Dark','#181524'),b:color('Light','#ffda87')}),
+    hue: effect('Hue shift',{angle:num('Degrees',45,-180,180)}),
+    tile: effect('Repeat',{cols:num('Columns',2,1,16),rows:num('Rows',2,1,16)}),
+    wave: effect('Wave',{strength:num('Strength',4,0,64),period:num('Period',25,1,128),phase:num('Phase',0,0,360)}),
+    stripes: source('Stripes',{angle:num('Angle',45,-180,180),size:num('Width',5,1,64),a:color('First','#262638'),b:color('Second','#59548b')}),
+    blur: effect('Box blur',{radius:num('Radius',2,1,16)}),
     image: source('Image', {}),
     flat: source('Solid color', {color: color('Fill', '#ff9168')}),
     gradient: source('Gradient', {top: color('Start', '#443889'), bottom: color('End', '#ffaf77'),
@@ -79,12 +88,13 @@ const Engine = (() => {
   function validate(doc) {
     const fail = () => { throw Error('Invalid mobile project'); };
     if (!doc || doc.format !== 'pcm-1' || typeof doc.title !== 'string' || doc.title.length > 40 ||
-        !int(doc.width,1,256) || !int(doc.height,1,256) || !Array.isArray(doc.nodes) ||
+        !int(doc.width,1,512) || !int(doc.height,1,512) || !Array.isArray(doc.nodes) ||
         !int(doc.nodes.length,1,maxNodes) || !int(doc.output,1,999999)) fail();
     const ids = new Set();
     for (const n of doc.nodes) {
       if (!n || !int(n.id,1,999999) || ids.has(n.id) || typeof n.type !== 'string' ||
           !Object.prototype.hasOwnProperty.call(types,n.type)) fail();
+      if (n.group!==undefined && (typeof n.group!=='string'||n.group.length>40)) fail();
       ids.add(n.id);
       const spec = types[n.type];
       if (!Array.isArray(n.inputs) || n.inputs.length !== spec.inputs.length ||
@@ -158,6 +168,30 @@ const Engine = (() => {
     const a = rgb(p.color || p.a || p.top || '#000000');
     const b = rgb(p.b || p.bottom || '#ffffff');
     const rand = random(p.seed);
+    const rad=p.angle*Math.PI/180, co=Math.cos(rad), si=Math.sin(rad);
+    if (n.type==='blur') {
+      // Two sliding windows, accumulating premultiplied color to avoid dark fringes.
+      const tmp=new Float32Array(buf.length);
+      function pass(input,output,lines,length,along,across,first) {
+        const r=p.radius, divisor=2*r+1;
+        for (let row=0;row<lines;row++) {
+          const sums=[0,0,0,0];
+          const add=(x,sign)=>{
+            const k=row*across+Math.min(length-1,Math.max(0,x))*along;
+            for(let c=0;c<3;c++) sums[c]+=sign*input[k+c]*(first?input[k+3]:1);
+            sums[3]+=sign*input[k+3];
+          };
+          for(let j=-r;j<=r;j++) add(j,1);
+          for(let x=0;x<length;x++) {
+            const k=row*across+x*along;
+            for(let c=0;c<3;c++) output[k+c]=sums[c]/(first?divisor:(sums[3]||1));
+            output[k+3]=sums[3]/divisor;
+            add(x-r,-1);add(x+r+1,1);
+          }
+        }
+      }
+      pass(src,tmp,h,w,4,4*w,true);pass(tmp,buf,w,h,4*w,4,false);return buf;
+    }
     const channels = {Red:0,Green:1,Blue:2};
     for (let j=0;j<h;j++) for (let i=0;i<w;i++) {
       const k = (j*w+i)*4, u = i/Math.max(1,w-1), v = j/Math.max(1,h-1);
@@ -166,6 +200,30 @@ const Engine = (() => {
       };
       if (src) buf[k+3] = src[k+3];
       switch (n.type) {
+        case 'stripes': put(Math.floor((i*co+j*si)/p.size)%2 ? b:a);break;
+        case 'mask': {
+          const opacity=fg[k+3]/255;
+          const luma=(fg[k]*.2126+fg[k+1]*.7152+fg[k+2]*.0722)/255;
+          const matte=opacity*((p.channel==='Luminance'||p.channel==='Inverse light')?luma:1);
+          buf[k+3]=src[k+3]*(p.channel.startsWith('Inverse')?1-matte:matte);
+          for(let c=0;c<3;c++) buf[k+c]=src[k+c];
+          break;
+        }
+        case 'transform':case 'tile':case 'wave': {
+          let x,y;
+          if(n.type==='tile') {x=i*p.cols%w;y=j*p.rows%h;}
+          else if(n.type==='wave') {
+            x=(i+Math.round(Math.sin(2*Math.PI*(j/p.period+p.phase/360))*p.strength))%w;
+            if(x<0) x+=w;
+            y=j;
+          } else {
+            const X=(i+.5-w*p.x/100)*100/p.scale,Y=(j+.5-h*p.y/100)*100/p.scale;
+            x=Math.floor((X*co+Y*si)+w/2);y=Math.floor((Y*co-X*si)+h/2);
+          }
+          if(x<0||x>=w||y<0||y>=h) {buf[k+3]=0;break;}
+          for(let c=0;c<4;c++) buf[k+c]=src[(y*w+x)*4+c];
+          break;
+        }
         case 'flat': put(a); break;
         case 'checker': put((Math.floor(i/p.size)+Math.floor(j/p.size))%2 ? b : a); break;
         case 'shape': {
@@ -226,6 +284,12 @@ const Engine = (() => {
           for (let c=0;c<3;c++) {
             const value=src[k+c];
             let out=value;
+            if (n.type==='ramp') out=lerp(a[c],b[c],gray/255);
+            if (n.type==='threshold') out=gray>=p.cut*2.55?b[c]:a[c];
+            if (n.type==='hue') {
+              const mean=(src[k]+src[k+1]+src[k+2])/3;
+              out=mean+(value-mean)*co+(src[k+(c+2)%3]-src[k+(c+1)%3])*si/Math.sqrt(3);
+            }
             if (n.type==='invert' && (p.channel==='RGB'||channels[p.channel]===c)) out=255-value;
             if (n.type==='gray') out=gray;
             if (n.type==='adjust') out=(lerp(gray,value,p.saturation/100)-128)*(1+p.contrast/100)+128+p.brightness*2.55;

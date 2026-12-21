@@ -41,6 +41,11 @@ const {pathToFileURL}=require('node:url');
     await page.setInputFiles('#jsonFile',{name:'draft.pcm.json',mimeType:'application/json',
       buffer:await require('node:fs/promises').readFile(await project.path())});
     await page.waitForSelector('#nodes button:nth-child(12)');
+    await page.tap("#add");
+    await page.getByText("Draw pixels",{exact:true}).tap();
+    await page.tap("#brush");
+    await page.getByText("Apply drawing",{exact:true}).tap();
+    await page.waitForSelector("#nodes button:nth-child(13)");
     assert.deepEqual(errors,[]);
     console.log('Touch editor, undo, reload, PNG and project round trip passed');
   } finally {await browser.close();}
