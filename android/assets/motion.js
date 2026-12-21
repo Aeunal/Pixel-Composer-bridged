@@ -1,6 +1,60 @@
 'use strict';
 const Motion=(()=>{
+  // Bounded arithmetic grammar. No evaluation of JavaScript or desktop scripts.
+  const functions={sin:Math.sin,cos:Math.cos,abs:Math.abs,floor:Math.floor,round:Math.round};
+  function evaluate(source,f,v,vars) {
+    if(typeof source!=='string'||source.length>160)throw Error('Invalid expression');
+    const parts=source.match(/[a-zA-Z_][a-zA-Z_0-9]*|[0-9]+(?:\.[0-9]+)?|[^\s]/g)||[];
+    let i=0;
+    const requireToken=t=>{if(parts[i++]!==t)throw Error('Expected '+t);};
+    function atom() {
+      const x=parts[i++];
+      if(x==='-')return -atom();
+      if(x==='('){const value=sum();requireToken(')');return value;}
+      if(/^\d/.test(x))return Number(x);
+      if(x==='frame')return f;
+      if(x==='base')return v;
+      if(x==='pi')return Math.PI;
+      if(Object.hasOwn(functions,x)) {
+        requireToken('(');const value=sum();requireToken(')');return functions[x](value);
+      }
+      if(!x||!Object.hasOwn(vars,x))throw Error('Unknown variable '+(x||''));
+      const values=vars[x];
+      return values[f%values.length];
+    }
+    function product(){
+      let a=atom();
+      while(['*','/','%'].includes(parts[i])) {
+        const op=parts[i++],b=atom();
+        a=op==='*'?a*b:op==='/'?a/b:a%b;
+      }
+      return a;
+    }
+    function sum(){
+      let a=product();
+      while(['+','-'].includes(parts[i])) {const op=parts[i++];a+=op==='+'?product():-product();}
+      return a;
+    }
+    const value=sum();
+    if(i!==parts.length||!Number.isFinite(value))throw Error('Invalid arithmetic');
+    return value;
+  }
+  function checkVariables(d,types) {
+    const vars=d.variables??{};
+    if(typeof vars!=='object'||Array.isArray(vars)||Object.keys(vars).length>32)throw Error('Invalid variables');
+    for(const [name,values] of Object.entries(vars)) {
+      if(!/^[a-zA-Z][a-zA-Z0-9_]{0,23}$/.test(name)||['frame','base','pi'].includes(name)||
+        Object.hasOwn(functions,name)||!Array.isArray(values)||!values.length||values.length>120||
+        !values.every(Number.isFinite))throw Error('Invalid variable '+name);
+    }
+    for(const n of d.nodes) for(const [key,expr] of Object.entries(n.expressions||{})) {
+      if(typeof types[n.type].params[key]?.value!=='number')throw Error('Expected numeric parameter');
+      evaluate(expr,0,n.p[key],vars);
+    }
+  }
+
   function validate(d,types) {
+    checkVariables(d,types);
     const integer=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
     if (!integer(d.frames??24,1,120)||!integer(d.fps??12,1,30)) throw Error('Invalid timeline');
     for(const n of d.nodes) {
@@ -15,14 +69,20 @@ const Motion=(()=>{
   }
   function sample(d,f) {
     return {...d,nodes:d.nodes.map(n=>{
-      if(!n.keys?.length)return n;
+      if(!n.keys?.length&&!n.expressions)return n;
       const p={...n.p};
-      for(const key of new Set(n.keys.map(k=>k.key))) {
+      for(const key of new Set((n.keys||[]).map(k=>k.key))) {
         const keys=n.keys.filter(k=>k.key===key).sort((a,b)=>a.frame-b.frame);
         const b=keys.find(k=>k.frame>=f)||keys[keys.length-1];
         const a=keys.filter(k=>k.frame<=f).pop()||keys[0];
         const t=a.frame===b.frame||a.hold?0:(f-a.frame)/(b.frame-a.frame);
         p[key]=Math.round(a.value+(b.value-a.value)*t);
+      }
+      for(const [key,expr] of Object.entries(n.expressions||{})) {
+        const spec=(typeof module==='undefined'?Engine:require('./engine.js')).types[n.type].params[key];
+        try {
+          p[key]=Math.max(spec.min,Math.min(spec.max,Math.round(evaluate(expr,f,p[key],d.variables||{}))));
+        } catch { /* Keep sampled value for arithmetic singularities. */ }
       }
       return {...n,p};
     })};
@@ -75,6 +135,6 @@ const Motion=(()=>{
     }
     return {add,finish(){out.push(59);return Uint8Array.from(out);}};
   }
-  return {sample,validate,gif};
+  return {sample,validate,gif,evaluate};
 })();
 if(typeof module!=='undefined')module.exports=Motion;

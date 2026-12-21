@@ -320,6 +320,7 @@ function nextId() {
 function actions(n) {
   panel(caption(n));
   button(sheet,solo?'Preview final output':'Preview this node',()=>{solo=!solo;closePanel();draw();},'tile','eye');
+  button(sheet,'Expressions',()=>expressions(n));
   button(sheet,'Group nodes',()=>groupPanel(n));
   button(sheet,'Save parameter preset',()=>{
     try { localStorage.setItem('preset.'+n.type,JSON.stringify(n.p));toast('Saved '+title(n)+' preset'); }
@@ -330,7 +331,7 @@ function actions(n) {
   if(preset) button(sheet,'Apply saved preset',()=>edit(()=>{n.p=JSON.parse(preset);}));
   button(sheet,'Duplicate',()=>edit(()=>{
     const copy=JSON.parse(JSON.stringify(n));
-    copy.id=nextId();doc.nodes.push(copy);selected=copy.id;solo=true;
+    copy.id=nextId();delete copy.desktopIndex;doc.nodes.push(copy);selected=copy.id;solo=true;
   }));
   button(sheet,'Reset parameters',()=>edit(()=>{n.p=Engine.node(n.id,n.type).p;}));
   const used=doc.nodes.filter(v=>v.inputs.includes(n.id));
@@ -441,14 +442,15 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.3');
+  panel('Pixel Composer  ·  0.4');
   const name=field('Title','text',doc.title);
+  button(sheet,'Project variables',variables);
   button(sheet,'Rename',()=>edit(()=>{doc.title=name.value.trim()||'Untitled';}));
   button(sheet,'New project',newProject,'tile','plus');
-  button(sheet,'Open mobile project',()=>$('jsonFile').click());
+  button(sheet,'Open project (.json or .pxc)',()=>$('jsonFile').click());
   button(sheet,'Save mobile project',()=>save('json'),'tile','save');
   button(sheet,'Load Dusk ridge example',()=>loadProject(Engine.example()));
-  el(sheet,'p','','One draft autosaves on this device. Save a project before clearing data or uninstalling. Desktop files are not supported yet.');
+  el(sheet,'p','','One draft autosaves on this device. Save a project before clearing data or uninstalling. Desktop import is experimental. Keep originals.');
   el(sheet,'h3','','Touch guide');
   el(sheet,'p','','Pinch or double-tap the preview to zoom. Drag to pan. Tap Output to solo the selected node. Swipe the node strip or use Graph. To blend two sources, set one as output, select the other, then add Blend.');
 };
@@ -473,13 +475,14 @@ function deliver(kind,data) {
   if (window.AndroidFiles) window.AndroidFiles.save(kind,data);
   else {
     const a=document.createElement('a');
-    a.download=kind==='gif'?'composition.gif':png?'composition.png':'composition.pcm.json';
+    a.download=kind==='pxc'?'desktop-copy.pxc':kind==='gif'?'composition.gif':png?'composition.png':'composition.pcm.json';
     a.href='data:'+(kind==='gif'?'image/gif':png?'image/png':'application/json')+';base64,'+data;a.click();
   }
 }
 $('export').onclick=()=>{
   panel('Export');
   el(sheet,'p','','PNG uses output #'+doc.output+' at '+doc.width+' × '+doc.height+' pixels, even in solo view.');
+  if(doc.desktop)button(sheet,'Desktop compatibility report',()=>desktopReport(doc,false));
   button(sheet,'Animated GIF',()=>sequence('gif'));
   button(sheet,'PNG sprite sheet',()=>sequence('png'));
   button(sheet,'Save PNG',()=>save('png'),'tile primary','save');
@@ -490,8 +493,10 @@ $('jsonFile').onchange=async e=>{
   if (!file) return;
   try {
     if (file.size>4000000) throw Error();
-    loadProject(Engine.validate(JSON.parse(await file.text())));
-  } catch {toast('Cannot open this file. Choose a valid .pcm.json project.');}
+    const parsed=await Desktop.read(new Uint8Array(await file.arrayBuffer()));
+    if(parsed?.format==='pcm-1')loadProject(Engine.validate(parsed));
+    else desktopReport(Desktop.convert(parsed).doc,true);
+  } catch(err) {toast('Cannot open project. '+err.message);}
 };
 let imageRequest;
 function pickImage(request) {imageRequest=request;$('imageFile').click();}
@@ -532,6 +537,7 @@ function groupPanel(n) {
 }
 function showGroup(name) {
   panel(name);
+  button(sheet,"Duplicate subgraph",()=>duplicateGroup(name));
   for(const n of doc.nodes.filter(v=>v.group===name)) displayNode(sheet,n,()=>choose(n.id));
 }
 function paintEditor(n,port) {
@@ -714,4 +720,70 @@ async function sequence(kind) {
     }
     if(label.isConnected&&!$('shade').hidden) deliver(kind,gif?encode(gif.finish()):canvas.toDataURL('image/png').split(',')[1]);
   } catch {closePanel();toast('Unable to export. Try a smaller sequence.');}
+}
+function variables() {
+  panel('Project variables');
+  el(sheet,'p','','Use one number or comma-separated values. Arrays repeat once per frame. Tap a variable to edit it.');
+  const name=field('Name','text','speed');
+  const values=field('Values','text','1, 2, 3');values.maxLength=1000;
+  const row=el(sheet,'div','grid');
+  button(row,'Set variable',()=>edit(()=>{
+    const data=values.value.split(',').map(v=>v.trim()?Number(v):NaN);
+    doc.variables={...(doc.variables||{}),[name.value.trim()]:data};
+  }),'tile primary');
+  button(row,'Remove',()=>edit(()=>{if(doc.variables)delete doc.variables[name.value.trim()];}));
+  for(const [k,v] of Object.entries(doc.variables||{})) {
+    button(sheet,k+' = '+v.join(', '),()=>{name.value=k;values.value=v.join(', ');});
+  }
+}
+function expressions(n) {
+  panel('Expressions · '+caption(n));
+  el(sheet,'p','','Use frame (starting at 0), base, pi, variables, + − * / %, sin, cos, floor, round and abs. For example, base + 20*sin(frame*pi/12). Invalid arithmetic at playback uses the base value.');
+  const inputs=[];
+  for(const [key,spec] of Object.entries(Engine.types[n.type].params)) {
+    if(typeof spec.value!=='number')continue;
+    const input=field(spec.label,'text',n.expressions?.[key]||'');
+    input.maxLength=160;inputs.push([key,input]);
+  }
+  if(!inputs.length)return el(sheet,'p','','No numeric parameters on this node.');
+  button(sheet,'Apply expressions',()=>edit(()=>{
+    n.expressions={};
+    for(const [key,input] of inputs)if(input.value.trim())n.expressions[key]=input.value.trim();
+  }),'tile primary');
+  button(sheet,'Manage variables',variables);
+}
+function duplicateGroup(name) {
+  edit(()=>{
+    const members=doc.nodes.filter(n=>n.group===name);
+    const ids=new Map(), copies=[];
+    for(const src of members) {
+      const copy=JSON.parse(JSON.stringify(src));
+      copy.id=nextId();delete copy.desktopIndex;ids.set(src.id,copy.id);
+      copy.group=name.slice(0,30)+' '+(members[0].id)+'-'+(copies[0]?.id||copy.id);
+      copies.push(copy);doc.nodes.push(copy);
+    }
+    for(const n of copies)n.inputs=n.inputs.map(id=>ids.get(id)||id);
+    selected=ids.get(selected)||copies[0].id;solo=true;
+  });
+}
+
+function desktopReport(d,opening) {
+  try {
+    const result=Desktop.convert(d.desktop);
+    const patch=Desktop.patch(d);
+    panel('Desktop compatibility');
+    el(sheet,'h2','',result.count+' of '+d.desktop.nodes.length+' nodes approximated');
+    el(sheet,'p','','Preview uses mobile defaults for unmapped parameters. Desktop animation, external assets, expressions and scripts are not evaluated. Unsupported branches do not render.');
+    if(!result.count)el(sheet,'p','','No renderable branch. The mobile preview is a placeholder.');
+    if(result.skipped.length) {
+      el(sheet,'h3','','Unsupported or disconnected');
+      el(sheet,'p','',[...new Set(result.skipped)].join(', '));
+    }
+    el(sheet,'p','','The editable mobile project retains the original desktop data. A desktop copy only updates mapped static inputs. New nodes, connections, deletions and animation edits stay mobile-only. Original scripts remain in the copy. Only open trusted files on desktop.');
+    if(opening)button(sheet,'Import a mobile copy',()=>loadProject(d),'tile primary');
+    else {
+      el(sheet,'p','',patch.changes+' static input changes will be written to a new desktop file.');
+      button(sheet,'Export experimental .pxc copy',()=>deliver('pxc',encode(new TextEncoder().encode(JSON.stringify(patch.data)))),'tile primary');
+    }
+  } catch(error) {toast('Desktop conversion failed. '+error.message);}
 }

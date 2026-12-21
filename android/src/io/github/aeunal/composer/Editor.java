@@ -51,7 +51,7 @@ public final class Editor extends Activity {
                     switch (name) {
                         case "index.html": type = "text/html"; break;
                         case "style.css": type = "text/css"; break;
-                        case "motion.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
+                        case "desktop.js": case "motion.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
                     }
                     if (type != null) {
                         try {
@@ -91,9 +91,10 @@ public final class Editor extends Activity {
     }
     public final class Documents {
         @JavascriptInterface public void save(String kind, String data) {
+            boolean pxc = "pxc".equals(kind);
             boolean gif = "gif".equals(kind);
             boolean png = "png".equals(kind);
-            if ((!png && !gif && !"json".equals(kind)) || data.length() > 8000000) {
+            if ((!png && !pxc && !gif && !"json".equals(kind)) || data.length() > 8000000) {
                 message("Export too large");
                 return;
             }
@@ -107,8 +108,8 @@ public final class Editor extends Activity {
             runOnUiThread(() -> {
                 if (pending != null) return;
                 pending = bytes;
-                Intent intent = document(Intent.ACTION_CREATE_DOCUMENT, gif ? "image/gif" : png ? "image/png" : "application/json");
-                intent.putExtra(Intent.EXTRA_TITLE, gif ? "composition.gif" : png ? "composition.png" : "composition.pcm.json");
+                Intent intent = document(Intent.ACTION_CREATE_DOCUMENT, pxc ? "application/octet-stream" : gif ? "image/gif" : png ? "image/png" : "application/json");
+                intent.putExtra(Intent.EXTRA_TITLE, pxc ? "desktop-copy.pxc" : gif ? "composition.gif" : png ? "composition.png" : "composition.pcm.json");
                 try {
                     startActivityForResult(intent, SAVE);
                 } catch (ActivityNotFoundException ex) {

@@ -17,7 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: /android/
+          sparse-checkout: |
+            /android/
+            /datafiles/ffmpeg/hlsl.pxc
           sparse-checkout-cone-mode: false
       - uses: actions/setup-java@v4
         with:

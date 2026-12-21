@@ -6,7 +6,7 @@ sdk="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}"
 tools="$sdk/build-tools/35.0.0"
 platform="$sdk/platforms/android-35/android.jar"
 out=build
-apk="$out/Pixel-Composer-Mobile-0.3.0.apk"
+apk="$out/Pixel-Composer-Mobile-0.4.0.apk"
 rm -rf "$out"
 mkdir -p "$out"/{classes,dex}
 "$tools/aapt2" compile --dir res -o "$out/resources.zip"

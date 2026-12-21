@@ -52,6 +52,9 @@ const {pathToFileURL}=require('node:url');
     const [animation]=await Promise.all([page.waitForEvent('download'),page.getByText('Animated GIF',{exact:true}).tap()]);
     const bytes=await require('node:fs/promises').readFile(await animation.path());
     assert.equal(bytes.toString('ascii',0,6),'GIF89a');
+    await page.setInputFiles("#jsonFile",path.resolve("datafiles/ffmpeg/hlsl.pxc"));
+    await page.getByText("Import a mobile copy",{exact:true}).tap();
+    assert.equal(await page.locator("#nodes button").count(),1);
     assert.deepEqual(errors,[]);
     console.log('Touch editor, undo, reload, PNG and project round trip passed');
   } finally {await browser.close();}
