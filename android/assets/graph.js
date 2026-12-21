@@ -160,7 +160,7 @@ const Graph=(()=>{
       camera.z=Math.min(1,(map.clientWidth-18)/Math.min(390,r-x));
       // Show the surrounding connections and leave space for the toolbar.
       const half=map.clientWidth/2/camera.z;
-      const cx=r-x<=2*half?(x+r)/2:Math.max(x+half-20,Math.min(r-half+20,p[0]+W/2));
+      const cx=r-x<=2*half+64?(x+r)/2:Math.max(x+half-20,Math.min(r-half+20,p[0]+W/2));
       const cy=Math.max(y+(map.clientHeight/2-48)/camera.z,p[1]+H/2);
       center(cx,Math.min(cy,(b+y)/2+Math.max(0,(b-y-map.clientHeight/camera.z)/2)));
     }else transform();
@@ -230,7 +230,7 @@ const Graph=(()=>{
   $('centerGraph').onclick=focus;
   $('multi').onclick=()=>{if(multi)cancel();else{wire=null;multi=true;hint();}};
   new ResizeObserver(()=>{
-    if(space==='graph'&&pos.size&&map.clientWidth){
+    if(pos.size&&map.clientWidth&&space==='graph'){
       const p=pos.get(state.selected);
       if(p && (camera.x+p[0]*camera.z>map.clientWidth || camera.y+p[1]*camera.z>map.clientHeight ||
         camera.x+(p[0]+W)*camera.z<0 || camera.y+(p[1]+H)*camera.z<0)) focus();
