@@ -11,11 +11,12 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.5 | Profile and expand rendering, shaders, simulations, lighting and supported 3D workflows, accessibility and memory testing | Publish node-by-node, parameter and file compatibility results with device limits |
 | 0.6 | Project recovery, four mobile workspaces, interactive graph, direct manipulation, pen controls, signing support, model and execution separation | Exercise editing, rewiring, recovery, import and export in Chrome, measure cache behavior and install over a lower build on Android 15 |
 | 0.7 | Worker previews and exports, compact history, shared node registry, schema migration and pinned signing identity | Verify 140 v0.6 reference frames, retain 40 undo steps with an embedded image and reopen an upgraded draft on Android 15 |
+| 0.7.5 | GPU and CPU graph evaluation, reusable surfaces, memory limits, binary assets, delta history, adaptive drafts, streamed exports and on-device profiling | Compare GPU passes with CPU fixtures, recover from context loss, verify eviction, restore binary drafts and save an animated GIF through Android's picker |
 
-## Remaining work after 0.7
+## Remaining work after 0.7.5
 
-- Compare against desktop reference images and actual desktop save files. The 0.7 pixel regression suite compares the two mobile renderers. Desktop appearance still needs separate verification.
-- Profile continuous dragging, playback, memory and the native document picker on physical phones. Measure projects with multiple large images before raising resolution or node limits.
+- Compare against desktop reference images and actual desktop save files. The mobile regression tests compare versions of the Android renderer and CPU and GPU paths. Desktop appearance still needs separate verification.
+- Profile continuous dragging, playback, memory and the native document picker on physical phones. Verify large projects on low-memory phones before expanding the current device tiers.
 - Extend desktop adapters and add nodes in groups with regression fixtures. Keep original files and unsupported fields intact.
 - Provision protected signing secrets for automated release builds and retain a secure independent key backup.
 

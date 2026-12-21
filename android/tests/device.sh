@@ -37,8 +37,9 @@ launch_editor() {
 wait_for_control() {
   for i in {1..12}; do
     sleep 2
+    adb shell rm -f /sdcard/window.xml
     adb shell uiautomator dump /sdcard/window.xml || continue
-    adb exec-out cat /sdcard/window.xml > window.xml
+    adb exec-out cat /sdcard/window.xml > window.xml || continue
     # Cold emulators can put a Pixel Launcher ANR over a healthy app.
     if grep -q "Pixel Launcher isn" window.xml; then
       echo 'Closing the unresponsive emulator launcher'
@@ -95,7 +96,7 @@ wait_for_control 'Animated GIF'
 tap_control 'Animated GIF'
 wait_for_control 'composition.gif'
 adb exec-out screencap -p > picker.png
-python3 - <<'PYTHON'
+/usr/bin/python3 - <<'PYTHON'
 import re, subprocess, xml.etree.ElementTree as ET
 for element in ET.parse('window.xml').iter('node'):
     if element.get('text','').strip().lower()=='save' and element.get('enabled')=='true':
@@ -106,16 +107,29 @@ else:
     print([(n.get('text'),n.get('resource-id')) for n in ET.parse('window.xml').iter('node') if n.get('text')])
     raise SystemExit('Save button not found')
 PYTHON
-for i in {1..10}; do
-  sleep 2
-  if adb pull /sdcard/Download/composition.gif /tmp/device.gif 2>/dev/null; then break; fi
-done
-python3 - <<'PYTHON'
+# DocumentsUI creates the URI before the app starts copying bytes. Wait
+# for the GIF trailer, then validate the complete animation independently.
+/usr/bin/python3 - <<'PYTHON'
+import subprocess, time
 from pathlib import Path
-import struct
-data=Path('/tmp/device.gif').read_bytes()
-assert data.startswith(b'GIF89a') and data[-1]==59
-assert struct.unpack_from('<HH',data,6)==(128,80)
-assert data.count(b'\x21\xf9\x04')>=24
-print('Streamed Android GIF export passed',len(data),'bytes')
+from PIL import Image
+path = Path('/tmp/device.gif')
+for _ in range(20):
+    time.sleep(2)
+    if subprocess.run(['adb', 'pull', '/sdcard/Download/composition.gif', str(path)],
+                      capture_output=True).returncode:
+        continue
+    data = path.read_bytes()
+    print('Android document size', len(data), 'bytes')
+    if data.startswith(b'GIF89a') and data.endswith(b'\x3b'):
+        break
+else:
+    raise SystemExit('No complete GIF appeared in Downloads after 40 seconds')
+with Image.open(path) as image:
+    assert image.size == (128, 80), image.size
+    assert image.n_frames == 24, image.n_frames
+    for frame in range(image.n_frames):
+        image.seek(frame)
+        image.load()
+print('Streamed Android GIF export passed',len(data),'bytes, 24 decoded frames')
 PYTHON

@@ -2,15 +2,17 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker and declares no internet or storage permissions. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.7.0
+## Updating to 0.7.5
 
-If you installed the signed 0.6.0 APK, install the signed 0.7.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0 or 0.7.0 APK, install the signed 0.7.5 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
+Choose **Profile this device** in Render statistics. The editor times five edits after two warm-ups at each of three sizes in a separate copy of Dusk ridge. It uses the largest tested size whose median delivery time was at most 33 ms, with a floor of 128 px and a ceiling based on the device memory class. This setting lasts until the editor restarts. The editor can reduce it further for heavy projects. A draft label appears when the preview is smaller than the artwork. Release the control or stop playback to see the full result. Exports always use the project's original dimensions.
+
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.7 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.7.5 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
 
 ## Editing on a phone
 
@@ -45,7 +47,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.6.0.apk Pixel-Composer-Mobile-0.7.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.7.0.apk Pixel-Composer-Mobile-0.7.5.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -66,8 +68,17 @@ Sign in to GitHub, download a ZIP, extract the APK and tap it on Android. These 
 
 ## Limits and interoperability
 
-- 35 mobile node types, 32 graph nodes, 512 × 512 pixels, 120 frames, 30 fps. Performance depends on resolution and graph complexity. Sequence export is capped at three million total pixels. Sprite sheets fill rows in a near-square grid. GIF transparency is binary. Frames with more than 255 opaque colors use a reduced palette.
-- Image import resamples one frame to the canvas and embeds its RGBA pixels. The project limit is two million JSON characters. Large embedded images and retained desktop data consume this budget. Undo is limited to 40 entries and six million characters per stack, counting each distinct embedded image once. Imported desktop metadata is shared across history entries.
+Android reports the app memory class in MiB. Low-RAM devices use the first row regardless of memory class. The browser default is the middle row.
+
+| Memory class | Longest side | Nodes | Cache per job | Image data | History per stack | Draft edge | GIF input pixels | Sheet input pixels |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Below 160 | 512 | 32 | 12 MiB | 6 MiB | 6 MiB | 192 | 32 × 2²⁰ | 3 million |
+| 160–255 | 768 | 48 | 20 MiB | 10 MiB | 10 MiB | 288 | 64 × 2²⁰ | 5 million |
+| 256 and above | 1024 | 64 | 32 MiB | 16 MiB | 16 MiB | 384 | 120 × 2²⁰ | 8 million |
+
+- 35 mobile node types, up to 120 frames at 30 fps. Projects can reach the memory limit earlier if many branches must stay live together. Cache budgets cover retained render surfaces and pooled buffers. Working memory during evaluation, WebView, GL overhead, thumbnails and temporary export data require additional space. A larger project may exceed another device's limits.
+- Export size checks use width × height × frame count. Sprite sheets fill rows in a near-square grid with transparent padding. WebViews without compression streams use a three-million-pixel canvas fallback. GIF transparency is binary. Frames with more than 255 opaque colors use a reduced palette.
+- Image import resamples one frame to the canvas. The metadata limit is two million JSON characters, including retained desktop data. Local image bytes are stored separately. Portable mobile projects include the pixels as Base64. Undo and redo each retain up to 40 changes, subject to their memory budgets.
 - [Desktop coverage](desktop-coverage.csv) inventories 1,141 node-related scripts in PixelComposer.yyp at d6dfb0b. Some are helpers. This is not a count of distinct editor nodes. The importer recognizes 12 desktop types and approximates their appearance. Remaining types and branches requiring unavailable inputs are omitted from the preview. If none render, the editor shows a placeholder. The mobile project retains the parsed desktop data.
 - The experimental reader accepts plain JSON, zlib and PXCX containers with a supported payload. Complex files, external assets, groups, animation and scripts are not reproduced. A desktop copy writes uncompressed project JSON with supported static input changes only. It leaves original topology and unsupported fields in place. Header and thumbnail bytes are not preserved. A fixture test checks data preservation, not visual parity or acceptance by the desktop executable. Keep the original and open only trusted desktop projects.
 - Built-in WebGL 2 presets have a CPU fallback. The 3D nodes render a textured primitive to a 2D surface. Arbitrary shaders, external meshes, desktop plugins, Lua and full scene editing are outside this build.
@@ -84,14 +95,15 @@ bash android/build.sh
 ### How rendering and storage work
 
 - `assets/registry.js` defines versioned node descriptors, categories, parameter bounds, input ports and desktop mappings. Schema 2 keeps the `pcm-1` envelope. The loader upgrades unversioned nodes without modifying the original object and rejects unknown future revisions.
-- `assets/session.js` stores compact undo snapshots with shared images and imported desktop data. `assets/vault.js` commits the project, previous revision and project index together. The thumbnail is refreshed separately when rendering finishes. An interrupted save can leave the thumbnail behind the saved document. Migrating the schema alone preserves the previous recovery revision.
-- `assets/scheduler.js` keeps one preview render running and only the latest queued request. Superseded responses update the transport cache without reaching the screen. Switching projects terminates the old worker. The UI can use a local fallback if a worker fails to start.
-- `assets/worker.js` and `assets/pipeline.js` use `assets/execution.js` to sample animation and evaluate the graph. The worker keeps full surfaces for evaluation. The output and selection return at project resolution. Other previews use at most 144 × 88 pixels. Unchanged buffers stay in the worker. Exports have their own evaluation cache and encoder.
-- A running preview skips redundant playback ticks if rendering is slow. Export renders every requested frame independently of preview speed. Gesture handling, project validation, JSON serialization, thumbnail painting and file handoff still use the UI thread.
+- `assets/session.js` keeps inverse edits for changed nodes, order, and project fields. Image bytes are shared until replaced. `assets/vault.js` commits the project, recovery revision, index and binary assets together in IndexedDB. Renaming a project reuses its image records. Unreferenced assets are deleted in the same transaction. Thumbnail updates run after rendering and may lag a save.
+- `assets/scheduler.js` runs one preview with one replaceable queued request. A drag can display completed drafts while newer input is pending. Once the control is released the full-resolution request takes priority. Switching projects terminates the worker.
+- `assets/pipeline.js` requests output, selection and visible cards. Cards use up to 144 × 88 pixels. `assets/execution.js` follows dependencies and retains version information after evicting cached surfaces. A valid downstream result can skip an entire upstream branch.
+- `assets/gpu.js` handles 25 types using integer WebGL 2 textures. Consecutive supported passes reuse textures. A CPU consumer or requested preview reads pixels back. CPU buffers are also pooled. Context loss clears the GPU state and retries the frame on the CPU. The other ten types use CPU algorithms. See `TextureGraph.ops` for the list.
+- `assets/streams.js` exports each GIF frame or a row of PNG cells from a separate render job. The worker waits for acknowledgment of each chunk. Android stages the result in its cache in pieces of at most 96 KiB and copies it to the system picker destination. Keep enough free space for both copies. Canceling a job drops its temporary file. The browser download path assembles a Blob.
 
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
-The three browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+The five browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
 
 ## Verified checks for 0.7.0
 
