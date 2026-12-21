@@ -148,12 +148,12 @@ const Engine = (() => {
       }
     }
   }
-  function process(n,w,h,src,fg) {
+  function process(n,w,h,src,fg,reuse) {
     if(types[n.type].backend==='effects'){
       const effects=typeof module==='undefined'?Effects:require('./effects.js');
       return effects.render(n.type,w,h,n.p,src);
     }
-    const buf = new Uint8ClampedArray(w*h*4), p = n.p;
+    const buf = reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4), p = n.p;
     if (n.type === 'image') {
       buf.set(bytes(n.rgba));
       return buf;
@@ -323,6 +323,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

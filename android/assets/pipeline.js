@@ -2,6 +2,7 @@
 // Protocol shared by the worker and the compatibility path. Desktop metadata
 // is never evaluated and unchanged embedded images stay in the worker.
 const Pipeline=(()=>{
+  const limits=typeof module==='undefined'?Resources.profile:require('./resources.js').profile;
   function pack(doc,known=new Map()){
     const {desktop,nodes,...props}=doc;
     const images=new Map();
@@ -34,7 +35,7 @@ const Pipeline=(()=>{
       this.previous=new Map();
       this.images=new Map();
     }
-    render({doc,frame,selected,playing,serial}){
+    render({doc,frame,selected,playing,serial,profile=limits,visible}){
       const start=performance.now();
       const images=new Map();
       for(const n of doc.nodes)if(n.type==='image'){
@@ -44,22 +45,19 @@ const Pipeline=(()=>{
       }
       this.images=images;
       const ids=doc.nodes.map(n=>n.id);
-      const targets=playing?[doc.output,selected]:ids;
-      const results=this.runner.evaluate(doc,frame,targets);
+      const targets=playing?[doc.output,selected]:[...new Set([doc.output,selected,...(visible||ids)])].filter(id=>ids.includes(id));
       const updates=[];
-      for(const [id,surface] of results){
+      this.runner.visit(doc,frame,targets,profile,(id,version,read)=>{
         const full=id===doc.output||id===selected;
-        const version=this.runner.cache.get(id).version;
         const last=this.previous.get(id);
-        if(last?.version===version&&last.full===full)continue;
+        if(last?.version===version&&last.full===full)return;
         this.previous.set(id,{version,full});
-        updates.push({id,...tile(surface,doc.width,doc.height,full)});
-      }
+        updates.push({id,...tile(read(),doc.width,doc.height,full)});
+      });
       for(const id of this.previous.keys())if(!ids.includes(id))this.previous.delete(id);
-      const buffers=new Set([...this.runner.cache.values()].map(entry=>entry.surface));
-      const bytes=[...buffers].reduce((sum,b)=>sum+b.byteLength,0);
-      const backend=typeof Effects==='undefined'?'CPU':Effects.backend();
-      return {serial,ids,updates,bytes,backend,ms:performance.now()-start};
+      const metrics={...this.runner.metrics};
+      const backend=this.runner.device?'WebGL 2':'CPU';
+      return {serial,ids,updates,metrics,bytes:this.runner.cached,backend,ms:performance.now()-start};
     }
   }
   function base64(bytes){
@@ -67,7 +65,7 @@ const Pipeline=(()=>{
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return btoa(binary);
   }
-  async function output({doc,kind,frame},progress,cancelled){
+  async function output({doc,kind,frame,profile=limits},progress,cancelled){
     const w=doc.width,h=doc.height,count=kind==='still'?1:doc.frames||24;
     if(w*h*count>3000000)throw Error('Sequence limit is 3 million pixels');
     const columns=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/columns);
@@ -82,7 +80,8 @@ const Pipeline=(()=>{
     for(let i=0;i<count;i++){
       if(cancelled())return;
       progress(i+1,count);
-      const pixels=runner.evaluate(doc,kind==='still'?frame:i).get(doc.output);
+      let pixels;
+      runner.visit(doc,kind==='still'?frame:i,[doc.output],profile,(_,version,read)=>{pixels=read();});
       if(gif)gif.add(pixels);
       else ctx.putImageData(new ImageData(pixels,w,h),(i%columns)*w,Math.floor(i/columns)*h);
       if(typeof document!=='undefined')await new Promise(resolve=>setTimeout(resolve,0));

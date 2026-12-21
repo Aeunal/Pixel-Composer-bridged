@@ -14,8 +14,8 @@ class PreviewQueue {
     this.tiles=new Map();this.images=new Map();this.stats=null;
     this.serial++;
   }
-  submit(doc,frame,selected,playing){
-    const request={doc,frame,selected,playing,serial:++this.serial};
+  submit(doc,frame,selected,playing,options={}){
+    const request={doc,frame,selected,playing,...options,serial:++this.serial};
     if(this.active){
       if(this.pending)this.skipped++;
       this.pending=request;
@@ -65,7 +65,7 @@ class PreviewQueue {
       const next=this.pending;this.pending=null;this.skipped++;
       this.start(next);return;
     }
-    this.stats={ms:data.ms,bytes:data.bytes,backend:data.backend,updates:data.updates.length,
+    this.stats={...data.metrics,ms:data.ms,bytes:data.bytes,backend:data.backend,updates:data.updates.length,
       transferred:data.updates.reduce((sum,t)=>sum+t.pixels.byteLength,0),skipped:this.skipped};
     this.present(new Map(this.tiles),this.stats);
   }
