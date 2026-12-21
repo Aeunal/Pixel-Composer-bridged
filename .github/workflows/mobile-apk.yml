@@ -36,14 +36,30 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/mobile.cjs
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
-      - name: Assemble and verify debug APK
-        run: bash android/build.sh
+      - name: Assemble and verify APK
+        env:
+          BUILD_CODE: ${{ github.run_number }}
+          MOBILE_KEYSTORE_B64: ${{ secrets.MOBILE_KEYSTORE_B64 }}
+          MOBILE_STORE_PASSWORD: ${{ secrets.MOBILE_STORE_PASSWORD }}
+        run: |
+          BUILD_CODE=$((5999 + BUILD_CODE)) bash android/build.sh
+          mv android/build/*.apk "$RUNNER_TEMP/previous.apk"
+          BUILD_CODE=$((6000 + BUILD_CODE)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Pixel-Composer-Mobile-${{ github.run_number }}
           path: android/build/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Check offline signing
+        run: bash android/tests/signing.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Offline-signing-${{ github.run_number }}
+          path: |
+            android/build/unsigned.bin
+            android/build/apksig.jar
+          retention-days: 14
       - name: Launch installed editor on Android 15
         timeout-minutes: 8
         run: |

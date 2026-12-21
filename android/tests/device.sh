@@ -29,8 +29,9 @@ for i in {1..100}; do
   sleep 2
 done
 adb shell input keyevent 82
-adb install android/build/*.apk
-app=io.github.aeunal.composer.v5
+adb install "$RUNNER_TEMP/previous.apk"
+adb install -r android/build/*.apk
+app=io.github.aeunal.composer.mobile
 adb shell am start -W -n "$app/io.github.aeunal.composer.Editor"
 for i in {1..12}; do
   sleep 3
