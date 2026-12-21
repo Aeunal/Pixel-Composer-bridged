@@ -1,0 +1,44 @@
+name: Mobile APK
+on:
+  push:
+    branches: [mobile]
+    paths:
+      - 'android/**'
+      - '.github/workflows/mobile-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: /android/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test editor
+        run: node --test android/tests/*.test.cjs
+      - name: Test phone layouts and file round trip
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node android/tests/mobile.cjs
+      - name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Assemble and verify debug APK
+        run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pixel-Composer-Mobile-${{ github.run_number }}
+          path: android/build/*.apk
+          if-no-files-found: error
+          retention-days: 30
