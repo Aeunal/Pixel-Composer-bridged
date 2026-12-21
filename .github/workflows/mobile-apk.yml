@@ -71,6 +71,11 @@ jobs:
           path: upgrade
           sparse-checkout: android
           persist-credentials: false
+      - name: Verify encrypted configuration with a disposable key
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-cryptography
+          /usr/bin/python3 android/tests/provision.py
       - name: Assemble and verify APK
         env:
           BUILD_CODE: ${{ github.run_number }}

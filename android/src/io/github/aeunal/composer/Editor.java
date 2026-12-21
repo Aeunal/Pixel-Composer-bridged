@@ -17,6 +17,7 @@ public final class Editor extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net/";
     private static final int OPEN = 10, SAVE = 11;
     private WebView editor;
+    private Assistant assistant;
     private ValueCallback<Uri[]> picker;
     private volatile File pending;
     private final Documents documents = new Documents();
@@ -97,6 +98,8 @@ public final class Editor extends Activity {
                 return true;
             }
         });
+        assistant = new Assistant(this, editor);
+        editor.addJavascriptInterface(assistant, "AndroidAI");
         editor.addJavascriptInterface(documents, "AndroidFiles");
         editor.loadUrl(ORIGIN + "index.html");
     }
@@ -251,6 +254,7 @@ public final class Editor extends Activity {
         if (picker != null) picker.onReceiveValue(null);
         documents.abort();
         if (pending != null) pending.delete();
+        assistant.shutdown();
         editor.destroy();
         io.shutdown();
         super.onDestroy();

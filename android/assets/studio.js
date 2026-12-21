@@ -188,7 +188,7 @@ function parameter(n,key,value){
 function signButton(parent,input){
   // Numeric IMEs may omit the sign. Remember a minus even before typing a digit.
   const b=button(parent,'±',()=>{
-    if(+input.value)input.value=-Number(input.value);
+    if(+input.value){input.value=-Number(input.value);input.dataset.negative=+input.value<0?'1':'';}
     else input.dataset.negative=input.dataset.negative?'':'1';
     sync();input.focus();input.select();
   },'sign');

@@ -9,9 +9,11 @@ out=build
 apk="$out/Pixel-Composer-Mobile-0.8.0.apk"
 rm -rf "$out"
 mkdir -p "$out"/{classes,dex}
+cp -R assets "$out/assets"
+if [[ -f "${SEALED_ASSISTANT:-}" ]]; then cp "$SEALED_ASSISTANT" "$out/assets/assistant.pca"; fi
 "$tools/aapt2" compile --dir res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml \
-  --version-code "${BUILD_CODE:-8000}" --replace-version -A assets -o "$out/base.zip" "$out/resources.zip"
+  --version-code "${BUILD_CODE:-8000}" --replace-version -A "$out/assets" -o "$out/base.zip" "$out/resources.zip"
 javac --release 8 -classpath "$platform" -d "$out/classes" src/io/github/aeunal/composer/*.java
 jar cf "$out/classes.jar" -C "$out/classes" .
 "$tools/d8" --min-api 26 --lib "$platform" --output "$out/dex" "$out/classes.jar"
