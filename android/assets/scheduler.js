@@ -79,18 +79,25 @@ class PreviewQueue {
 }
 // Exports use a separate worker and a fixed snapshot. Closing the sheet
 // terminates the entire job, including a running encoder.
-function exportJob(request,progress,done,fail){
-  let cancelled=false,worker;
-  const cancel=()=>{cancelled=true;worker?.terminate();};
-  function finish(result){
+function exportJob(request,progress,sink,done,fail){
+  let cancelled=false,worker,written=false;
+  function cancel(){
     if(cancelled)return;
-    cancel();
-    if(result)done(result);else fail('Unable to encode export');
+    cancelled=true;worker?.terminate();sink.abort();
+  }
+  function finish(){
+    if(cancelled)return;
+    worker?.terminate();cancelled=true;done(sink);
   }
   function error(message){if(!cancelled){cancel();fail(message);}}
+  function write(bytes){
+    if(cancelled)return;
+    sink.write(bytes);written=true;
+  }
   async function local(){
     worker?.terminate();worker=null;
-    try{finish(await pipelineApi.output(request,progress,()=>cancelled));}
+    if(written)return error('Export interrupted. Try again.');
+    try{await Streams.render(request,progress,()=>cancelled,write);finish();}
     catch(err){error(err.message);}
   }
   try{
@@ -100,7 +107,10 @@ function exportJob(request,progress,done,fail){
       if(data.fallback)local();
       else if(data.error)error(data.error);
       else if(data.frame)progress(data.frame,data.total);
-      else finish(data.encoded);
+      else if(data.chunk){
+        try{write(data.chunk);worker.postMessage({ack:true});}
+        catch(err){error(err.message);}
+      }else if(data.complete)finish();
     };
     worker.onerror=e=>{e.preventDefault();if(!cancelled&&worker===current)local();};
     worker.onmessageerror=()=>error('Could not read export result');

@@ -1,12 +1,19 @@
 'use strict';
-importScripts('resources.js','motion.js','effects.js','registry.js','engine.js','gpu.js','execution.js','pipeline.js');
+importScripts('resources.js','motion.js','effects.js','registry.js','engine.js','gpu.js','execution.js','streams.js','pipeline.js');
 const frames=new Pipeline.Frames();
+let acknowledge;
 self.onmessage=async({data})=>{
   try{
+    if(data.ack){acknowledge?.();acknowledge=null;return;}
     if(data.kind){
-      if(data.kind!=='gif'&&typeof OffscreenCanvas==='undefined')return postMessage({fallback:true});
-      const encoded=await Pipeline.output(data,(frame,total)=>postMessage({frame,total}),()=>false);
-      postMessage({encoded});
+      if(data.kind!=='gif'&&typeof OffscreenCanvas==='undefined'&&typeof CompressionStream==='undefined')
+        return postMessage({fallback:true});
+      await Streams.render(data,(frame,total)=>postMessage({frame,total}),()=>false,
+        chunk=>new Promise(resolve=>{
+          acknowledge=resolve;
+          postMessage({chunk},[chunk.buffer]);
+        }));
+      postMessage({complete:true});
     }else{
       const result=frames.render(data);
       postMessage(result,result.updates.map(tile=>tile.pixels.buffer));

@@ -88,3 +88,34 @@ adb exec-out screencap -p > android15.png
 echo 'The 11-node draft survived the 0.7 to 0.7.5 update and the background renderer started.'
 adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
 echo "Android 15 launched the editor and exposed the node and export controls."
+
+# Exercise the real WebView bridge and the system document picker.
+tap_control 'Export'
+wait_for_control 'Animated GIF'
+tap_control 'Animated GIF'
+wait_for_control 'composition.gif'
+adb exec-out screencap -p > picker.png
+python3 - <<'PYTHON'
+import re, subprocess, xml.etree.ElementTree as ET
+for element in ET.parse('window.xml').iter('node'):
+    if element.get('text','').strip().lower()=='save' and element.get('enabled')=='true':
+        l,t,r,b=map(int,re.findall(r'-?\d+',element.get('bounds')))
+        subprocess.run(['adb','shell','input','tap',str((l+r)//2),str((t+b)//2)],check=True)
+        break
+else:
+    print([(n.get('text'),n.get('resource-id')) for n in ET.parse('window.xml').iter('node') if n.get('text')])
+    raise SystemExit('Save button not found')
+PYTHON
+for i in {1..10}; do
+  sleep 2
+  if adb pull /sdcard/Download/composition.gif /tmp/device.gif 2>/dev/null; then break; fi
+done
+python3 - <<'PYTHON'
+from pathlib import Path
+import struct
+data=Path('/tmp/device.gif').read_bytes()
+assert data.startswith(b'GIF89a') and data[-1]==59
+assert struct.unpack_from('<HH',data,6)==(128,80)
+assert data.count(b'\x21\xf9\x04')>=24
+print('Streamed Android GIF export passed',len(data),'bytes')
+PYTHON

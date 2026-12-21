@@ -133,7 +133,8 @@ const Motion=(()=>{
       if(block.length)out.push(block.length,...block);
       out.push(0);
     }
-    return {add,finish(){out.push(59);return Uint8Array.from(out);}};
+    function drain(){const bytes=Uint8Array.from(out);out.length=0;return bytes;}
+    return {add,drain,finish(){out.push(59);return drain();}};
   }
   return {sample,validate,gif,evaluate};
 })();

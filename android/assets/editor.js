@@ -404,25 +404,57 @@ $('project').onclick=()=>{
   el(sheet,'h3','','Touch guide');
   el(sheet,'p','','Pinch or double-tap the preview to zoom. Drag to pan. Tap Output to solo the selected node. Swipe the node strip or use Graph. To blend two sources, set one as output, select the other, then add Blend.');
 };
-function encode(bytes) {
-  let binary='';
-  for (let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-  return btoa(binary);
+// Native output goes to a temporary file in bounded pieces. Browsers use
+// blob parts for download. The Android bridge never receives a complete GIF.
+function fileSink(kind){
+  const native=window.AndroidFiles,parts=[];
+  if(native&&!native.begin(kind))throw Error('Finish saving the previous document or check storage');
+  return {
+    write(bytes){
+      if(!native){parts.push(bytes);return;}
+      for(let offset=0;offset<bytes.length;offset+=98304){
+        const piece=bytes.subarray(offset,offset+98304);
+        if(!native.append(Pipeline.base64(piece)))throw Error('Unable to write export. Check storage.');
+      }
+    },
+    abort(){if(native)native.abort();parts.length=0;},
+    finish(){
+      if(native){if(!native.finish())throw Error('Unable to finish saving');return;}
+      const a=document.createElement('a');
+      a.download=kind==='pxc'?'desktop-copy.pxc':kind==='gif'?'composition.gif':kind==='png'?'composition.png':'composition.pcm.json';
+      a.href=URL.createObjectURL(new Blob(parts,{type:kind==='json'?'application/json':'application/octet-stream'}));
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    }
+  };
 }
 function save(kind) {
   if(kind==='png')return sequence('still');
-  deliver(kind,encode(new TextEncoder().encode(JSON.stringify(Engine.split(state.doc,Pipeline.base64)))));
+  let sink;
+  try{
+    sink=fileSink('json');
+    const utf8=new TextEncoder(),write=s=>sink.write(utf8.encode(s));
+    const {nodes,...meta}=state.doc;
+    write(JSON.stringify(meta).slice(0,-1)+',"nodes":[');
+    nodes.forEach((node,index)=>{
+      if(index)write(',');
+      if(node.type!=='image'){write(JSON.stringify(node));return;}
+      const {rgba,...rest}=node;
+      write(JSON.stringify(rest).slice(0,-1)+',"rgba":"');
+      const bytes=Engine.bytes(rgba);
+      // Chunk size is divisible by three so only the last block has padding.
+      for(let i=0;i<bytes.length;i+=98304)write(Pipeline.base64(bytes.subarray(i,i+98304)));
+      write('"}');
+    });
+    write(']}');deliver(kind,sink);
+  }catch(err){sink?.abort();toast(err.message);}
 }
 function deliver(kind,data) {
-  if(data.length>8000000) return toast('Reduce the frame count or canvas size');
-  const png=kind==='png';
-  closePanel();
-  if (window.AndroidFiles) window.AndroidFiles.save(kind,data);
-  else {
-    const a=document.createElement('a');
-    a.download=kind==='pxc'?'desktop-copy.pxc':kind==='gif'?'composition.gif':png?'composition.png':'composition.pcm.json';
-    a.href='data:'+(kind==='gif'?'image/gif':png?'image/png':'application/json')+';base64,'+data;a.click();
-  }
+  let sink;
+  try{
+    if(data instanceof Uint8Array){sink=fileSink(kind);sink.write(data);}
+    else sink=data;
+    sink.finish();closePanel();
+  }catch(err){sink?.abort();toast(err.message);}
 }
 $('export').onclick=()=>{
   panel('Export');
@@ -656,20 +688,23 @@ function timeline(key) {
 }
 function sequence(kind) {
   const {width,height}=state.doc;
-  if(kind!=='still'&&width*height*(state.doc.frames||24)>3000000)
-    return toast('Sequence limit is 3 million pixels. Reduce frame count.');
+  const profile=Engine.limits,format=kind==='gif'?'gif':'png';
+  const limit=kind==='gif'?profile.gifPixels:profile.sheetPixels;
+  if(kind!=='still'&&width*height*(state.doc.frames||24)>limit)
+    return toast('At this size you can export up to '+Math.floor(limit/(width*height))+' frames.');
+  let sink;
+  try{sink=fileSink(format);}catch(error){return toast(error.message);}
   panel('Rendering '+({still:'PNG',gif:'GIF',png:'sprite sheet'})[kind]);
   const label=el(sheet,'p','','Preparing frames…');
   const bar=el(sheet,'progress');bar.value=0;bar.style.width='100%';
   button(sheet,'Cancel export',closePanel);
-  const request={doc:Pipeline.pack(state.doc).doc,kind,frame:state.frame};
+  const request={doc:Pipeline.pack(state.doc).doc,kind,frame:state.frame,profile};
   cancelExport=exportJob(request,(i,total)=>{
     label.textContent='Frame '+i+' of '+total;
     bar.max=total;bar.value=i;
-  },encoded=>{
+  },sink,result=>{
     cancelExport=null;
-    if(encoded.length>8000000){closePanel();toast('Reduce the frame count or canvas size');return;}
-    deliver(kind==='gif'?'gif':'png',encoded);
+    deliver(format,result);
   },message=>{closePanel();toast('Unable to export. '+message);});
 }
 function variables() {
@@ -734,7 +769,7 @@ function desktopReport(d,opening) {
     if(opening)button(sheet,'Import a mobile copy',()=>loadProject(d),'tile primary');
     else {
       el(sheet,'p','',patch.changes+' static input changes will be written to a new desktop file.');
-      button(sheet,'Export experimental .pxc copy',()=>deliver('pxc',encode(new TextEncoder().encode(JSON.stringify(patch.data)))),'tile primary');
+      button(sheet,'Export experimental .pxc copy',()=>deliver('pxc',new TextEncoder().encode(JSON.stringify(patch.data))),'tile primary');
     }
   } catch(error) {toast('Desktop conversion failed. '+error.message);}
 }

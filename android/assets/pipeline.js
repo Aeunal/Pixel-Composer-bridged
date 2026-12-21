@@ -103,33 +103,6 @@ const Pipeline=(()=>{
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return btoa(binary);
   }
-  async function output({doc,kind,frame,profile=limits},progress,cancelled){
-    const w=doc.width,h=doc.height,count=kind==='still'?1:doc.frames||24;
-    if(w*h*count>3000000)throw Error('Sequence limit is 3 million pixels');
-    const columns=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/columns);
-    const gif=kind==='gif'?Motion.gif(w,h,doc.fps||12):null;
-    const runner=new Execution();
-    let canvas,ctx;
-    if(!gif){
-      canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(columns*w,rows*h):document.createElement('canvas');
-      canvas.width=columns*w;canvas.height=rows*h;
-      ctx=canvas.getContext('2d');
-    }
-    for(let i=0;i<count;i++){
-      if(cancelled())return;
-      progress(i+1,count);
-      let pixels;
-      runner.visit(doc,kind==='still'?frame:i,[doc.output],profile,(_,version,read)=>{pixels=read();});
-      if(gif)gif.add(pixels);
-      else ctx.putImageData(new ImageData(pixels,w,h),(i%columns)*w,Math.floor(i/columns)*h);
-      if(typeof document!=='undefined')await new Promise(resolve=>setTimeout(resolve,0));
-    }
-    if(cancelled())return;
-    if(gif)return base64(gif.finish());
-    if(!canvas.convertToBlob)return canvas.toDataURL('image/png').split(',')[1];
-    const blob=await canvas.convertToBlob({type:'image/png'});
-    return base64(new Uint8Array(await blob.arrayBuffer()));
-  }
-  return {pack,Frames,output,base64};
+  return {pack,Frames,base64};
 })();
 if(typeof module!=='undefined')module.exports=Pipeline;

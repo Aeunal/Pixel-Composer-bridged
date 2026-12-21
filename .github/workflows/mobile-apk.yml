@@ -103,5 +103,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Android-screen-${{ github.run_number }}
-          path: android15.png
+          path: |
+            android15.png
+            picker.png
           retention-days: 7

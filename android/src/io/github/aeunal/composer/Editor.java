@@ -18,7 +18,8 @@ public final class Editor extends Activity {
     private static final int OPEN = 10, SAVE = 11;
     private WebView editor;
     private ValueCallback<Uri[]> picker;
-    private byte[] pending;
+    private volatile File pending;
+    private final Documents documents = new Documents();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     @Override public void onCreate(Bundle state) {
@@ -52,7 +53,7 @@ public final class Editor extends Activity {
                         case "index.html": type = "text/html"; break;
                         case "style.css": type = "text/css"; break;
                         case "worker.js": case "pipeline.js": case "scheduler.js":
-                        case "gpu.js": case "resources.js": case "registry.js": case "session.js": case "execution.js": case "vault.js":
+                        case "streams.js": case "gpu.js": case "resources.js": case "registry.js": case "session.js": case "execution.js": case "vault.js":
                         case "studio.js": case "graph.js": case "projects.js":
                         case "effects.js": case "desktop.js": case "motion.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
                     }
@@ -82,7 +83,7 @@ public final class Editor extends Activity {
                 return true;
             }
         });
-        editor.addJavascriptInterface(new Documents(), "AndroidFiles");
+        editor.addJavascriptInterface(documents, "AndroidFiles");
         editor.loadUrl(ORIGIN + "index.html");
     }
 
@@ -97,33 +98,61 @@ public final class Editor extends Activity {
             android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
             return am.isLowRamDevice() ? -am.getMemoryClass() : am.getMemoryClass();
         }
-        @JavascriptInterface public void save(String kind, String data) {
-            boolean pxc = "pxc".equals(kind);
-            boolean gif = "gif".equals(kind);
-            boolean png = "png".equals(kind);
-            if ((!png && !pxc && !gif && !"json".equals(kind)) || data.length() > 8000000) {
-                message("Export too large");
-                return;
-            }
-            final byte[] bytes;
+        private File staged;
+        private OutputStream stream;
+        private String format;
+        private int length;
+
+        @JavascriptInterface public synchronized boolean begin(String kind) {
+            if (pending != null || stream != null || !("gif".equals(kind) || "png".equals(kind)
+                    || "pxc".equals(kind) || "json".equals(kind))) return false;
             try {
-                bytes = Base64.decode(data, Base64.NO_WRAP);
-            } catch (IllegalArgumentException ex) {
-                message("Invalid export");
-                return;
-            }
+                staged = File.createTempFile("pcm-export-", ".part", getCacheDir());
+                stream = new BufferedOutputStream(new FileOutputStream(staged));
+                length = 0;
+                format = kind;
+                return true;
+            } catch (IOException e) { abort(); return false; }
+        }
+
+        @JavascriptInterface public synchronized boolean append(String data) {
+            if (stream == null || data == null || data.length() > 131072) return false;
+            try {
+                byte[] bytes = Base64.decode(data, Base64.NO_WRAP);
+                if (length + bytes.length > 160 * 1024 * 1024) { abort(); return false; }
+                stream.write(bytes);
+                length += bytes.length;
+                return true;
+            } catch (IOException | IllegalArgumentException e) { abort(); return false; }
+        }
+
+        @JavascriptInterface public synchronized void abort() {
+            try { if (stream != null) stream.close(); } catch (IOException ignored) { }
+            stream = null;
+            if (staged != null) staged.delete();
+            staged = null;
+        }
+
+        @JavascriptInterface public synchronized boolean finish() {
+            if (stream == null || length == 0) { abort(); return false; }
+            try { stream.close(); } catch (IOException e) { abort(); return false; }
+            stream = null;
+            pending = staged;
+            staged = null;
+            final String kind = format;
             runOnUiThread(() -> {
-                if (pending != null) return;
-                pending = bytes;
+                boolean pxc = "pxc".equals(kind), gif = "gif".equals(kind), png = "png".equals(kind);
                 Intent intent = document(Intent.ACTION_CREATE_DOCUMENT, pxc ? "application/octet-stream" : gif ? "image/gif" : png ? "image/png" : "application/json");
                 intent.putExtra(Intent.EXTRA_TITLE, pxc ? "desktop-copy.pxc" : gif ? "composition.gif" : png ? "composition.png" : "composition.pcm.json");
                 try {
                     startActivityForResult(intent, SAVE);
-                } catch (ActivityNotFoundException ex) {
+                } catch (ActivityNotFoundException e) {
+                    if (pending != null) pending.delete();
                     pending = null;
                     message("No document picker installed");
                 }
             });
+            return true;
         }
     }
 
@@ -136,21 +165,24 @@ public final class Editor extends Activity {
             picker = null;
         } else if (request == SAVE) {
             final Uri dest = uri;
-            final byte[] bytes = pending;
+            final File file = pending;
             pending = null;
-            if (dest == null) return;
-            if (bytes == null) {
+            if (dest == null) { if (file != null) file.delete(); return; }
+            if (file == null) {
                 message("Editor restarted. Please export again.");
                 return;
             }
             io.execute(() -> {
-                try (OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
+                try (InputStream input = new FileInputStream(file);
+                     OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
                     if (out == null) throw new IOException();
-                    out.write(bytes);
+                    byte[] buffer = new byte[65536];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) out.write(buffer, 0, count);
                 } catch (IOException | RuntimeException ex) {
                     message("Could not save document");
                     return;
-                }
+                } finally { file.delete(); }
                 message("Saved");
             });
         }
@@ -164,6 +196,8 @@ public final class Editor extends Activity {
 
     @Override protected void onDestroy() {
         if (picker != null) picker.onReceiveValue(null);
+        documents.abort();
+        if (pending != null) pending.delete();
         editor.destroy();
         io.shutdown();
         super.onDestroy();
