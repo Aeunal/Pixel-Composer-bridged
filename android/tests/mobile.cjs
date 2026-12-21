@@ -46,6 +46,12 @@ const {pathToFileURL}=require('node:url');
     await page.tap("#brush");
     await page.getByText("Apply drawing",{exact:true}).tap();
     await page.waitForSelector("#nodes button:nth-child(13)");
+    await page.tap('#time');
+    await page.tap('#close');
+    await page.tap('#export');
+    const [animation]=await Promise.all([page.waitForEvent('download'),page.getByText('Animated GIF',{exact:true}).tap()]);
+    const bytes=await require('node:fs/promises').readFile(await animation.path());
+    assert.equal(bytes.toString('ascii',0,6),'GIF89a');
     assert.deepEqual(errors,[]);
     console.log('Touch editor, undo, reload, PNG and project round trip passed');
   } finally {await browser.close();}

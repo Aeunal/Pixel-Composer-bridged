@@ -33,6 +33,7 @@ function button(parent,text,action,cls='tile',symbol) {
 const sheet=$('sheet'), inspector=$('inspector'), view=$('view'), preview=$('preview');
 const past=[], future=[], cache=new Map();
 const draft='pixel-composer.mobile.1';
+let frame=0, playing;
 let doc=Engine.example(), selected=3, solo=false, results, timer;
 function toast(message) {
   $('toast').textContent=message;
@@ -112,6 +113,9 @@ function panel(text) {
   $('close').focus();
 }
 function closePanel() {
+  if ($('shade').classList.contains('timeline')) inspect();
+  clearInterval(playing);playing=null;
+  $('shade').classList.remove('timeline');
   if (!$('shade').hidden) {
     $('shade').hidden=true;
     document.querySelectorAll('[inert]').forEach(e=>e.inert=false);
@@ -173,7 +177,9 @@ function paint(canvas,id) {
   canvas.pixels=buf;
 }
 function draw() {
-  results=Engine.render(doc,cache);
+  frame=Math.min(frame,(doc.frames||24)-1);
+  results=Engine.render(Motion.sample(doc,frame),cache);
+  $('time').textContent='▷ '+(frame+1)+' / '+(doc.frames||24);
   paint(preview,solo?selected:doc.output);
   document.querySelectorAll('#nodes canvas').forEach(c=>paint(c,Number(c.dataset.id)));
   $('mode').replaceChildren(icon('eye'),solo?'Solo #'+selected:'Output #'+doc.output);
@@ -260,7 +266,12 @@ function inspect() {
   if (n.group) button(inspector,'Group · '+n.group,()=>showGroup(n.group));
   for (const [key,param] of Object.entries(spec.params)) {
     if (typeof param.value==='number') {
-      range(inspector,param.label,n.p[key],param.min,param.max,v=>{n.p[key]=v;draw();},record);
+      const animated=n.keys?.some(k=>k.key===key);
+      const shown=animated?Motion.sample(doc,frame).nodes.find(v=>v.id===n.id).p[key]:n.p[key];
+      range(inspector,(animated?'◆ ':'')+param.label,shown,param.min,param.max,v=>{
+        if(animated) setKey(n,key,v);else n.p[key]=v;
+        draw();
+      },record);
     } else if (param.options) {
       const row=el(inspector,'label','field',param.label);
       const select=el(row,'select');
@@ -341,6 +352,7 @@ function append(type,port,rgba) {
     const inputs=Engine.types[type].inputs.length===2?[doc.output,selected]:Engine.types[type].inputs.length?[selected]:[];
     const n=Engine.node(id,type,inputs);
     if (rgba) n.rgba=rgba;
+    if(type==='sheet') n.keys=[{frame:0,key:'frame',value:0},{frame:15,key:'frame',value:15}];
     doc.nodes.push(n);
     if (port!==undefined) Engine.connect(doc,parent.id,port,id);
     else doc.output=id;
@@ -406,6 +418,7 @@ $('graph').onclick=()=>{
   map.scrollLeft=locations.get(selected).x-map.clientWidth/2+68;
 };
 function loadProject(next) {
+  frame=0;
   edit(()=>{doc=next;selected=doc.output;solo=false;resetView();});
 }
 function field(name,type,value) {
@@ -428,7 +441,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.2');
+  panel('Pixel Composer  ·  0.3');
   const name=field('Title','text',doc.title);
   button(sheet,'Rename',()=>edit(()=>{doc.title=name.value.trim()||'Untitled';}));
   button(sheet,'New project',newProject,'tile','plus');
@@ -451,17 +464,24 @@ function save(kind) {
     const c=document.createElement('canvas');paint(c,doc.output);
     data=c.toDataURL('image/png').split(',')[1];
   } else data=encode(new TextEncoder().encode(JSON.stringify(doc)));
+  deliver(kind,data);
+}
+function deliver(kind,data) {
+  if(data.length>8000000) return toast('Reduce the frame count or canvas size');
+  const png=kind==='png';
   closePanel();
   if (window.AndroidFiles) window.AndroidFiles.save(kind,data);
   else {
     const a=document.createElement('a');
-    a.download=png?'composition.png':'composition.pcm.json';
-    a.href='data:'+(png?'image/png':'application/json')+';base64,'+data;a.click();
+    a.download=kind==='gif'?'composition.gif':png?'composition.png':'composition.pcm.json';
+    a.href='data:'+(kind==='gif'?'image/gif':png?'image/png':'application/json')+';base64,'+data;a.click();
   }
 }
 $('export').onclick=()=>{
   panel('Export');
   el(sheet,'p','','PNG uses output #'+doc.output+' at '+doc.width+' × '+doc.height+' pixels, even in solo view.');
+  button(sheet,'Animated GIF',()=>sequence('gif'));
+  button(sheet,'PNG sprite sheet',()=>sequence('png'));
   button(sheet,'Save PNG',()=>save('png'),'tile primary','save');
   button(sheet,'Save editable project (.pcm.json)',()=>save('json'),'tile','save');
 };
@@ -598,4 +618,100 @@ function paintEditor(n,port) {
     const rgba=encode(pixels().data);
     if(n) edit(()=>{n.rgba=rgba;});else append('image',port,rgba);
   },'tile primary');
+}
+
+function setKey(n,key,value,hold=false) {
+  n.keys=(n.keys||[]).filter(k=>k.key!==key||k.frame!==frame);
+  n.keys.push({key,frame,value,hold});
+}
+$('time').setAttribute('aria-label','Timeline');
+$('time').onclick=()=>timeline();
+function timeline(key) {
+  const n=current(), spec=Engine.types[n.type];
+  const params=Object.keys(spec.params).filter(k=>typeof spec.params[k].value==='number');
+  key=key||params[0];
+  const frames=doc.frames||24, fps=doc.fps||12;
+  clearInterval(playing);playing=null;
+  panel('Timeline · '+caption(n));
+  $('shade').classList.add('timeline');
+  const row=el(sheet,'div','row');
+  const play=button(row,'Play',()=>{
+    if(playing){timeline(key);inspect();return;}
+    play.textContent='Pause';
+    playing=setInterval(()=>seek((frame+1)%frames),1000/fps);
+  },'primary');
+  const slider=el(row,'input');slider.type='range';slider.min=0;slider.max=frames-1;
+  slider.setAttribute('aria-label','Frame');
+  const counter=el(row,'small');
+  const config=button(row,fps+' fps',()=>{
+    closePanel();panel('Timing');
+    const count=field('Frames','number',frames), rate=field('FPS','number',fps);
+    count.max=120;rate.max=30;
+    el(sheet,'p','','1–120 frames, 1–30 fps. Shortening the timeline hides later keys.');
+    button(sheet,'Apply',()=>{
+      if(!count.value||!rate.value||!count.checkValidity()||!rate.checkValidity())return toast('Check frame count and FPS');
+      edit(()=>{doc.frames=+count.value;doc.fps=+rate.value;});
+      timeline(key);
+    },'tile primary');
+  },'');
+  function seek(f) {
+    frame=f;slider.value=f;counter.textContent=(f+1)+'/'+frames;
+    draw();
+    if(key) {
+      const v=Motion.sample(doc,f).nodes.find(v=>v.id===selected).p[key];
+      value.value=v;
+      const k=n.keys?.find(k=>k.key===key&&k.frame===f);
+      hold.checked=Boolean(k?.hold);
+    }
+  }
+  slider.oninput=()=>{clearInterval(playing);playing=null;play.textContent='Play';seek(+slider.value);inspect();};
+  let value,hold;
+  if(key) {
+    const line=el(sheet,'div','field');
+    const names=el(line,'select');names.setAttribute('aria-label','Parameter');
+    for(const p of params)el(names,'option','',spec.params[p].label).value=p;
+    names.value=key;names.onchange=()=>timeline(names.value);
+    value=el(line,'input');value.type='number';value.min=spec.params[key].min;value.max=spec.params[key].max;
+    value.setAttribute('aria-label','Key value');
+    const label=el(line,'label','','Hold ');
+    hold=el(label,'input');hold.type='checkbox';
+    const buttons=el(sheet,'div','grid');
+    function change(fn) {
+      clearInterval(playing);
+      edit(fn);timeline(key);
+    }
+    button(buttons,'Set key',()=>{
+      if(!value.value||!value.checkValidity())return toast('Enter '+value.min+' to '+value.max);
+      change(()=>setKey(n,key,+value.value,hold.checked));
+    },'tile primary');
+    button(buttons,'Remove key',()=>change(()=>{n.keys=(n.keys||[]).filter(k=>k.frame!==frame||k.key!==key);}));
+    const keys=el(sheet,'div','tools-paint');keys.style.marginTop='8px';
+    for(const k of (n.keys||[]).filter(k=>k.key===key&&k.frame<frames).sort((a,b)=>a.frame-b.frame)) {
+      button(keys,'◆ '+(k.frame+1)+' · '+k.value,()=>{seek(k.frame);inspect();},'');
+    }
+    el(sheet,'p','','Set a value on two different frames to interpolate. Hold keeps the first value until the next key.');
+  } else el(sheet,'p','','Select a node with numeric parameters to add keys.');
+  seek(frame);
+}
+async function sequence(kind) {
+  const w=doc.width,h=doc.height,length=doc.frames||24;
+  if(w*h*length>3000000) return toast('Sequence limit is 3 million pixels. Reduce frame count.');
+  const columns=Math.ceil(Math.sqrt(length)),rows=Math.ceil(length/columns);
+  const gif=kind==='gif'?Motion.gif(w,h,doc.fps||12):null;
+  const canvas=document.createElement('canvas');
+  if(!gif){canvas.width=columns*w;canvas.height=rows*h;}
+  panel('Rendering '+(gif?'GIF':'sprite sheet'));
+  const label=el(sheet,'p');
+  const frames=new Map();
+  try {
+    for(let f=0;f<length;f++) {
+      if(!label.isConnected||$('shade').hidden)return;
+      label.textContent='Frame '+(f+1)+' of '+length+' · Close to cancel';
+      const surface=Engine.render(Motion.sample(doc,f),frames).get(doc.output);
+      if(gif)gif.add(surface);
+      else canvas.getContext('2d').putImageData(new ImageData(surface,w,h),f%columns*w,Math.floor(f/columns)*h);
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    if(label.isConnected&&!$('shade').hidden) deliver(kind,gif?encode(gif.finish()):canvas.toDataURL('image/png').split(',')[1]);
+  } catch {closePanel();toast('Unable to export. Try a smaller sequence.');}
 }

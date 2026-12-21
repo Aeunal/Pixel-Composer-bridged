@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
 <title>Pixel Composer</title>
 <link rel="stylesheet" href="style.css">
+<script defer src="motion.js"></script>
 <script defer src="engine.js"></script>
 <script defer src="editor.js"></script>
 </head>
@@ -27,6 +28,7 @@
 </section>
 <main>
   <div class="bar"><button id="graph"><i data-icon="graph"></i>Graph <span id="count"></span></button>
+    <button id="time">Timeline</button>
     <button class="add" id="add"><i data-icon="plus"></i>Add node</button></div>
   <nav aria-label="Nodes" id="nodes"></nav>
   <section id="inspector"></section>

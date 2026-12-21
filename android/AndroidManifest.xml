@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.aeunal.composer.v2" android:versionCode="2" android:versionName="0.2.0">
+    package="io.github.aeunal.composer.v3" android:versionCode="3" android:versionName="0.3.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
-    <application android:label="Pixel Composer 0.2" android:icon="@drawable/icon"
+    <application android:label="Pixel Composer 0.3" android:icon="@drawable/icon"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name="io.github.aeunal.composer.Editor" android:exported="true"

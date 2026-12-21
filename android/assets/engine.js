@@ -19,6 +19,7 @@ const Engine = (() => {
     wave: effect('Wave',{strength:num('Strength',4,0,64),period:num('Period',25,1,128),phase:num('Phase',0,0,360)}),
     stripes: source('Stripes',{angle:num('Angle',45,-180,180),size:num('Width',5,1,64),a:color('First','#262638'),b:color('Second','#59548b')}),
     blur: effect('Box blur',{radius:num('Radius',2,1,16)}),
+    sheet: effect('Sheet frame',{cols:num('Columns',4,1,16),rows:num('Rows',4,1,16),frame:num('Cell',0,0,255)}),
     image: source('Image', {}),
     flat: source('Solid color', {color: color('Fill', '#ff9168')}),
     gradient: source('Gradient', {top: color('Start', '#443889'), bottom: color('End', '#ffaf77'),
@@ -110,6 +111,7 @@ const Engine = (() => {
           atob(n.rgba).length !== doc.width*doc.height*4)) fail();
     }
     order(doc);
+    (typeof module==="undefined"?Motion:require("./motion.js")).validate(doc,types);
     if (JSON.stringify(doc).length > 2000000) throw Error('Project exceeds the 2 MB limit');
     return doc;
   }
@@ -207,6 +209,12 @@ const Engine = (() => {
           const matte=opacity*((p.channel==='Luminance'||p.channel==='Inverse light')?luma:1);
           buf[k+3]=src[k+3]*(p.channel.startsWith('Inverse')?1-matte:matte);
           for(let c=0;c<3;c++) buf[k+c]=src[k+c];
+          break;
+        }
+        case 'sheet': {
+          const x=Math.floor((i+(p.frame%p.cols)*w)/p.cols);
+          const y=Math.floor((j+(Math.floor(p.frame/p.cols)%p.rows)*h)/p.rows);
+          for(let c=0;c<4;c++)buf[k+c]=src[(y*w+x)*4+c];
           break;
         }
         case 'transform':case 'tile':case 'wave': {
