@@ -2,18 +2,7 @@
 // Read the same offset and zlib payload as scripts/load_function/readProjectFileContent.
 const Desktop=(()=>{
   const E=typeof module==='undefined'?Engine:require('./engine.js');
-  const mappings={
-    node_solid:['flat',{color:[1,'color']}],
-    node_checker:['checker',{a:[4,'color'],b:[5,'color']}],
-    node_noise:['noise',{seed:[1]}],
-    node_blend:['blend',{opacity:[3,'unit']}],
-    node_invert:['invert',{mix:[2,'unit']}],
-    node_posterize:['poster',{levels:[3],mix:[13,'unit']}],
-    node_outline:['outline',{width:[1],color:[2,'color']}],
-    node_greyscale:['gray',{}],node_mirror:['mirror',{}],
-    node_dither:['dither',{}],node_blur_box:['blur',{}],
-    node_color_adjust:['adjust',{}]
-  };
+  const {mappings}=typeof module==='undefined'?Registry:require('./registry.js');
   async function read(bytes) {
     if(bytes.length>4000000)throw Error('File exceeds 4 MB');
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);

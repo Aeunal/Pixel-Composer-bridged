@@ -71,14 +71,7 @@ $('grip').onpointercancel=()=>{grip=null;setDock(dock);};
 // revealed slider at the old grip position on Android.
 $('grip').onclick=e=>{if(!draggedGrip||!e.detail)setDock((dock+1)%3);};
 
-const categories={
-  'Generate':['image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
-  'Composite':['blend','mask','outline','blur','shader'],
-  'Color':['adjust','gray','hue','ramp','threshold','poster','dither','invert'],
-  'Transform':['transform','mirror','offset','mosaic','tile','wave','sheet'],
-  '3D & light':['cube','sphere','normal','light','relight'],
-  'Simulation':['life']
-};
+const {categories}=Registry;
 const favorites=new Set(preference('favorites',[]));
 let recent=preference('recent',[]);
 function addNode(type,options,rgba){
@@ -118,7 +111,7 @@ function library(options={}){
   const effectOnly=!!options.insert||options.source!==undefined;
   panel(options.insert?'Insert effect':sourceOnly?'Choose source':'Add node');
   const search=el(sheet,'input','search');
-  search.type='search';search.placeholder='Search 35 nodes';search.setAttribute('aria-label','Search nodes');
+  search.type='search';search.placeholder='Search '+Object.keys(Registry.types).length+' nodes';search.setAttribute('aria-label','Search nodes');
   const filters=el(sheet,'div','filters'),list=el(sheet,'div');
   let category='All';
   const choices=['All','Favorites','Recent',...Object.keys(categories)];

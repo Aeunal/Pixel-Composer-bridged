@@ -1,70 +1,16 @@
 'use strict';
 // Each node produces one straight-alpha RGBA surface at the project's resolution.
 const Engine = (() => {
-  const num = (label, value, min = 0, max = 100) => ({label, value, min, max});
-  const color = (label, value) => ({label, value});
-  const choice = (label, options) => ({label, value: options[0], options});
-  const source = (title, params) => ({title, inputs: [], params});
-  const effect = (title, params) => ({title, inputs: ['Surface'], params});
-  const seed = num('Seed', 17, 0, 999);
-  const x = num('Center X', 50), y = num('Center Y', 50);
-  const mix = num('Mix', 100);
-  const angle=num('Angle',30,-180,180),ambient=num('Ambient',35);
-  const lightColor=color('Light','#ffdb9c');
-  const solid={angle,ambient,radius:num('Radius',35,1,70)};
-  const types = {
-    shader: effect('Shader',{mode:choice('Preset',['Vignette','Scanlines','RGB split']),strength:num('Strength',80)}),
-    sphere: effect('3D sphere',solid),
-    cube: effect('3D cube',solid),
-    light: effect('Point light',{x,y,radius:num('Radius',65,1,200),power:num('Power',160,0,400),ambient,color:lightColor}),
-    normal: effect('Normal map',{depth:num('Depth',4,1,32)}),
-    relight: effect('Normal light',{angle,ambient,color:lightColor}),
-    particles: source('Particles',{phase:num('Time',10),seed,count:num('Count',120,1,500),size:num('Size',1,1,10),
-      gravity:num('Gravity',40,-100,100),radius:num('Spread',48,1,200),x,y,color:lightColor}),
-    life: effect('Game of Life',{steps:num('Steps',1,0,32),cut:num('Threshold',60),color:lightColor}),
-    mask: {title:'Mask', inputs:['Surface','Matte'],params:{channel:choice('Use',['Alpha','Luminance','Inverse alpha','Inverse light'])}},
-    transform: effect('Transform',{angle:num('Angle',0,-180,180),scale:num('Scale %',100,1,400),x,y}),
-    ramp: effect('Gradient map',{a:color('Shadows','#272143'),b:color('Lights','#ffca8c'),mix}),
-    threshold: effect('Threshold',{cut:num('Cutoff',50),a:color('Dark','#181524'),b:color('Light','#ffda87')}),
-    hue: effect('Hue shift',{angle:num('Degrees',45,-180,180)}),
-    tile: effect('Repeat',{cols:num('Columns',2,1,16),rows:num('Rows',2,1,16)}),
-    wave: effect('Wave',{strength:num('Strength',4,0,64),period:num('Period',25,1,128),phase:num('Phase',0,0,360)}),
-    stripes: source('Stripes',{angle:num('Angle',45,-180,180),size:num('Width',5,1,64),a:color('First','#262638'),b:color('Second','#59548b')}),
-    blur: effect('Box blur',{radius:num('Radius',2,1,16)}),
-    sheet: effect('Sheet frame',{cols:num('Columns',4,1,16),rows:num('Rows',4,1,16),frame:num('Cell',0,0,255)}),
-    image: source('Image', {}),
-    flat: source('Solid color', {color: color('Fill', '#ff9168')}),
-    gradient: source('Gradient', {top: color('Start', '#443889'), bottom: color('End', '#ffaf77'),
-      direction: choice('Direction', ['Down', 'Across', 'Diagonal', 'Radial'])}),
-    shape: source('Shape', {shape: choice('Shape', ['Circle','Box','Diamond']),
-      color: color('Fill', '#ffda87'), radius: num('Radius', 19, 1, 100), x, y}),
-    checker: source('Checker', {size: num('Tile size', 8, 1, 64),
-      a: color('First', '#262638'), b: color('Second', '#59548b')}),
-    noise: source('Noise', {seed, mode: choice('Channels', ['Gray','RGB'])}),
-    ridge: source('Ridge', {color: color('Fill', '#272245'), level: num('Horizon', 65),
-      height: num('Relief', 25), seed, trees: num('Pines', 25)}),
-    blend: {title: 'Blend', inputs: ['Background','Foreground'], params: {
-      mode: choice('Mode', ['Normal','Multiply','Screen','Add','Difference']), opacity: mix}},
-    invert: effect('Invert', {mix, channel: choice('Channels',['RGB','Red','Green','Blue'])}),
-    gray: effect('Greyscale', {mix}),
-    adjust: effect('Color adjust', {brightness: num('Brightness', 0,-100,100),
-      contrast: num('Contrast',0,-100,100), saturation: num('Saturation',100,0,200)}),
-    poster: effect('Posterize', {levels: num('Levels', 5,2,32), mix}),
-    dither: effect('Dither', {levels: num('Levels', 6,2,32), strength: num('Strength',65)}),
-    mirror: effect('Mirror', {axis: choice('Reflect', ['Left','Right','Top','Bottom','Flip X','Flip Y'])}),
-    offset: effect('Offset', {dx: num('Horizontal', 8,-256,256), dy: num('Vertical', 0,-256,256),
-      edge: choice('Edge', ['Wrap','Clear'])}),
-    mosaic: effect('Pixelate', {size: num('Block size', 3,1,32)}),
-    outline: effect('Outline', {color: color('Edge', '#181524'), width: num('Width',1,1,8)})
-  };
+  const registry=typeof module==='undefined'?Registry:require('./registry.js');
+  const {types,schema}=registry;
   const maxNodes = 32;
   function node(id, type, inputs = [], params = {}) {
     const p = {};
     for (const [k,v] of Object.entries(types[type].params)) p[k] = v.value;
-    return {id, type, inputs, p: Object.assign(p,params)};
+    return {id, type, version:types[type].version, inputs, p: Object.assign(p,params)};
   }
   function example() {
-    return {format:'pcm-1', title:'Dusk ridge', width:128, height:80, output:9, nodes:[
+    return {format:'pcm-1',schema, title:'Dusk ridge', width:128, height:80, output:9, nodes:[
       node(1,'gradient',[],{top:'#403384',bottom:'#ff9562'}),
       node(2,'dither',[1],{levels:12,strength:60}),
       node(3,'shape',[],{x:64,y:43,radius:20}),
@@ -78,7 +24,7 @@ const Engine = (() => {
     ]};
   }
   function blank(width,height) {
-    return {format:'pcm-1',title:'Untitled',width,height,output:1,nodes:[node(1,'flat')]};
+    return {format:'pcm-1',schema,title:'Untitled',width,height,output:1,nodes:[node(1,'flat')]};
   }
   const int = (v,lo,hi) => Number.isInteger(v) && v >= lo && v <= hi;
   function order(doc,targets) {
@@ -99,6 +45,7 @@ const Engine = (() => {
     return sorted;
   }
   function validate(doc) {
+    doc=registry.migrate(doc);
     const fail = () => { throw Error('Invalid mobile project'); };
     if (!doc || doc.format !== 'pcm-1' || typeof doc.title !== 'string' || doc.title.length > 40 ||
         !int(doc.width,1,512) || !int(doc.height,1,512) || !Array.isArray(doc.nodes) ||
@@ -114,6 +61,7 @@ const Engine = (() => {
       if(n.bypass!==undefined&&typeof n.bypass!=='boolean')fail();
       ids.add(n.id);
       const spec = types[n.type];
+      if(n.version!==spec.version)throw Error('Unsupported version for '+n.type);
       if (!Array.isArray(n.inputs) || n.inputs.length !== spec.inputs.length ||
           n.inputs.some(id => !int(id,1,999999)) || !n.p || typeof n.p !== 'object' ||
           Object.keys(n.p).length !== Object.keys(spec.params).length) fail();
@@ -176,7 +124,7 @@ const Engine = (() => {
     }
   }
   function process(n,w,h,src,fg) {
-    if(['sphere','cube','shader','light','normal','relight','particles','life'].includes(n.type)){
+    if(types[n.type].backend==='effects'){
       const effects=typeof module==='undefined'?Effects:require('./effects.js');
       return effects.render(n.type,w,h,n.p,src);
     }

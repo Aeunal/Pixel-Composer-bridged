@@ -1,0 +1,116 @@
+'use strict';
+// Single source of truth for node creation, discovery, validation and desktop adapters.
+const Registry=(()=>{
+  const num = (label, value, min = 0, max = 100) => ({label, value, min, max});
+  const color = (label, value) => ({label, value});
+  const choice = (label, options) => ({label, value: options[0], options});
+  const source = (title, params) => ({title, inputs: [], params});
+  const effect = (title, params) => ({title, inputs: ['Surface'], params});
+  const seed = num('Seed', 17, 0, 999);
+  const x = num('Center X', 50), y = num('Center Y', 50);
+  const mix = num('Mix', 100);
+  const angle=num('Angle',30,-180,180),ambient=num('Ambient',35);
+  const lightColor=color('Light','#ffdb9c');
+  const solid={angle,ambient,radius:num('Radius',35,1,70)};
+  const types = {
+    shader: effect('Shader',{mode:choice('Preset',['Vignette','Scanlines','RGB split']),strength:num('Strength',80)}),
+    sphere: effect('3D sphere',solid),
+    cube: effect('3D cube',solid),
+    light: effect('Point light',{x,y,radius:num('Radius',65,1,200),power:num('Power',160,0,400),ambient,color:lightColor}),
+    normal: effect('Normal map',{depth:num('Depth',4,1,32)}),
+    relight: effect('Normal light',{angle,ambient,color:lightColor}),
+    particles: source('Particles',{phase:num('Time',10),seed,count:num('Count',120,1,500),size:num('Size',1,1,10),
+      gravity:num('Gravity',40,-100,100),radius:num('Spread',48,1,200),x,y,color:lightColor}),
+    life: effect('Game of Life',{steps:num('Steps',1,0,32),cut:num('Threshold',60),color:lightColor}),
+    mask: {title:'Mask', inputs:['Surface','Matte'],params:{channel:choice('Use',['Alpha','Luminance','Inverse alpha','Inverse light'])}},
+    transform: effect('Transform',{angle:num('Angle',0,-180,180),scale:num('Scale %',100,1,400),x,y}),
+    ramp: effect('Gradient map',{a:color('Shadows','#272143'),b:color('Lights','#ffca8c'),mix}),
+    threshold: effect('Threshold',{cut:num('Cutoff',50),a:color('Dark','#181524'),b:color('Light','#ffda87')}),
+    hue: effect('Hue shift',{angle:num('Degrees',45,-180,180)}),
+    tile: effect('Repeat',{cols:num('Columns',2,1,16),rows:num('Rows',2,1,16)}),
+    wave: effect('Wave',{strength:num('Strength',4,0,64),period:num('Period',25,1,128),phase:num('Phase',0,0,360)}),
+    stripes: source('Stripes',{angle:num('Angle',45,-180,180),size:num('Width',5,1,64),a:color('First','#262638'),b:color('Second','#59548b')}),
+    blur: effect('Box blur',{radius:num('Radius',2,1,16)}),
+    sheet: effect('Sheet frame',{cols:num('Columns',4,1,16),rows:num('Rows',4,1,16),frame:num('Cell',0,0,255)}),
+    image: source('Image', {}),
+    flat: source('Solid color', {color: color('Fill', '#ff9168')}),
+    gradient: source('Gradient', {top: color('Start', '#443889'), bottom: color('End', '#ffaf77'),
+      direction: choice('Direction', ['Down', 'Across', 'Diagonal', 'Radial'])}),
+    shape: source('Shape', {shape: choice('Shape', ['Circle','Box','Diamond']),
+      color: color('Fill', '#ffda87'), radius: num('Radius', 19, 1, 100), x, y}),
+    checker: source('Checker', {size: num('Tile size', 8, 1, 64),
+      a: color('First', '#262638'), b: color('Second', '#59548b')}),
+    noise: source('Noise', {seed, mode: choice('Channels', ['Gray','RGB'])}),
+    ridge: source('Ridge', {color: color('Fill', '#272245'), level: num('Horizon', 65),
+      height: num('Relief', 25), seed, trees: num('Pines', 25)}),
+    blend: {title: 'Blend', inputs: ['Background','Foreground'], params: {
+      mode: choice('Mode', ['Normal','Multiply','Screen','Add','Difference']), opacity: mix}},
+    invert: effect('Invert', {mix, channel: choice('Channels',['RGB','Red','Green','Blue'])}),
+    gray: effect('Greyscale', {mix}),
+    adjust: effect('Color adjust', {brightness: num('Brightness', 0,-100,100),
+      contrast: num('Contrast',0,-100,100), saturation: num('Saturation',100,0,200)}),
+    poster: effect('Posterize', {levels: num('Levels', 5,2,32), mix}),
+    dither: effect('Dither', {levels: num('Levels', 6,2,32), strength: num('Strength',65)}),
+    mirror: effect('Mirror', {axis: choice('Reflect', ['Left','Right','Top','Bottom','Flip X','Flip Y'])}),
+    offset: effect('Offset', {dx: num('Horizontal', 8,-256,256), dy: num('Vertical', 0,-256,256),
+      edge: choice('Edge', ['Wrap','Clear'])}),
+    mosaic: effect('Pixelate', {size: num('Block size', 3,1,32)}),
+    outline: effect('Outline', {color: color('Edge', '#181524'), width: num('Width',1,1,8)})
+  };
+  const categories={
+    'Generate':['image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
+    'Composite':['blend','mask','outline','blur','shader'],
+    'Color':['adjust','gray','hue','ramp','threshold','poster','dither','invert'],
+    'Transform':['transform','mirror','offset','mosaic','tile','wave','sheet'],
+    '3D & light':['cube','sphere','normal','light','relight'],
+    'Simulation':['life']
+  };
+  const mappings={
+    node_solid:['flat',{color:[1,'color']}],
+    node_checker:['checker',{a:[4,'color'],b:[5,'color']}],
+    node_noise:['noise',{seed:[1]}],
+    node_blend:['blend',{opacity:[3,'unit']}],
+    node_invert:['invert',{mix:[2,'unit']}],
+    node_posterize:['poster',{levels:[3],mix:[13,'unit']}],
+    node_outline:['outline',{width:[1],color:[2,'color']}],
+    node_greyscale:['gray',{}],node_mirror:['mirror',{}],
+    node_dither:['dither',{}],node_blur_box:['blur',{}],
+    node_color_adjust:['adjust',{}]
+  };
+
+  const schema=2;
+  const effects=new Set(['sphere','cube','shader','light','normal','relight','particles','life']);
+  for(const [category,list] of Object.entries(categories)){
+    for(const id of list){
+      const type=types[id];
+      if(!type||type.category)throw Error('Invalid category entry '+id);
+      Object.assign(type,{id,version:1,category,backend:effects.has(id)?'effects':'pixels'});
+    }
+  }
+  for(const [name,[id,fields]] of Object.entries(mappings)){
+    if(!types[id]||Object.keys(fields).some(k=>!types[id].params[k]))throw Error('Invalid adapter '+name);
+  }
+  for(const [id,spec] of Object.entries(types)){
+    if(!spec.category)throw Error('Unlisted node '+id);
+  }
+  function freeze(value){
+    if(!value||typeof value!=='object'||Object.isFrozen(value))return value;
+    for(const v of Object.values(value))freeze(v);
+    return Object.freeze(value);
+  }
+  // The pcm-1 envelope stays readable by 0.6. A missing revision denotes
+  // the original schema. Never infer unknown future versions or mutate input.
+  function migrate(doc){
+    if(!doc||doc.format!=='pcm-1'||!Array.isArray(doc.nodes))throw Error('Invalid mobile project');
+    const revision=doc.schema===undefined?1:doc.schema;
+    if(revision!==1&&revision!==schema)throw Error('Unsupported project schema '+revision);
+    if(revision===schema)return doc;
+    return {...doc,schema,nodes:doc.nodes.map(n=>{
+      if(!n||!Object.hasOwn(types,n.type))throw Error('Unknown node type');
+      if(n.version!==undefined&&n.version!==1)throw Error('Unsupported node version');
+      return {...n,version:1};
+    })};
+  }
+  return freeze({schema,types,categories,mappings,migrate});
+})();
+if(typeof module!=='undefined')module.exports=Registry;
