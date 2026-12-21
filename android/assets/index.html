@@ -10,31 +10,57 @@
 <script defer src="effects.js"></script>
 <script defer src="engine.js"></script>
 <script defer src="desktop.js"></script>
+<script defer src="session.js"></script>
+<script defer src="execution.js"></script>
+<script defer src="vault.js"></script>
 <script defer src="editor.js"></script>
+<script defer src="projects.js"></script>
+<script defer src="graph.js"></script>
+<script defer src="studio.js"></script>
 </head>
-<body>
+<body data-space="canvas" class="loading">
 <header>
-  <button id="project" aria-label="Project menu"><svg viewBox="0 0 18 18"><path fill="#ff956b" d="M0 0h12v5H0zM0 7h5v11H0zM14 0h4v11h-4zM7 7h5v5H7z"/><path fill="#7de4c2" d="M7 14h5v4H7z"/></svg><strong></strong><i data-icon="down"></i></button>
+  <button id="project" aria-label="Project menu"><svg viewBox="0 0 18 18"><path fill="#ff956b" d="M0 0h12v5H0zM0 7h5v11H0zM14 0h4v11h-4zM7 7h5v5H7z"/><path fill="#7de4c2" d="M7 14h5v4H7z"/></svg><span class="fileTitle"><strong></strong><small id="saved" role="status">Opening…</small></span><i data-icon="down"></i></button>
   <button id="undo" aria-label="Undo"><i data-icon="undo"></i></button>
   <button id="redo" aria-label="Redo"><i data-icon="redo"></i></button>
   <button id="export" class="primary"><i data-icon="save"></i>Export</button>
 </header>
 <section id="workspace">
-  <div id="view"><canvas id="preview" aria-label="Composition preview"></canvas></div>
+  <div id="view"><div id="surface"><canvas id="preview" aria-label="Composition preview"></canvas><div id="pixelGrid"></div><div id="handles"></div></div></div>
   <div class="tools">
     <button id="mode"></button>
     <small id="size"></small>
+    <button id="grid" aria-label="Pixel grid"><i data-icon="grid"></i></button>
     <button id="fit" aria-label="Fit to view"><i data-icon="fit"></i></button>
     <button id="expand" aria-label="Toggle fullscreen preview"><i data-icon="expand"></i></button>
   </div>
 </section>
+<section id="board" aria-label="Interactive graph">
+  <div id="map"><div id="world"></div></div>
+  <div id="graphTools">
+    <button id="arrange" aria-label="Auto layout"><i data-icon="layout"></i></button>
+    <button id="centerGraph" aria-label="Center selected node"><i data-icon="fit"></i></button>
+    <button id="overview" aria-label="Show all nodes"><i data-icon="expand"></i></button>
+    <button id="multi" aria-label="Select multiple"><i data-icon="multi"></i></button>
+  </div>
+  <div id="wireStatus" hidden></div>
+  <canvas id="mini" aria-label="Graph minimap" width="212" height="136"></canvas>
+</section>
 <main>
-  <div class="bar"><button id="graph"><i data-icon="graph"></i>Graph <span id="count"></span></button>
-    <button id="time">Timeline</button>
-    <button class="add" id="add"><i data-icon="plus"></i>Add node</button></div>
-  <nav aria-label="Nodes" id="nodes"></nav>
+  <button id="grip" aria-label="Resize inspector"></button>
+  <div class="bar" id="nodesBar"><span id="count"></span><button id="options" aria-label="Input settings"><i data-icon="tune"></i></button></div>
+  <nav id="nodes" aria-label="Nodes"></nav>
   <section id="inspector"></section>
+  <section id="track"></section>
 </main>
+<section id="shelf" aria-label="Projects and assets"></section>
+<footer id="tabs">
+  <button id="canvasTab"><i data-icon="canvas"></i>Canvas</button>
+  <button id="graph"><i data-icon="graph"></i>Graph</button>
+  <button id="add" aria-label="Add node"><i data-icon="plus"></i></button>
+  <button id="time"><i data-icon="time"></i>Timeline</button>
+  <button id="assets"><i data-icon="folder"></i>Assets</button>
+</footer>
 <div id="shade" hidden>
   <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
     <div class="bar"><h2 id="heading"></h2><button id="close" aria-label="Close"><i data-icon="close"></i></button></div>

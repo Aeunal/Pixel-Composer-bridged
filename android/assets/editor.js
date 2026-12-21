@@ -1,6 +1,14 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const icons = {
+  canvas:'M3 3h18v18H3zM7 16l4-5 3 3 2-2 3 4M8 7h1v1H8z',
+  time:'M4 3h16v18H4zM4 8h16M4 16h16M10 3v18',
+  folder:'M2 6V4h8l2 3h10v13H2z',
+  grid:'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
+  multi:'M3 3h13v13H3zM8 20h13V8M6 9l3 3 4-5',
+  layout:'M3 4h6v6H3zM3 14h6v6H3zM15 9h6v6h-6zM9 7h3v10H9m3-5h3',
+  star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+  key:'M12 3l9 9-9 9-9-9z',
   undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
   redo:'M15 5l6 6-6 6M21 11H10a6 6 0 0 0-6 6v2',
   down:'M5 9l7 7 7-7', save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
@@ -31,79 +39,52 @@ function button(parent,text,action,cls='tile',symbol) {
   return b;
 }
 const sheet=$('sheet'), inspector=$('inspector'), view=$('view'), preview=$('preview');
-const past=[], future=[], cache=new Map();
-const draft='pixel-composer.mobile.1';
-let frame=0, playing;
-let doc=Engine.example(), selected=3, solo=false, results, timer;
+const state=new Session.Model(Engine.example(),3);
+const runner=new Execution();
+let playing,results,timer;
 function toast(message) {
   $('toast').textContent=message;
   $('toast').hidden=false;
   clearTimeout(timer);
   timer=setTimeout(()=>$('toast').hidden=true,3000);
 }
-try {
-  const stored=localStorage.getItem(draft);
-  if (stored) {
-    doc=Engine.validate(JSON.parse(stored));
-    selected=doc.output;
-  }
-} catch { toast('Draft unavailable. Open a saved mobile project.'); }
-const get=id=>doc.nodes.find(n=>n.id===id);
-const current=()=>get(selected);
+const get=id=>state.doc.nodes.find(n=>n.id===id);
+const current=()=>get(state.selected);
 const title=n=>Engine.types[n.type].title;
-const caption=n=>'#'+n.id+' '+title(n);
-const snapshot=()=>({data:JSON.stringify(doc),selected});
-function remember(stack,state) {
-  stack.push(state);
-  let length=0;
-  for (let i=stack.length-1;i>=0;i--) {
-    length+=stack[i].data.length;
-    if (length>6000000 || stack.length-i>40) {stack.splice(0,i+1);break;}
-  }
-}
-function persist() {
-  try { localStorage.setItem(draft,JSON.stringify(doc)); }
-  catch { toast('Draft storage full. Export your project.'); }
-  $('undo').disabled=!past.length;
-  $('redo').disabled=!future.length;
+const caption=n=>'#'+n.id+' '+(n.label||title(n));
+const snapshot=()=>state.snapshot();
+function historyButtons() {
+  $('undo').disabled=!state.past.length;
+  $('redo').disabled=!state.future.length;
 }
 function record(before) {
-  if (before.data===JSON.stringify(doc)) return;
-  remember(past,before);
-  future.length=0;
-  persist();
-}
-function restore(state) {
-  doc=JSON.parse(state.data);
-  selected=state.selected;
-  solo=false;
-  resetView();
-  rebuild();
+  try {
+    if(state.commit(before)) {historyButtons();autosave();}
+  } catch(err) {rebuild();toast(err.message);}
 }
 function edit(fn) {
   const before=snapshot();
   try {
     fn();
-    Engine.validate(doc);
-  } catch (error) {
-    restore(before);
-    toast(error.message);
-    return;
+    const changed=state.commit(before);
+    closePanel();rebuild();
+    if(changed)autosave();
+    return true;
+  } catch(error) {
+    state.restore(before);rebuild();toast(error.message);return false;
   }
-  record(before);
-  closePanel();
-  rebuild();
 }
-function travel(from,to) {
-  if (!from.length) return;
-  remember(to,snapshot());
-  restore(from.pop());
-  persist();
+function travel(redo) {
+  if(state.travel(redo)) {rebuild();autosave();}
 }
-$('undo').onclick=()=>travel(past,future);
-$('redo').onclick=()=>travel(future,past);
+$('undo').onclick=()=>travel(false);
+$('redo').onclick=()=>travel(true);
 function panel(text) {
+  stopPlayback();
   $('heading').textContent=text;
+  $('tabs').inert=true;
+  $('board').inert=true;
+  $('shelf').inert=true;
   $('shade').hidden=false;
   document.querySelector('main').inert=true;
   document.querySelector('header').inert=true;
@@ -113,9 +94,6 @@ function panel(text) {
   $('close').focus();
 }
 function closePanel() {
-  if ($('shade').classList.contains('timeline')) inspect();
-  clearInterval(playing);playing=null;
-  $('shade').classList.remove('timeline');
   if (!$('shade').hidden) {
     $('shade').hidden=true;
     document.querySelectorAll('[inert]').forEach(e=>e.inert=false);
@@ -128,107 +106,84 @@ function closePanel() {
   }
   return false;
 }
-window.closePanel=closePanel;
+function back(){
+  if(closePanel())return true;
+  if(space==='graph'&&Graph.cancel())return true;
+  if(space!=='canvas'){workspace('canvas');return true;}
+  if(state.solo){state.solo=false;draw();return true;}
+  return false;
+}
+window.closePanel=back;
 $('close').onclick=closePanel;
 $('shade').onclick=e=>{if(e.target===$('shade'))closePanel();};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')back();});
 
-// Zoom belongs to the viewport. It never changes exported pixels.
-let zoom=1, tx=0, ty=0;
-function position() {
-  const w=view.clientWidth, h=view.clientHeight;
-  const scale=Math.max(.01,Math.min((w-24)/doc.width,(h-20)/doc.height))*zoom;
-  const pw=doc.width*scale, ph=doc.height*scale;
-  const clamp=(n,m)=>Math.min(m,Math.max(-m,n));
-  tx=clamp(tx,Math.max(0,(pw-w)/2));
-  ty=clamp(ty,Math.max(0,(ph-h)/2));
-  preview.style.width=pw+'px';preview.style.height=ph+'px';
-  preview.style.transform='translate(-50%,-50%) translate('+tx+'px,'+ty+'px)';
-}
-function resetView() {zoom=1;tx=ty=0;position();}
-new ResizeObserver(position).observe(view);
-$('fit').onclick=resetView;
-$('expand').onclick=()=>{document.body.classList.toggle('large');resetView();};
-const pointers=new Map();
-function distance() {
-  const [a,b]=pointers.values();
-  return b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0;
-}
-view.onpointerdown=e=>{
-  view.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId,e);
-};
-view.onpointermove=e=>{
-  const last=pointers.get(e.pointerId);
-  if (!last) return;
-  const prev=distance();
-  pointers.set(e.pointerId,e);
-  if (prev) zoom=Math.max(1,Math.min(16,zoom*distance()/prev));
-  else {tx+=e.clientX-last.clientX;ty+=e.clientY-last.clientY;}
-  position();
-};
-view.onlostpointercapture=view.onpointercancel=view.onpointerup=e=>pointers.delete(e.pointerId);
-view.ondblclick=()=>{ if (zoom>1) resetView(); else {zoom=3;position();} };
 function paint(canvas,id) {
   const buf=results.get(id);
+  if(!buf)return;
   if (canvas.pixels===buf) return;
-  canvas.width=doc.width; canvas.height=doc.height;
-  canvas.getContext('2d').putImageData(new ImageData(buf,doc.width,doc.height),0,0);
+  canvas.width=state.doc.width; canvas.height=state.doc.height;
+  canvas.getContext('2d').putImageData(new ImageData(buf,state.doc.width,state.doc.height),0,0);
   canvas.pixels=buf;
 }
 function draw() {
-  frame=Math.min(frame,(doc.frames||24)-1);
-  results=Engine.render(Motion.sample(doc,frame),cache);
-  $('time').textContent='▷ '+(frame+1)+' / '+(doc.frames||24);
-  paint(preview,solo?selected:doc.output);
+  state.frame=Math.min(state.frame,(state.doc.frames||24)-1);
+  results=runner.evaluate(state.doc,state.frame,playing?[state.doc.output,state.selected]:state.doc.nodes.map(n=>n.id));
+  paint(preview,state.solo?state.selected:state.doc.output);
   document.querySelectorAll('#nodes canvas').forEach(c=>paint(c,Number(c.dataset.id)));
-  $('mode').replaceChildren(icon('eye'),solo?'Solo #'+selected:'Output #'+doc.output);
-  $('mode').classList.toggle('solo',solo);
-  $('mode').setAttribute('aria-label',solo?'Preview final output':'Solo selected node');
-  $('size').textContent=doc.width+' × '+doc.height;
+  $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+state.selected:'Output #'+state.doc.output);
+  $('mode').classList.toggle('solo',state.solo);
+  $('mode').setAttribute('aria-label',state.solo?'Preview final output':'Solo selected node');
+  $('size').textContent=state.doc.width+' × '+state.doc.height;
   position();
+  if(space==='graph')Graph.repaint();
 }
-$('mode').onclick=()=>{solo=!solo;draw();};
+$('mode').onclick=()=>{state.solo=!state.solo;draw();};
 function choose(id) {
-  selected=id;
+  state.selected=id;
   closePanel();
+  if(space==='graph')setDock(1);
   rebuild();
 }
 function rebuild() {
-  document.querySelector('#project strong').textContent=doc.title;
-  $('count').textContent=doc.nodes.length;
+  historyButtons();
+  document.querySelector('#project strong').textContent=state.doc.title;
+  $('count').textContent='NODES  /  '+state.doc.nodes.length;
   $('nodes').replaceChildren();
   let active;
-  for (const n of doc.nodes) {
+  for (const n of state.doc.nodes) {
     const card=button($('nodes'),'',()=>choose(n.id),'card');
     card.setAttribute('aria-label',caption(n));
-    card.setAttribute('aria-pressed',String(n.id===selected));
-    if (n.id===selected) {card.classList.add('selected');active=card;}
+    card.setAttribute('aria-pressed',String(n.id===state.selected));
+    if (n.id===state.selected) {card.classList.add('selected');active=card;}
     el(card,'canvas').dataset.id=n.id;
-    el(card,'b','',n.group || title(n));
+    el(card,'b','',n.label || title(n));
     el(card,'span','serial',n.id);
-    if (n.id===doc.output) el(card,'span','pin','OUT');
+    if (n.id===state.doc.output) el(card,'span','pin','OUT');
   }
   $('nodes').scrollLeft=active.offsetLeft-$('nodes').clientWidth/2+active.offsetWidth/2-$('nodes').getBoundingClientRect().left;
   draw();
   inspect();
+  if(space==='graph')Graph.show();
+  if(space==='timeline')timeline();
+  if(space==='assets')showShelf();
 }
 function displayNode(parent,n,action) {
   const line=button(parent,caption(n),action);
   const c=document.createElement('canvas');
   line.prepend(c);paint(c,n.id);
-  if (doc.output===n.id) el(line,'span','end','OUTPUT');
+  if (state.doc.output===n.id) el(line,'span','end','OUTPUT');
   return line;
 }
 function pickInput(n,port) {
   panel(Engine.types[n.type].inputs[port]+' input');
   el(sheet,'p','','Choose a source. Nodes that would create a loop are hidden.');
-  for (const src of doc.nodes) {
-    if (!Engine.canConnect(doc,n.id,port,src.id)) continue;
-    const b=displayNode(sheet,src,()=>edit(()=>Engine.connect(doc,n.id,port,src.id)));
+  for (const src of state.doc.nodes) {
+    if (!Engine.canConnect(state.doc,n.id,port,src.id)) continue;
+    const b=displayNode(sheet,src,()=>edit(()=>Engine.connect(state.doc,n.id,port,src.id)));
     b.classList.toggle('selected',n.inputs[port]===src.id);
   }
-  button(sheet,'Add new source',()=>library(port),'tile','plus');
+  button(sheet,'Add new source',()=>library({target:n.id,port}),'tile','plus');
 }
 function range(parent,label,value,min,max,update,commit) {
   const row=el(parent,'label','field range');
@@ -247,12 +202,14 @@ function range(parent,label,value,min,max,update,commit) {
 }
 function inspect() {
   const n=current(), spec=Engine.types[n.type];
-  inspector.replaceChildren();inspector.scrollTop=0;
+  const scroll=inspector.dataset.node===String(n.id)?inspector.scrollTop:0;
+  inspector.dataset.node=n.id;
+  inspector.replaceChildren();
   const top=el(inspector,'div','row title');
   el(top,'span','serial','#'+n.id);
-  el(top,'h2','',title(n));
-  const pinned=doc.output===n.id;
-  const output=button(top,pinned?'Output':'Set output',()=>edit(()=>{doc.output=n.id;solo=false;}),
+  el(top,'h2','',n.label||title(n));
+  const pinned=state.doc.output===n.id;
+  const output=button(top,pinned?'Output':'Set output',()=>edit(()=>{state.doc.output=n.id;state.solo=false;}),
     pinned?'pinned':'','output');
   output.disabled=pinned;
   const more=button(top,'',()=>actions(n),'','more');
@@ -272,11 +229,19 @@ function inspect() {
   for (const [key,param] of Object.entries(spec.params)) {
     if (typeof param.value==='number') {
       const animated=n.keys?.some(k=>k.key===key);
-      const shown=animated?Motion.sample(doc,frame).nodes.find(v=>v.id===n.id).p[key]:n.p[key];
+      const shown=animated?Motion.sample(state.doc,state.frame).nodes.find(v=>v.id===n.id).p[key]:n.p[key];
       range(inspector,(animated?'◆ ':'')+param.label,shown,param.min,param.max,v=>{
         if(animated) setKey(n,key,v);else n.p[key]=v;
         draw();
       },record);
+      const row=inspector.lastElementChild;
+      const out=row.querySelector('output');
+      out.setAttribute('role','button');out.tabIndex=0;
+      out.onclick=e=>{e.preventDefault();precise(n,key,Number(out.value));};
+      out.onkeydown=e=>{if(e.key==='Enter')out.click();};
+      row.querySelector('span').ondblclick=()=>edit(()=>parameter(n,key,param.value));
+      const diamond=button(row,'',e=>{e.preventDefault();timeline(key);},'key'+(animated?' lit':''),'key');
+      diamond.setAttribute('aria-label','Animate '+param.label);
     } else if (param.options) {
       const row=el(inspector,'label','field',param.label);
       const select=el(row,'select');
@@ -289,6 +254,7 @@ function inspect() {
       el(b,'span','swatch').style.background=n.p[key];
     }
   }
+  inspector.scrollTop=scroll;
 }
 function palette(n,key,label) {
   panel(label+' color');
@@ -317,14 +283,17 @@ function palette(n,key,label) {
   },'tile primary');
 }
 function nextId() {
-  if (doc.nodes.length>=Engine.maxNodes) throw Error('Maximum 32 nodes per project');
+  if (state.doc.nodes.length>=Engine.maxNodes) throw Error('Maximum 32 nodes per project');
   let id=1;
   while (get(id)) id++;
   return id;
 }
 function actions(n) {
   panel(caption(n));
-  button(sheet,solo?'Preview final output':'Preview this node',()=>{solo=!solo;closePanel();draw();},'tile','eye');
+  button(sheet,state.solo?'Preview final output':'Preview this node',()=>{state.solo=!state.solo;closePanel();draw();},'tile','eye');
+  const label=field('Node label','text',n.label||'');
+  button(sheet,'Rename node',()=>edit(()=>{n.label=label.value.trim();}));
+  if(n.inputs.length)button(sheet,n.bypass?'Enable effect':'Bypass effect',()=>edit(()=>{n.bypass=!n.bypass;}));
   button(sheet,'Expressions',()=>expressions(n));
   button(sheet,'Group nodes',()=>groupPanel(n));
   button(sheet,'Save parameter preset',()=>{
@@ -336,97 +305,20 @@ function actions(n) {
   if(preset) button(sheet,'Apply saved preset',()=>edit(()=>{n.p=JSON.parse(preset);}));
   button(sheet,'Duplicate',()=>edit(()=>{
     const copy=JSON.parse(JSON.stringify(n));
-    copy.id=nextId();delete copy.desktopIndex;doc.nodes.push(copy);selected=copy.id;solo=true;
+    copy.id=nextId();delete copy.position;delete copy.desktopIndex;state.doc.nodes.push(copy);state.selected=copy.id;state.solo=true;
   }));
   button(sheet,'Reset parameters',()=>edit(()=>{n.p=Engine.node(n.id,n.type).p;}));
-  const used=doc.nodes.filter(v=>v.inputs.includes(n.id));
+  const used=state.doc.nodes.filter(v=>v.inputs.includes(n.id));
   const remove=button(sheet,'Delete node',()=>edit(()=>{
-    const replacement=n.inputs[0] || doc.nodes.find(v=>v.id!==n.id).id;
+    const replacement=n.inputs[0] || state.doc.nodes.find(v=>v.id!==n.id).id;
     for (const v of used) v.inputs=v.inputs.map(i=>i===n.id?replacement:i);
-    if (doc.output===n.id) doc.output=replacement;
-    doc.nodes.splice(doc.nodes.indexOf(n),1);
-    selected=replacement;
+    if (state.doc.output===n.id) state.doc.output=replacement;
+    state.doc.nodes.splice(state.doc.nodes.indexOf(n),1);
+    state.selected=replacement;
   }),'tile danger');
-  remove.disabled=doc.nodes.length===1 || (!n.inputs.length && used.length>0);
+  remove.disabled=state.doc.nodes.length===1 || (!n.inputs.length && used.length>0);
   if (remove.disabled) el(sheet,'p','',used.length?'Reconnect dependent nodes first.':'Keep at least one node.');
   else if (used.length) el(sheet,'p','','Deleting bypasses this node using its first input.');
-}
-function append(type,port,rgba) {
-  const parent=current();
-  edit(()=>{
-    const id=nextId();
-    const inputs=Engine.types[type].inputs.length===2?[doc.output,selected]:Engine.types[type].inputs.length?[selected]:[];
-    const n=Engine.node(id,type,inputs);
-    if (rgba) n.rgba=rgba;
-    if(type==='particles')n.keys=[{frame:0,key:'phase',value:0},{frame:Math.max(1,(doc.frames||24)-1),key:'phase',value:100}];
-    if(type==='sheet') n.keys=[{frame:0,key:'frame',value:0},{frame:15,key:'frame',value:15}];
-    doc.nodes.push(n);
-    if (port!==undefined) Engine.connect(doc,parent.id,port,id);
-    else doc.output=id;
-    selected=id; solo=false;
-  });
-}
-function library(port) {
-  panel(port===undefined?'Add node':'Add input');
-  el(sheet,'p','',port===undefined?'Effects use '+caption(current())+'. Blend and Mask use it over the output. New nodes become the output.':'The new source will connect to '+caption(current())+'.');
-  button(sheet,'Draw pixels',()=>paintEditor(null,port),'tile','plus');
-  const search=el(sheet,'input','search');search.type='search';search.placeholder='Find a node';
-  search.oninput=()=>sheet.querySelectorAll('.grid button').forEach(b=>{
-    b.hidden=!b.textContent.toLowerCase().includes(search.value.toLowerCase());
-  });
-  for (const group of port===undefined?['Effects','Sources']:['Sources']) {
-    el(sheet,'h3','',group);
-    const grid=el(sheet,'div','grid');
-    for (const [type,spec] of Object.entries(Engine.types)) {
-      if ((group==='Effects')!==Boolean(spec.inputs.length)) continue;
-      button(grid,spec.title,()=>type==='image'?pickImage({port}):append(type,port),'tile',
-        type==='blend'?'graph':spec.inputs.length?'tune':'plus');
-    }
-  }
-}
-$('add').onclick=()=>library();
-$('graph').onclick=()=>{
-  panel('Node graph');
-  el(sheet,'p','','Tap a node to edit it. Change its input buttons to reconnect the graph.');
-  const map=el(sheet,'div');map.id='map';
-  const area=el(map,'div');
-  const levels=new Map(), locations=new Map(), widths=[];
-  for (const n of Engine.order(doc)) levels.set(n.id,1+Math.max(-1,...n.inputs.map(i=>levels.get(i))));
-  const max=Math.max(...levels.values());
-  for (const n of [...Engine.order(doc)].reverse()) {
-    const row=n.inputs.length?levels.get(n.id):Math.min(max,...doc.nodes.filter(v=>v.inputs.includes(n.id)).map(v=>levels.get(v.id)-1));
-    const col=widths[row]||0;
-    widths[row]=col+1;
-    locations.set(n.id,{x:10+col*150,y:14+row*90});
-  }
-  area.style.width=(Math.max(...widths.filter(Boolean))*150+6)+'px';
-  area.style.height=(max*90+86)+'px';
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  area.append(svg);
-  for (const n of doc.nodes) {
-    const pos=locations.get(n.id);
-    for (const [idx,id] of n.inputs.entries()) {
-      const other=locations.get(id);
-      const path=document.createElementNS(svg.namespaceURI,'path');
-      const x=other.x+68, y=other.y+56, end=pos.x+(idx+1)*136/(n.inputs.length+1);
-      path.setAttribute('d','M'+x+' '+y+' C'+x+' '+(y+20)+' '+end+' '+(pos.y-20)+' '+end+' '+pos.y);
-      path.setAttribute('stroke',idx?'#ff9c73':'#79e0be');
-      path.setAttribute('stroke-width',2);
-      path.setAttribute('fill','none');svg.append(path);
-    }
-    const b=displayNode(area,n,()=>choose(n.id));
-    if (n.id===doc.output) {
-      b.querySelector('.end').remove();b.style.borderColor='var(--mint)';
-    }
-    b.classList.toggle('selected',n.id===selected);
-    b.style.left=pos.x+'px';b.style.top=pos.y+'px';
-  }
-  map.scrollTop=locations.get(selected).y-map.clientHeight/2+28;
-  map.scrollLeft=locations.get(selected).x-map.clientWidth/2+68;
-};
-function loadProject(next) {
-  frame=0;
-  edit(()=>{doc=next;selected=doc.output;solo=false;resetView();});
 }
 function field(name,type,value) {
   const label=el(sheet,'label','field',name);
@@ -437,7 +329,7 @@ function field(name,type,value) {
 }
 function newProject() {
   panel('New project');
-  el(sheet,'p','','Choose a canvas up to 512 × 512 pixels. Export your current project to keep a separate copy.');
+  el(sheet,'p','','Choose a canvas up to 512 × 512 pixels. Your other projects stay in Assets.');
   const name=field('Name','text','Untitled');
   const w=field('Width','number',128), h=field('Height','number',128);
   const grid=el(sheet,'div','grid');
@@ -448,10 +340,12 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.5');
-  const name=field('Title','text',doc.title);
+  panel('Pixel Composer  ·  0.6');
+  button(sheet,'Browse projects',()=>{closePanel();workspace('assets');},'tile','folder');
+  button(sheet,'Touch & pen settings',settings);
+  const name=field('Title','text',state.doc.title);
   button(sheet,'Project variables',variables);
-  button(sheet,'Rename',()=>edit(()=>{doc.title=name.value.trim()||'Untitled';}));
+  button(sheet,'Rename',()=>edit(()=>{state.doc.title=name.value.trim()||'Untitled';}));
   button(sheet,'New project',newProject,'tile','plus');
   button(sheet,'Open project (.json or .pxc)',()=>$('jsonFile').click());
   button(sheet,'Save mobile project',()=>save('json'),'tile','save');
@@ -466,7 +360,7 @@ $('project').onclick=()=>{
   });
   button(sheet,'Render statistics',stats);
   button(sheet,'Load Dusk ridge example',()=>loadProject(Engine.example()));
-  el(sheet,'p','','One draft autosaves on this device. Save a project before clearing data or uninstalling. Desktop import is experimental. Keep originals.');
+  el(sheet,'p','','Projects autosave separately on this device. Save a project before clearing data or uninstalling. Desktop import is experimental. Keep originals.');
   el(sheet,'h3','','Touch guide');
   el(sheet,'p','','Pinch or double-tap the preview to zoom. Drag to pan. Tap Output to solo the selected node. Swipe the node strip or use Graph. To blend two sources, set one as output, select the other, then add Blend.');
 };
@@ -479,9 +373,9 @@ function save(kind) {
   const png=kind==='png';
   let data;
   if (png) {
-    const c=document.createElement('canvas');paint(c,doc.output);
+    const c=document.createElement('canvas');paint(c,state.doc.output);
     data=c.toDataURL('image/png').split(',')[1];
-  } else data=encode(new TextEncoder().encode(JSON.stringify(doc)));
+  } else data=encode(new TextEncoder().encode(JSON.stringify(state.doc)));
   deliver(kind,data);
 }
 function deliver(kind,data) {
@@ -497,8 +391,8 @@ function deliver(kind,data) {
 }
 $('export').onclick=()=>{
   panel('Export');
-  el(sheet,'p','','PNG uses output #'+doc.output+' at '+doc.width+' × '+doc.height+' pixels, even in solo view.');
-  if(doc.desktop)button(sheet,'Desktop compatibility report',()=>desktopReport(doc,false));
+  el(sheet,'p','','PNG uses output #'+state.doc.output+' at '+state.doc.width+' × '+state.doc.height+' pixels, even in solo view.');
+  if(state.doc.desktop)button(sheet,'Desktop compatibility report',()=>desktopReport(state.doc,false));
   button(sheet,'Animated GIF',()=>sequence('gif'));
   button(sheet,'PNG sprite sheet',()=>sequence('png'));
   button(sheet,'Save PNG',()=>save('png'),'tile primary','save');
@@ -521,29 +415,28 @@ $('imageFile').onchange=async e=>{
   if (!file) return;
   try {
     if (file.size>16000000) return toast('Please use an image under 16 MB');
-    const w=doc.width,h=doc.height;
+    const w=state.doc.width,h=state.doc.height;
     const source=await createImageBitmap(file,{resizeWidth:w,resizeHeight:h,resizeQuality:'pixelated'});
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
     ctx.drawImage(source,0,0,w,h);source.close();
     const rgba=encode(ctx.getImageData(0,0,w,h).data);
     if (imageRequest.replace) edit(()=>{get(imageRequest.replace).rgba=rgba;});
-    else append('image',imageRequest.port,rgba);
+    else addNode('image',imageRequest,rgba);
   } catch {toast('Image could not be decoded');}
 };
-rebuild();
 
 function groupPanel(n) {
   panel('Group nodes');
   const name=field('Group','text',n.group||'Group 1');
-  const members=new Set(doc.nodes.filter(v=>v===n||n.group && n.group===v.group).map(v=>v.id));
+  const members=new Set(state.doc.nodes.filter(v=>v===n||n.group && n.group===v.group).map(v=>v.id));
   button(sheet,'Apply group',()=>edit(()=>{
-    for(const v of doc.nodes) {
+    for(const v of state.doc.nodes) {
       if(members.has(v.id)) v.group=name.value.trim();
       else if(n.group && v.group===n.group) delete v.group;
     }
   }),'tile primary');
-  for(const v of doc.nodes) {
+  for(const v of state.doc.nodes) {
     const b=displayNode(sheet,v,()=>{
       if(members.has(v.id)) members.delete(v.id);else members.add(v.id);
       b.classList.toggle('selected',members.has(v.id));
@@ -554,11 +447,11 @@ function groupPanel(n) {
 function showGroup(name) {
   panel(name);
   button(sheet,"Duplicate subgraph",()=>duplicateGroup(name));
-  for(const n of doc.nodes.filter(v=>v.group===name)) displayNode(sheet,n,()=>choose(n.id));
+  for(const n of state.doc.nodes.filter(v=>v.group===name)) displayNode(sheet,n,()=>choose(n.id));
 }
 function paintEditor(n,port) {
   panel('Draw pixels');
-  const w=doc.width,h=doc.height;
+  const w=state.doc.width,h=state.doc.height;
   const toolbar=el(sheet,'div','tools-paint');
   const canvas=el(sheet,'canvas');canvas.id='brush';
   canvas.width=w;canvas.height=h;
@@ -612,7 +505,7 @@ function paintEditor(n,port) {
     else {
       const [x,y]=mode==='Line'?origin:prev;
       const steps=Math.max(1,Math.abs(x-pos[0]),Math.abs(y-pos[1]));
-      const size=Number(sizes.value);
+      const size=Math.max(1,Math.round(Number(sizes.value)*(prefs.pressure&&e.pointerType==='pen'?Math.max(.1,e.pressure):1)));
       for(let i=0;i<=steps;i++) {
         const a=Math.round(x+(pos[0]-x)*i/steps)-(size>>1);
         const b=Math.round(y+(pos[1]-y)*i/steps)-(size>>1);
@@ -622,7 +515,7 @@ function paintEditor(n,port) {
     ctx.restore();prev=pos;
   }
   canvas.onpointerdown=e=>{
-    if(origin) return;
+    if(origin||prefs.penOnly&&e.pointerType!=='pen')return;
     if(mode==='Pick') {
       const data=ctx.getImageData(...point(e),1,1).data;
       hex.value='#'+[...data.slice(0,3)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -635,33 +528,39 @@ function paintEditor(n,port) {
     stroke(e);
   };
   canvas.onpointermove=e=>{if(origin&&canvas.hasPointerCapture(e.pointerId))stroke(e);};
+  if(prefs.penOnly)el(sheet,'p','','Pen only is on. Change this in Touch & pen settings.');
   canvas.onlostpointercapture=()=>{if(mode==='Select')switchTo('Pen');origin=null;};
   button(sheet,'Apply drawing',()=>{
     const rgba=encode(pixels().data);
-    if(n) edit(()=>{n.rgba=rgba;});else append('image',port,rgba);
+    if(n) edit(()=>{n.rgba=rgba;});else addNode('image',port||{},rgba);
   },'tile primary');
 }
 
 function setKey(n,key,value,hold=false) {
-  n.keys=(n.keys||[]).filter(k=>k.key!==key||k.frame!==frame);
-  n.keys.push({key,frame,value,hold});
+  n.keys=(n.keys||[]).filter(k=>k.key!==key||k.frame!==state.frame);
+  n.keys.push({key,frame:state.frame,value,hold});
 }
-$('time').setAttribute('aria-label','Timeline');
-$('time').onclick=()=>timeline();
+function stopPlayback(){
+  clearInterval(playing);playing=null;
+  if($('play'))$('play').textContent='Play';
+}
 function timeline(key) {
+  if(space!=='timeline'){workspace('timeline');if(!key)return;}
+  const sheet=$('track');
+  sheet.replaceChildren();
   const n=current(), spec=Engine.types[n.type];
   const params=Object.keys(spec.params).filter(k=>typeof spec.params[k].value==='number');
   key=key||params[0];
-  const frames=doc.frames||24, fps=doc.fps||12;
+  const frames=state.doc.frames||24, fps=state.doc.fps||12;
   clearInterval(playing);playing=null;
-  panel('Timeline · '+caption(n));
-  $('shade').classList.add('timeline');
+  el(sheet,'h2','',caption(n));
   const row=el(sheet,'div','row');
   const play=button(row,'Play',()=>{
     if(playing){timeline(key);inspect();return;}
     play.textContent='Pause';
-    playing=setInterval(()=>seek((frame+1)%frames),1000/fps);
+    playing=setInterval(()=>seek((state.frame+1)%frames),1000/fps);
   },'primary');
+  play.id='play';
   const slider=el(row,'input');slider.type='range';slider.min=0;slider.max=frames-1;
   slider.setAttribute('aria-label','Frame');
   const counter=el(row,'small');
@@ -672,15 +571,15 @@ function timeline(key) {
     el(sheet,'p','','1–120 frames, 1–30 fps. Shortening the timeline hides later keys.');
     button(sheet,'Apply',()=>{
       if(!count.value||!rate.value||!count.checkValidity()||!rate.checkValidity())return toast('Check frame count and FPS');
-      edit(()=>{doc.frames=+count.value;doc.fps=+rate.value;});
+      edit(()=>{state.doc.frames=+count.value;state.doc.fps=+rate.value;});
       timeline(key);
     },'tile primary');
   },'');
   function seek(f) {
-    frame=f;slider.value=f;counter.textContent=(f+1)+'/'+frames;
+    state.frame=f;slider.value=f;counter.textContent=(f+1)+'/'+frames;
     draw();
     if(key) {
-      const v=Motion.sample(doc,f).nodes.find(v=>v.id===selected).p[key];
+      const v=Motion.sample(state.doc,f).nodes.find(v=>v.id===state.selected).p[key];
       value.value=v;
       const k=n.keys?.find(k=>k.key===key&&k.frame===f);
       hold.checked=Boolean(k?.hold);
@@ -706,30 +605,30 @@ function timeline(key) {
       if(!value.value||!value.checkValidity())return toast('Enter '+value.min+' to '+value.max);
       change(()=>setKey(n,key,+value.value,hold.checked));
     },'tile primary');
-    button(buttons,'Remove key',()=>change(()=>{n.keys=(n.keys||[]).filter(k=>k.frame!==frame||k.key!==key);}));
+    button(buttons,'Remove key',()=>change(()=>{n.keys=(n.keys||[]).filter(k=>k.frame!==state.frame||k.key!==key);}));
     const keys=el(sheet,'div','tools-paint');keys.style.marginTop='8px';
     for(const k of (n.keys||[]).filter(k=>k.key===key&&k.frame<frames).sort((a,b)=>a.frame-b.frame)) {
       button(keys,'◆ '+(k.frame+1)+' · '+k.value,()=>{seek(k.frame);inspect();},'');
     }
     el(sheet,'p','','Set a value on two different frames to interpolate. Hold keeps the first value until the next key.');
   } else el(sheet,'p','','Select a node with numeric parameters to add keys.');
-  seek(frame);
+  seek(state.frame);
 }
 async function sequence(kind) {
-  const w=doc.width,h=doc.height,length=doc.frames||24;
+  const w=state.doc.width,h=state.doc.height,length=state.doc.frames||24;
   if(w*h*length>3000000) return toast('Sequence limit is 3 million pixels. Reduce frame count.');
   const columns=Math.ceil(Math.sqrt(length)),rows=Math.ceil(length/columns);
-  const gif=kind==='gif'?Motion.gif(w,h,doc.fps||12):null;
+  const gif=kind==='gif'?Motion.gif(w,h,state.doc.fps||12):null;
   const canvas=document.createElement('canvas');
   if(!gif){canvas.width=columns*w;canvas.height=rows*h;}
   panel('Rendering '+(gif?'GIF':'sprite sheet'));
   const label=el(sheet,'p');
-  const frames=new Map();
+  const frames=new Execution();
   try {
     for(let f=0;f<length;f++) {
       if(!label.isConnected||$('shade').hidden)return;
       label.textContent='Frame '+(f+1)+' of '+length+' · Close to cancel';
-      const surface=Engine.render(Motion.sample(doc,f),frames).get(doc.output);
+      const surface=frames.evaluate(state.doc,f).get(state.doc.output);
       if(gif)gif.add(surface);
       else canvas.getContext('2d').putImageData(new ImageData(surface,w,h),f%columns*w,Math.floor(f/columns)*h);
       await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -745,10 +644,10 @@ function variables() {
   const row=el(sheet,'div','grid');
   button(row,'Set variable',()=>edit(()=>{
     const data=values.value.split(',').map(v=>v.trim()?Number(v):NaN);
-    doc.variables={...(doc.variables||{}),[name.value.trim()]:data};
+    state.doc.variables={...(state.doc.variables||{}),[name.value.trim()]:data};
   }),'tile primary');
-  button(row,'Remove',()=>edit(()=>{if(doc.variables)delete doc.variables[name.value.trim()];}));
-  for(const [k,v] of Object.entries(doc.variables||{})) {
+  button(row,'Remove',()=>edit(()=>{if(state.doc.variables)delete state.doc.variables[name.value.trim()];}));
+  for(const [k,v] of Object.entries(state.doc.variables||{})) {
     button(sheet,k+' = '+v.join(', '),()=>{name.value=k;values.value=v.join(', ');});
   }
 }
@@ -770,16 +669,16 @@ function expressions(n) {
 }
 function duplicateGroup(name) {
   edit(()=>{
-    const members=doc.nodes.filter(n=>n.group===name);
+    const members=state.doc.nodes.filter(n=>n.group===name);
     const ids=new Map(), copies=[];
     for(const src of members) {
       const copy=JSON.parse(JSON.stringify(src));
-      copy.id=nextId();delete copy.desktopIndex;ids.set(src.id,copy.id);
+      copy.id=nextId();delete copy.position;delete copy.desktopIndex;ids.set(src.id,copy.id);
       copy.group=name.slice(0,30)+' '+(members[0].id)+'-'+(copies[0]?.id||copy.id);
-      copies.push(copy);doc.nodes.push(copy);
+      copies.push(copy);state.doc.nodes.push(copy);
     }
     for(const n of copies)n.inputs=n.inputs.map(id=>ids.get(id)||id);
-    selected=ids.get(selected)||copies[0].id;solo=true;
+    state.selected=ids.get(state.selected)||copies[0].id;state.solo=true;
   });
 }
 
@@ -810,12 +709,12 @@ function stats() {
   setTimeout(()=>{
     if(!label.isConnected||$('shade').hidden)return;
     const start=performance.now();
-    const output=Engine.render(Motion.sample(doc,frame));
+    const output=Engine.render(Motion.sample(state.doc,state.frame));
     const duration=performance.now()-start;
     const bytes=Array.from(output.values()).reduce((n,b)=>n+b.byteLength,0);
-    label.textContent=doc.nodes.length+' nodes · '+duration.toFixed(1)+' ms for a fresh frame · '+(bytes/1048576).toFixed(2)+' MiB in output buffers. Canvas copies, history and the WebView use additional memory.';
+    label.textContent=state.doc.nodes.length+' nodes · '+duration.toFixed(1)+' ms for a fresh frame · '+(bytes/1048576).toFixed(2)+' MiB in output buffers. Canvas copies, history and the WebView use additional memory.';
     el(sheet,'p','','Shader backend · '+Effects.backend()+' (GPU initializes when a shader runs).');
-    el(sheet,'p','','Project JSON · '+(new TextEncoder().encode(JSON.stringify(doc)).length/1024).toFixed(1)+' KiB');
+    el(sheet,'p','','Project JSON · '+(new TextEncoder().encode(JSON.stringify(state.doc)).length/1024).toFixed(1)+' KiB');
     el(sheet,'p','',Object.keys(Engine.types).length+' mobile node types · '+Object.keys(Desktop.mappings).length+' desktop mappings');
   },50);
 }
