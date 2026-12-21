@@ -61,6 +61,7 @@ function historyButtons() {
   $('redo').disabled=!state.future.length;
 }
 function record(before) {
+  draw();
   try {
     if(state.commit(before)) {historyButtons();autosave();}
   } catch(err) {rebuild();toast(err.message);}
@@ -122,6 +123,22 @@ $('close').onclick=closePanel;
 $('shade').onclick=e=>{if(e.target===$('shade'))closePanel();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')back();});
 
+// The strip, graph, project shelf and input picker are scrollable. Only
+// request additional surfaces for cards actually intersecting the viewport.
+const visibleCards=new Set();
+let settling,interactive=false;
+const visibility=new IntersectionObserver(entries=>{
+  let changed=false;
+  for(const {target,isIntersecting} of entries){
+    if(isIntersecting&&target.isConnected){
+      if(!visibleCards.has(target)){visibleCards.add(target);changed=true;}
+    }else if(visibleCards.delete(target))changed=true;
+  }
+  if(changed&&!playing&&!interactive)draw();
+});
+function watchCard(canvas,id){
+  canvas.dataset.id=id;visibility.observe(canvas);
+}
 function paint(canvas,id) {
   const tile=results.get(id);
   if(!tile||canvas.tile===tile)return;
@@ -138,12 +155,20 @@ function present(next,stats) {
   preview.setAttribute('aria-busy','false');
   preview.dataset.renderer=runner.fallback?'local':'worker';
   preview.setAttribute('aria-label','Composition preview · '+(runner.fallback?'Compatibility mode':'Background renderer'));
-  refreshThumbnail();
+  $('size').textContent=stats.reduced?'Draft '+stats.width+' × '+stats.height:state.doc.width+' × '+state.doc.height;
+  if(!stats.reduced)refreshThumbnail();
 }
-function draw() {
+function draw(changing=false) {
+  clearTimeout(settling);
+  interactive=!!changing;
+  if(changing&&!playing)settling=setTimeout(()=>draw(),160);
   state.frame=Math.min(state.frame,(state.doc.frames||24)-1);
   preview.setAttribute('aria-busy','true');
-  runner.submit(state.doc,state.frame,state.selected,!!playing);
+  const profile=Engine.limits;
+  const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected).map(c=>+c.dataset.id);
+  const slow=runner.samples.length>=3&&runner.stats?.median>50;
+  const edge=changing||playing?Math.round(profile.previewEdge*(slow ? .67 : 1)):0;
+  runner.submit(state.doc,state.frame,state.selected,!!playing,{profile,visible,edge});
   $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+state.selected:'Output #'+state.doc.output);
   $('mode').classList.toggle('solo',state.solo);
   $('mode').setAttribute('aria-label',state.solo?'Preview final output':'Solo selected node');
@@ -158,6 +183,7 @@ function choose(id) {
   rebuild();
 }
 function rebuild() {
+  visibility.disconnect();visibleCards.clear();
   historyButtons();
   document.querySelector('#project strong').textContent=state.doc.title;
   $('count').textContent='NODES  /  '+state.doc.nodes.length;
@@ -168,7 +194,7 @@ function rebuild() {
     card.setAttribute('aria-label',caption(n));
     card.setAttribute('aria-pressed',String(n.id===state.selected));
     if (n.id===state.selected) {card.classList.add('selected');active=card;}
-    el(card,'canvas').dataset.id=n.id;
+    watchCard(el(card,'canvas'),n.id);
     el(card,'b','',n.label || title(n));
     el(card,'span','serial',n.id);
     if (n.id===state.doc.output) el(card,'span','pin','OUT');
@@ -183,7 +209,7 @@ function rebuild() {
 function displayNode(parent,n,action) {
   const line=button(parent,caption(n),action);
   const c=document.createElement('canvas');
-  c.dataset.id=n.id;line.prepend(c);paint(c,n.id);
+  watchCard(c,n.id);line.prepend(c);paint(c,n.id);
   if (state.doc.output===n.id) el(line,'span','end','OUTPUT');
   return line;
 }
@@ -244,7 +270,7 @@ function inspect() {
       const shown=animated?Motion.sample(state.doc,state.frame).nodes.find(v=>v.id===n.id).p[key]:n.p[key];
       range(inspector,(animated?'◆ ':'')+param.label,shown,param.min,param.max,v=>{
         if(animated) setKey(n,key,v);else n.p[key]=v;
-        draw();
+        draw(true);
       },record);
       const row=inspector.lastElementChild;
       const out=row.querySelector('output');
@@ -553,7 +579,9 @@ function setKey(n,key,value,hold=false) {
   n.keys.push({key,frame:state.frame,value,hold});
 }
 function stopPlayback(){
+  const running=playing;
   clearInterval(playing);playing=null;
+  if(running)draw();
   if($('play'))$('play').textContent='Play';
 }
 function timeline(key) {
@@ -587,9 +615,9 @@ function timeline(key) {
       timeline(key);
     },'tile primary');
   },'');
-  function seek(f) {
+  function seek(f,scrub=false) {
     state.frame=f;slider.value=f;counter.textContent=(f+1)+'/'+frames;
-    draw();
+    draw(scrub);
     if(key) {
       const v=Motion.sample(state.doc,f).nodes.find(v=>v.id===state.selected).p[key];
       value.value=v;
@@ -597,7 +625,7 @@ function timeline(key) {
       hold.checked=Boolean(k?.hold);
     }
   }
-  slider.oninput=()=>{clearInterval(playing);playing=null;play.textContent='Play';seek(+slider.value);inspect();};
+  slider.oninput=()=>{clearInterval(playing);playing=null;play.textContent='Play';seek(+slider.value,true);inspect();};
   let value,hold;
   if(key) {
     const line=el(sheet,'div','field');
@@ -720,6 +748,16 @@ function stats() {
     el(sheet,'p','',info.updates+' updated previews · '+(info.transferred/1024).toFixed(1)+' KiB of preview data · '+info.skipped+' superseded requests');
     el(sheet,'p','',(info.bytes/1048576).toFixed(2)+' MiB in cached surfaces. This excludes thumbnails, history and WebView memory.');
   }else el(sheet,'p','','Waiting for the first frame.');
+  if(info){
+    el(sheet,'p','',info.samples+' recent full-resolution updates · Median '+info.median.toFixed(1)+' ms · 95th percentile '+info.p95.toFixed(1)+' ms from dispatch to delivery');
+    el(sheet,'p','',info.gpu+' GPU passes · '+info.cpu+' CPU passes · '+info.reads+' GPU reads · '+info.hits+' cache hits');
+    el(sheet,'p','',info.evictions+' evictions · '+info.textureReuses+' reused textures · '+info.reused+' reused CPU buffers');
+    if(info.fallback)el(sheet,'p','','CPU fallback · '+info.fallback.slice(0,120));
+  }
+  const profile=Engine.limits;
+  el(sheet,'h3','','Device limits');
+  el(sheet,'p','',profile.heap+' MiB memory class · '+profile.cache/1048576+' MiB cache per job · '+profile.assets/1048576+' MiB image budget');
+  el(sheet,'p','',profile.edge+' px per side · '+profile.nodes+' nodes · '+profile.gifPixels/1048576+' Mi pixels per GIF');
   el(sheet,'p','','Project schema '+state.doc.schema+' · '+(new TextEncoder().encode(JSON.stringify(Engine.split(state.doc,()=>null))).length/1024).toFixed(1)+' KiB');
   el(sheet,'p','',Object.keys(Engine.types).length+' mobile node types · '+Object.keys(Desktop.mappings).length+' desktop mappings');
 }

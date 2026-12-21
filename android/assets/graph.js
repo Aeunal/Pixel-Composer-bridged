@@ -134,7 +134,7 @@ const Graph=(()=>{
       box.classList.toggle('active',id===state.selected);
       const b=button(box,'',()=>select(id),'graphCard');
       b.setAttribute('aria-label',caption(n));
-      const c=el(b,'canvas');c.dataset.id=id;
+      const c=el(b,'canvas');watchCard(c,id);
       el(b,'strong','',caption(n));
       el(b,'small','',n.bypass?'BYPASS':state.doc.output===id?'OUTPUT':n.group||(n.inputs.length?Engine.types[n.type].inputs.join(' · '):'Source'));
       const socket=button(box,'',()=>{wire=wire===id?null:id;hint();},'socket out');

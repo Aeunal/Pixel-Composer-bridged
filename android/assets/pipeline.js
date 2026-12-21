@@ -28,14 +28,48 @@ const Pipeline=(()=>{
     }
     return {width,height,pixels:small};
   }
+  // Only interaction frames are resampled. Keep percentages unchanged,
+  // scale distances in pixels and sample the animation before scaling.
+  function reduced(doc,frame,edge,images){
+    const ratio=edge/Math.max(doc.width,doc.height);
+    if(ratio>=1)return doc;
+    const motion=typeof module==='undefined'?Motion:require('./motion.js');
+    const engine=typeof module==='undefined'?Engine:require('./engine.js');
+    const width=Math.max(1,Math.round(doc.width*ratio)),height=Math.max(1,Math.round(doc.height*ratio));
+    const spatial={checker:['size'],stripes:['size'],mosaic:['size'],particles:['size'],
+      outline:['width'],offset:['dx','dy'],wave:['period','strength'],blur:['radius']};
+    const nodes=motion.sample(doc,frame).nodes.map(node=>{
+      const {keys,expressions,...n}=node;
+      n.p={...n.p};
+      for(const key of spatial[n.type]||[]){
+        const value=Math.round(n.p[key]*ratio);
+        n.p[key]=Math.max(engine.types[n.type].params[key].min,value);
+      }
+      if(n.type==='image'){
+        const old=images.get(n.id);
+        if(old?.src===n.rgba&&old.width===width&&old.height===height)n.rgba=old.small;
+        else{
+          const src=engine.bytes(n.rgba),small=new Uint8ClampedArray(width*height*4);
+          for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+            const j=(Math.floor((y+.5)*doc.height/height)*doc.width+Math.floor((x+.5)*doc.width/width))*4;
+            small.set(src.subarray(j,j+4),(y*width+x)*4);
+          }
+          images.set(n.id,{src:n.rgba,small,width,height});
+          n.rgba=small;
+        }
+      }
+      return n;
+    });
+    return {...doc,width,height,nodes};
+  }
   class Frames {
     constructor(){
       const Runner=typeof module==='undefined'?Execution:require('./execution.js');
       this.runner=new Runner();
       this.previous=new Map();
-      this.images=new Map();
+      this.images=new Map();this.small=new Map();
     }
-    render({doc,frame,selected,playing,serial,profile=limits,visible}){
+    render({doc,frame,selected,playing,serial,profile=limits,visible,edge}){
       const start=performance.now();
       const images=new Map();
       for(const n of doc.nodes)if(n.type==='image'){
@@ -44,9 +78,13 @@ const Pipeline=(()=>{
         images.set(n.id,n.rgba);
       }
       this.images=images;
+      for(const [id,cached] of this.small)if(images.get(id)!==cached.src)this.small.delete(id);
+      const original=doc;
+      if(edge)doc=reduced(doc,frame,edge,this.small);
       const ids=doc.nodes.map(n=>n.id);
       const targets=playing?[doc.output,selected]:[...new Set([doc.output,selected,...(visible||ids)])].filter(id=>ids.includes(id));
       const updates=[];
+      const retain=playing||edge?ids:targets;
       this.runner.visit(doc,frame,targets,profile,(id,version,read)=>{
         const full=id===doc.output||id===selected;
         const last=this.previous.get(id);
@@ -54,10 +92,10 @@ const Pipeline=(()=>{
         this.previous.set(id,{version,full});
         updates.push({id,...tile(read(),doc.width,doc.height,full)});
       });
-      for(const id of this.previous.keys())if(!ids.includes(id))this.previous.delete(id);
-      const metrics={...this.runner.metrics};
+      for(const id of this.previous.keys())if(!retain.includes(id))this.previous.delete(id);
+      const metrics={...this.runner.metrics,width:doc.width,height:doc.height,reduced:doc!==original};
       const backend=this.runner.device?'WebGL 2':'CPU';
-      return {serial,ids,updates,metrics,bytes:this.runner.cached,backend,ms:performance.now()-start};
+      return {serial,ids:retain,updates,metrics,bytes:this.runner.cached,backend,ms:performance.now()-start};
     }
   }
   function base64(bytes){

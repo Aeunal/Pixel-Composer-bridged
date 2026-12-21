@@ -11,7 +11,7 @@ class PreviewQueue {
   clear(){
     this.worker?.terminate();clearTimeout(this.timer);
     this.worker=null;this.local=null;this.active=null;this.pending=null;
-    this.tiles=new Map();this.images=new Map();this.stats=null;
+    this.samples=[];this.tiles=new Map();this.images=new Map();this.stats=null;
     this.serial++;
   }
   submit(doc,frame,selected,playing,options={}){
@@ -22,7 +22,7 @@ class PreviewQueue {
     }else this.start(request);
   }
   start(request){
-    this.active=request;
+    this.active=request;this.started=performance.now();
     if(this.fallback){
       this.timer=setTimeout(()=>{
         if(request!==this.active)return;
@@ -65,7 +65,14 @@ class PreviewQueue {
       const next=this.pending;this.pending=null;this.skipped++;
       this.start(next);return;
     }
-    this.stats={...data.metrics,ms:data.ms,bytes:data.bytes,backend:data.backend,updates:data.updates.length,
+    const elapsed=performance.now()-this.started;
+    if(data.updates.length&&!data.metrics?.reduced){
+      this.samples.push(elapsed);
+      if(this.samples.length>30)this.samples.shift();
+    }
+    const times=[...this.samples].sort((a,b)=>a-b);
+    this.stats={...data.metrics,elapsed,median:times[Math.floor(times.length/2)]||0,
+      p95:times[Math.floor(times.length*.95)]||0,samples:times.length,ms:data.ms,bytes:data.bytes,backend:data.backend,updates:data.updates.length,
       transferred:data.updates.reduce((sum,t)=>sum+t.pixels.byteLength,0),skipped:this.skipped};
     this.present(new Map(this.tiles),this.stats);
   }

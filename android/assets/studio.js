@@ -248,7 +248,7 @@ view.onpointermove=e=>{
       const delta=Math.hypot(e.clientX-cx,e.clientY-cy)-Math.hypot(x-cx,y-cy);
       parameter(n,key,p[key]+delta/Math.min(r.width,r.height)*(key==='scale'?200:100));
     }
-    draw();
+    draw(true);
     const sampled=Motion.sample(d,state.frame).nodes.find(v=>v.id===n.id).p;
     for(const input of inspector.querySelectorAll('input[type=range]')){
       const spec=Engine.types[n.type].params;
