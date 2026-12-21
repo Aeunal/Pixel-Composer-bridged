@@ -45,7 +45,7 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await page.evaluate(()=>window.handleBack()),true);
     await drag('.pivot',-40,0);assert.equal(await val(),64);
     await drag('.pivot',-40,0,true);assert.ok(await val()<60);
-    await drag('#grip',0,125);
+    await drag('#grip',0,190);
     await page.waitForSelector('body[data-dock="0"]');
     await page.tap('#grip');
     await page.waitForSelector('body[data-dock="1"]');
