@@ -30,6 +30,8 @@ jobs:
           node-version: '22'
       - name: Test editor
         run: node --test android/tests/*.test.cjs
+      - name: Benchmark graph evaluation
+        run: node android/tests/benchmark.cjs benchmark.json
       - name: Test phone layouts and file round trip
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
@@ -38,7 +40,9 @@ jobs:
         if: always()
         with:
           name: UI-checks-${{ github.run_number }}
-          path: '*.png'
+          path: |
+            *.png
+            benchmark.json
           if-no-files-found: ignore
           retention-days: 7
       - name: Install Android SDK packages
@@ -74,3 +78,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libgl1
           bash android/tests/device.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-screen-${{ github.run_number }}
+          path: android15.png
+          retention-days: 7

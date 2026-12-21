@@ -110,6 +110,7 @@ const Engine = (() => {
       if (n.group!==undefined && (typeof n.group!=='string'||n.group.length>40)) fail();
       if (n.position!==undefined && (!Array.isArray(n.position)||n.position.length!==2||
           !n.position.every(v=>Number.isFinite(v)&&Math.abs(v)<=50000))) fail();
+      if(n.label!==undefined && (typeof n.label!=="string"||n.label.length>40))fail();
       if(n.bypass!==undefined&&typeof n.bypass!=='boolean')fail();
       ids.add(n.id);
       const spec = types[n.type];

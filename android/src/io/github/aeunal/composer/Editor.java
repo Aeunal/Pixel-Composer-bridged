@@ -152,7 +152,7 @@ public final class Editor extends Activity {
     }
 
     @Override public void onBackPressed() {
-        editor.evaluateJavascript("window.closePanel && window.closePanel()", result -> {
+        editor.evaluateJavascript("window.handleBack && window.handleBack()", result -> {
             if (!"true".equals(result)) moveTaskToBack(true);
         });
     }

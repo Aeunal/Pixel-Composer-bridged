@@ -38,6 +38,7 @@ for i in {1..12}; do
   adb shell uiautomator dump /sdcard/window.xml || continue
   adb exec-out cat /sdcard/window.xml > window.xml
   if grep -q 'Add node' window.xml && grep -q 'Export' window.xml; then
+    adb exec-out screencap -p > android15.png
     adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
     echo "Android 15 launched the editor and exposed the node and export controls."
     exit 0

@@ -113,7 +113,7 @@ function back(){
   if(state.solo){state.solo=false;draw();return true;}
   return false;
 }
-window.closePanel=back;
+window.handleBack=back;
 $('close').onclick=closePanel;
 $('shade').onclick=e=>{if(e.target===$('shade'))closePanel();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')back();});
