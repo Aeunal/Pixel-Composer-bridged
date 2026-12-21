@@ -81,7 +81,7 @@ const Engine = (() => {
     return {format:'pcm-1',title:'Untitled',width,height,output:1,nodes:[node(1,'flat')]};
   }
   const int = (v,lo,hi) => Number.isInteger(v) && v >= lo && v <= hi;
-  function order(doc) {
+  function order(doc,targets) {
     const sorted = [], active = new Set(), done = new Set();
     function visit(id) {
       if (done.has(id)) return;
@@ -94,8 +94,8 @@ const Engine = (() => {
       done.add(id);
       sorted.push(n);
     }
-    visit(doc.output);
-    doc.nodes.forEach(n => visit(n.id));
+    if(targets)targets.forEach(visit);
+    else {visit(doc.output);doc.nodes.forEach(n=>visit(n.id));}
     return sorted;
   }
   function validate(doc) {
@@ -108,6 +108,9 @@ const Engine = (() => {
       if (!n || !int(n.id,1,999999) || ids.has(n.id) || typeof n.type !== 'string' ||
           !Object.prototype.hasOwnProperty.call(types,n.type)) fail();
       if (n.group!==undefined && (typeof n.group!=='string'||n.group.length>40)) fail();
+      if (n.position!==undefined && (!Array.isArray(n.position)||n.position.length!==2||
+          !n.position.every(v=>Number.isFinite(v)&&Math.abs(v)<=50000))) fail();
+      if(n.bypass!==undefined&&typeof n.bypass!=='boolean')fail();
       ids.add(n.id);
       const spec = types[n.type];
       if (!Array.isArray(n.inputs) || n.inputs.length !== spec.inputs.length ||
@@ -328,18 +331,18 @@ const Engine = (() => {
     }
     return buf;
   }
-  function render(doc,cache=new Map()) {
+  function render(doc,cache=new Map(),targets) {
     const results = new Map();
-    for (const n of order(doc)) {
+    for (const n of order(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
-      const key=JSON.stringify([doc.width,doc.height,n.type,n.p]);
+      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,!!n.bypass]);
       const prev=cache.get(n.id);
       const hit=prev && prev.key===key && prev.image===n.rgba && inputs.every((v,i)=>prev.inputs[i]===v);
-      const surface=hit?prev.surface:process(n,doc.width,doc.height,...inputs);
+      const surface=n.bypass&&inputs.length?inputs[0]:hit?prev.surface:process(n,doc.width,doc.height,...inputs);
       results.set(n.id,surface);
       cache.set(n.id,{key,inputs,image:n.rgba,surface});
     }
-    for (const id of cache.keys()) if (!results.has(id)) cache.delete(id);
+    for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
   return {types,maxNodes,node,blank,example,order,validate,connect,canConnect,render};
