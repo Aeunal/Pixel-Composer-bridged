@@ -45,10 +45,10 @@ if __name__ == '__main__':
 
     if check:
         ceilings = {
-            'Box Explode 3D': 19, 'Castle': 26, 'Cogwheels': 9, 'Cyber Frame': 31,
-            'Grass Block': 22, 'Magic Circle': 27, 'Ornate circle': 25,
-            'Random Shape Processor': 43, 'Sci-fi Hex Hole': 66, 'Spiral': 23,
-            'Star Collapse': 26, 'Tree': 28, 'Wavy Spiral': 35, 'Wood Floor': 14
+            'Box Explode 3D': 17, 'Castle': 21, 'Cogwheels': 9, 'Cyber Frame': 31,
+            'Grass Block': 22, 'Magic Circle': 24, 'Ornate circle': 25,
+            'Random Shape Processor': 43, 'Sci-fi Hex Hole': 39, 'Spiral': 19,
+            'Star Collapse': 23, 'Tree': 28, 'Wavy Spiral': 10, 'Wood Floor': 12
         }
         current = {row['title']: row for row in batches[-1]}
         for title, limit in ceilings.items():

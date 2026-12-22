@@ -28,6 +28,13 @@ jobs:
             /datasrc/Assets/pixel.png
             /datasrc/Nodes/Internal/**/info.json
             /scripts/[nN]ode_*/*.gml
+            /shaders/sh_blend_*/*.fsh
+            /shaders/sh_override_channel/sh_override_channel.fsh
+            /shaders/sh_offset/sh_offset.fsh
+            /shaders/sh_zigzag/sh_zigzag.fsh
+            /shaders/sh_curve/sh_curve.fsh
+            /shaders/sh_simplex/sh_simplex.fsh
+            /shaders/sh_stripe/sh_stripe.fsh
           sparse-checkout-cone-mode: false
       - uses: actions/setup-java@v4
         with:
@@ -39,8 +46,10 @@ jobs:
       - name: Compile desktop library
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-pil python3-cryptography
+          sudo apt-get install -y --no-install-recommends python3-pil python3-cryptography libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri
           /usr/bin/python3 android/pack.py android/assets/archive.js
+      - name: Compare mobile RGBA against desktop OpenGL shaders
+        run: /usr/bin/python3 android/tests/shader-check.py
       - name: Test editor
         run: node --test android/tests/*.test.cjs
       - name: Check rendered samples against saved desktop previews
@@ -83,10 +92,10 @@ jobs:
           persist-credentials: false
       - name: Compare all v0.6 node outputs, preview transfers and retained undo steps
         run: node android/tests/compatibility.cjs
-      - name: Check out the v0.9.0 upgrade fixture
+      - name: Check out the v0.10.0 upgrade fixture
         uses: actions/checkout@v4
         with:
-          ref: 6a4a5836839f7d19fef31a028b72dd969cbf4e84
+          ref: 63539b8acceac64b5adef16fd29cbfd0b7298b74
           path: upgrade
           sparse-checkout: android
           persist-credentials: false
@@ -101,9 +110,9 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/datasrc" upgrade/datasrc
           ln -s "$GITHUB_WORKSPACE/scripts" upgrade/scripts
-          PYTHON=/usr/bin/python3 BUILD_CODE=9036 bash upgrade/android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=10039 bash upgrade/android/build.sh
           mv upgrade/android/build/*.apk "$RUNNER_TEMP/previous.apk"
-          PYTHON=/usr/bin/python3 BUILD_CODE=$((10000 + BUILD_CODE)) bash android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=$((11000 + BUILD_CODE)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Pixel-Composer-Mobile-${{ github.run_number }}
