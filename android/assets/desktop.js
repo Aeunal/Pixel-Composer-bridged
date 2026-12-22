@@ -196,6 +196,7 @@ const Desktop=(()=>{
       if(src.inputs[15]?.r?.d===0)for(const [i,key] of ['x','y','w','h'].entries())track(3,key,i,100);
     }
     if(n.type==='threshold'&&src.inputs[7]?.r?.d)track(8,'cut',null,100);
+    if(n.type==='bloom')track(3,'strength',null,100);
     if(n.type==='smear')track(1,'size',null,dims[0]);
     if((n.type==='particles'||n.type==='sprite_emitter')&&!n.keys)n.keys=[{frame:0,key:'phase',value:0},{frame:frames-1,key:'phase',value:100}];
   }
@@ -330,6 +331,27 @@ const Desktop=(()=>{
           pending.push({n,src,deps:[]});continue;
         }
       }
+      // Frame-based inputs are replayed only for small compositions.
+      if(d.width*d.height<=16384&&['node_anim_loop','node_cache_array','node_mk_delay_machine','node_feedback_inline_input'].includes(key)){
+        const v=i=>read(src.inputs[i]),n=E.node(idx+1,'frame_history'),p=n.p;
+        if(key==='node_anim_loop'&&v(3)&&!v(7)){
+          p.start=clamp((v(1)||1)-1,0,119);p.count=clamp(v(2)||d.frames,1,120);
+        }else if(key==='node_cache_array'&&v(1)>0&&v(2)-v(1)===1){
+          p.mode='Hold';p.start=clamp(v(1)-1,0,119);
+        }else if(key==='node_mk_delay_machine'&&v(8)===3&&v(7)===0){
+          p.mode='Maximum';p.count=clamp(v(1)||1,1,12);p.step=clamp(v(2)||1,1,120);
+        }else if(key==='node_feedback_inline_input'&&inputNode(src,0)?.type==='Node_Particle'){
+          const blend=data.nodes.find(m=>m.type==='Node_Blend'&&inputNode(m,0)===src);
+          const adjust=blend&&data.nodes.find(m=>m.type==='Node_Color_adjust'&&inputNode(m,0)===blend);
+          if(adjust&&read(adjust.inputs[14])===3){
+            p.mode='Feedback';p.count=10;p.decay=clamp((read(adjust.inputs[6])&255)*100/255,0,100);
+          }else p.mode=null;
+        }else p.mode=null;
+        if(p.mode){
+          n.keys=[{key:'frame',frame:0,value:0},{key:'frame',frame:d.frames-1,value:d.frames-1}];
+          pending.push({n,src,deps:[source(src.inputs[0])]});continue;
+        }
+      }
       if(key==='node_smoke_render'&&inputNode(src,0)?.type==='Node_Smoke_Add'){
         const add=inputNode(src,0),n=E.node(idx+1,'smoke_density');
         const point=read(add.inputs[2]),spread=read(add.inputs[9]),velocity=read(add.inputs[7]);
@@ -454,6 +476,20 @@ const Desktop=(()=>{
       }
       adapt(key,src,n,dims,read,clamp);
       renderer.configure(n,src,i=>read(src.inputs[i]),dims,dimension(src,dims,read));
+      animation(n,src,fields,dims,d.frames,clamp);
+      if((key==='node_color_adjust'||key==='node_transform')&&src.inputs[key==='node_transform'?14:9]?.anim){
+        const i=key==='node_transform'?14:9,keys=src.inputs[i].r;
+        if(Array.isArray(keys)){
+          const alpha=E.node(++generated,'multiply_alpha'),mid=Symbol();
+          animation(alpha,src,{strength:[i,'unit']},dims,d.frames,clamp);
+          if(alpha.keys){
+            const deps=[surface(src.inputs[0])];
+            pending.push({n,src:{id:mid,type:src.type},deps});
+            pending.push({n:alpha,src,deps:[mid],helper:true});
+            continue;
+          }
+        }
+      }
       if(key==='node_color_adjust'&&source(src.inputs[8])==null&&read(src.inputs[10])>1)n.renderParams={...n.renderParams,exposure:read(src.inputs[10])};
 
       if(key==='node_particle'&&Array.isArray(read(src.inputs[3]))){
@@ -463,7 +499,6 @@ const Desktop=(()=>{
         if(sprite?.type==='Node_Threshold')sprite=inputNode(sprite,0);
         renderer.emitter(n,i=>read(src.inputs[i]),dims,d.frames,dimension(sprite,dims,read));
       }
-      animation(n,src,fields,dims,d.frames,clamp);
       if(key==='node_3d_particle'){
         const mesh=originals.get(source(src.inputs[0]));
         const size=read(mesh?.inputs?.[2]);
@@ -498,7 +533,7 @@ const Desktop=(()=>{
       const deps=E.types[n.type].inputs.map((_,i)=>surface(src.inputs[ports[i]]));
       if(edges.has(src.id)){
         const outline=E.copyNode(n);outline.id=++generated;delete outline.desktopIndex;
-        outline.label='Outline only';outline.renderParams={only:true};
+        outline.label='Outline only';outline.renderParams={...n.renderParams,only:true,start:clamp(read(src.inputs[8])||0,0,32)};
         pending.push({n:outline,src:{id:edges.get(src.id),type:src.type},deps,helper:true});
       }
       if(type==='sprite_emitter'&&inputNode(src,0)?.type==='Node_Cache_Array')deps[0]=source(inputNode(src,0).inputs[0]);

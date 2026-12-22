@@ -177,6 +177,10 @@ const Engine = (() => {
     }
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(n.type==='frame_history'){
+      if(!reuse)return src.slice();
+      reuse.set(src);return reuse;
+    }
     if (n.renderParams||n.type==='iso_material'||n.type==='gear'||n.type==='radial_repeat'||n.type==='lookup'||['sprite_emitter','path_cloud','path_stroke','strands','flood_region','de_corner','textured_cube','polygon_wall','smoke_density'].includes(n.type)) {
       const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
       const result=renderer.render(n,w,h,src,fg,extra,reuse,process);
@@ -342,17 +346,56 @@ const Engine = (() => {
     }
     return buf;
   }
-  function render(doc,cache=new Map(),targets) {
+  // Small temporal branches replay the requested samples from the animation
+  // keys, including after arbitrary seeks. A shared budget prevents nested
+  // loops from expanding without bound in untrusted documents.
+  function history(doc,n,current,reuse,budget={pixels:3000000,depth:0}){
+    const {p}=n,id=n.inputs[0],nodes=order(doc,[id]),cost=doc.width*doc.height*nodes.length;
+    const motion=typeof module==='undefined'?Motion:require('./motion.js');
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(current.length);
+    const replay=t=>{
+      if(t===p.frame)return current;
+      if(budget.depth>=3||budget.pixels<cost)return null;
+      budget.pixels-=cost;
+      budget.depth++;
+      const sub=motion.sample({...doc,nodes,output:id},t);
+      try{return render(sub,new Map(),[id],budget).get(id);}
+      finally{budget.depth--;}
+    };
+    if(p.mode==='Loop'||p.mode==='Hold'){
+      const t=p.mode==='Hold'?p.start:p.frame<p.start?p.frame:p.start+(p.frame-p.start)%p.count;
+      out.set(replay(t)||current);
+      return out;
+    }
+    for(let j=0;j<p.count;j++){
+      const t=p.frame-(j+(p.mode==='Feedback'?1:0))*p.step;
+      if(t<0)break;
+      const a=replay(t);
+      if(!a)break;
+      const decay=(p.decay/100)**(j+1);
+      for(let i=0;i<out.length;i+=4){
+        if(!a[i+3])continue;
+        if(p.mode==='Feedback'){
+          const alpha=out[i+3]/255,rest=(1-alpha)*a[i+3]/255;
+          for(let c=0;c<3;c++)out[i+c]=(alpha*out[i+c]+rest*a[i+c]*decay)/(alpha+rest);
+          out[i+3]=255*(alpha+rest);
+        }else for(let c=0;c<4;c++)out[i+c]=Math.max(out[i+c],a[i+c]);
+      }
+    }
+    return out;
+  }
+  function render(doc,cache=new Map(),targets,budget) {
     const results = new Map(),versions=new Map();
     for (const n of order(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
-      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.renderParams,!!n.bypass]);
+      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.renderParams,n.keys,n.expressions,n.type==='frame_history'?doc.variables:null,!!n.bypass]);
       // Keep dependency identities, never retain old upstream pixel arrays
       // via a downstream cache entry that is currently out of view.
       const deps=n.inputs.map(id=>versions.get(id));
       const prev=cache.get(n.id);
       const hit=prev && prev.key===key && prev.image===n.rgba && deps.length===prev.deps.length && deps.every((v,i)=>prev.deps[i]===v);
-      const surface=n.bypass&&inputs.length?inputs[0]:hit?prev.surface:process(n,doc.width,doc.height,inputs[0],inputs[1],null,inputs.slice(2));
+      const surface=n.bypass&&inputs.length?inputs[0]:hit?prev.surface:
+        n.type==='frame_history'?history(doc,n,inputs[0],null,budget):process(n,doc.width,doc.height,inputs[0],inputs[1],null,inputs.slice(2));
       results.set(n.id,surface);
       const version=hit?prev.version:Symbol();
       versions.set(n.id,version);
@@ -361,6 +404,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

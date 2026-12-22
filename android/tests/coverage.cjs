@@ -13,7 +13,10 @@ function descriptor({key,category}){
   const id=key.toLowerCase(),name=id.slice(5);
   const [mobile,params]=Registry.mappings[id]||[];
   const support=mobile?'Approximation':V.types.includes(id)?'Static value':routing.has(name)?'Routing':
-    ['image','canvas','revert','3d_camera_set'].includes(name)?'Limited cases':'Graph only';
+    ['image','canvas','revert','3d_camera_set','3d_camera','3d_scene','3d_material','3d_mesh_cube',
+      '3d_mesh_cylinder','3d_mesh_plane','strand_render','strand_create','strand_force_apply','flood_fill',
+      'de_corner','mk_fall','path','path_bridge','path_array','smoke_render','smoke_add','cache_array',
+      'anim_loop','mk_delay_machine','feedback_inline_input'].includes(name)?'Limited cases':'Graph only';
   return [key,category,support,mobile||'',Object.keys(params||{}).join(' ')];
 }
 const inventory=nodes.map(descriptor);

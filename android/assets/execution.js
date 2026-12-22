@@ -52,7 +52,7 @@ class Execution {
     const present=new Set(doc.nodes.map(n=>n.id));
     for(const id of this.versions.keys())if(!present.has(id)){drop(id);this.versions.delete(id);}
     for(const n of order){
-      const key=JSON.stringify([w,h,n.type,n.p,n.renderParams,!!n.bypass]);
+      const key=JSON.stringify([w,h,n.type,n.p,n.renderParams,n.keys,n.expressions,n.type==='frame_history'?doc.variables:null,!!n.bypass]);
       const deps=n.inputs.map(id=>this.versions.get(id).version);
       const old=this.versions.get(n.id);
       if(!old||old.key!==key||old.image!==n.rgba||deps.length!==old.deps.length||deps.some((v,i)=>v!==old.deps[i])){
@@ -96,7 +96,7 @@ class Execution {
         }else{
           const spare=this.pool.pop();
           if(spare)stats.reused++;
-          surface=E.process(n,w,h,readIf(inputs[0]),readIf(inputs[1]),spare,inputs.slice(2).map(read));
+          surface=n.type==='frame_history'?E.history(doc,n,read(inputs[0]),spare):E.process(n,w,h,readIf(inputs[0]),readIf(inputs[1]),spare,inputs.slice(2).map(read));
           stats.cpu++;
         }
         entry={surface,version:this.versions.get(id).version};

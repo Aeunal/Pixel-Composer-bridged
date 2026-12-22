@@ -19,6 +19,9 @@ const Registry=(()=>{
       zoom:num('Zoom %',50,1,150),offset:num('Vertical shift',0,-100,100)}},
     polygon_wall:{title:'Polygon wall',inputs:['Wall','Floor'],params:{pitch:num('Elevation',30,1,89),
       zoom:num('Zoom %',80,1,150),scale:num('Scale %',100,1,200),sides:num('Sides',6,3,32)}},
+    frame_history:effect('Frame history',{mode:choice('Operation',['Loop','Hold','Maximum','Feedback']),
+      frame:num('Frame',0,0,119),start:num('First frame',0,0,119),count:num('Samples',4,1,120),
+      step:num('Frame spacing',1,1,120),decay:num('Feedback %',75)}),
     smoke_density:source('Smoke density',{x,y,radius:num('Source radius',12,1,100),rise:num('Rise',50,-100,100),phase:num('Time',0)}),
     strands:source('Strands',{x,y,rx:num('Radius X %',35,1,100),ry:num('Radius Y %',20,1,100),
       count:num('Count',128,1,2048),seed:num('Seed',14,0,999999),length:num('Length',8,1,128),phase:num('Time',0)}),
@@ -88,7 +91,7 @@ const Registry=(()=>{
     'Color':['lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
     '3D & light':['textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
-    'Simulation':['life','smoke_density']
+    'Simulation':['life','smoke_density','frame_history']
   };
   const mappings={
     node_solid:['flat',{color:[1,'color']}],

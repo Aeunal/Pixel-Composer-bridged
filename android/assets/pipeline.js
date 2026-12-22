@@ -37,6 +37,7 @@ const Pipeline=(()=>{
     const engine=typeof module==='undefined'?Engine:require('./engine.js');
     const width=Math.max(1,Math.round(doc.width*ratio)),height=Math.max(1,Math.round(doc.height*ratio));
     const spatial={checker:['size'],stripes:['size'],mosaic:['size'],particles:['size'],
+      iso_material:['depth','base'],path_stroke:['width'],path_cloud:['size'],strands:['length'],smear:['size'],
       outline:['width'],offset:['dx','dy'],wave:['period','strength'],blur:['radius']};
     const nodes=motion.sample(doc,frame).nodes.map(node=>{
       const {keys,expressions,...n}=node;

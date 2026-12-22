@@ -64,3 +64,21 @@ test('seeded particle playback is independent of seek order and sprite edits pro
   assert.deepEqual(a,image(d,3));
   d.nodes[0].p.color='#ee4422';assert.notDeepEqual(a,image(d,3));
 });
+test('loop, hold, maximum and feedback replay upstream keys without requiring playback',()=>{
+  const d=E.blank(32,24);d.frames=8;
+  const a=E.node(1,'shape',[],{radius:8,color:'#ff0000'});
+  a.keys=[{key:'x',frame:0,value:10},{key:'x',frame:7,value:90}];
+  const n=E.node(2,'frame_history',[1],{start:1,count:3});
+  n.keys=[{key:'frame',frame:0,value:0},{key:'frame',frame:7,value:7}];
+  d.nodes=[a,n];d.output=2;E.validate(d);
+  assert.deepEqual(image(d,6),image({...d,output:1},3));
+  n.p.mode='Hold';assert.deepEqual(image(d,7),image({...d,output:1},1));
+  n.p.mode='Maximum';assert.ok(count(image(d,7))>count(image({...d,output:1},7)));
+  n.p.mode='Feedback';assert.equal(count(image(d)),0);
+  const run=new (require('../assets/execution'))();
+  for(const frame of [4,7,2,4]){
+    let pixels;
+    run.visit(d,frame,[2],E.limits,(_,version,read)=>pixels=read().slice());
+    assert.deepEqual(pixels,image(d,frame));
+  }
+});

@@ -43,6 +43,10 @@ jobs:
           /usr/bin/python3 android/pack.py android/assets/archive.js
       - name: Test editor
         run: node --test android/tests/*.test.cjs
+      - name: Check rendered samples against saved desktop previews
+        run: |
+          node android/tests/render-samples.cjs "$RUNNER_TEMP/renders"
+          /usr/bin/python3 android/tests/compare-samples.py --check "$RUNNER_TEMP/renders"
       - name: Benchmark graph evaluation
         run: node android/tests/benchmark.cjs benchmark.json
       - name: Test phone layouts and file round trip
