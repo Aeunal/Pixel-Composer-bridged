@@ -1,5 +1,5 @@
 'use strict';
-importScripts('resources.js','motion.js','effects.js','kernels.js','registry.js','engine.js','gpu.js','execution.js','streams.js','pipeline.js');
+importScripts('resources.js','motion.js','effects.js','fluid.js','volume.js','kernels.js','registry.js','engine.js','gpu.js','execution.js','streams.js','pipeline.js');
 const frames=new Pipeline.Frames();
 let acknowledge;
 self.onmessage=async({data})=>{

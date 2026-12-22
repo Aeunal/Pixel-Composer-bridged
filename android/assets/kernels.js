@@ -309,6 +309,15 @@ const Kernels=(()=>{
       if(f+b)for(let k=0;k<3;k++)c.out[i+k]=(f*fg[j+k]+b*src[i+k])/(f+b);
       c.out[i+3]=(f+b)*255;
     },['Background','Layer']);
+    add('3D & light','3D_Particle',{x,y,seed,phase:num('Time',52),count:num('Count',20,1,100),
+      radius:num('Spread',65,1,100),size:num('Size %',13,1,40),stretch:num('Depth %',130,10,250),
+      gravity:num('Gravity',36,-100,100),color:ink},
+      typeof module==='undefined'?volume:require('./volume.js'),[],{seed:[1]},'3D cube particles');
+    add('Simulation','FLIP_Group_Inline',{x,y:num('Spawn Y',22),seed,steps:num('Time',20,0,60),
+      rate:num('Particles per step',12,1,32),spread:num('Emitter radius',10,1,40),gravity:num('Gravity',64,-100,100),
+      vx:num('Velocity X',10,-100,100),vy:num('Velocity Y',0,-100,100),flip:num('FLIP %',80),
+      cut:num('Density threshold',15,1,100),color:color('Fluid','#64dbee')},
+      typeof module==='undefined'?fluid:require('./fluid.js'),[],{},'FLIP fluid');
     warp('Warp',Object.fromEntries(['TL','TR','BL','BR'].flatMap((name,i)=>[
       [name+'x',num(name+' X',i%2*100,-100,200)],[name+'y',num(name+' Y',(i>>1)*100,-100,200)]
     ])),c=>{
@@ -536,6 +545,7 @@ const Kernels=(()=>{
     const rad=(p.angle||0)*pi/180,co=Math.cos(rad),si=Math.sin(rad);
     const ox=w*(p.x??50)/100,oy=h*(p.y??50)/100,low=rgb(p.a),high=rgb(p.b);
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    if(type==='flip_group_inline'||type==='3d_particle')return op(out,w,h,p,rgb(p.color),hash);
     const c={p,w,h,src,fg,out,rad,co,si,color:rgb(p.color),target:rgb(p.target),
       ch:['Red','Green','Blue','Alpha'].indexOf(p.channel),
       copy(j){for(let k=0;k<4;k++)out[c.i+k]=j<0?0:c.src[j+k];},

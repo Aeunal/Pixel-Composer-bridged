@@ -175,7 +175,15 @@ const Desktop=(()=>{
     const values=typeof module==='undefined'?Values:require('./values.js');
     const {read,follow,used}=values.resolver(data);
     const skipped=[], ids=new Map(), pending=[];
-    const source=port=>follow(port)?.from_node;
+    const originals=new Map(data.nodes.map(n=>[n.id,n]));
+    const source=port=>{
+      const id=follow(port)?.from_node,cam=originals.get(id);
+      if(cam?.type==='Node_3D_Camera_Set'){
+        const subject=follow(cam.inputs?.[8])?.from_node;
+        if(originals.get(subject)?.type==='Node_3D_Particle')return subject;
+      }
+      return id;
+    };
     const collection=!data.attributes;
     const root=collection?data.nodes.find(n=>n.type==='Node_Group'&&!n.group)??data.nodes.at(-1):null;
     const final=source({from_node:data.previewNode??root?.id});
@@ -200,7 +208,8 @@ const Desktop=(()=>{
     }
     function surface(port){
       const p=follow(port);
-      if(!collection||!p||local.has(p.from_node))return p?.from_node;
+      if(!collection)return source(port);
+      if(!p||local.has(p.from_node))return p?.from_node;
       const asset=sprite(read(p));
       if(asset){
         if(!sprites.has(asset))sprites.set(asset,Symbol());
@@ -214,6 +223,16 @@ const Desktop=(()=>{
     let generated=data.nodes.length,helpers=0;
     for(const [idx,src] of data.nodes.entries()) {
       const key=String(src.type).toLowerCase();
+      if(key==='node_revert'){
+        const upstream=originals.get(source(src.inputs?.[0]));
+        if(upstream?.type==='Node_Particle'){
+          const n=E.node(idx+1,'particles');
+          adapt('node_particle',upstream,n,dims,read,clamp);
+          n.label='Particles · reverse';
+          n.keys=[{frame:0,key:'phase',value:100},{frame:d.frames-1,key:'phase',value:0}];
+          pending.push({n,src,deps:[]});continue;
+        }
+      }
       if(key==='node_image'&&sprite(read(src.inputs?.[0]))||key==='node_canvas'&&src.attri?.frames===1){
         const n=E.node(idx+1,'image');
         pending.push({n,src,deps:[],asset:key==='node_image'?sprite(read(src.inputs[0])):null});continue;
@@ -264,6 +283,28 @@ const Desktop=(()=>{
       }
       adapt(key,src,n,dims,read,clamp);
       animation(n,src,fields,dims,d.frames,clamp);
+      if(key==='node_3d_particle'){
+        const mesh=originals.get(source(src.inputs[0]));
+        const size=read(mesh?.inputs?.[2]);
+        if(Array.isArray(size)&&size.every(Number.isFinite)&&size.length>=3){
+          n.p.size=clamp(Math.abs(size[0])*100,1,40);
+          n.p.stretch=clamp(100*Math.abs(size[2])/(Math.abs(size[0])||1),10,250);
+        }
+        n.keys=[{frame:0,key:'phase',value:5},{frame:d.frames-1,key:'phase',value:100}];
+      }
+      if(key==='node_flip_group_inline'){
+        const members=data.nodes.filter(m=>m.ictx===src.id);
+        function get(type,i){return read(members.find(m=>m.type==='Node_FLIP_'+type)?.inputs?.[i]);}
+        function set(name,v){
+          const spec=E.types[n.type].params[name];
+          if(Number.isFinite(v))n.p[name]=clamp(v,spec.min,spec.max);
+        }
+        const spawn=get('Spawner',2),velocity=get('Spawner',6);
+        set('x',100*spawn?.[0]);set('y',100*spawn?.[1]);set('rate',get('Spawner',5));
+        set('seed',get('Spawner',9));set('vx',velocity?.[0]*10);set('vy',velocity?.[1]*10);
+        set('flip',get('Domain',3)*100);set('gravity',get('Domain',7)*10);
+        n.keys=[{frame:0,key:'steps',value:1},{frame:d.frames-1,key:'steps',value:45}];
+      }
       if(src.renamedManual&&typeof src.name==='string')n.label=src.name.slice(0,40);
       const ports=key==='node_normal_light'?[1]:key==='node_3d_mesh_extrude'?[4]:key==='node_3d_transform_image'?[4]:key==='node_pixel_math'?[0,2]:key==='node_override_channel'?[0,1,2,3,4].filter(i=>!i||src.inputs[i]?.from_node!=null):[0,1];
       if(key==='node_override_channel')n.p.channel=['Red','Green','Blue','Alpha'][ports[1]-1]||'Red';

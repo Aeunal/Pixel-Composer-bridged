@@ -25,3 +25,15 @@ test('edge behavior, alpha conversion, channel selection and straight alpha blur
   assert.equal(run('dilate',{radius:1})[7],255);
   assert.equal(run('erode',{radius:1})[3],0);
 });
+test('fluid and volume replay from the seed across frame seeks',()=>{
+  for(const [type,key] of [['flip_group_inline','steps'],['3d_particle','phase']]){
+    const n=E.node(1,type);
+    const first=E.process(n,64,48);
+    assert.ok(first.some(v=>v!==0));
+    const initial=n.p[key];
+    n.p[key]=2;
+    assert.notDeepEqual(E.process(n,64,48),first);
+    n.p[key]=initial;
+    assert.deepEqual(E.process(n,64,48),first);
+  }
+});

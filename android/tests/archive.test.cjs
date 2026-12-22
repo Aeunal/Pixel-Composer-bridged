@@ -19,6 +19,8 @@ test('bundled desktop library, offline conversions and unmodified round trips',a
   }
   console.log('Archive:',examples.length,'projects,',graphs,'with mobile branches,',outputs,'output adapters,',mapped,'of',total,'nodes mapped,',nodes.length,'definitions');
   if(!process.env.ARCHIVE_FILE){
+    assert.equal(graphs,examples.length);
+    assert.ok(outputs>=76);
     assert.ok(nodes.length>=982);
     assert.ok(examples.filter(e=>!e.collection).length>=33);
     assert.ok(examples.filter(e=>e.collection).length>=82);
