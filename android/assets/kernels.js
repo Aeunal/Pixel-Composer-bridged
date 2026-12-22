@@ -568,7 +568,7 @@ const Kernels=(()=>{
     const rad=(p.angle||0)*pi/180,co=Math.cos(rad),si=Math.sin(rad);
     const ox=w*(p.x??50)/100,oy=h*(p.y??50)/100,low=rgb(p.a),high=rgb(p.b);
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
-    if(type==='flip_group_inline'||type==='3d_particle')return op(out,w,h,p,rgb(p.color),hash);
+    if(type==='flip_group_inline'||type==='3d_particle')return op(out,w,h,p,rgb(p.color),hash,n.renderParams);
     const c={p,w,h,src,fg,out,rad,co,si,color:rgb(p.color),target:rgb(p.target),
       ch:['Red','Green','Blue','Alpha'].indexOf(p.channel),
       copy(j){for(let k=0;k<4;k++)out[c.i+k]=j<0?0:c.src[j+k];},

@@ -30,6 +30,8 @@ const Desktop=(()=>{
       Math.max(1,Math.round(size[i]*(port.attri?.use_project_dimension?v:1))):v);
   }
   function fieldsFor(key,type,src){
+    if(type==='sprite_emitter')return {seed:[32]};
+    if(type==='path_stroke'||type==='path_cloud')return {};
     if(type==='radial_repeat')return {count:[2]};
     if(type==='lookup')return {mix:[4,'unit']};
     if(type==='gear')return {color:[10,'color'],angle:[27],sides:[25],inner:[13,'unit'],taper:[43,'unit']};
@@ -47,7 +49,7 @@ const Desktop=(()=>{
     function pair(port,a,b,k=100,offset=0){
       const raw=v(port);
       if(!Array.isArray(raw))return;
-      [a,b].forEach((field,j)=>put(field,raw[j+offset]*k/(src.inputs[port]?.unit===0?dims[j]:1)));
+      [a,b].forEach((field,j)=>put(field,raw[j+offset]*k/([0,false].includes(src.inputs[port]?.unit)?dims[j]:1)));
     }
     function gradient(port,a,b){
       try{
@@ -58,10 +60,10 @@ const Desktop=(()=>{
         }
       }catch{/* Some older projects store a palette reference instead. */}
     }
-    const px=(port,axis=0)=>v(port)*(src.inputs[port]?.unit===1?dims[axis]:1);
+    const px=(port,axis=0)=>v(port)*(src.inputs[port]?.unit?dims[axis]:1);
     switch(key){
       case 'node_shape':case 'node_shape_fast':{
-        const shape=String(v(2)).replaceAll(' ','_');
+        const shape=v(2)==='Regular Polygon'?'Polygon':String(v(2)).replaceAll(' ','_');
         if(E.types[n.type].params.shape?.options.includes(shape))p.shape=shape;
         if(v(15)===0){pair(3,'x','y');pair(3,'w','h',100,2);}
         else if(v(15)===2)p.w=p.h=50;
@@ -70,7 +72,8 @@ const Desktop=(()=>{
         if(n.type==='gear'){
           put('tooth',100*v(26)?.[0]);put('height',100*v(26)?.[1]);
         }else put('inner',(['Line','Donut','Arc'].includes(shape)?v(13):v(5))*100);
-        if(shape==='Half')pair(40,'x','y');
+        if(shape==='Line'){put('inner',v(34)*100);pair(32,'x','y');}
+        if(shape==='Half')pair(v(40)?.[1]===.5&&v(32)?.[1]?32:40,'x','y');
         break;
       }
       case 'node_mk_isoextrude':
@@ -97,6 +100,8 @@ const Desktop=(()=>{
         }catch{/* Keep mobile stops for unsupported preset formats. */}
         break;
       }
+      case 'node_bloom':put('radius',v(1));put('cut',v(2)*100);put('strength',v(3)*100);break;
+      case 'node_glow':put('radius',v(2));put('strength',v(3)*100);break;
       case 'node_colorize':if(n.type!=='lookup')gradient(1,'a','b');break;
       case 'node_color_adjust':put('brightness',100*v(1));put('contrast',200*v(2)-100);put('saturation',100+100*v(4));break;
       case 'node_level':put('low',v(1)?.[0]*100);put('high',v(1)?.[1]*100);break;
@@ -114,7 +119,7 @@ const Desktop=(()=>{
         const xy=v(i+1);put(k+'x',xy?.[0]*100);put(k+'y',xy?.[1]*100);
       });break;
       case 'node_3d_mesh_extrude':put('depth',v(2)?.[2]*dims[1]);break;
-      case 'node_3d_transform_image':put('pitch',v(1)?.[0]);put('yaw',v(1)?.[1]);put('angle',v(1)?.[2]);break;
+      case 'node_3d_transform_image':put('pitch',v(1)?.[1]);put('yaw',v(1)?.[0]);put('angle',v(1)?.[2]);break;
       case 'node_color_replace':
         if(Number.isFinite(v(1)?.[0]))p.target=color(v(1)[0]);
         if(Number.isFinite(v(2)?.[0]))p.color=color(v(2)[0]);
@@ -130,7 +135,7 @@ const Desktop=(()=>{
       case 'node_shadow':put('dx',v(3)?.[0]);put('dy',v(3)?.[1]);break;
       case 'node_tile':put('cols',v(3)?.[0]);put('rows',v(3)?.[1]);break;
       case 'node_grid':put('size',v(2)?.[0]*(src.inputs[2]?.unit?dims[0]:1));put('width',v(26));gradient(5,'a');if(Number.isFinite(v(6)))p.b=color(v(6));break;
-      case 'node_particle':pair(3,'x','y');put('radius',100*v(3)?.[2]);put('count',v(2)?.[0]*v(5)?.[0]);gradient(12,'color');break;
+      case 'node_particle':if(n.type==='sprite_emitter')break;pair(3,'x','y');put('radius',100*v(3)?.[2]);put('count',v(2)?.[0]*v(5)?.[0]);gradient(12,'color');break;
       case 'node_vignette':pair(15,'x','y');break;
       case 'node_twirl':pair(1,'x','y');put('angle',v(2)*360);break;
       case 'node_displace':
@@ -144,6 +149,9 @@ const Desktop=(()=>{
           put('angle',v(4)?.[1]+(v(48)||0));put('count',v(2));
           p.align=v(7)?'Radial':'Fixed';
         }break;
+      case 'node_crop':if(Array.isArray(v(1))){
+        put('w',100*(1-(v(1)[0]+v(1)[2])/dims[0]));put('h',100*(1-(v(1)[1]+v(1)[3])/dims[1]));
+      }break;
       case 'node_2d_extrude':put('depth',px(2));break;
       case 'node_blend':
         p.alpha=v(9)?'Keep background':'Composite';
@@ -178,8 +186,8 @@ const Desktop=(()=>{
     if(n.type==='transform'||n.type==='shape_fast'){
       const index=n.type==='transform'?2:16;
       const units=src.inputs[index]?.unit;
-      track(index,'x',0,units===0?100/dims[0]:100);
-      track(index,'y',1,units===0?100/dims[1]:100);
+      track(index,'x',0,[0,false].includes(units)?100/dims[0]:100);
+      track(index,'y',1,[0,false].includes(units)?100/dims[1]:100);
       if(index===2)track(6,'scale',0,100);
       else {track(17,'w',0,100);track(17,'h',1,100);}
     }
@@ -189,7 +197,7 @@ const Desktop=(()=>{
     }
     if(n.type==='threshold'&&src.inputs[7]?.r?.d)track(8,'cut',null,100);
     if(n.type==='smear')track(1,'size',null,dims[0]);
-    if(n.type==='particles'&&!n.keys)n.keys=[{frame:0,key:'phase',value:0},{frame:frames-1,key:'phase',value:100}];
+    if((n.type==='particles'||n.type==='sprite_emitter')&&!n.keys)n.keys=[{frame:0,key:'phase',value:0},{frame:frames-1,key:'phase',value:100}];
   }
 
   // Collection inputs are explicit demo surfaces. Replace them with references
@@ -273,6 +281,8 @@ const Desktop=(()=>{
     function surface(port){
       const p=follow(port);
       if(p?.from_index===1&&edges.has(p.from_node))return edges.get(p.from_node);
+      if(p?.from_index===1000&&originals.get(p.from_node)?.type==='Node_HSV_Channel')
+        return source(originals.get(p.from_node).inputs[0]);
       if(!collection)return source(port);
       if(!p||local.has(p.from_node))return p?.from_node;
       const asset=sprite(read(p));
@@ -285,14 +295,98 @@ const Desktop=(()=>{
       if(!external.has(ref))external.set(ref,Symbol());
       return external.get(ref);
     }
+    const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
     let generated=data.nodes.length,helpers=0;
     for(const [idx,src] of data.nodes.entries()) {
       const key=String(src.type).toLowerCase();
+      const inputNode=(node,i)=>originals.get(source(node?.inputs?.[i]));
+      function pathOf(node){
+        if(node?.type!=='Node_Path')return;
+        const points=node.inputs.slice(4,260).map(read).filter(a=>Array.isArray(a)&&a.length>=6&&a.slice(0,6).every(Number.isFinite));
+        if(points.length<2)return;
+        return {loop:!!read(node.inputs[1]),points:points.map(a=>a.slice(0,6).map((x,i)=>x/dims[i%2]))};
+      }
+      if(key==='node_3d_camera_set'&&inputNode(src,8)?.type==='Node_3D_Mesh_Cube'){
+        const cube=inputNode(src,8),top=source(cube.inputs[5]),wall=source(cube.inputs[8]);
+        if(top!=null&&wall!=null){
+          const n=E.node(idx+1,'textured_cube');
+          n.p.pitch=clamp(read(src.inputs[17])||30,1,89);
+          n.p.zoom=clamp((read(src.inputs[12])||.5)*100,1,150);
+          n.p.offset=clamp(-(read(cube.inputs[0])?.[2]||0)*100,-100,100);
+          pending.push({n,src,deps:[top,wall]});continue;
+        }
+      }
+      if(key==='node_strand_render'){
+        const force=inputNode(src,1),create=force?.type==='Node_Strand_Create'?force:inputNode(force,0);
+        const area=inputNode(create,13);
+        if(create?.type==='Node_Strand_Create'&&area?.type==='Node_Shape_Polygon'&&Array.isArray(read(area.inputs[5]))&&Array.isArray(read(area.inputs[7]))){
+          const n=E.node(idx+1,'strands'),p=n.p,origin=read(area.inputs[5]),size=read(area.inputs[7]);
+          p.count=clamp(read(create.inputs[1])||32,1,2048);p.seed=clamp(read(create.inputs[10])||0,0,999999);
+          p.x=clamp(origin[0]*100,0,100);p.y=clamp(origin[1]*100,0,100);
+          p.rx=clamp(size[0]*100,1,100);p.ry=clamp(size[1]*100,1,100);
+          p.length=clamp((read(create.inputs[2])?.[1]||3)*(read(create.inputs[3])||1),1,128);
+          n.renderParams={colors:renderer.gradient(read(src.inputs[5]))};
+          n.keys=[{frame:0,key:'phase',value:0},{frame:d.frames-1,key:'phase',value:100}];
+          pending.push({n,src,deps:[]});continue;
+        }
+      }
+      if(key==='node_smoke_render'&&inputNode(src,0)?.type==='Node_Smoke_Add'){
+        const add=inputNode(src,0),n=E.node(idx+1,'smoke_density');
+        const point=read(add.inputs[2]),spread=read(add.inputs[9]),velocity=read(add.inputs[7]);
+        n.p.x=clamp(point?.[0]*100||50,0,100);n.p.y=clamp(point?.[1]*100||50,0,100);
+        n.p.radius=clamp(spread?.[0]*100||10,1,100);n.p.rise=clamp(-velocity?.[1]*100||0,-100,100);
+        n.keys=[{key:'phase',frame:0,value:0},{key:'phase',frame:d.frames-1,value:100}];
+        pending.push({n,src,deps:[]});continue;
+      }
+      if(key==='node_flood_fill'&&Array.isArray(read(src.inputs[4]))){
+        const n=E.node(idx+1,'flood_region'),point=read(src.inputs[4]);
+        n.p.x=clamp(point[0]*100/dims[0],0,100);n.p.y=clamp(point[1]*100/dims[1],0,100);
+        n.p.tolerance=clamp((read(src.inputs[6])||0)*100,0,100);
+        pending.push({n,src,deps:[source(src.inputs[0])]});continue;
+      }
+      if(key==='node_de_corner'){
+        const n=E.node(idx+1,'de_corner');pending.push({n,src,deps:[source(src.inputs[0])]});continue;
+      }
+      if(key==='node_3d_camera'&&inputNode(src,8)?.type==='Node_3D_Scene'){
+        const scene=inputNode(src,8),cylinder=inputNode(scene,1),plane=inputNode(scene,2),material=inputNode(cylinder,7);
+        if(cylinder?.type==='Node_3D_Mesh_Cylinder'&&plane?.type==='Node_3D_Mesh_Plane'&&material?.type==='Node_3D_Material'){
+          const n=E.node(idx+1,'polygon_wall');
+          n.p.sides=clamp(read(cylinder.inputs[4])||6,3,32);n.p.pitch=clamp(read(src.inputs[17])||30,1,89);
+          n.p.zoom=clamp((read(src.inputs[12])||.75)*100,1,150);
+          const keys=cylinder.inputs[2]?.r;
+          if(Array.isArray(keys))n.keys=keys.filter(k=>Number.isFinite(k?.[0]?.[1])&&Number.isFinite(k[1]?.[0])).slice(0,64)
+            .map(k=>({frame:clamp(k[0][1],0,d.frames-1),key:'scale',value:clamp(100*k[1][0],1,200)}));
+          pending.push({n,src,deps:[source(material.inputs[0]),source(plane.inputs[4])]});continue;
+        }
+      }
+      if(key==='node_line'||key==='node_scatter'&&src.inputs?.[0]?.r?.d?.type==='dynaDraw_circle_fill'){
+        const path=inputNode(src,key==='node_line'?7:19);
+        const list=path?.type==='Node_Path_Bridge'?inputNode(path,0):null;
+        const paths=(list?.type==='Node_Path_Array'?list.inputs.slice(0,16).map((_,i)=>inputNode(list,i)):[path]).map(pathOf).filter(Boolean);
+        if(paths.length){
+          const line=key==='node_line',n=E.node(idx+1,line?'path_stroke':'path_cloud');
+          n.renderParams={paths,steps:clamp(read(path?.inputs?.[1])||1,1,64)};
+          if(line){
+            adapt(key,src,n,dims,read,clamp);
+            const keys=src.inputs[8]?.r;
+            if(Array.isArray(keys))n.keys=keys.slice(0,128).filter(t=>Number.isFinite(t?.[0]?.[1])&&Number.isFinite(t?.[1]?.[1]))
+              .map(t=>({key:'end',frame:clamp(t[0][1],0,d.frames-1),value:clamp(t[1][1]*100,0,100)}));
+          }else renderer.pathOptions(n,i=>read(src.inputs[i]));
+          pending.push({n,src,deps:[]});continue;
+        }
+      }
+      if(key==='node_mk_fall'&&Array.isArray(read(src.inputs[3]))){
+        const n=E.node(idx+1,'particles');
+        renderer.falling(n,i=>read(src.inputs[i]),dims);
+        n.keys=[{frame:0,key:'phase',value:0},{frame:d.frames-1,key:'phase',value:100}];
+        pending.push({n,src,deps:[]});continue;
+      }
       if(key==='node_revert'){
         const upstream=originals.get(source(src.inputs?.[0]));
         if(upstream?.type==='Node_Particle'){
           const n=E.node(idx+1,'particles');
           adapt('node_particle',upstream,n,dims,read,clamp);
+          renderer.emitter(n,i=>read(upstream.inputs[i]),dims,d.frames);
           n.label='Particles · reverse';
           n.keys=[{frame:0,key:'phase',value:100},{frame:d.frames-1,key:'phase',value:0}];
           pending.push({n,src,deps:[]});continue;
@@ -338,14 +432,15 @@ const Desktop=(()=>{
         }
         continue;
       }
-      const type=key==='node_scatter'&&read(src.inputs[6])===1&&read(src.inputs[9])===0?'radial_repeat':
+      const type=key==='node_particle'&&['Node_Shape','Node_Grey_Alpha','Node_Cache_Array'].includes(inputNode(src,0)?.type)?'sprite_emitter':
+        key==='node_scatter'&&read(src.inputs[6])===1&&read(src.inputs[9])===0?'radial_repeat':
         key==='node_colorize'&&source(src.inputs[11])!=null?'lookup':
         key==='node_mk_isoextrude'&&[0,3,5,6].every(i=>source(src.inputs[i])!=null)?'iso_material':
         key==='node_shape'&&read(src.inputs[2])==='Gear'?'gear':mappings[key][0];
       const fields=fieldsFor(key,type,src);
       if(key==='node_scatter'&&['dynaDraw_circle','dynaDraw_circle_fill'].includes(src.inputs[0]?.r?.d?.type)&&source(src.inputs[13])!=null){
         const n=E.node(idx+1,'pixel_cloud');
-        (typeof module==='undefined'?Fidelity:require('./fidelity.js')).configure(n,src,i=>read(src.inputs[i]),dims,dims);
+        renderer.configure(n,src,i=>read(src.inputs[i]),dims,dims);
         if(Number.isFinite(read(src.inputs[2])))n.p.count=clamp(read(src.inputs[2]),1,10000);
         pending.push({n,src,deps:[source(src.inputs[13])]});continue;
       }
@@ -358,8 +453,16 @@ const Desktop=(()=>{
         n.p[name]=kind==='color'?color(v):clamp(kind==='unit'?v*100:v,param.min,param.max);
       }
       adapt(key,src,n,dims,read,clamp);
-      const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
       renderer.configure(n,src,i=>read(src.inputs[i]),dims,dimension(src,dims,read));
+      if(key==='node_color_adjust'&&source(src.inputs[8])==null&&read(src.inputs[10])>1)n.renderParams={...n.renderParams,exposure:read(src.inputs[10])};
+
+      if(key==='node_particle'&&Array.isArray(read(src.inputs[3]))){
+        let sprite=inputNode(src,0);
+        if(sprite?.type==='Node_Cache_Array')sprite=inputNode(sprite,0);
+        if(sprite?.type==='Node_Grey_Alpha')sprite=inputNode(sprite,0);
+        if(sprite?.type==='Node_Threshold')sprite=inputNode(sprite,0);
+        renderer.emitter(n,i=>read(src.inputs[i]),dims,d.frames,dimension(sprite,dims,read));
+      }
       animation(n,src,fields,dims,d.frames,clamp);
       if(key==='node_3d_particle'){
         const mesh=originals.get(source(src.inputs[0]));
@@ -367,6 +470,12 @@ const Desktop=(()=>{
         if(Array.isArray(size)&&size.every(Number.isFinite)&&size.length>=3){
           n.p.size=clamp(Math.abs(size[0])*100,1,40);
           n.p.stretch=clamp(100*Math.abs(size[2])/(Math.abs(size[0])||1),10,250);
+        }
+        const colors=renderer.gradient(read(src.inputs[25]));
+        if(colors.length){
+          n.renderParams={colors};
+          const life=read(src.inputs[12]),delay=read(src.inputs[5]),amount=read(src.inputs[7]);
+          n.p.count=clamp((amount?.[0]||1)*(life?.[0]||1)/(delay||1),1,100);
         }
         n.keys=[{frame:0,key:'phase',value:5},{frame:d.frames-1,key:'phase',value:100}];
       }
@@ -392,6 +501,7 @@ const Desktop=(()=>{
         outline.label='Outline only';outline.renderParams={only:true};
         pending.push({n:outline,src:{id:edges.get(src.id),type:src.type},deps,helper:true});
       }
+      if(type==='sprite_emitter'&&inputNode(src,0)?.type==='Node_Cache_Array')deps[0]=source(inputNode(src,0).inputs[0]);
       if(key==='node_solid'&&src.inputs[3]?.from_node!=null){
         const matte=surface(src.inputs[3]);
         if(matte!=null){

@@ -77,6 +77,7 @@ const Engine = (() => {
       if (n.position!==undefined && (!Array.isArray(n.position)||n.position.length!==2||
           !n.position.every(v=>Number.isFinite(v)&&Math.abs(v)<=50000))) fail();
       if(n.label!==undefined && (typeof n.label!=="string"||n.label.length>40))fail();
+      if(n.renderParams!==undefined&&(!n.renderParams||typeof n.renderParams!=='object'||Array.isArray(n.renderParams)))fail();
       if(n.bypass!==undefined&&typeof n.bypass!=='boolean')fail();
       ids.add(n.id);
       const spec = types[n.type];
@@ -176,7 +177,7 @@ const Engine = (() => {
     }
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
-    if (n.renderParams||n.type==='iso_material'||n.type==='gear'||n.type==='radial_repeat'||n.type==='lookup') {
+    if (n.renderParams||n.type==='iso_material'||n.type==='gear'||n.type==='radial_repeat'||n.type==='lookup'||['sprite_emitter','path_cloud','path_stroke','strands','flood_region','de_corner','textured_cube','polygon_wall','smoke_density'].includes(n.type)) {
       const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
       const result=renderer.render(n,w,h,src,fg,extra,reuse,process);
       if(result)return result;

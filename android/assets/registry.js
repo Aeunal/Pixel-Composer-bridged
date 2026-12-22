@@ -15,6 +15,19 @@ const Registry=(()=>{
   const types = {
     iso_material:{title:'Textured isometric extrusion',inputs:['Footprint','Top','Height map','Wall'],params:{
       depth:num('Depth (px)',16,1,128),angle:num('Texture rotation',0,-180,180),base:num('Depth reference',0,0,128)}},
+    textured_cube:{title:'Textured cube',inputs:['Top','Wall'],params:{pitch:num('Elevation',30,1,89),
+      zoom:num('Zoom %',50,1,150),offset:num('Vertical shift',0,-100,100)}},
+    polygon_wall:{title:'Polygon wall',inputs:['Wall','Floor'],params:{pitch:num('Elevation',30,1,89),
+      zoom:num('Zoom %',80,1,150),scale:num('Scale %',100,1,200),sides:num('Sides',6,3,32)}},
+    smoke_density:source('Smoke density',{x,y,radius:num('Source radius',12,1,100),rise:num('Rise',50,-100,100),phase:num('Time',0)}),
+    strands:source('Strands',{x,y,rx:num('Radius X %',35,1,100),ry:num('Radius Y %',20,1,100),
+      count:num('Count',128,1,2048),seed:num('Seed',14,0,999999),length:num('Length',8,1,128),phase:num('Time',0)}),
+    flood_region:effect('Connected region',{x,y,tolerance:num('Tolerance',10)}),
+    de_corner:effect('Remove sharp corners',{}),
+    sprite_emitter:{title:'Sprite particles',inputs:['Sprite'],params:{phase:num('Time',0),seed,count:num('Count',4,1,256),
+      x:num('Center X',50,-200,300),y:num('Center Y',50,-200,300),radius:num('Spread',25,0,200),size:num('Scale %',100,1,500)}},
+    path_cloud:source('Path scatter',{seed,count:num('Copies',12,1,256),size:num('Radius',3,1,64),color:lightColor}),
+    path_stroke:source('Path stroke',{width:num('Width',2,1,128),color:lightColor,end:num('Length %',100)}),
     radial_repeat:{title:'Radial copies',inputs:['Stamp'],params:{x,y,rx:num('Radius X %',35,0,200),
       ry:num('Radius Y %',35,0,200),angle:num('Stamp angle',0,-360,360),count:num('Copies',8,1,128),
       align:choice('Direction',['Fixed','Radial'])}},
@@ -70,12 +83,12 @@ const Registry=(()=>{
     outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,8)})
   };
   const categories={
-    'Generate':['gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
-    'Composite':['blend','mask','outline','blur','shader'],
+    'Generate':['strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
+    'Composite':['flood_region','de_corner','blend','mask','outline','blur','shader'],
     'Color':['lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
-    '3D & light':['iso_material','cube','sphere','normal','light','relight'],
-    'Simulation':['life']
+    '3D & light':['textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
+    'Simulation':['life','smoke_density']
   };
   const mappings={
     node_solid:['flat',{color:[1,'color']}],

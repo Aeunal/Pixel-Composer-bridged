@@ -38,9 +38,18 @@ const Fidelity=(()=>{
       case 'mirror':if(Array.isArray(v(1)))set({origin:point(1),rotation:number(2,0)+(v(5)?180:0),both:v(4)});break;
       case 'region_fill':if(Array.isArray(v(2)))set({palette:v(2).slice(0,256)});break;
       case 'sdf':if(v(2)===1)set({distance:number(3,1)});break;
+      case 'random_shape':
+        if(Array.isArray(v(5))&&Array.isArray(v(6))){
+          const rand=random(p.seed),amount=v(5);
+          p.count=integer(amount[Math.floor(rand()*amount.length)],1,40);
+          p.size=integer(Math.min(...dims)*v(6)[1],1,128);p.color='#ffffff';
+          set({forms:String(v(7)),mirror:String(v(9)),range:v(6),cut:number(11,0),cutSize:number(12,.6)});
+        }
+        break;
+      case '9slice':if(Array.isArray(v(1))&&Array.isArray(v(2)))set({target:v(1),margins:v(2)});break;
       case 'gear':set({local});break;
       case 'shape_fast':
-        if(src.type==='Node_Shape')set({bg:v(1)==1?v(11):null,height:!!v(12),levels:v(20),opacity:v(37),scale:number(28,1),corner:v(9),range:v(8),local});
+        if(src.type==='Node_Shape')set({bg:v(1)==1?v(11):null,height:!!v(12),levels:v(20),opacity:v(37),scale:number(28,1),corner:v(9),range:v(8),local,line:v(2)==='Line'?[...point(32),...point(33)]:null});
         break;
       case 'ramp':if(typeof v(1)==='string')set({keys:gradient(v(1))});break;
       case 'poster':if(v(2)&&Array.isArray(v(1)))set({colors:v(1).filter(Number.isFinite).slice(0,256)});break;
@@ -48,7 +57,7 @@ const Fidelity=(()=>{
         if(Array.isArray(v(1))){p.tolerance=Math.round(100*clamp(number(2,.1)));set({invert:!!v(6)});}break;
       case 'grid':if(Array.isArray(v(2))&&v(10)!==3)set({origin:point(1),cell:point(2),gap:number(3,.2),shift:number(8,0),
         axis:v(9),seed:v(11),keys:gradient(v(5)),size:p.size});break;
-      case 'stripes':if(Number.isFinite(v(1)))set({period:v(1)/(src.inputs[1].unit?1:local[0]),size:p.size,
+      case 'stripes':if(Number.isFinite(v(1))&&v(1)>0)set({period:v(1)/(src.inputs[1].unit?1:local[0]),size:p.size,
         origin:point(4),ratio:number(10,.5),progress:number(17,0),mode:v(3),coloring:v(6),keys:gradient(v(7))});break;
       case 'polar':set({tile:v(12),swap:v(10),invert:v(5),twist:number(14,0)});break;
       case 'transform':if(Array.isArray(v(6)))set({anchor:v(3),ratio:v(6)[1]/(v(6)[0]||1),tile:v(7)===1});break;
@@ -57,7 +66,8 @@ const Fidelity=(()=>{
         p.size=Math.max(1,Math.min(128,Math.round(dims[0]*v(1))));set({invert:v(14),alpha:v(11),mode:v(16)});
       }break;
       case 'padding':if(Array.isArray(v(1)))set({pad:v(1).slice(0,4)});break;
-      case 'outline':if(v(1)===0)set({auto:true});break;
+      case 'outline':if(v(3))set({blend:number(4,1)});break;
+      case 'bloom':set({});break;
       case 'pixel_cloud':set({keys:gradient(v(11))});break;
     }
   }
@@ -69,6 +79,134 @@ const Fidelity=(()=>{
     const copy=(out,i,s,j)=>{if(j>=0){out[i]=s[j];out[i+1]=s[j+1];out[i+2]=s[j+2];out[i+3]=s[j+3];}};
     const angle=p.angle*tau/360,co=Math.cos(angle),si=Math.sin(angle);
     const mean=(s,k)=>(s[k]+s[k+1]+s[k+2])/3;
+    if(type==='9slice'&&Array.isArray(r.target)&&Array.isArray(r.margins)){
+      const out=buf();
+      function sample(t,length,j){
+        const a=r.margins[j],b=r.margins[j+2],target=r.target[j];
+        const x=t*target;
+        if(x<a)return x/length;
+        if(x>=target-b)return 1-(target-x)/length;
+        return Math.min(1-.5/length,(a+(length-b-a)*(x-a)/(target-b-a||1))/length);
+      }
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4)
+        copy(out,i,src,at(sample((x+.5)/w,w,0),sample((y+.5)/h,h,1)));
+      return out;
+    }
+    if(type==='random_shape'&&typeof r.forms==='string'){
+      const out=buf(),rand=random(p.seed),ink=hex(p.color);
+      const choose=s=>typeof s==='string'?s[Math.floor(rand()*s.length)]:'';
+      function generate(scale){
+        const shapes=[];
+        for(let i=0;i<p.count;i++){
+          const m=r.range?.[0]/r.range?.[1]||.5,d=p.size*(m+rand()*(1-m))*scale;
+          shapes.push([d,choose(r.forms),d*rand(),d*rand()]);
+        }
+        return shapes;
+      }
+      const shapes=generate(1),mirror=choose(r.mirror),cuts=rand()<r.cut?generate(r.cutSize):[];
+      function inside(list,u,v){
+        for(const [d,kind,x,y] of list){
+          const a=(u+x)/d,b=(v+y)/d;
+          if(a<0||b<0||a>1||b>1)continue;
+          if(kind==='e'?(a-.5)**2+(b-.5)**2<=.25:kind==='t'?a+b<=1:true)return true;
+        }
+        return false;
+      }
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        let u=x+.5-w/2,v=y+.5-h/2;
+        if(mirror==='b'||mirror==='h')u=-Math.abs(u);
+        if(mirror==='b'||mirror==='v')v=-Math.abs(v);
+        if(inside(shapes,u,v)&&!inside(cuts,u,v))out.set(ink,i);
+      }
+      return out;
+    }
+    if(type==='textured_cube'||type==='polygon_wall'){
+      const out=buf(),sin=Math.sin(p.pitch*tau/360),cos=Math.cos(p.pitch*tau/360);
+      const cube=type==='textured_cube',size=p.zoom/100*(cube?Math.SQRT2:p.scale/100);
+      const depth=cos*(cube?size/Math.SQRT2:.30*size);
+      const cy=.5+(cube?p.offset*p.zoom/10000*cos:0);
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const dx=((x+.5)/w-.5)*2/size,dy=((y+.5)/h-cy)*2;
+        if(Math.abs(dx)>1)continue;
+        if(cube){
+          const v=(dy+depth)/(size*sin);
+          const j=at(.5*(1+dx+v),.5*(1-dx+v));
+          if(j>=0)copy(out,i,src,j);
+          else{
+            const z=(dy+depth-(1-Math.abs(dx))*size*sin)/(2*depth);
+            if(z<0||z>=1)continue;
+            const k=at(fract(dx),z);
+            copy(out,i,fg,k);
+            for(let c=0;c<3;c++)out[i+c]*=dx<0 ? .84 : .64;
+          }
+        }else{
+          // Polygon on an inclined plane with vertical UV-mapped walls.
+          const step=tau/p.sides;
+          for(let layer=0;layer<=Math.ceil(h*depth);layer++){
+            const v=(dy-depth+2*layer/h)/(size*sin);
+            const a=Math.atan2(v,dx),t=(fract(a/step)-.5)*step;
+            const d=Math.hypot(dx,v)*Math.cos(t)/Math.cos(step/2);
+            if(d>1||d<.93)continue;
+            const k=at(fract(a/step),1-(layer+.5)/(Math.ceil(h*depth)+1));
+            copy(out,i,src,k);
+            if(out[i+3])break;
+          }
+          if(!out[i+3])copy(out,i,fg,at(.5+dx*.5,.5+dy/(size*sin)*.5));
+        }
+      }
+      return out;
+    }
+    if(type==='smoke_density'){
+      // Expanding density packets advected by the emitter velocity. This does
+      // not simulate the desktop pressure solve or its frame array.
+      const out=buf(),t=p.phase/100;
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const dx=(x+.5)/w-p.x/100,dy=(y+.5)/h-p.y/100+p.rise/100*t;
+        const d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
+        const radius=p.radius/100*(.55+.62*t+.16*Math.sin(a*5+7*t)+.09*Math.sin(a*7-8*t));
+        const density=clamp((radius-d)*32)*clamp((d-radius*(t*1.9-.55))*50);
+        out[i]=out[i+1]=out[i+2]=255;out[i+3]=255*density;
+      }
+      return out;
+    }
+    if(type==='strands'){
+      const out=buf(),rand=random(p.seed),colors=lut(r.colors),blades=[];
+      for(let j=0;j<p.count;j++){
+        const a=2*rand()-1,b=2*rand()-1;
+        blades.push({x:w*(p.x+(a-b)*p.rx/2)/100,y:h*(p.y+(a+b)*p.ry/2)/100,
+          length:p.length*(.4+.6*rand()),wind:Math.sin(p.phase*tau/100+rand()*tau)*.22,color:rand()});
+      }
+      for(const b of blades.sort((a,b)=>a.y-b.y)){
+        const shade=clamp(.6*b.color+.4*(1-b.y/h));
+        segment(out,w,h,b.x,b.y,b.x+b.wind*b.length,b.y-b.length,1,colors?.[0]||[23,59,35,255]);
+        segment(out,w,h,b.x,b.y-1,b.x+b.wind*b.length,b.y-b.length,.65,colors?.[Math.round(255*shade)]||[85,184,93,255]);
+      }
+      return out;
+    }
+    if(type==='flood_region'){
+      const out=buf(),queue=new Int32Array(w*h),start=at(Math.min(.99999,p.x/100),Math.min(.99999,p.y/100));
+      let tail=0;
+      function push(j){
+        if(out[j+3]||!src[j+3]||Math.abs(mean(src,j)-mean(src,start))>p.tolerance*2.55)return;
+        out.fill(255,j,j+4);queue[tail++]=j;
+      }
+      push(start);
+      for(let a=0;a<tail;a++){
+        const j=queue[a];
+        if(j%(4*w))push(j-4);if((j+4)%(4*w))push(j+4);
+        if(j>=4*w)push(j-w*4);if(j+4*w<src.length)push(j+w*4);
+      }
+      return out;
+    }
+    if(type==='de_corner'){
+      const out=buf();out.set(src);
+      for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+        const i=(y*w+x)*4;
+        if(src[i+3]&&(!src[i-1]+!src[i+7]+!src[i+3-4*w]+!src[i+3+4*w])>=3)out[i+3]=0;
+      }
+      return out;
+    }
+
     if(type==='radial_repeat'){
       const out=buf();
       // Transform the nonempty bounding box of each stamp, then sample back
@@ -119,6 +257,11 @@ const Fidelity=(()=>{
     if(type==='level'&&r.range){
       const out=native(),[a,b]=Array.isArray(r.range)?r.range:[0,1];
       for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]=255*a+(b-a)*out[i+k];
+      return out;
+    }
+    if(type==='adjust'&&r.exposure){
+      const out=native();
+      for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]*=r.exposure;
       return out;
     }
     if(type==='adjust'&&r.tint){
@@ -180,13 +323,21 @@ const Fidelity=(()=>{
       }
       return out;
     }
+    if(type==='path_cloud'||type==='path_stroke')return drawPaths(n,w,h,buf());
+    if(type==='sprite_emitter'||type==='particles'&&(r.emitter||r.fall))return particles(n,w,h,src,buf());
+    if(type==='shape_fast'&&p.shape==='Line'&&Array.isArray(r.line)){
+      const out=buf(),color=hex(p.color);
+      segment(out,w,h,p.x*w/100,p.y*h/100,r.line[2]*w,r.line[3]*h,p.inner*h/400,color);
+      return out;
+    }
     if(type==='shape_fast'){
       const out=native(),bg=Number.isFinite(r.bg)?rgb(r.bg):null;
+      const shapeColor=hex(p.color);
       if(bg||r.height||p.shape==='Pie'||r.corner)for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         const u=((x+.5)*100/w-p.x)/p.w,v=((y+.5)*100/h-p.y)/p.h;
         if(p.shape==='Pie'&&Array.isArray(r.range)){
           const t=fract((-Math.atan2(v,u)-angle)/tau-r.range[0]/360);
-          if(t<fract((r.range[1]-r.range[0])/360)&&u*u+v*v<=1)out.set(hex(p.color),i);
+          if(t<fract((r.range[1]-r.range[0])/360)&&u*u+v*v<=1)out.set(shapeColor,i);
           else out.fill(0,i,i+4);
         }
         if(p.shape==='Rectangle'&&r.corner>0){
@@ -195,10 +346,16 @@ const Fidelity=(()=>{
         }
         if(!out[i+3]){if(bg)out.set(bg,i);continue;}
         if(r.height){
-          const a=((x+.5)*100/w-p.x)/p.w,b=((y+.5)*100/h-p.y)/p.h;
+          const a=u,b=v;
           const distance=p.shape==='Ellipse'?Math.hypot(a,b):Math.max(Math.abs(a),Math.abs(b));
           const lo=r.levels?.[0]??0,hi=r.levels?.[1]??1;
-          const t=clamp(((1-distance)*(r.scale||1)-lo)/(hi-lo||1));
+          let depth=1-distance;
+          if(p.shape==='Star'){
+            const step=tau/p.sides,xi=u*co+v*si,yi=v*co-u*si;
+            const polar=Math.abs(fract((Math.atan2(yi,xi)+Math.PI/2)/step+.5)-.5)*step;
+            depth=(1-Math.hypot(u,v)*(Math.cos(polar)+Math.sin(polar)*(100/p.inner-Math.cos(step/2))/Math.sin(step/2)))*p.inner/100;
+          }
+          const t=clamp((depth*(p.shape==='Star'?p.w/50:r.scale||1)-lo)/(hi-lo||1));
           if(r.opacity)out[i+3]*=t;
           else for(let k=0;k<3;k++)out[i+k]*=t;
         }
@@ -213,6 +370,20 @@ const Fidelity=(()=>{
       for(let i=0;i<out.length;i+=4){
         for(let k=0;k<4;k++)out[i+k]=src[i+k]*(1-mix+mix*fg[i+k]/255);
         if(p.alpha==='Keep background')out[i+3]=src[i+3];
+      }
+      return out;
+    }
+    if(type==='bloom'){
+      const out=buf(),threshold=p.cut*2.55;
+      for(let i=0;i<src.length;i+=4){
+        const gain=clamp((Math.max(src[i],src[i+1],src[i+2])-threshold)/(255-threshold||1))*src[i+3]/255;
+        for(let c=0;c<3;c++)out[i+c]=src[i+c]*gain;
+        out[i+3]=255;
+      }
+      const blur=process({type:'blur',p:{radius:p.radius}},w,h,out);
+      for(let i=0;i<src.length;i+=4){
+        for(let c=0;c<3;c++)out[i+c]=src[i+c]+blur[i+c]*p.strength/100;
+        out[i+3]=src[i+3];
       }
       return out;
     }
@@ -296,13 +467,31 @@ const Fidelity=(()=>{
       }
       return out;
     }
+    if(type==='smear'&&!r.invert){
+      const out=buf();
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        let max=0;out[i+3]=255;
+        for(let z=0;z<p.size;z++){
+          const j=at((x+.5-z*co)/w,(y+.5+z*si)/h);
+          if(j<0)continue;
+          const gain=1-z/p.size,light=mean(src,j)*src[j+3]*gain;
+          if(light>max){
+            max=light;
+            for(let k=0;k<3;k++)out[i+k]=src[j+k]*gain;
+            out[i+3]=src[j+3];
+          }
+          if(max>=65025*(1-(z+1)/p.size))break;
+        }
+      }
+      return out;
+    }
     if(type==='smear'&&r.invert){
       const out=buf();
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         for(let z=p.size;z>0;z--){
           const j=at((x+.5+z*co)/w,(y+.5-z*si)/h);
           if(j<0||mean(src,j)*src[j+3]+1<65025*z/p.size)continue;
-          const intensity=255*(r.mode===1?z*65025/(p.size*mean(src,j)*src[j+3]):z/p.size);
+          const intensity=255*(r.mode===1?Math.min(1,(z+.5)*65025/(p.size*mean(src,j)*src[j+3])):z/p.size);
           out[i]=out[i+1]=out[i+2]=r.alpha?255:intensity;out[i+3]=r.alpha?intensity:255;break;
         }
       }
@@ -311,6 +500,23 @@ const Fidelity=(()=>{
     if(type==='pixel_cloud'){
       const colors=lut(r.keys),out=native();
       if(colors)for(let i=0;i<out.length;i+=4)if(out[i+3])out.set(colors[i*31%255],i);
+      return out;
+    }
+    if(type==='outline'&&Number.isFinite(r.blend)){
+      const out=native();
+      for(let i=0;i<out.length;i+=4){
+        if(!out[i+3]||p.position==='Outside'&&src[i+3])continue;
+        let j=i;
+        if(!src[i+3]){
+          const x=(i/4)%w,y=Math.floor(i/4/w);
+          let best=Infinity;
+          for(let a=-p.width;a<=p.width;a++)for(let b=-p.width;b<=p.width;b++){
+            const k=at((x+a+.5)/w,(y+b+.5)/h);
+            if(k>=0&&src[k+3]&&a*a+b*b<best){j=k;best=a*a+b*b;}
+          }
+        }
+        for(let c=0;c<3;c++)out[i+c]=src[j+c]+(out[i+c]-src[j+c])*r.blend;
+      }
       return out;
     }
     if(type==='outline'&&r.only){
@@ -328,6 +534,155 @@ const Fidelity=(()=>{
     }
     return null;
   }
-  return {configure,render};
+  const integer=(x,min,max)=>Math.min(max,Math.max(min,Math.round(x)||min));
+  function random(seed){
+    let state=seed|0;
+    return ()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296;
+  }
+  function segment(out,w,h,x,y,X,Y,radius,color){
+    const dx=X-x,dy=Y-y,len=dx*dx+dy*dy||1,R=Math.max(.5,radius);
+    for(let v=Math.max(0,Math.floor(Math.min(y,Y)-R));v<Math.min(h,Math.max(y,Y)+R);v++)
+      for(let u=Math.max(0,Math.floor(Math.min(x,X)-R));u<Math.min(w,Math.max(x,X)+R);u++){
+        const s=clamp(((u+.5-x)*dx+(v+.5-y)*dy)/len);
+        if((u+.5-x-s*dx)**2+(v+.5-y-s*dy)**2<=R*R)out.set(color,(v*w+u)*4);
+      }
+  }
+  function pathOptions(n,v){
+    const p=n.p,r=n.renderParams;
+    p.seed=integer(v(10),0,999);p.count=integer(v(2),1,256);p.size=integer(v(3)?.[1],1,64);
+    r.min=integer(v(3)?.[0],1,64);r.keys=gradient(v(11));
+    if(r.keys.length)p.color='#'+rgb(r.keys[0][1]).slice(0,3).map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  function drawPaths(n,w,h,out){
+    const {p,renderParams:r={}}=n,rand=random(p.seed),color=hex(p.color),colors=lut(r.keys,color);
+    const paths=Array.isArray(r.paths)?r.paths.slice(0,16):[{points:[[.2,.5,0,0,.15,-.5],[.8,.5,-.15,.5,0,0]]}];
+    // Flatten cubic handles in pixel space. Equal-length sampling keeps dense
+    // control points from attracting more stamps than long smooth arcs.
+    const curves=paths.map(path=>{
+      if(!Array.isArray(path?.points))return;
+      const points=path.points.slice(0,256).filter(q=>Array.isArray(q)&&q.length>=6&&q.slice(0,6).every(x=>Number.isFinite(x)&&Math.abs(x)<=16));
+      if(points.length<2)return;
+      let x=points[0][0]*w,y=points[0][1]*h,length=0;
+      const samples=[[x,y,0]];
+      for(let j=0;j<points.length-(path.loop?0:1);j++){
+        const a=points[j],b=points[(j+1)%points.length];
+        for(let k=1;k<=32;k++){
+          const t=k/32,s=1-t;
+          const axis=i=>s*s*s*a[i]+3*s*s*t*(a[i]+a[i+4])+3*s*t*t*(b[i]+b[i+2])+t*t*t*b[i];
+          const X=w*axis(0),Y=h*axis(1);
+          length+=Math.hypot(X-x,Y-y);samples.push([X,Y,length]);x=X;y=Y;
+        }
+      }
+      return {samples,length};
+    }).filter(Boolean);
+    if(!curves.length)return out;
+    if(n.type==='path_stroke'){
+      const {samples,length}=curves[0];
+      for(let k=1;k<samples.length&&samples[k][2]<=length*p.end/100;k++)
+        segment(out,w,h,samples[k-1][0],samples[k-1][1],samples[k][0],samples[k][1],p.width/2,color);
+      return out;
+    }
+    function point({samples,length},t){
+      let a=0,b=samples.length-1;
+      while(b-a>1){let m=(a+b)>>1;if(samples[m][2]<t*length)a=m;else b=m;}
+      const l=samples[a],u=samples[b],f=(t*length-l[2])/(u[2]-l[2]||1);
+      return [l[0]+(u[0]-l[0])*f,l[1]+(u[1]-l[1])*f];
+    }
+    const steps=curves.length>1?integer(r.steps,2,64):1;
+    for(let j=steps-1;j>=0;j--){
+      const q=j*(curves.length-1)/(steps-1||1),a=Math.floor(q),b=Math.ceil(q);
+      for(let i=0;i<p.count;i++){
+        const t=fract(i/p.count+rand()*.9/p.count),[u,v]=point(curves[a],t),[U,V]=point(curves[b],t);
+        const x=u+(U-u)*(q-a),y=v+(V-v)*(q-a),size=p.size*rand();
+        const radius=Math.max(Math.min(p.size,r.min||1),size)*.64;
+        segment(out,w,h,x,y,x,y,radius,colors?.[integer(255*(.72*(1-j/(steps||1))+.5*rand()),0,255)]||color);
+      }
+    }
+    return out;
+  }
+  function falling(n,v,dims){
+    const area=v(3),p=n.p;
+    p.x=integer(100*area[0]/dims[0],0,100);p.y=integer(100*area[1]/dims[1],0,100);
+    p.radius=integer(100*area[2]/dims[0],1,100);p.count=integer(v(4),1,500);p.seed=integer(v(2)%1000,0,999);
+    n.renderParams={fall:true,keys:gradient(v(13)),floor:v(16)};
+  }
+  function emitter(n,v,dims,frames,sprite){
+    const area=v(3),p=n.p,stamp=n.type==='sprite_emitter';
+    if(!Array.isArray(area))return;
+    p.x=integer(area[0]*100,stamp?-200:0,stamp?300:100);
+    p.y=integer(area[1]*100,stamp?-200:0,stamp?300:100);
+    p.count=integer(v(2)?.[0]??v(2),1,stamp?256:500);p.radius=integer(area[2]*100,1,200);
+    p.seed=integer(v(32)%1000,0,999);
+    if(!stamp)p.size=integer(v(17)?.[0],1,10);
+    n.renderParams={emitter:true,frames,sprite,dims,delay:v(1),area,burst:v(16)===1,loop:v(21),source:v(4),
+      speed:v(18),life:Number.isFinite(v(5))?[v(5),v(5)]:v(5),direction:v(6),radial:v(29),rotation:v(8),align:v(15),scale:v(10),size:v(17),turn:v(34),
+      keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),mode:v(73)};
+  }
+  function particles(n,w,h,src,out){
+    const {p,renderParams:r={}}=n,rand=random(p.seed),colors=lut(r.keys),spawns=lut(r.spawn);
+    const range=(a,b,i=0)=>{const l=Number(a?.[i]??b);return l+(Number(a?.[i+1]??l)-l)*rand();};
+    const cx=p.x*w/100,cy=p.y*h/100,rx=p.radius*w/100,ry=h*(r.area?.[3]??p.radius/100);
+    if(r.fall){
+      for(let j=0;j<p.count;j++){
+        const t=fract(rand()+p.phase/100),x=cx+rx*(2*rand()-1)+w*.04*Math.sin(t*tau+j);
+        const y=cy+(range(r.floor,h)-cy)*t;
+        segment(out,w,h,x,y,x,y,1,colors?.[integer(rand()*255,0,255)]||hex(p.color));
+      }
+      return out;
+    }
+    const delay=integer(r.delay,1,512),time=Math.round(p.phase/100*(integer(r.frames,1,120)-1));
+    const lifeMax=integer(Math.max(r.life?.[0]||1,r.life?.[1]||1),1,240);
+    const start=r.burst?delay:Math.floor(time/delay)*delay;
+    const sx=w/(r.dims?.[0]||w),sy=h/(r.dims?.[1]||h);
+    let remaining=2048,budget=16000000;
+    for(let born=start;born>=time-lifeMax&&remaining>0;born-=delay){
+      if(born>time||born<0&&!r.loop)break;
+      const randomAtBirth=random(p.seed+Math.imul((born+512),131071));
+      for(let m=0;m<p.count&&remaining-->0;m++){
+        // Re-seed at birth so seeking and playing use identical trajectories.
+        const seed=randomAtBirth()*4294967296,randomValue=random(seed);
+        const pick=(a,d,j=0)=>{const l=Number(a?.[j]??d);return l+(Number(a?.[j+1]??l)-l)*randomValue();};
+        const age=time-born,t=age/Math.max(1,pick(r.life,20));
+        if(t>=1)continue;
+        const a=randomValue()*tau,dist=r.source===1?1:Math.sqrt(randomValue());
+        let x=cx+rx*(r.area?.[4]?Math.cos(a)*dist:2*randomValue()-1);
+        let y=cy+ry*(r.area?.[4]?-Math.sin(a)*dist:2*randomValue()-1);
+        const dir=pick(r.direction,0,1)*tau/360+(r.radial?a:0),turn=pick(r.turn,0)*tau/360;
+        const speed=pick(r.speed,0),acc=pick(r.accel,0),gravity=pick(r.gravity,0);
+        for(let j=0;j<age;j++){
+          x+=sx*(speed+acc*j)*Math.cos(dir+turn*j);
+          y+=sy*(gravity*j-(speed+acc*j)*Math.sin(dir+turn*j));
+        }
+        const angle=pick(r.rotation,0,1)*tau/360+(r.align?dir+turn*age:0),co=Math.cos(angle),si=Math.sin(angle);
+        const base=spawns?.[integer(randomValue()*255,0,255)]||[255,255,255,255];
+        const color=colors?.[integer(t*255,0,255)]||[255,255,255,255];
+        const tint=color.map((c,i)=>c*base[i]/65025);
+        if(r.align&&src)for(let c=0;c<3;c++)tint[c]*=(1-t);
+        const opacity=clamp(pick(r.alpha,1))*tint[3];
+        const size=src?pick(r.size,1)*p.size/100:p.size;
+        const W=src?(r.sprite?.[0]||1)*sx*pick(r.scale,1)*size:size;
+        const H=src?(r.sprite?.[1]||1)*sy*pick(r.scale,1,2)*size:size;
+        const bw=(Math.abs(co*W)+Math.abs(si*H))/2,bh=(Math.abs(si*W)+Math.abs(co*H))/2;
+        for(let v=Math.max(0,Math.floor(y-bh));v<Math.min(h,y+bh);v++)
+          for(let u=Math.max(0,Math.floor(x-bw));u<Math.min(w,x+bw);u++){
+            if(--budget<0)return out;
+            const U=.5+((u+.5-x)*co-(v+.5-y)*si)/W,V=.5+((u+.5-x)*si+(v+.5-y)*co)/H;
+            if(!(U>=0&&U<1&&V>=0&&V<1))continue;
+            const i=4*(v*w+u),k=4*(Math.floor(V*h)*w+Math.floor(U*w));
+            const alpha=opacity*(src?src[k+3]/255:1),rest=(1-alpha)*out[i+3]/255;
+            if(!alpha)continue;
+            for(let c=0;c<3;c++){
+              const value=(src?src[k+c]:255)*tint[c];
+              out[i+c]=r.mode===2?out[i+c]+value*alpha:(value*alpha+out[i+c]*rest)/(alpha+rest);
+            }
+            out[i+3]=255*(alpha+rest);
+          }
+      }
+      if(r.burst)break;
+    }
+    return out;
+  }
+
+  return {configure,render,pathOptions,emitter,falling,gradient};
 })();
 if(typeof module!=='undefined')module.exports=Fidelity;

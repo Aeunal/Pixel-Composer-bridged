@@ -41,3 +41,26 @@ test('radial copies stamp the input around an empty center',()=>{
   assert.equal(out[(32*64+32)*4+3],0);
   assert.ok(count(out)>7*count(E.render(d).get(1)));
 });
+test('worker evaluation refreshes textures beyond the first two inputs',()=>{
+  const d=E.blank(32,32),run=new (require('../assets/execution'))();
+  d.nodes=['#ffffff','#dd0000','#ffffff','#00aa00'].map((color,k)=>E.node(k+1,'flat',[],{color}));
+  d.nodes.push(E.node(5,'iso_material',[1,2,3,4],{depth:12}));d.output=5;
+  let last;
+  for(const [id,color] of [[4,'#00aaaa'],[4,'#0000ff'],[3,'#000000']]){
+    d.nodes[id-1].p.color=color;
+    let pixels;
+    run.visit(d,0,[5],E.limits,(_,version,read)=>pixels=read().slice());
+    assert.deepEqual(pixels,image(d));assert.notDeepEqual(last,pixels);last=pixels;
+  }
+});
+test('seeded particle playback is independent of seek order and sprite edits propagate',()=>{
+  const d=E.blank(32,32);
+  const n=E.node(2,'sprite_emitter',[1],{count:3});
+  n.renderParams={sprite:[3,5],dims:[32,32],frames:20,loop:true,life:[6,9],speed:[1,2],direction:[0,0,360]};
+  n.keys=[{key:'phase',frame:0,value:0},{key:'phase',frame:19,value:100}];
+  d.nodes=[E.node(1,'flat',[],{color:'#77ffaa'}),n];d.frames=20;d.output=2;
+  const a=image(d,3);
+  assert.notDeepEqual(a,image(d,14));
+  assert.deepEqual(a,image(d,3));
+  d.nodes[0].p.color='#ee4422';assert.notDeepEqual(a,image(d,3));
+});
