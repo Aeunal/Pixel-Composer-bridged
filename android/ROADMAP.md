@@ -14,13 +14,14 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.7.5 | GPU and CPU graph evaluation, reusable surfaces, memory limits, binary assets, delta history, adaptive drafts, streamed exports and on-device profiling | Compare GPU passes with CPU fixtures, recover from context loss, verify eviction, restore binary drafts and save an animated GIF through Android's picker |
 | 0.8.0 | Signed inputs, dependency-based display order, stylus and canvas controls, project templates and an optional project assistant | Exercise both signs, graph insertion, pen events, session persistence, scoped tool use, undo and native connection settings |
 | 0.9.0 | Offline desktop library, searchable node catalog, expanded surface renderer, value folding, graph inspection and partial keyframe import | Check all 115 original graphs, render mapped outputs, verify a signed upgrade from 0.8.0 |
+| 0.10.0 | Desktop geometry, materials, sprite particles, paths, temporal sampling and visual regression checks | Render all 15 sample graphs, check 14 against saved cover thresholds and verify upgrade from 0.9.0 |
 
-## Remaining work after 0.9.0
+## Remaining work after 0.10.0
 
-- Compare against desktop reference images and actual desktop save files. The mobile regression tests compare versions of the Android renderer and CPU and GPU paths. Desktop appearance still needs separate verification.
+- Export reference RGBA frames from the desktop runtime at known frame numbers and resolutions. Compare alpha, edges, color and timing independently. Keep the saved cover checks as a smoke test.
 - Profile continuous dragging, playback, memory and the native document picker on physical phones. Verify large projects on low-memory phones before expanding the current device tiers.
 - Test hover and pressure on physical S Pen hardware and live tool calling with the configured Qwen host.
-- Start with [unmapped outputs](example-coverage.csv). Grass Block needs strands, textured meshes and flood fill. Sci-fi Hex Hole needs scene, material and delay support. Smoke Explosion needs a smoke solver, feedback and sprite-sheet evaluation. Tree needs path sampling, scattering and falling leaves.
+- Prioritize the [remaining unmapped outputs](example-coverage.csv). Smoke Explosion still needs the desktop solver and sprite-sheet semantics. Compare the wall material and lighting in Sci-fi Hex Hole, the random shape generator, and strand placement in Grass Block against reference passes.
 - Track the [desktop inventory](desktop-coverage.csv) separately from the mobile type count. Add typed connections, multi-output nodes and live values before increasing graph limits. Verify original desktop round trips in GameMaker.
 - Provision protected signing secrets for automated release builds and retain a secure independent key backup.
 

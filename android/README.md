@@ -2,9 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.9.0
+## Updating to 0.10.0
 
-If you installed the signed 0.6.0, 0.7.0, 0.7.5 or 0.8.0 APK, install the signed 0.9.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0 or 0.9.0 APK, install the signed 0.10.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,29 +12,42 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.9.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.10.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
 
-## Desktop examples and node coverage in 0.9.0
+## Testing the renderer in 0.10.0
+
+Open **Assets → Desktop examples and collections → Cogwheels → Open mobile graph**. Scrub the timeline to see the gears rotate. In **Castle**, change the height map or wall connection on the textured isometric extrusion. In **Magic Circle**, try frame 52 after the rings appear. For **Wavy Spiral**, scrub across frame 12 to see how stripe offset and gradient shift affect the rings. **Edit preview as pixels** opens a flat copy of the cover.
+
+Reopen the original example or reimport the desktop project to use the new adapters. Existing saved mobile copies keep their imported node graphs. Keep edited copies if you need their changes.
+
+The new renderer supports independently connected top, wall and height surfaces, gear teeth and bores, outline-only outputs, radial copies, curved strokes, sprite emitters, and selected animation history operations. Some simulations are approximations. The reference images are used in tests only and do not supply pixels to these layers.
+
+- Smoke Explosion opens on the animated branch before the desktop sprite-sheet operation. The mobile sheet exporter has its own grid layout. Its smoke model uses moving density packets and a short feedback trail.
+- Sci-fi Hex Hole, Tree and Grass Block have editable approximations of their final outputs. Lighting, camera projection and procedural placement can still differ substantially.
+- Timing adapters target compositions of at most 16,384 pixels. History replay is bounded to three nested evaluations and three million node-pixels per replay. When the budget runs out, loop and hold use the current input and trails stop accumulating older frames.
+- Some imported shader settings and curves remain fixed. A mobile save retains the graph. Exporting a desktop copy only writes the static fields supported by the adapter.
+
+## Desktop examples and node coverage in 0.10.0
 
 Open **Assets → Desktop examples and collections**. Swipe the category bar to reach Collections or All. Search by title. **Wood Floor** is a useful graph to start with. **Swing** demonstrates applying a collection to your selected layer.
 
 | Library | Included | Original output has a mobile approximation |
 | --- | ---: | ---: |
-| Sample projects | 15 | 11 |
+| Sample projects | 15 | 14 |
 | Getting started | 17 | 3 |
 | Canvas template | 1 | 1 |
-| Reusable collections | 82 | 63 |
-| Total | 115 | 78 |
+| Reusable collections | 82 | 65 |
+| Total | 115 | 83 |
 
-The counts above use the 48-node profile. All 115 contain at least one convertible branch. The 32-node profile reached 75 original outputs and the 64-node profile reached 78. A mapped output means the mobile graph can reach the selected output through approximations. Even graphs with every surface mapped can look different. The [per-example report](example-coverage.csv) lists branches, folded values and unresolved types. Grass Block, Sci-fi Hex Hole, Smoke Explosion and Tree still open on partial branches. Tutorial text is available in Project notes. Interactive desktop slides and desktop keyboard shortcuts are not emulated.
+The counts above use the 48-node profile. All 115 contain at least one convertible branch. The 32-node profile reached 77 original outputs, including 8 of the 15 sample projects. Castle, Grass Block, Magic Circle, Ornate circle, Random Shape Processor and Sci-fi Hex Hole exceed the 32-node limit and open on intermediate branches. The 64-node profile reached 83 outputs, including 14 of the 15 sample projects. A mapped output means the mobile graph can reach the selected output through approximations. Even graphs with every surface mapped can look different. The [per-example report](example-coverage.csv) lists branches, folded values and unresolved types. Of the 15 sample projects, only Smoke Explosion opens on an intermediate branch on this profile. Tutorial text is available in Project notes. Interactive desktop slides and desktop keyboard shortcuts are not emulated.
 
 - **Open mobile graph** creates a new editable project. A partial graph opens on a mapped branch. The details screen flags an unavailable original output.
 - **Edit preview as pixels** starts from the saved thumbnail at its stored resolution. The preview may be a cover image. This is a single Image layer.
 - **Explore original graph** lets you search all serialized nodes, follow input references by number, and change simple unlinked values. **Open edited copy** regenerates a mobile approximation from the detached desktop data. This can omit mobile-only edits. Keep the original project.
 - 54 collections offer demo inputs and **Apply to a copy of my project**. This copies the selected branch and, for two-input collections, the current output branch. The original stays in Assets. The result must fit the phone's graph and memory limits.
-- **+ → Desktop catalog** is the searchable index of 982 active desktop definitions. Tap an adapter to add the equivalent mobile node. **+** also lists all 152 native mobile types directly.
+- **+ → Desktop catalog** is the searchable index of 982 active desktop definitions. Tap an adapter to add the equivalent mobile node. **+** also lists all 166 native mobile types directly.
 
-The [per-node report](desktop-coverage.csv) distinguishes 145 approximate surface adapters, 40 static value evaluators, eight routing types, four special cases and 785 graph-only definitions. The importer also accepts the legacy Grid Noise name. The special cases cover bundled images, a blank Canvas, reversed particle animation and a cube-particle camera. Image references only resolve against a small set of included sprites. All other file paths are inert.
+The [per-node report](desktop-coverage.csv) distinguishes 145 approximate surface adapters, 40 static value evaluators, eight routing types, 25 types with limited support and 764 graph-only definitions. The importer also accepts the legacy Grid Noise name. The limited cases include specific path, 3D scene, simulation and time-based input combinations. Some settings are resolved during import and cannot be edited individually. Image references only resolve against a small set of included sprites. All other file paths are inert.
 
 Values are sampled on import. Numeric tracks use linear interpolation and may lose easing, precision and per-axis detail. The FLIP solver and cube emitter are bounded mobile approximations. Both replay deterministically when seeking. Desktop scripts, plugins, external resources and general scene or simulation execution remain unavailable. Coverage counts are compatibility measurements. Visual fidelity requires desktop reference renders.
 
@@ -77,7 +90,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.8.0.apk Pixel-Composer-Mobile-0.9.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.9.0.apk Pixel-Composer-Mobile-0.10.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -106,7 +119,7 @@ Android reports the app memory class in MiB. Low-RAM devices use the first row r
 | 160–255 | 768 | 48 | 20 MiB | 10 MiB | 10 MiB | 288 | 64 × 2²⁰ | 5 million |
 | 256 and above | 1024 | 64 | 32 MiB | 16 MiB | 16 MiB | 384 | 120 × 2²⁰ | 8 million |
 
-- 152 mobile node types, up to 120 frames at 30 fps. Projects can reach the memory limit earlier if many branches must stay live together. Cache budgets cover retained render surfaces and pooled buffers. Working memory during evaluation, WebView, GL overhead, thumbnails and temporary export data require additional space. A larger project may exceed another device's limits.
+- 166 mobile node types, up to 120 frames at 30 fps. Projects can reach the memory limit earlier if many branches must stay live together. Cache budgets cover retained render surfaces and pooled buffers. Working memory during evaluation, WebView, GL overhead, thumbnails and temporary export data require additional space. A larger project may exceed another device's limits.
 - Export size checks use width × height × frame count. Sprite sheets fill rows in a near-square grid with transparent padding. WebViews without compression streams use a three-million-pixel canvas fallback. GIF transparency is binary. Frames with more than 255 opaque colors use a reduced palette.
 - Image import resamples one frame to the canvas. The metadata limit is two million JSON characters, including retained desktop data. Local image bytes are stored separately. Portable mobile projects include the pixels as Base64. Undo and redo each retain up to 40 changes, subject to their memory budgets.
 - The reader accepts plain JSON, zlib and PXCX containers. A desktop copy writes uncompressed JSON with supported static input changes. It preserves original topology and unsupported fields. The original header and thumbnail are omitted. Acceptance by the desktop executable still needs testing. Open only trusted desktop files.
@@ -120,10 +133,20 @@ Use a full checkout including datasrc and scripts. Run from the repository root 
 python3 android/pack.py android/assets/archive.js
 node --test android/tests/*.test.cjs
 node android/tests/coverage.cjs
+node android/tests/render-samples.cjs /tmp/pc-render
+python3 android/tests/compare-samples.py --check /tmp/pc-render
 bash android/build.sh
 ```
 
 The packer reads the welcome files, collections, five image assets and active node descriptions. It extracts port labels from available desktop scripts. The generated archive loads on demand. Generated data stays out of Git. The coverage script regenerates both CSV reports using the default 48-node profile.
+
+### Visual regression checks
+
+Run the sample renderer with an optional second argument pointing to the extracted assets directory of an earlier APK. To compare two runs, pass the earlier and later output directories to `compare-samples.py` in that order. Use Pillow 9.1 or newer. Both renderers use the CPU execution path on the 64-node profile. Each render uses the editable graph. The script reads the saved preview separately.
+
+The comparison composites both images on #171525, resizes each to 64 × 64 with a box filter, then averages absolute channel differences on a 0–255 scale. CI checks a per-artwork ceiling for 14 outputs. These ceilings flag regressions against this build. They do not establish visual equivalence, and large uniform backgrounds can make a badly rendered subject look numerically close.
+
+Both mobile builds use frame 0 except for Magic Circle (52), Sci-fi Hex Hole (24), Smoke Explosion (10) and Wavy Spiral (12). The saved desktop covers have no guaranteed matching frame. Smoke Explosion is excluded from the limits because its cover is a sheet. Accurate desktop parity testing still needs frame-indexed RGBA exports at the native resolution, including the original assets, seeds and runtime version.
 
 ### How rendering and storage work
 
@@ -131,12 +154,39 @@ The packer reads the welcome files, collections, five image assets and active no
 - `assets/session.js` keeps inverse edits for changed nodes, order, and project fields. Image bytes are shared until replaced. `assets/vault.js` commits the project, recovery revision, index and binary assets together in IndexedDB. Renaming a project reuses its image records. Unreferenced assets are deleted in the same transaction. Thumbnail updates run after rendering and may lag a save.
 - `assets/scheduler.js` runs one preview with one replaceable queued request. A drag can display completed drafts while newer input is pending. Once the control is released the full-resolution request takes priority. Switching projects terminates the worker.
 - `assets/pipeline.js` requests output, selection and visible cards. Cards use up to 144 × 88 pixels. `assets/execution.js` follows dependencies and retains version information after evicting cached surfaces. A valid downstream result can skip an entire upstream branch.
-- `assets/gpu.js` handles 25 types using integer WebGL 2 textures. Consecutive supported passes reuse textures. A CPU consumer or requested preview reads pixels back. CPU buffers are also pooled. Context loss clears the GPU state and retries the frame on the CPU. The other ten types use CPU algorithms. See `TextureGraph.ops` for the list.
+- `assets/gpu.js` handles 25 types using integer WebGL 2 textures. Consecutive supported passes reuse textures. A CPU consumer or requested preview reads pixels back. CPU buffers are also pooled. Context loss clears the GPU state and retries the frame on the CPU. Other types and unsupported parameter combinations use CPU algorithms. See `TextureGraph.ops` for the list.
 - `assets/streams.js` exports each GIF frame or a row of PNG cells from a separate render job. The worker waits for acknowledgment of each chunk. Android stages the result in its cache in pieces of at most 96 KiB and copies it to the system picker destination. Keep enough free space for both copies. Canceling a job drops its temporary file. The browser download path assembles a Blob.
 
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
-The seven browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+The eight browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Renderer measurements for 0.10.0
+
+[Actions run 39](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/51030000248) built [ac247a3](https://github.com/Aeunal/Pixel-Composer-bridged/commit/ac247a364990da128708f7d0e835cc65075f7374). The archive test sampled 249 frames from 83 projects with mapped outputs on the default profile. The graph renderer reached 14 sample outputs, up from 11 in 0.9.0.
+
+All 60 automated tests passed. The Android 15 emulator retained an 11-node draft through an update from 0.9.0 to build 10039 with a disposable test key. The release APK passed v2 and v3 signature checks against the certificate used for 0.9.0. Its payload matched the emulator build. Rendering directly from the signed APK assets reproduced the 15 measured images byte for byte.
+
+A local playback check evaluated 391 frames across the 15 samples, including repeated frames after backward seeks. The repeated frames agreed byte for byte with fresh CPU renders. A separate check sampled all 30 Wavy Spiral frames and found 30 distinct outputs. On the 64-node profile, serializing and reopening all 15 mobile graphs, rendering an interaction preview and then requesting the full image reproduced the measured frames byte for byte. These checks cover the CPU path.
+
+The mean absolute RGB error for the 11 artworks with mapped outputs in both versions fell from 64.92 to 21.37. The following table also includes three newly connected outputs. The 0.9.0 value for those three comes from the intermediate branch that was available.
+
+| Sample | Mobile frame | 0.9.0 error | 0.10.0 error |
+| --- | ---: | ---: | ---: |
+| Box Explode 3D | 0 | 45.91 | 17.26 |
+| Castle | 0 | 83.79 | 23.95 |
+| Cogwheels | 0 | 48.81 | 7.80 |
+| Cyber Frame | 0 | 31.78 | 29.75 |
+| Grass Block | 0 | 32.26 | 20.17 |
+| Magic Circle | 52 | 71.89 | 25.29 |
+| Ornate circle | 0 | 34.64 | 22.73 |
+| Random Shape Processor | 0 | 52.96 | 40.26 |
+| Sci-fi Hex Hole | 24 | 76.37 | 63.45 |
+| Spiral | 0 | 177.41 | 21.10 |
+| Star Collapse | 0 | 46.14 | 24.11 |
+| Tree | 0 | 128.66 | 25.85 |
+| Wavy Spiral | 12 | 68.18 | 10.10 |
+| Wood Floor | 0 | 52.61 | 12.68 |
 
 ## Verification for 0.9.0
 
