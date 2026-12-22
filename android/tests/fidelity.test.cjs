@@ -1,0 +1,43 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const E=require('../assets/engine'),D=require('../assets/desktop'),M=require('../assets/motion');
+const image=(doc,frame=0)=>E.render(M.sample(doc,frame),new Map(),[doc.output]).get(doc.output);
+const count=surface=>surface.filter((v,i)=>i%4===3&&v).length;
+test('isometric roofs, wall and height map are four independent live inputs',()=>{
+  const d=E.blank(32,32);
+  d.nodes=['#ffffff','#dd0000','#ffffff','#00aa00'].map((color,j)=>E.node(j+1,'flat',[],{color}));
+  d.nodes.push(E.node(5,'iso_material',[1,2,3,4],{depth:8}));d.output=5;
+  const out=image(E.validate(d));
+  assert.ok(out.includes(221)&&out.includes(170));
+  d.nodes[2].p.color='#000000';
+  const flat=image(d);
+  assert.ok(count(flat)<count(out));assert.ok(!flat.includes(170));
+  d.nodes[2].p.color='#ffffff';d.nodes[3].p.color='#0000bb';
+  assert.ok(image(d).includes(187));
+});
+test('gear bore and teeth survive import and frame-number keyframes',()=>{
+  const inputs=Array.from({length:48},()=>({}));
+  for(const [i,d] of [[0,[32,32]],[2,'Gear'],[13,.5],[15,2],[25,8],[26,[.15,.2]]])inputs[i]={r:{d}};
+  inputs[27]={anim:true,r:[[[0,0],0],[[0,10],22],[[0,29],45]]};
+  const original={attributes:{surface_dimension:[32,32]},animator:{frames_total:30},previewNode:1,nodes:[{type:'Node_Shape',id:1,inputs}]};
+  const {doc}=D.convert(original);
+  assert.equal(doc.nodes[0].type,'gear');
+  assert.equal(M.sample(doc,10).nodes[0].p.angle,22);
+  const out=image(doc);
+  assert.equal(out[4*(16*32+16)+3],0);
+  assert.ok(count(out)>350&&count(out)<750);
+  assert.notDeepEqual(image(doc,10),out);
+  assert.deepEqual(D.patch(doc).data,original);
+});
+test('outline secondary output works even for white on white and leaves the primary intact',()=>{
+  const n=E.node(2,'outline',[1],{color:'#ffffff',position:'Inside',width:1});
+  const src=E.process(E.node(1,'flat',[],{color:'#ffffff'}),7,7);
+  assert.equal(count(E.process({...n,renderParams:{only:true}},7,7,src)),24);
+  assert.equal(count(E.process(n,7,7,src)),49);
+});
+test('radial copies stamp the input around an empty center',()=>{
+  const d=E.blank(64,64);
+  d.nodes=[E.node(1,'shape',[],{radius:4}),E.node(2,'radial_repeat',[1],{count:8})];d.output=2;
+  const out=image(d);
+  assert.equal(out[(32*64+32)*4+3],0);
+  assert.ok(count(out)>7*count(E.render(d).get(1)));
+});

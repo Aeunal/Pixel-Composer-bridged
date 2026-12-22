@@ -175,7 +175,12 @@ const Engine = (() => {
       default:return r;
     }
   }
-  function process(n,w,h,src,fg,reuse) {
+  function process(n,w,h,src,fg,reuse,extra=[]) {
+    if (n.renderParams||n.type==='iso_material'||n.type==='gear'||n.type==='radial_repeat'||n.type==='lookup') {
+      const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
+      const result=renderer.render(n,w,h,src,fg,extra,reuse,process);
+      if(result)return result;
+    }
     if(types[n.type].backend==='kernel')return (typeof module==='undefined'?Kernels:require('./kernels.js')).render(n,w,h,src,fg,reuse,process);
     if(types[n.type].backend==='effects'){
       const effects=typeof module==='undefined'?Effects:require('./effects.js');
@@ -340,13 +345,13 @@ const Engine = (() => {
     const results = new Map(),versions=new Map();
     for (const n of order(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
-      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,!!n.bypass]);
+      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.renderParams,!!n.bypass]);
       // Keep dependency identities, never retain old upstream pixel arrays
       // via a downstream cache entry that is currently out of view.
       const deps=n.inputs.map(id=>versions.get(id));
       const prev=cache.get(n.id);
       const hit=prev && prev.key===key && prev.image===n.rgba && deps.length===prev.deps.length && deps.every((v,i)=>prev.deps[i]===v);
-      const surface=n.bypass&&inputs.length?inputs[0]:hit?prev.surface:process(n,doc.width,doc.height,...inputs);
+      const surface=n.bypass&&inputs.length?inputs[0]:hit?prev.surface:process(n,doc.width,doc.height,inputs[0],inputs[1],null,inputs.slice(2));
       results.set(n.id,surface);
       const version=hit?prev.version:Symbol();
       versions.set(n.id,version);

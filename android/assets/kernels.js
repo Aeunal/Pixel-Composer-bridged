@@ -100,8 +100,12 @@ const Kernels=(()=>{
         ['opacity'+i,num('Alpha '+(i+1),100)]
       ]).flat())},c=>{
       const {U,V,w,h,p,rad,stops,out,i}=c,u=U/w,v=V/h;
-      const t=100*(p.direction==='Linear'?clamp(.5+c.A/w):p.direction==='Circular'?clamp(Math.hypot(u,v)*2):
+      let t=100*(p.direction==='Linear'?clamp(.5+c.A/w):p.direction==='Circular'?clamp(Math.hypot(u,v)*2):
         p.direction==='Diamond'?clamp((Math.abs(u)+Math.abs(v))*2):fract((Math.atan2(v,u)+rad)/tau+.5));
+      if(c.desktopGradient){
+        if(p.direction==='Angular')t=100*fract(t/100+.5);
+        t=clamp((t/100+c.desktopGradient.shift-.5)/(c.desktopGradient.scale||1)+.5)*100;
+      }
       let j=0;
       while(j<stops.length-1&&stops[j].at<t)j++;
       const a=stops[Math.max(0,j-1)],b=stops[j],m=clamp((t-a.at)/(b.at-a.at||1));
@@ -130,6 +134,10 @@ const Kernels=(()=>{
       },
       Donut:(a,b,p)=>a*a+b*b<=1&&a*a+b*b>=(p.inner/100)**2,
       Cross:(a,b,p)=>Math.max(Math.abs(a),Math.abs(b))<=1&&Math.min(Math.abs(a),Math.abs(b))<=p.inner/100,
+      Half:(a,b)=>b>=0,
+      Arc:(a,b,p)=>Math.abs(Math.hypot(a,b)-.9)<p.inner/100,
+      Teardrop:(a,b,p)=>Math.abs(b)<1&&Math.abs(a)<(b>0?Math.sqrt(1-b*b):1+b)*p.inner/100,
+      Leaf:(a,b)=>Math.abs(b)<1&&Math.abs(a)<.45*(1-b*b),
       Heart:(a,b)=>(a*a+b*b-1)**3+a*a*b**3<=0
     };
     const inner=num('Inner radius',42,1,99),arc=num('Arc',260,1,360);
@@ -587,6 +595,7 @@ const Kernels=(()=>{
       x:hash(k,1,p.seed)*w,y:hash(k,2,p.seed)*h,r:p.size*(.5+hash(k,3,p.seed)),square:hash(k,4,p.seed)<.5
     }));
     if(type==='colors_replace')c.palette=Array.from({length:p.count},(_,k)=>[rgb(p['from'+k]),rgb(p['to'+k])]);
+    if(type==='gradient_stops')c.desktopGradient=n.renderParams;
     if(type==='sdf'||type==='bevel'){c.field=new Float32Array(w*h);fields(c);}
     if(type==='region_fill'){c.labels=new Int32Array(w*h);fields(c);}
     if(type==='convolution'){

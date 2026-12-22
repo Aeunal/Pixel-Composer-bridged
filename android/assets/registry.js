@@ -13,6 +13,16 @@ const Registry=(()=>{
   const lightColor=color('Light','#ffdb9c');
   const solid={angle,ambient,radius:num('Radius',35,1,70),x,y};
   const types = {
+    iso_material:{title:'Textured isometric extrusion',inputs:['Footprint','Top','Height map','Wall'],params:{
+      depth:num('Depth (px)',16,1,128),angle:num('Texture rotation',0,-180,180),base:num('Depth reference',0,0,128)}},
+    radial_repeat:{title:'Radial copies',inputs:['Stamp'],params:{x,y,rx:num('Radius X %',35,0,200),
+      ry:num('Radius Y %',35,0,200),angle:num('Stamp angle',0,-360,360),count:num('Copies',8,1,128),
+      align:choice('Direction',['Fixed','Radial'])}},
+    lookup:{title:'Colorize from image',inputs:['Surface','Gradient image'],params:{mix}},
+    gear:source('Gear',{x,y,w:num('Half width %',45,1,200),h:num('Half height %',45,1,200),
+      angle:num('Rotation',0,-3600,3600),sides:num('Teeth',12,3,96),inner:num('Bore %',50,0,100),
+      tooth:num('Tooth half width %',12,1,100),height:num('Tooth height %',20,1,99),
+      taper:num('Taper %',0,0,100),color:color('Fill','#ffffff')}),
     shader: effect('Shader',{mode:choice('Preset',['Vignette','Scanlines','RGB split']),strength:num('Strength',80)}),
     sphere: effect('3D sphere',solid),
     cube: effect('3D cube',solid),
@@ -60,11 +70,11 @@ const Registry=(()=>{
     outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,8)})
   };
   const categories={
-    'Generate':['image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
+    'Generate':['gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['blend','mask','outline','blur','shader'],
-    'Color':['adjust','gray','hue','ramp','threshold','poster','dither','invert'],
-    'Transform':['transform','mirror','offset','mosaic','tile','wave','sheet'],
-    '3D & light':['cube','sphere','normal','light','relight'],
+    'Color':['lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
+    'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
+    '3D & light':['iso_material','cube','sphere','normal','light','relight'],
     'Simulation':['life']
   };
   const mappings={

@@ -24,6 +24,18 @@ const Desktop=(()=>{
     return JSON.parse(new TextDecoder().decode(body).replace(/\0+$/,''));
   }
   const color=v=>'#'+[0,8,16].map(shift=>((v>>>shift)&255).toString(16).padStart(2,'0')).join('');
+  function dimension(src,dims,read){
+    const port=src?.inputs?.[0],size=read(port);
+    return dims.map((v,i)=>Number.isFinite(size?.[i])&&size[i]>0?
+      Math.max(1,Math.round(size[i]*(port.attri?.use_project_dimension?v:1))):v);
+  }
+  function fieldsFor(key,type,src){
+    if(type==='radial_repeat')return {count:[2]};
+    if(type==='lookup')return {mix:[4,'unit']};
+    if(type==='gear')return {color:[10,'color'],angle:[27],sides:[25],inner:[13,'unit'],taper:[43,'unit']};
+    if(type==='iso_material')return {angle:[7],...(!src.inputs[1]?.unit?{depth:[1]}:{})};
+    return mappings[key][1];
+  }
   // Unit-tagged coordinates are fractions of the source canvas. Reduce them
   // to integer inspector values without overwriting the original precision.
   function adapt(key,src,n,dims,read,clamp){
@@ -50,14 +62,21 @@ const Desktop=(()=>{
     switch(key){
       case 'node_shape':case 'node_shape_fast':{
         const shape=String(v(2)).replaceAll(' ','_');
-        if(E.types[n.type].params.shape.options.includes(shape))p.shape=shape;
+        if(E.types[n.type].params.shape?.options.includes(shape))p.shape=shape;
         if(v(15)===0){pair(3,'x','y');pair(3,'w','h',100,2);}
         else if(v(15)===2)p.w=p.h=50;
         else {pair(16,'x','y');pair(17,'w','h');}
         if(Number.isFinite(v(28))){put('w',p.w*v(28));put('h',p.h*v(28));}
-        put('inner',(shape==='Line'?v(13):v(5))*100);
+        if(n.type==='gear'){
+          put('tooth',100*v(26)?.[0]);put('height',100*v(26)?.[1]);
+        }else put('inner',(['Line','Donut','Arc'].includes(shape)?v(13):v(5))*100);
+        if(shape==='Half')pair(40,'x','y');
         break;
       }
+      case 'node_mk_isoextrude':
+        if(n.type==='iso_material'){put('depth',px(1));put('base',px(9));}break;
+      case 'node_polar':pair(18,'x','y');put('angle',v(16));break;
+      case 'node_color_remove':if(Number.isFinite(v(1)?.[0]))p.target=color(v(1)[0]);break;
       case 'node_stripe':case 'node_checker':put('size',px(1));break;
       case 'node_outline':p.position=['Inside','Outside','Middle'][v(5)]||'Outside';break;
       case 'node_gradient':{
@@ -78,8 +97,8 @@ const Desktop=(()=>{
         }catch{/* Keep mobile stops for unsupported preset formats. */}
         break;
       }
-      case 'node_colorize':gradient(1,'a','b');break;
-      case 'node_color_adjust':put('saturation',100+100*v(4));break;
+      case 'node_colorize':if(n.type!=='lookup')gradient(1,'a','b');break;
+      case 'node_color_adjust':put('brightness',100*v(1));put('contrast',200*v(2)-100);put('saturation',100+100*v(4));break;
       case 'node_level':put('low',v(1)?.[0]*100);put('high',v(1)?.[1]*100);break;
       case 'node_colors_replace':{
         const a=v(1),b=v(2);
@@ -102,6 +121,7 @@ const Desktop=(()=>{
         else if(Number.isFinite(v(2)))p.color=color(v(2));
         break;
       case 'node_threshold':
+        if(v(7)&&!v(1))put('cut',v(8)*100);
         p.a=v(17)?'#ffffff':'#000000';p.b=v(17)?'#000000':'#ffffff';break;
       case 'node_line':
         pair(32,'x1','y1');pair(33,'x2','y2');put('width',v(3)?.[0]);gradient(10,'color');break;
@@ -113,7 +133,17 @@ const Desktop=(()=>{
       case 'node_particle':pair(3,'x','y');put('radius',100*v(3)?.[2]);put('count',v(2)?.[0]*v(5)?.[0]);gradient(12,'color');break;
       case 'node_vignette':pair(15,'x','y');break;
       case 'node_twirl':pair(1,'x','y');put('angle',v(2)*360);break;
-      case 'node_displace':put('dx',px(3));put('dy',px(3,1));break;
+      case 'node_displace':
+        if(v(5)===0&&Array.isArray(v(2))){
+          for(let j=0;j<2;j++)put(j?'dy':'dx',v(2)[j]*v(3)*(src.inputs[2].unit?dims[j]:1)/2);
+        }else {put('dx',px(3));put('dy',px(3,1));}
+        break;
+      case 'node_scatter':
+        if(n.type==='radial_repeat'){
+          pair(5,'x','y');pair(5,'rx','ry',100,2);
+          put('angle',v(4)?.[1]+(v(48)||0));put('count',v(2));
+          p.align=v(7)?'Radial':'Fixed';
+        }break;
       case 'node_2d_extrude':put('depth',px(2));break;
       case 'node_blend':
         p.alpha=v(9)?'Keep background':'Composite';
@@ -139,7 +169,7 @@ const Desktop=(()=>{
         const time=Array.isArray(pair[0])?pair[0][1]:pair[0];
         const value=component==null?pair[1]:pair[1]?.[component];
         if(!Number.isFinite(value)||!Number.isFinite(time))continue;
-        const frame=clamp(time*(frames-1),0,frames-1);
+        const frame=clamp(Array.isArray(pair[0])?time:time*(frames-1),0,frames-1);
         points.set(frame,{frame,key,value:clamp(value*scale,spec.min,spec.max)});
       }
       if(points.size)n.keys=[...(n.keys||[]),...points.values()].slice(0,1000);
@@ -153,6 +183,12 @@ const Desktop=(()=>{
       if(index===2)track(6,'scale',0,100);
       else {track(17,'w',0,100);track(17,'h',1,100);}
     }
+    if(n.type==='shape_fast'){
+      track(28,'w',null,50);track(28,'h',null,50);
+      if(src.inputs[15]?.r?.d===0)for(const [i,key] of ['x','y','w','h'].entries())track(3,key,i,100);
+    }
+    if(n.type==='threshold'&&src.inputs[7]?.r?.d)track(8,'cut',null,100);
+    if(n.type==='smear')track(1,'size',null,dims[0]);
     if(n.type==='particles'&&!n.keys)n.keys=[{frame:0,key:'phase',value:0},{frame:frames-1,key:'phase',value:100}];
   }
 
@@ -208,6 +244,11 @@ const Desktop=(()=>{
       return id;
     };
     const collection=!data.attributes;
+    const edges=new Map();
+    for(const node of data.nodes)for(const port of node.inputs||[]){
+      if(port?.from_index===1&&originals.get(port.from_node)?.type==='Node_Outline')
+        edges.set(port.from_node,Symbol());
+    }
     const root=collection?data.nodes.find(n=>n.type==='Node_Group'&&!n.group)??data.nodes.at(-1):null;
     const final=source({from_node:data.previewNode??root?.id});
     const external=new Map(),slots=[],local=new Set(data.nodes.map(n=>n.id));
@@ -231,6 +272,7 @@ const Desktop=(()=>{
     }
     function surface(port){
       const p=follow(port);
+      if(p?.from_index===1&&edges.has(p.from_node))return edges.get(p.from_node);
       if(!collection)return source(port);
       if(!p||local.has(p.from_node))return p?.from_node;
       const asset=sprite(read(p));
@@ -279,9 +321,15 @@ const Desktop=(()=>{
             angle:number(read(src.inputs[i+2]),0,-180,180)};
           const last=k===layers.length-1;
           const next=last?src.id:Symbol();
-          const sx=number(scale?.[0]*100,100,1,400);
+          const anchor=read(src.inputs[i+6]),layer=originals.get(id);
+          const dim=/^Node_(Shape|Solid|Grid|Stripe)$/.test(layer?.type)?dimension(layer,dims,read):dims;
+          const factors=dim.map((v,j)=>v/dims[j]*(scale?.[j]??1));
+          for(const [j,key] of ['x','y'].entries()){
+            p[key]=number(100*(pos?.[j]/size[j]+(.5-(anchor?.[j]??.5))*factors[j]),p[key],0,100);
+          }
+          const sx=number(factors[0]*100,100,1,400);
           if(!k)p.scale=sx;
-          else Object.assign(p,{sx,sy:number(scale?.[1]*100,100,1,500),opacity:number(read(src.inputs[i+5])*100,100,0,100)});
+          else Object.assign(p,{sx,sy:number(factors[1]*100,100,1,500),opacity:number(read(src.inputs[i+5])*100,100,0,100)});
           const n=E.node(last?idx+1:++generated,k?'composite':'transform',[],p);
           n.label='Composite · '+(k+1);
           if(last&&k)n.desktopIndex=idx;
@@ -290,9 +338,14 @@ const Desktop=(()=>{
         }
         continue;
       }
-      const [type,fields]=mappings[key];
+      const type=key==='node_scatter'&&read(src.inputs[6])===1&&read(src.inputs[9])===0?'radial_repeat':
+        key==='node_colorize'&&source(src.inputs[11])!=null?'lookup':
+        key==='node_mk_isoextrude'&&[0,3,5,6].every(i=>source(src.inputs[i])!=null)?'iso_material':
+        key==='node_shape'&&read(src.inputs[2])==='Gear'?'gear':mappings[key][0];
+      const fields=fieldsFor(key,type,src);
       if(key==='node_scatter'&&['dynaDraw_circle','dynaDraw_circle_fill'].includes(src.inputs[0]?.r?.d?.type)&&source(src.inputs[13])!=null){
         const n=E.node(idx+1,'pixel_cloud');
+        (typeof module==='undefined'?Fidelity:require('./fidelity.js')).configure(n,src,i=>read(src.inputs[i]),dims,dims);
         if(Number.isFinite(read(src.inputs[2])))n.p.count=clamp(read(src.inputs[2]),1,10000);
         pending.push({n,src,deps:[source(src.inputs[13])]});continue;
       }
@@ -305,6 +358,8 @@ const Desktop=(()=>{
         n.p[name]=kind==='color'?color(v):clamp(kind==='unit'?v*100:v,param.min,param.max);
       }
       adapt(key,src,n,dims,read,clamp);
+      const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
+      renderer.configure(n,src,i=>read(src.inputs[i]),dims,dimension(src,dims,read));
       animation(n,src,fields,dims,d.frames,clamp);
       if(key==='node_3d_particle'){
         const mesh=originals.get(source(src.inputs[0]));
@@ -329,9 +384,14 @@ const Desktop=(()=>{
         n.keys=[{frame:0,key:'steps',value:1},{frame:d.frames-1,key:'steps',value:45}];
       }
       if(src.renamedManual&&typeof src.name==='string')n.label=src.name.slice(0,40);
-      const ports=key==='node_normal_light'?[1]:key==='node_3d_mesh_extrude'?[4]:key==='node_3d_transform_image'?[4]:key==='node_pixel_math'?[0,2]:key==='node_override_channel'?[0,1,2,3,4].filter(i=>!i||src.inputs[i]?.from_node!=null):[0,1];
+      const ports=type==='lookup'?[0,11]:type==='iso_material'?[0,3,5,6]:key==='node_normal_light'?[1]:key==='node_3d_mesh_extrude'?[4]:key==='node_3d_transform_image'?[4]:key==='node_pixel_math'?[0,2]:key==='node_override_channel'?[0,1,2,3,4].filter(i=>!i||src.inputs[i]?.from_node!=null):[0,1];
       if(key==='node_override_channel')n.p.channel=['Red','Green','Blue','Alpha'][ports[1]-1]||'Red';
       const deps=E.types[n.type].inputs.map((_,i)=>surface(src.inputs[ports[i]]));
+      if(edges.has(src.id)){
+        const outline=E.copyNode(n);outline.id=++generated;delete outline.desktopIndex;
+        outline.label='Outline only';outline.renderParams={only:true};
+        pending.push({n:outline,src:{id:edges.get(src.id),type:src.type},deps,helper:true});
+      }
       if(key==='node_solid'&&src.inputs[3]?.from_node!=null){
         const matte=surface(src.inputs[3]);
         if(matte!=null){
@@ -404,7 +464,7 @@ const Desktop=(()=>{
       const src=data.nodes[n.desktopIndex];
       const base=orig.nodes.find(v=>v.desktopIndex===n.desktopIndex);
       if(!base||base.type!==n.type)continue;
-      const fields=mappings[String(src.type).toLowerCase()][1];
+      const fields=fieldsFor(String(src.type).toLowerCase(),n.type,src);
       for(const [name,[i,kind]] of Object.entries(fields)) {
         const input=src.inputs[i],v=n.p[name];
         const raw=input?.r??input?.raw_value;
