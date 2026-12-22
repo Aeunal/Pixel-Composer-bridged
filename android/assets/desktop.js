@@ -55,11 +55,29 @@ const Desktop=(()=>{
         else if(v(15)===2)p.w=p.h=50;
         else {pair(16,'x','y');pair(17,'w','h');}
         if(Number.isFinite(v(28))){put('w',p.w*v(28));put('h',p.h*v(28));}
-        put('inner',v(5)*100);
+        put('inner',(shape==='Line'?v(13):v(5))*100);
         break;
       }
       case 'node_stripe':case 'node_checker':put('size',px(1));break;
-      case 'node_gradient':gradient(1,'top','bottom');p.direction=v(2)===1?'Radial':Math.abs(v(3))===90?'Down':'Across';break;
+      case 'node_outline':p.position=['Inside','Outside','Middle'][v(5)]||'Outside';break;
+      case 'node_gradient':{
+        p.direction=['Linear','Circular','Angular','Diamond'][v(2)]||'Linear';
+        put('angle',v(3));pair(6,'x','y');
+        try{
+          const keys=JSON.parse(v(1)).keys;
+          if(!Array.isArray(keys)||!keys.length||keys.length>1024)break;
+          put('count',keys.length);
+          for(let i=0;i<p.count;i++){
+            const key=keys[Math.round(i*(keys.length-1)/Math.max(1,p.count-1))];
+            put('at'+i,key.time*100);
+            if(Number.isFinite(key.value)){
+              p['stop'+i]=color(key.value);
+              put('opacity'+i,(key.value>>>24)*100/255);
+            }
+          }
+        }catch{/* Keep mobile stops for unsupported preset formats. */}
+        break;
+      }
       case 'node_colorize':gradient(1,'a','b');break;
       case 'node_color_adjust':put('saturation',100+100*v(4));break;
       case 'node_level':put('low',v(1)?.[0]*100);put('high',v(1)?.[1]*100);break;
@@ -81,6 +99,7 @@ const Desktop=(()=>{
       case 'node_color_replace':
         if(Number.isFinite(v(1)?.[0]))p.target=color(v(1)[0]);
         if(Number.isFinite(v(2)?.[0]))p.color=color(v(2)[0]);
+        else if(Number.isFinite(v(2)))p.color=color(v(2));
         break;
       case 'node_threshold':
         p.a=v(17)?'#ffffff':'#000000';p.b=v(17)?'#000000':'#ffffff';break;
@@ -90,13 +109,17 @@ const Desktop=(()=>{
       case 'node_offset':put('dx',px(1));put('dy',px(2,1));break;
       case 'node_shadow':put('dx',v(3)?.[0]);put('dy',v(3)?.[1]);break;
       case 'node_tile':put('cols',v(3)?.[0]);put('rows',v(3)?.[1]);break;
-      case 'node_grid':put('size',v(2)?.[0]);put('width',v(26));gradient(5,'a');if(Number.isFinite(v(6)))p.b=color(v(6));break;
+      case 'node_grid':put('size',v(2)?.[0]*(src.inputs[2]?.unit?dims[0]:1));put('width',v(26));gradient(5,'a');if(Number.isFinite(v(6)))p.b=color(v(6));break;
       case 'node_particle':pair(3,'x','y');put('radius',100*v(3)?.[2]);put('count',v(2)?.[0]*v(5)?.[0]);gradient(12,'color');break;
       case 'node_vignette':pair(15,'x','y');break;
       case 'node_twirl':pair(1,'x','y');put('angle',v(2)*360);break;
       case 'node_displace':put('dx',px(3));put('dy',px(3,1));break;
       case 'node_2d_extrude':put('depth',px(2));break;
-      case 'node_blend':p.mode=({3:'Multiply',8:'Add',9:'Screen',20:'Difference'})[v(2)]||'Normal';break;
+      case 'node_blend':
+        p.alpha=v(9)?'Keep background':'Composite';
+        p.mode=({3:'Multiply',4:'Color burn',5:'Linear burn',6:'Minimum',8:'Add',9:'Screen',10:'Color dodge',11:'Maximum',
+          13:'Overlay',14:'Soft light',15:'Hard light',16:'Vivid light',17:'Linear light',18:'Pin light',20:'Difference',
+          21:'Exclusion',22:'Subtract',23:'Divide'})[v(2)]||'Normal';break;
       case 'node_noise_simplex':case 'node_perlin':case 'node_cellular':{
         const scale=v(2)?.[0];
         if(scale>0)put('scale',src.inputs[2]?.unit===1?scale*dims[0]:dims[0]/scale);
@@ -309,6 +332,16 @@ const Desktop=(()=>{
       const ports=key==='node_normal_light'?[1]:key==='node_3d_mesh_extrude'?[4]:key==='node_3d_transform_image'?[4]:key==='node_pixel_math'?[0,2]:key==='node_override_channel'?[0,1,2,3,4].filter(i=>!i||src.inputs[i]?.from_node!=null):[0,1];
       if(key==='node_override_channel')n.p.channel=['Red','Green','Blue','Alpha'][ports[1]-1]||'Red';
       const deps=E.types[n.type].inputs.map((_,i)=>surface(src.inputs[ports[i]]));
+      if(key==='node_solid'&&src.inputs[3]?.from_node!=null){
+        const matte=surface(src.inputs[3]);
+        if(matte!=null){
+          const id=Symbol(),mask=E.node(++generated,'mask');
+          mask.p.channel=src.inputs[3].attri?.mask_alpha_only?'Alpha':'Luminance';
+          pending.push({n,src:{id,type:src.type},deps:[],helper:true});
+          pending.push({n:mask,src,deps:[id,matte]});continue;
+        }
+      }
+      if(key==='node_blend'&&read(src.inputs[15]))deps.reverse();
       pending.push({n,src,deps});
     }
     // Prefer the requested output's ancestors when a device has a low node cap.
@@ -326,7 +359,9 @@ const Desktop=(()=>{
       pending.unshift({n,src:{id,type:'Node_Image'},deps:[],asset,helper:true});
     }
     for(const id of [...external.values()].slice(0,2)){
-      const n=E.node(++generated,slots.length?'checker':'gradient');
+      const masked=pending.some(a=>a.n.type==='mask'&&a.deps[1]===id);
+      const n=masked?E.node(++generated,'gradient_stops',[],{direction:'Circular',count:3,at1:75,at2:78,opacity2:0}):
+        E.node(++generated,slots.length?'checker':'gradient');
       n.label=slots.length?'Second input · demo':'First input · demo';
       d.nodes.push(n);slots.push(n.id);ids.set(id,n.id);
     }

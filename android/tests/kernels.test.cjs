@@ -37,3 +37,15 @@ test('fluid and volume replay from the seed across frame seeks',()=>{
     assert.deepEqual(E.process(n,64,48),first);
   }
 });
+test('inner borders include the canvas edge and alpha locks exclude the transparent background',()=>{
+  const src=E.process(E.node(1,'flat',[],{color:'#ffffff'}),5,5);
+  const bordered=E.process(E.node(2,'outline',[1],{position:'Inside',color:'#cc5522'}),5,5,src);
+  assert.deepEqual([...bordered.slice(0,4)],[204,85,34,255]);
+  assert.deepEqual([...bordered.slice(48,52)],[255,255,255,255]);
+  const top=E.process(E.node(3,'flat',[],{color:'#444444'}),5,5);
+  const n=E.node(4,'blend',[2,3],{alpha:'Keep background',mode:'Subtract'});
+  bordered[3]=0;
+  const output=E.process(n,5,5,bordered,top);
+  assert.equal(output[3],0);
+  assert.equal(output[48],187);
+});

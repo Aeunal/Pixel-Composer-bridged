@@ -94,6 +94,20 @@ const Kernels=(()=>{
       while(a*a+b*b<4&&k<p.steps){const z=a*a-b*b+p.real/100;b=2*a*b+p.imag/100;a=z;k++;}
       return k/p.steps;
     });
+    gen('Gradient_Stops',{direction:choice('Type',['Linear','Circular','Angular','Diamond']),angle,x,y,
+      count:num('Stops',2,1,6),...Object.fromEntries(Array.from({length:6},(_,i)=>[
+        ['at'+i,num('Position '+(i+1),i?100:0)],['stop'+i,color('Color '+(i+1),i?'#ffbf78':'#20203e')],
+        ['opacity'+i,num('Alpha '+(i+1),100)]
+      ]).flat())},c=>{
+      const {U,V,w,h,p,rad,stops,out,i}=c,u=U/w,v=V/h;
+      const t=100*(p.direction==='Linear'?clamp(.5+c.A/w):p.direction==='Circular'?clamp(Math.hypot(u,v)*2):
+        p.direction==='Diamond'?clamp((Math.abs(u)+Math.abs(v))*2):fract((Math.atan2(v,u)+rad)/tau+.5));
+      let j=0;
+      while(j<stops.length-1&&stops[j].at<t)j++;
+      const a=stops[Math.max(0,j-1)],b=stops[j],m=clamp((t-a.at)/(b.at-a.at||1));
+      for(let k=0;k<4;k++)out[i+k]=mix(a.rgba[k],b.rgba[k],m);
+    },{},'Gradient stops');
+    delete mappings.node_gradient_stops;
     gen('Gradient_Cos',{angle,scale,...colors},({A,p})=>.5-.5*Math.cos(A*tau/p.scale));
     gen('UV_Cartesian',{},({u,v,out,i})=>{out[i]=255*u;out[i+1]=255*v;});
     gen('UV_Polar',{x,y,angle},({u,v,p,rad,out,i})=>{
@@ -101,6 +115,7 @@ const Kernels=(()=>{
     });
     const geom={x,y,w:num('Half width %',35,1,200),h:num('Half height %',35,1,200),angle,color:ink};
     const shapes={
+      Line:(a,b,p)=>Math.abs(a)<=1&&Math.abs(b)<=p.inner/100,
       Rectangle:(a,b)=>Math.max(Math.abs(a),Math.abs(b))<=1,
       Ellipse:(a,b)=>a*a+b*b<=1,
       Diamond:(a,b)=>Math.abs(a)+Math.abs(b)<=1,
@@ -123,9 +138,9 @@ const Kernels=(()=>{
       if(shapes[p.shape](100*A/(w*p.w),100*B/(h*p.h),p))c.paint(c.color);
       else out[i+3]=0;
     }
-    add('Geometry','Shape_Fast',{shape:choice('Shape',Object.keys(shapes)),...geom,sides,inner,arc},drawShape,[],{},'Custom shape');
+    add('Geometry','Shape_Fast',{shape:choice('Shape',[...Object.keys(shapes).slice(1),'Line']),...geom,sides,inner,arc},drawShape,[],{},'Custom shape');
     mappings.node_shape=['shape_fast',{color:[10,'color'],angle:[19],sides:[4]}];
-    for(const name of Object.keys(shapes).slice(0,9)){
+    for(const name of Object.keys(shapes).slice(1,10)){
       const params={...geom};
       if(['Polygon','Star'].includes(name))params.sides=sides;
       if(name==='Star')params.inner=inner;
@@ -478,7 +493,7 @@ const Kernels=(()=>{
     // Keep the source names separate from mobile IDs and only write back
     // static ports for which we have an inverse conversion.
     Object.assign(mappings,{
-      node_gradient:['gradient',{}],node_colorize:['ramp',{mix:[4,'unit']}],
+      node_gradient:['gradient_stops',{}],node_colorize:['ramp',{mix:[4,'unit']}],
       node_stripe:['stripes',{angle:[2],a:[8,'color'],b:[9,'color']}],
       node_particle:['particles',{seed:[32]}],node_threshold:['threshold',{cut:[2,'unit']}],
       node_transform:['transform',{angle:[5]}],node_tile:['tile',{}],node_offset:['offset',{}],
@@ -565,6 +580,9 @@ const Kernels=(()=>{
       rotated(a){return c.at(ox+c.U*Math.cos(a)-c.V*Math.sin(a)-.5,oy+c.U*Math.sin(a)+c.V*Math.cos(a)-.5);},
       rotate(a){c.copy(c.rotated(a));}
     };
+    if(type==='gradient_stops')c.stops=Array.from({length:p.count},(_,i)=>({
+      at:p['at'+i],rgba:[...rgb(p['stop'+i]),p['opacity'+i]*2.55]
+    })).sort((a,b)=>a.at-b.at);
     if(type==='random_shape')c.shapes=Array.from({length:p.count},(_,k)=>({
       x:hash(k,1,p.seed)*w,y:hash(k,2,p.seed)*h,r:p.size*(.5+hash(k,3,p.seed)),square:hash(k,4,p.seed)<.5
     }));

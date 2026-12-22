@@ -148,6 +148,33 @@ const Engine = (() => {
       }
     }
   }
+  function blendChannel(mode,l,r){
+    const burn=(x,y)=>y?Math.max(0,255-(255-x)*255/y):0;
+    const dodge=(x,y)=>y<255?Math.min(255,x*255/(255-y)):255;
+    switch(mode){
+      case 'Multiply':return l*r/255;
+      case 'Screen':return 255-(255-l)*(255-r)/255;
+      case 'Add':return Math.min(255,l+r);
+      case 'Difference':return Math.abs(l-r);
+      case 'Subtract':return Math.max(0,l-r);
+      case 'Divide':return Math.min(255,l*255/(r||1));
+      case 'Minimum':return Math.min(l,r);
+      case 'Maximum':return Math.max(l,r);
+      case 'Overlay':case 'Hard light':return (mode==='Overlay'?l:r)<128?2*l*r/255:255-2*(255-l)*(255-r)/255;
+      case 'Soft light':{
+        const a=l/255,b=r/255,d=a<=.25?((16*a-12)*a+4)*a:Math.sqrt(a);
+        return 255*(b<=.5?a-(1-2*b)*a*(1-a):a+(2*b-1)*(d-a));
+      }
+      case 'Exclusion':return l+r-2*l*r/255;
+      case 'Linear burn':return Math.max(0,l+r-255);
+      case 'Linear light':return Math.max(0,Math.min(255,l+2*r-255));
+      case 'Color burn':return burn(l,r);
+      case 'Color dodge':return dodge(l,r);
+      case 'Pin light':return r<128?Math.min(l,2*r):Math.max(l,2*r-255);
+      case 'Vivid light':return r<128?burn(l,r*2):dodge(l,2*r-255);
+      default:return r;
+    }
+  }
   function process(n,w,h,src,fg,reuse) {
     if(types[n.type].backend==='kernel')return (typeof module==='undefined'?Kernels:require('./kernels.js')).render(n,w,h,src,fg,reuse,process);
     if(types[n.type].backend==='effects'){
@@ -247,12 +274,12 @@ const Engine = (() => {
         }
         case 'blend': {
           const f=fg[k+3]/255*p.opacity/100, d=src[k+3]/255, alpha=f+d*(1-f);
-          buf[k+3]=alpha*255;
-          if (alpha) for (let c=0;c<3;c++) {
+          const keep=p.alpha==='Keep background';
+          buf[k+3]=(keep?d:alpha)*255;
+          if (keep?d:alpha) for (let c=0;c<3;c++) {
             const l=src[k+c], r=fg[k+c];
-            const m = p.mode==='Multiply'?l*r/255:p.mode==='Screen'?255-(255-l)*(255-r)/255:
-              p.mode==='Add'?Math.min(255,l+r):p.mode==='Difference'?Math.abs(l-r):r;
-            buf[k+c]=(f*((1-d)*r+d*m)+(1-f)*d*l)/alpha;
+            const m=blendChannel(p.mode,l,r);
+            buf[k+c]=keep?l+(m-l)*f:(f*((1-d)*r+d*m)+(1-f)*d*l)/alpha;
           }
           break;
         }
@@ -272,10 +299,14 @@ const Engine = (() => {
           break;
         }
         case 'outline': {
-          if (src[k+3]) { for (let c=0;c<3;c++) buf[k+c]=src[k+c]; break; }
-          scan: for (let y=Math.max(0,j-p.width);y<=Math.min(h-1,j+p.width);y++) {
-            for (let x=Math.max(0,i-p.width);x<=Math.min(w-1,i+p.width);x++) {
-              if (src[(y*w+x)*4+3]) { put(a); break scan; }
+          const inside=!!src[k+3];
+          if(inside)for(let c=0;c<3;c++)buf[k+c]=src[k+c];
+          if(inside?p.position==='Outside':p.position==='Inside')break;
+          const radius=p.position==='Middle'?Math.ceil(p.width/2):p.width;
+          scan: for(let y=j-radius;y<=j+radius;y++){
+            for(let x=i-radius;x<=i+radius;x++){
+              const filled=x>=0&&x<w&&y>=0&&y<h&&!!src[(y*w+x)*4+3];
+              if(filled!==inside){put(a,inside?src[k+3]:255);break scan;}
             }
           }
           break;

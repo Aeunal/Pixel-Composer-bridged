@@ -1,1142 +1,983 @@
-Desktop script,Mobile preview,Static inputs updated in desktop copy
-node_2d_extrude,Unmapped,
-node_2d_light,Unmapped,
-node_3d_affector,Unmapped,
-node_3d_bend,Unmapped,
-node_3d_camera_set,Unmapped,
-node_3d_camera,Unmapped,
-node_3d_depth,Unmapped,
-node_3d_displace,Unmapped,
-node_3d_get_data,Unmapped,
-node_3d_instancer,Unmapped,
-node_3d_light_directional,Unmapped,
-node_3d_light_point,Unmapped,
-node_3d_material,Unmapped,
-node_3d_mesh_cone,Unmapped,
-node_3d_mesh_convex_hull,Unmapped,
-node_3d_mesh_cube,Unmapped,
-node_3d_mesh_cylinder,Unmapped,
-node_3d_mesh_export,Unmapped,
-node_3d_mesh_extrude_mesh,Unmapped,
-node_3d_mesh_extrude,Unmapped,
-node_3d_mesh_json,Unmapped,
-node_3d_mesh_obj,Unmapped,
-node_3d_mesh_path_extrude,Unmapped,
-node_3d_mesh_path_map,Unmapped,
-node_3d_mesh_path_revolve,Unmapped,
-node_3d_mesh_plane_bend,Unmapped,
-node_3d_mesh_plane,Unmapped,
-node_3d_mesh_sphere_ico,Unmapped,
-node_3d_mesh_sphere_uv,Unmapped,
-node_3d_mesh_stack_slice,Unmapped,
-node_3d_mesh_terrain,Unmapped,
-node_3d_mesh_torus,Unmapped,
-node_3d_mesh_voxel_canvas,Unmapped,
-node_3d_mesh_wall_builder,Unmapped,
-node_3d_mirror,Unmapped,
-node_3d_particle,Unmapped,
-node_3d_point_affector,Unmapped,
-node_3d_render_uv,Unmapped,
-node_3d_repeat,Unmapped,
-node_3d_round_vertex,Unmapped,
-node_3d_scene,Unmapped,
-node_3d_set_material,Unmapped,
-node_3d_set_origin,Unmapped,
-node_3d_subdivide,Unmapped,
-node_3d_transform_image,Unmapped,
-node_3d_transform_scene,Unmapped,
-node_3d_transform,Unmapped,
-node_3d_uv_remap,Unmapped,
-node_3d_vertex_points,Unmapped,
-node_3dsurf,Unmapped,
-node_9slice,Unmapped,
-node_action_object,Unmapped,
-node_active_canvas,Unmapped,
-node_align_content,Unmapped,
-node_align_functions,Unmapped,
-node_alpha_cutoff,Unmapped,
-node_alpha_grey,Unmapped,
-node_alpha_hash,Unmapped,
-node_ambient_occlusion,Unmapped,
-node_anim_curve,Unmapped,
-node_anim_loop,Unmapped,
-node_anim_priority,Unmapped,
-node_anim_speed,Unmapped,
-node_animation_control,Unmapped,
-node_application_in,Unmapped,
-node_application_out,Unmapped,
-node_area,Unmapped,
-node_argument,Unmapped,
-node_armature_bind,Unmapped,
-node_armature_bone,Unmapped,
-node_armature_connect,Unmapped,
-node_armature_from_path,Unmapped,
-node_armature_human,Unmapped,
-node_armature_ik,Unmapped,
-node_armature_mesh_rig,Unmapped,
-node_armature_mirror,Unmapped,
-node_armature_path,Unmapped,
-node_armature_pose_bone,Unmapped,
-node_armature_pose_stagger,Unmapped,
-node_armature_pose,Unmapped,
-node_armature_sample,Unmapped,
-node_armature_skin,Unmapped,
-node_armature_subdivide,Unmapped,
-node_armature,Unmapped,
-node_array_add,Unmapped,
-node_array_boolean_opr,Unmapped,
-node_array_composite,Unmapped,
-node_array_convolute,Unmapped,
-node_array_copy,Unmapped,
-node_array_csv_parse,Unmapped,
-node_array_cumulative,Unmapped,
-node_array_find,Unmapped,
-node_array_flattern,Unmapped,
-node_array_get,Unmapped,
-node_array_insert,Unmapped,
-node_array_length,Unmapped,
-node_array_partition,Unmapped,
-node_array_pin,Unmapped,
-node_array_randomizer,Unmapped,
-node_array_range,Unmapped,
-node_array_rearrange,Unmapped,
-node_array_remove,Unmapped,
-node_array_reverse,Unmapped,
-node_array_sample,Unmapped,
-node_array_set,Unmapped,
-node_array_shift,Unmapped,
-node_array_shuffle,Unmapped,
-node_array_sort,Unmapped,
-node_array_split,Unmapped,
-node_array_transpose,Unmapped,
-node_array_trim,Unmapped,
-node_array_uniform,Unmapped,
-node_array_unique,Unmapped,
-node_array_zip,Unmapped,
-node_array,Unmapped,
-node_ase_file_read,Unmapped,
-node_ase_layer,Unmapped,
-node_ase_tag,Unmapped,
-node_ase_tileset,Unmapped,
-node_assert,Unmapped,
-node_asset_read,Unmapped,
-node_atlas_affector,Unmapped,
-node_atlas_draw,Unmapped,
-node_atlas_get,Unmapped,
-node_atlas_set,Unmapped,
-node_atlas_to_struct,Unmapped,
-node_atlas,Unmapped,
-node_attributes,Unmapped,
-node_audio_loudness,Unmapped,
-node_audio_window,Unmapped,
-node_average,Unmapped,
-node_background,Unmapped,
-node_barrel_distort,Unmapped,
-node_base_convert,Unmapped,
-node_bend,Unmapped,
-node_bevel,Unmapped,
-node_bit_reduce,Unmapped,
-node_blend_depth,Unmapped,
-node_blend_edge,Unmapped,
-node_blend,Blend,opacity
-node_blobify,Unmapped,
-node_bloom,Unmapped,
-node_blur_bokeh,Unmapped,
-node_blur_box,Box blur,
-node_blur_contrast,Unmapped,
-node_blur_directional,Unmapped,
-node_blur_path,Unmapped,
-node_blur_radial,Unmapped,
-node_blur_shape,Unmapped,
-node_blur_simple,Unmapped,
-node_blur_slope,Unmapped,
-node_blur_zoom,Unmapped,
-node_blur,Unmapped,
-node_boolean,Unmapped,
-node_box_pattern,Unmapped,
-node_brush_linear,Unmapped,
-node_buffer_to_string,Unmapped,
-node_bw,Unmapped,
-node_byte_file_read,Unmapped,
-node_byte_file_write,Unmapped,
-node_cache_array,Unmapped,
-node_cache_results,Unmapped,
-node_cache_value_array,Unmapped,
-node_cache,Unmapped,
-node_camera,Unmapped,
-node_canvas_group,Unmapped,
-node_canvas_s,Unmapped,
-node_canvas,Unmapped,
-node_caustic,Unmapped,
-node_cellular_cube,Unmapped,
-node_cellular,Unmapped,
-node_channel_swizzle,Unmapped,
-node_checker,Checker,a b
-node_chromatic_aberration,Unmapped,
-node_collection_inline,Unmapped,
-node_collection_managed,Unmapped,
-node_collection,Unmapped,
-node_color_adjust,Color adjust,
-node_color_blind,Unmapped,
-node_color_data,Unmapped,
-node_color_hsv,Unmapped,
-node_color_math,Unmapped,
-node_color_mix,Unmapped,
-node_color_oklch,Unmapped,
-node_color_remove,Unmapped,
-node_color_replace,Unmapped,
-node_color_rgb,Unmapped,
-node_color_select,Unmapped,
-node_color_temp,Unmapped,
-node_color_to_hsv,Unmapped,
-node_color_to_oklch,Unmapped,
-node_color_to_rgb,Unmapped,
-node_color,Unmapped,
-node_colorize,Unmapped,
-node_colors_replace,Unmapped,
-node_combine_hsv,Unmapped,
-node_combine_rgb,Unmapped,
-node_compare,Unmapped,
-node_compose_texture,Unmapped,
-node_composite_tag,Unmapped,
-node_composite,Unmapped,
-node_condition,Unmapped,
-node_connection_path,Unmapped,
-node_convolution,Unmapped,
-node_corner_data,Unmapped,
-node_corner_detect,Unmapped,
-node_corner,Unmapped,
-node_counter,Unmapped,
-node_crack_pattern,Unmapped,
-node_crop_content,Unmapped,
-node_crop,Unmapped,
-node_cross_section,Unmapped,
-node_csv_file_read,Unmapped,
-node_csv_file_write,Unmapped,
-node_curvature,Unmapped,
-node_curve_function,Unmapped,
-node_curve_hsv,Unmapped,
-node_curve,Unmapped,
-node_custom_shader,Unmapped,
-node_custom,Unmapped,
-node_data,Unmapped,
-node_datetime_get,Unmapped,
-node_de_corner,Unmapped,
-node_de_stray,Unmapped,
-node_deblur,Unmapped,
-node_deflate,Unmapped,
-node_delay_value,Unmapped,
-node_delay,Unmapped,
-node_device_input,Unmapped,
-node_differential,Unmapped,
-node_diffuse,Unmapped,
-node_dilate,Unmapped,
-node_directory_search,Unmapped,
-node_displace,Unmapped,
-node_display_image,Unmapped,
-node_display_text,Unmapped,
-node_dither_diffuse,Unmapped,
-node_dither,Dither,
-node_dll,Unmapped,
-node_dot_pattern,Unmapped,
-node_downscale,Unmapped,
-node_dust,Unmapped,
-node_dynasurf_in,Unmapped,
-node_dynasurf_out_height,Unmapped,
-node_dynasurf_out_width,Unmapped,
-node_dynasurf_out,Unmapped,
-node_dynasurf,Unmapped,
-node_edge_detect,Unmapped,
-node_edge_shade,Unmapped,
-node_emboss,Unmapped,
-node_equation,Unmapped,
-node_erode,Unmapped,
-node_export,Unmapped,
-node_extends,Unmapped,
-node_fast3D_cone,Unmapped,
-node_fast3D_cube,Unmapped,
-node_fast3D_cylinder,Unmapped,
-node_fast3D_sphere,Unmapped,
-node_fast3D_torus,Unmapped,
-node_fast3D,Unmapped,
-node_feedback_inline_input,Unmapped,
-node_feedback_inline_output,Unmapped,
-node_feedback_inline,Unmapped,
-node_feedback_input,Unmapped,
-node_feedback_output,Unmapped,
-node_feedback,Unmapped,
-node_FFT,Unmapped,
-node_filter_direction,Unmapped,
-node_find_pixel,Unmapped,
-node_FLIP_add_rigidbody,Unmapped,
-node_FLIP_apply_force,Unmapped,
-node_FLIP_apply_velocity,Unmapped,
-node_FLIP_destroy,Unmapped,
-node_FLIP_domain,Unmapped,
-node_FLIP_fill,Unmapped,
-node_FLIP_group_inline,Unmapped,
-node_FLIP_render,Unmapped,
-node_FLIP_repel,Unmapped,
-node_FLIP_solid,Unmapped,
-node_FLIP_spawner,Unmapped,
-node_FLIP_to_VFX,Unmapped,
-node_FLIP_update,Unmapped,
-node_FLIP_vortex,Unmapped,
-node_FLIP_wall,Unmapped,
-node_flip,Unmapped,
-node_flood_fill,Unmapped,
-node_flow_condition,Unmapped,
-node_flow_noise,Unmapped,
-node_flow_path,Unmapped,
-node_fluffify,Unmapped,
-node_fn_constant,Unmapped,
-node_fn_ease,Unmapped,
-node_fn_math,Unmapped,
-node_fn_smoothstep,Unmapped,
-node_fn_wave_table,Unmapped,
-node_fn_wiggler,Unmapped,
-node_fn,Unmapped,
-node_fold_noise,Unmapped,
-node_font_bitmap,Unmapped,
-node_font_data,Unmapped,
-node_frame,Unmapped,
-node_functions,Unmapped,
-node_fur,Unmapped,
-node_FXAA,Unmapped,
-node_gabor_noise,Unmapped,
-node_gamepad_input,Unmapped,
-node_gamma_map,Unmapped,
-node_gap_contract,Unmapped,
-node_global,Unmapped,
-node_globalvar_set,Unmapped,
-node_globalvar,Unmapped,
-node_glow,Unmapped,
-node_glsl,Unmapped,
-node_gm_room,Unmapped,
-node_gradient_cos,Unmapped,
-node_gradient_cube,Unmapped,
-node_gradient_extract,Unmapped,
-node_gradient_from_surface,Unmapped,
-node_gradient_grid,Unmapped,
-node_gradient_out,Unmapped,
-node_gradient_palette,Unmapped,
-node_gradient_path,Unmapped,
-node_gradient_point_n,Unmapped,
-node_gradient_points,Unmapped,
-node_gradient_replace_color,Unmapped,
-node_gradient_sample,Unmapped,
-node_gradient_shift,Unmapped,
-node_gradient,Unmapped,
-node_grain,Unmapped,
-node_grainSim_destroy,Unmapped,
-node_grainSim_domain,Unmapped,
-node_grainSim_explode,Unmapped,
-node_grainSim_force_field,Unmapped,
-node_grainSim_force,Unmapped,
-node_grainSim_inline,Unmapped,
-node_grainSim_render,Unmapped,
-node_grainSim_solid,Unmapped,
-node_grainSim_spawn,Unmapped,
-node_grainSim_Test,Unmapped,
-node_grainSim_update,Unmapped,
-node_grainSim_wake,Unmapped,
-node_graph_preview,Unmapped,
-node_grey_alpha,Unmapped,
-node_greyscale,Greyscale,
-node_grid_hex,Unmapped,
-node_grid_kisrhombille,Unmapped,
-node_grid_noise,Unmapped,
-node_grid_pentagonal,Unmapped,
-node_grid_tri,Unmapped,
-node_grid_warp,Unmapped,
-node_grid,Unmapped,
-node_group_input,Unmapped,
-node_group_output,Unmapped,
-node_group_thumbnail,Unmapped,
-node_group,Unmapped,
-node_guide,Unmapped,
-node_height_blend,Unmapped,
-node_heightmap_offset,Unmapped,
-node_heightmap_project_3d,Unmapped,
-node_heightmap_shadow,Unmapped,
-node_herringbone_tile,Unmapped,
-node_high_pass,Unmapped,
-node_hilbert_curve,Unmapped,
-node_hlsl,Unmapped,
-node_honey_noise,Unmapped,
-node_hough,Unmapped,
-node_hsv_channel,Unmapped,
-node_http_request_file,Unmapped,
-node_http_request,Unmapped,
-node_image_animated,Unmapped,
-node_image_base64,Unmapped,
-node_image_buffer,Unmapped,
-node_image_gif,Unmapped,
-node_image_grid_patreon,Unmapped,
-node_image_grid,Unmapped,
-node_image_list_bug,Unmapped,
-node_image_sequence,Unmapped,
-node_image_sheet,Unmapped,
-node_image,Unmapped,
-node_interlaced,Unmapped,
-node_interpret_matrix,Unmapped,
-node_interpret_number,Unmapped,
-node_invert,Invert,mix
-node_isosurf,Unmapped,
-node_iterate_each_file_inline_input,Unmapped,
-node_iterate_each_file_inline_output,Unmapped,
-node_iterate_each_file_inline,Unmapped,
-node_iterate_each_inline,Unmapped,
-node_iterate_each,Unmapped,
-node_iterate_filter_inline,Unmapped,
-node_iterate_filter,Unmapped,
-node_iterate_inline_input,Unmapped,
-node_iterate_inline_output,Unmapped,
-node_iterate_inline,Unmapped,
-node_iterate_sort_inline,Unmapped,
-node_iterate_sort,Unmapped,
-node_iterate,Unmapped,
-node_iterator_each_inline_input,Unmapped,
-node_iterator_each_inline_output,Unmapped,
-node_iterator_each_input,Unmapped,
-node_iterator_each_output,Unmapped,
-node_iterator_each_size,Unmapped,
-node_iterator_filter_inline_input,Unmapped,
-node_iterator_filter_inline_output,Unmapped,
-node_iterator_filter_input,Unmapped,
-node_iterator_filter_output,Unmapped,
-node_iterator_index,Unmapped,
-node_iterator_input,Unmapped,
-node_iterator_length,Unmapped,
-node_iterator_output,Unmapped,
-node_iterator_reduce_inline,Unmapped,
-node_iterator_reduce_input,Unmapped,
-node_iterator_reduce_output,Unmapped,
-node_iterator_sort_inline_input,Unmapped,
-node_iterator_sort_inline_output,Unmapped,
-node_iterator_sort_input,Unmapped,
-node_iterator_sort_output,Unmapped,
-node_jpeg,Unmapped,
-node_json_file_read,Unmapped,
-node_json_file_write,Unmapped,
-node_julia_set,Unmapped,
-node_keyboard_input,Unmapped,
-node_keyboard_press,Unmapped,
-node_keyframe_driver,Unmapped,
-node_keyframe,Unmapped,
-node_krita_file_read,Unmapped,
-node_krita_layer,Unmapped,
-node_kuwahara,Unmapped,
-node_layer_output,Unmapped,
-node_lerp,Unmapped,
-node_level_selector,Unmapped,
-node_level,Unmapped,
-node_line_2points,Unmapped,
-node_line_data,Unmapped,
-node_line_match,Unmapped,
-node_line,Unmapped,
-node_linearize,Unmapped,
-node_liquefy,Unmapped,
-node_local_analyze,Unmapped,
-node_logic,Unmapped,
-node_lookat,Unmapped,
-node_lovify,Unmapped,
-node_lua_compute,Unmapped,
-node_lua_global,Unmapped,
-node_lua_surface,Unmapped,
-node_lut,Unmapped,
-node_markov_gradient,Unmapped,
-node_markov,Unmapped,
-node_math,Unmapped,
-node_matric_set_vector,Unmapped,
-node_matrix_color_apply,Unmapped,
-node_matrix_crop,Unmapped,
-node_matrix_det,Unmapped,
-node_matrix_eigen,Unmapped,
-node_matrix_get_vector,Unmapped,
-node_matrix_get,Unmapped,
-node_matrix_identity,Unmapped,
-node_matrix_invert,Unmapped,
-node_matrix_math,Unmapped,
-node_matrix_multiply_vector,Unmapped,
-node_matrix_projection,Unmapped,
-node_matrix_set,Unmapped,
-node_matrix_to_array,Unmapped,
-node_matrix_tranpose,Unmapped,
-node_matrix_transform_2d,Unmapped,
-node_matrix_transform_3d,Unmapped,
-node_matrix,Unmapped,
-node_maze_pattern,Unmapped,
-node_mesh_create_lattice,Unmapped,
-node_mesh_create_path,Unmapped,
-node_mesh_create_points,Unmapped,
-node_mesh_fill,Unmapped,
-node_mesh_set_points,Unmapped,
-node_mesh_to_path,Unmapped,
-node_mesh_transform,Unmapped,
-node_mesh_warp,Unmapped,
-node_midi_in,Unmapped,
-node_mirror_path,Unmapped,
-node_mirror_polar,Unmapped,
-node_mirror,Mirror,
-node_mk_blast_align,Unmapped,
-node_mk_blast_attract,Unmapped,
-node_mk_blast_combine,Unmapped,
-node_mk_blast_flame,Unmapped,
-node_mk_blast_force,Unmapped,
-node_mk_blast_gravity,Unmapped,
-node_mk_blast_inline,Unmapped,
-node_mk_blast_particle,Unmapped,
-node_mk_blast_render,Unmapped,
-node_mk_blast_smoke,Unmapped,
-node_mk_blast_wave,Unmapped,
-node_mk_blinker,Unmapped,
-node_mk_brownian,Unmapped,
-node_mk_cable,Unmapped,
-node_mk_circuit,Unmapped,
-node_mk_cloud,Unmapped,
-node_mk_delay_machine,Unmapped,
-node_mk_dialog,Unmapped,
-node_mk_drip,Unmapped,
-node_mk_facet,Unmapped,
-node_mk_fall,Unmapped,
-node_mk_flag,Unmapped,
-node_mk_flake,Unmapped,
-node_mk_flame,Unmapped,
-node_mk_flare,Unmapped,
-node_mk_fracture,Unmapped,
-node_mk_godray,Unmapped,
-node_mk_grass,Unmapped,
-node_mk_gridballs,Unmapped,
-node_mk_gridflip,Unmapped,
-node_mk_isocube,Unmapped,
-node_mk_isoextrude,Unmapped,
-node_mk_jigsaw,Unmapped,
-node_mk_loop_machine,Unmapped,
-node_mk_panels,Unmapped,
-node_mk_parallax,Unmapped,
-node_mk_pile,Unmapped,
-node_mk_rain,Unmapped,
-node_mk_rock,Unmapped,
-node_mk_saber,Unmapped,
-node_mk_smoke,Unmapped,
-node_mk_sparkle,Unmapped,
-node_mk_subpixel,Unmapped,
-node_mk_tile,Unmapped,
-node_mk_tree_add_branch,Unmapped,
-node_mk_tree_add_leaf,Unmapped,
-node_mk_tree_attract,Unmapped,
-node_mk_tree_branch_fan,Unmapped,
-node_mk_tree_branch_reroot,Unmapped,
-node_mk_tree_branch_split,Unmapped,
-node_mk_tree_branch_to_path,Unmapped,
-node_mk_tree_branch_trim,Unmapped,
-node_mk_tree_branch,Unmapped,
-node_mk_tree_bush,Unmapped,
-node_mk_tree_ground_branch,Unmapped,
-node_mk_tree_grow,Unmapped,
-node_mk_tree_inline,Unmapped,
-node_mk_tree_leaf_hull,Unmapped,
-node_mk_tree_leaf_particle,Unmapped,
-node_mk_tree_leaf_to_points,Unmapped,
-node_mk_tree_leaf,Unmapped,
-node_mk_tree_render,Unmapped,
-node_mk_tree_repulse,Unmapped,
-node_mk_tree_root_path,Unmapped,
-node_mk_tree_root,Unmapped,
-node_mk_tree_smoothen_branch,Unmapped,
-node_mk_tree_spiral_branch,Unmapped,
-node_mk_tree_subdivide_branch,Unmapped,
-node_mk_tree_wave_branch,Unmapped,
-node_mk_tree_wiggle_leaf,Unmapped,
-node_mk_tree_wiggle,Unmapped,
-node_mk_wireframe,Unmapped,
-node_monitor_capture,Unmapped,
-node_morph_surface,Unmapped,
-node_mouse_input,Unmapped,
-node_move_point,Unmapped,
-node_mp4,Unmapped,
-node_multiply_alpha,Unmapped,
-node_noise_aniso,Unmapped,
-node_noise_blue,Unmapped,
-node_noise_bubble,Unmapped,
-node_noise_cristal,Unmapped,
-node_noise_fbm,Unmapped,
-node_noise_gaussian,Unmapped,
-node_noise_hex,Unmapped,
-node_noise_scratch,Unmapped,
-node_noise_simplex,Unmapped,
-node_noise_strand,Unmapped,
-node_noise_tri,Unmapped,
-node_noise,Noise,seed
-node_normal_adjust,Unmapped,
-node_normal_blend,Unmapped,
-node_normal_light,Unmapped,
-node_normal_to_direction,Unmapped,
-node_normal_to_height,Unmapped,
-node_normal,Unmapped,
-node_normalize,Unmapped,
-node_note,Unmapped,
-node_number_simple,Unmapped,
-node_number_text_format,Unmapped,
-node_number,Unmapped,
-node_offset,Unmapped,
-node_onion_skin,Unmapped,
-node_optical_flow,Unmapped,
-node_ora_file_read,Unmapped,
-node_ora_layer,Unmapped,
-node_outline,Outline,width color
-node_override_channel,Unmapped,
-node_pack_sprites,Unmapped,
-node_padding_data,Unmapped,
-node_padding,Unmapped,
-node_palette_channel_sweep,Unmapped,
-node_palette_draw,Unmapped,
-node_palette_extract,Unmapped,
-node_palette_filter,Unmapped,
-node_palette_multiply_alpha,Unmapped,
-node_palette_replace,Unmapped,
-node_palette_shift,Unmapped,
-node_palette_shrink,Unmapped,
-node_palette_sort,Unmapped,
-node_palette_visualize,Unmapped,
-node_palette,Unmapped,
-node_particle,Unmapped,
-node_path_3d_camera,Unmapped,
-node_path_3d_transform,Unmapped,
-node_path_3d,Unmapped,
-node_path_anchor,Unmapped,
-node_path_array,Unmapped,
-node_path_bake,Unmapped,
-node_path_blend,Unmapped,
-node_path_bridge,Unmapped,
-node_path_builder,Unmapped,
-node_path_extends,Unmapped,
-node_path_fill,Unmapped,
-node_path_flattern,Unmapped,
-node_path_from_mask,Unmapped,
-node_path_get_index,Unmapped,
-node_path_join,Unmapped,
-node_path_l_system,Unmapped,
-node_path_length,Unmapped,
-node_path_map_area,Unmapped,
-node_path_map,Unmapped,
-node_path_morph,Unmapped,
-node_path_offset,Unmapped,
-node_path_orbital,Unmapped,
-node_path_pathfind,Unmapped,
-node_path_plot,Unmapped,
-node_path_profile,Unmapped,
-node_path_projectile,Unmapped,
-node_path_redistribute,Unmapped,
-node_path_remap,Unmapped,
-node_path_repeat,Unmapped,
-node_path_reverse,Unmapped,
-node_path_revolve,Unmapped,
-node_path_sample,Unmapped,
-node_path_scatter,Unmapped,
-node_path_sdf,Unmapped,
-node_path_separate_folder,Unmapped,
-node_path_shape_3d,Unmapped,
-node_path_shape,Unmapped,
-node_path_shift,Unmapped,
-node_path_skew,Unmapped,
-node_path_smooth,Unmapped,
-node_path_smoothen,Unmapped,
-node_path_spiral,Unmapped,
-node_path_to_array,Unmapped,
-node_path_to_curve,Unmapped,
-node_path_transform,Unmapped,
-node_path_trim,Unmapped,
-node_path_wave,Unmapped,
-node_path_weight_adjust,Unmapped,
-node_path,Unmapped,
-node_pb_box_bbox,Unmapped,
-node_pb_box_mirror,Unmapped,
-node_pb_box_point,Unmapped,
-node_pb_box_split,Unmapped,
-node_pb_box,Unmapped,
-node_pb_crop_pbbox,Unmapped,
-node_pb_dimension,Unmapped,
-node_pb_draw_diamond,Unmapped,
-node_pb_draw_ellipse,Unmapped,
-node_pb_draw_line_curve,Unmapped,
-node_pb_draw_line,Unmapped,
-node_pb_draw_pie,Unmapped,
-node_pb_draw_polygon,Unmapped,
-node_pb_draw_quadri,Unmapped,
-node_pb_draw_rectangle,Unmapped,
-node_pb_draw_round_rectangle,Unmapped,
-node_pb_draw_star,Unmapped,
-node_pb_draw_surface,Unmapped,
-node_pb_draw_trapezoid,Unmapped,
-node_pb_draw_triangle,Unmapped,
-node_pb_draw,Unmapped,
-node_pb_filter_bevel,Unmapped,
-node_pb_filter_extrude,Unmapped,
-node_pb_filter_highlight,Unmapped,
-node_pb_filter_mirror,Unmapped,
-node_pb_filter_polar,Unmapped,
-node_pb_output,Unmapped,
-node_PCX_array_get,Unmapped,
-node_PCX_array_set,Unmapped,
-node_PCX_condition,Unmapped,
-node_PCX_equation,Unmapped,
-node_PCX_fn_math,Unmapped,
-node_PCX_fn_random,Unmapped,
-node_PCX_fn_surface_height,Unmapped,
-node_PCX_fn_surface_width,Unmapped,
-node_PCX_fn_var,Unmapped,
-node_PCX_var,Unmapped,
-node_pd_filter_shine,Unmapped,
-node_perlin_cube,Unmapped,
-node_perlin_extra,Unmapped,
-node_perlin_smear,Unmapped,
-node_perlin,Unmapped,
-node_pin,Unmapped,
-node_pixel_builder,Unmapped,
-node_pixel_cloud,Unmapped,
-node_pixel_connect,Unmapped,
-node_pixel_extract,Unmapped,
-node_pixel_math,Unmapped,
-node_pixel_sampler,Unmapped,
-node_pixel_sort,Unmapped,
-node_plot_linear,Unmapped,
-node_point_in_area,Unmapped,
-node_points_3d_camera,Unmapped,
-node_points_remap,Unmapped,
-node_points_sdf,Unmapped,
-node_points_triangulate,Unmapped,
-node_polar,Unmapped,
-node_posterize,Posterize,levels mix
-node_print,Unmapped,
-node_processor,Unmapped,
-node_project_data,Unmapped,
-node_project_ground,Unmapped,
-node_project_layer,Unmapped,
-node_project_output,Unmapped,
-node_psystem_3d_acceleration,Unmapped,
-node_psystem_3d_align_to_velocity,Unmapped,
-node_psystem_3d_attract,Unmapped,
-node_psystem_3d_blend,Unmapped,
-node_psystem_3d_boids,Unmapped,
-node_psystem_3d_clone,Unmapped,
-node_psystem_3d_collision,Unmapped,
-node_psystem_3d_destroy,Unmapped,
-node_psystem_3d_follow_path,Unmapped,
-node_psystem_3d_from_points,Unmapped,
-node_psystem_3d_gravity,Unmapped,
-node_psystem_3d_inline,Unmapped,
-node_psystem_3d_mask_data,Unmapped,
-node_psystem_3d_mask,Unmapped,
-node_psystem_3d_oscillate,Unmapped,
-node_psystem_3d_render_model,Unmapped,
-node_psystem_3d_snap_transform,Unmapped,
-node_psystem_3d_spawn,Unmapped,
-node_psystem_3d_trail_mesh,Unmapped,
-node_psystem_3d_trail_path,Unmapped,
-node_psystem_3d_transform,Unmapped,
-node_psystem_3d_trigger_event,Unmapped,
-node_psystem_3d_turbulence,Unmapped,
-node_psystem_3d_wiggle,Unmapped,
-node_psystem_acceleration,Unmapped,
-node_psystem_align_to_velocity,Unmapped,
-node_psystem_attract,Unmapped,
-node_psystem_blend,Unmapped,
-node_psystem_boids,Unmapped,
-node_psystem_clone,Unmapped,
-node_psystem_collision,Unmapped,
-node_psystem_destroy,Unmapped,
-node_psystem_follow_path,Unmapped,
-node_psystem_from_points,Unmapped,
-node_psystem_gravity,Unmapped,
-node_psystem_inline,Unmapped,
-node_psystem_mask_data,Unmapped,
-node_psystem_mask_distance,Unmapped,
-node_psystem_mask,Unmapped,
-node_psystem_oscillate,Unmapped,
-node_psystem_render_line,Unmapped,
-node_psystem_render_path,Unmapped,
-node_psystem_render_point,Unmapped,
-node_psystem_render_trail,Unmapped,
-node_psystem_render_triangle,Unmapped,
-node_psystem_render,Unmapped,
-node_psystem_sample_color,Unmapped,
-node_psystem_snap_transform,Unmapped,
-node_psystem_spawn,Unmapped,
-node_psystem_trail,Unmapped,
-node_psystem_transform,Unmapped,
-node_psystem_triangulate,Unmapped,
-node_psystem_trigger_event,Unmapped,
-node_psystem_turbulence,Unmapped,
-node_psystem_vector_curl,Unmapped,
-node_psystem_vector_field,Unmapped,
-node_psystem_vector_gradient,Unmapped,
-node_psystem_wiggle,Unmapped,
-node_psystem_wrap,Unmapped,
-node_puppet_warp,Unmapped,
-node_pxc,Unmapped,
-node_pytagorean_tile,Unmapped,
-node_qr_code,Unmapped,
-node_quarternion_from_euler,Unmapped,
-node_quarternion_lookat,Unmapped,
-node_quarternion_to_euler,Unmapped,
-node_quasicrystal,Unmapped,
-node_quaternion_data,Unmapped,
-node_random_shape,Unmapped,
-node_random_tile,Unmapped,
-node_random,Unmapped,
-node_randomizer_varient_collect,Unmapped,
-node_randomizer_varient_combine,Unmapped,
-node_randomizer_varient_selector,Unmapped,
-node_randomizer_varient,Unmapped,
-node_rate_remap,Unmapped,
-node_raymarching,Unmapped,
-node_rd,Unmapped,
-node_recursive_subdiv,Unmapped,
-node_refract,Unmapped,
-node_region_fill,Unmapped,
-node_registry,Unmapped,
-node_render_sprite_sheet,Unmapped,
-node_repeat_path,Unmapped,
-node_repeat_texture,Unmapped,
-node_repeat,Unmapped,
-node_revert,Unmapped,
-node_rgb_channel,Unmapped,
-node_ribbon,Unmapped,
-node_ridge_noise,Unmapped,
-node_rigid_activate,Unmapped,
-node_rigid_explode,Unmapped,
-node_rigid_force_apply,Unmapped,
-node_rigid_fracture,Unmapped,
-node_rigid_group_inline,Unmapped,
-node_rigid_joint_fix,Unmapped,
-node_rigid_joint_rotate,Unmapped,
-node_rigid_object_get_collision,Unmapped,
-node_rigid_object_segment,Unmapped,
-node_rigid_object_spawner,Unmapped,
-node_rigid_object,Unmapped,
-node_rigid_override,Unmapped,
-node_rigid_path_collider,Unmapped,
-node_rigid_render_id,Unmapped,
-node_rigid_render,Unmapped,
-node_rigid_sensor,Unmapped,
-node_rigid_variable,Unmapped,
-node_rigid_wall,Unmapped,
-node_rim,Unmapped,
-node_rm_cloud,Unmapped,
-node_rm_combine,Unmapped,
-node_rm_primitive,Unmapped,
-node_rm_project_mesh,Unmapped,
-node_rm_render_cross,Unmapped,
-node_rm_render_scatter,Unmapped,
-node_rm_render,Unmapped,
-node_rm_terrain,Unmapped,
-node_rm_to_mesh,Unmapped,
-node_rm_to_voxel,Unmapped,
-node_rotation_random_data,Unmapped,
-node_rotation_range_data,Unmapped,
-node_sampler,Unmapped,
-node_scale_algo,Unmapped,
-node_scale_content_aware,Unmapped,
-node_scale,Unmapped,
-node_scatter_point_fibo,Unmapped,
-node_scatter_point_lattice_3d,Unmapped,
-node_scatter_point_lattice,Unmapped,
-node_scatter_points_3d,Unmapped,
-node_scatter_points,Unmapped,
-node_scatter_sampler,Unmapped,
-node_scatter,Unmapped,
-node_sdf,Unmapped,
-node_sec_convert,Unmapped,
-node_segment_filter,Unmapped,
-node_selector,Unmapped,
-node_separate_color,Unmapped,
-node_separate,Unmapped,
-node_seperate_shape,Unmapped,
-node_sequence_anim,Unmapped,
-node_shadow_cast,Unmapped,
-node_shadow,Unmapped,
-node_shape_3d,Unmapped,
-node_shape_ellipse,Unmapped,
-node_shape_fast,Unmapped,
-node_shape_half,Unmapped,
-node_shape_map,Unmapped,
-node_shape_polygon,Unmapped,
-node_shape_rectangle,Unmapped,
-node_shape_single,Unmapped,
-node_shape,Unmapped,
-node_shard_noise,Unmapped,
-node_shell,Unmapped,
-node_shuffle,Unmapped,
-node_simple_pattern,Unmapped,
-node_simplex_cube,Unmapped,
-node_skew,Unmapped,
-node_sky,Unmapped,
-node_slider_range_data,Unmapped,
-node_slideshow_node_anchor,Unmapped,
-node_slideshow,Unmapped,
-node_smear,Unmapped,
-node_smoke_add_collider,Unmapped,
-node_smoke_add,Unmapped,
-node_smoke_apply_velocity,Unmapped,
-node_smoke_domain_queue,Unmapped,
-node_smoke_domain,Unmapped,
-node_smoke_group_inline,Unmapped,
-node_smoke_group,Unmapped,
-node_smoke_render_output,Unmapped,
-node_smoke_render,Unmapped,
-node_smoke_repulse,Unmapped,
-node_smoke_turbulence,Unmapped,
-node_smoke_update,Unmapped,
-node_smoke_vortex,Unmapped,
-node_solid,Solid color,color
-node_spherize,Unmapped,
-node_spout_receive,Unmapped,
-node_spout_send,Unmapped,
-node_sprite_stack,Unmapped,
-node_stack,Unmapped,
-node_stagger,Unmapped,
-node_statistic,Unmapped,
-node_straight_skeleton,Unmapped,
-node_straighten,Unmapped,
-node_strand_break,Unmapped,
-node_strand_collision,Unmapped,
-node_strand_create,Unmapped,
-node_strand_force_apply,Unmapped,
-node_strand_gravity,Unmapped,
-node_strand_group_inline,Unmapped,
-node_strand_group,Unmapped,
-node_strand_length_adjust,Unmapped,
-node_strand_move,Unmapped,
-node_strand_render_texture,Unmapped,
-node_strand_render,Unmapped,
-node_strand_update,Unmapped,
-node_stretch,Unmapped,
-node_string_change_case,Unmapped,
-node_string_count,Unmapped,
-node_string_delete,Unmapped,
-node_string_format,Unmapped,
-node_string_get_char,Unmapped,
-node_string_insert,Unmapped,
-node_string_join,Unmapped,
-node_string_length,Unmapped,
-node_string_merge,Unmapped,
-node_string_regex_match,Unmapped,
-node_string_regex_replace,Unmapped,
-node_string_regex_search,Unmapped,
-node_string_replace,Unmapped,
-node_string_split,Unmapped,
-node_string_trim,Unmapped,
-node_string,Unmapped,
-node_stripe,Unmapped,
-node_struct_get,Unmapped,
-node_struct_json_parse,Unmapped,
-node_struct_set,Unmapped,
-node_struct,Unmapped,
-node_surface_cube,Unmapped,
-node_surface_data,Unmapped,
-node_surface_from_buffer,Unmapped,
-node_surface_from_color,Unmapped,
-node_surface_get_bbox,Unmapped,
-node_surface_is_empty,Unmapped,
-node_surface_is_equal,Unmapped,
-node_surface_project_3d,Unmapped,
-node_surface_project_cylinder_3d,Unmapped,
-node_surface_project_volume_3d,Unmapped,
-node_surface_replace,Unmapped,
-node_surface_tag,Unmapped,
-node_surface_to_buffer,Unmapped,
-node_surface_to_color,Unmapped,
-node_surface_to_points,Unmapped,
-node_svg,Unmapped,
-node_switch,Unmapped,
-node_symmetric_nn,Unmapped,
-node_terminal_trigger,Unmapped,
-node_text_file_read,Unmapped,
-node_text_file_write,Unmapped,
-node_text_freetype,Unmapped,
-node_text,Unmapped,
-node_texture_remap,Unmapped,
-node_threshold_switch,Unmapped,
-node_threshold,Unmapped,
-node_tile_random,Unmapped,
-node_tile,Unmapped,
-node_tiler_convert,Unmapped,
-node_tiler_export,Unmapped,
-node_tiler_render,Unmapped,
-node_tiler_rule,Unmapped,
-node_tiler_tileset,Unmapped,
-node_tiler,Unmapped,
-node_time_remap,Unmapped,
-node_timeline_preview,Unmapped,
-node_to_number,Unmapped,
-node_to_text,Unmapped,
-node_tonemap_ace,Unmapped,
-node_tool,Unmapped,
-node_track_pixel,Unmapped,
-node_trail,Unmapped,
-node_transform_array,Unmapped,
-node_transform_iso,Unmapped,
-node_transform_single,Unmapped,
-node_transform,Unmapped,
-node_trigger_bool,Unmapped,
-node_trigger_period,Unmapped,
-node_trigger,Unmapped,
-node_tunnel_in,Unmapped,
-node_tunnel_out,Unmapped,
-node_twirl,Unmapped,
-node_ui_delay,Unmapped,
-node_unicode,Unmapped,
-node_usage_repo,Unmapped,
-node_uv_area,Unmapped,
-node_uv_blend,Unmapped,
-node_uv_cartesian,Unmapped,
-node_uv_height,Unmapped,
-node_uv_isometric,Unmapped,
-node_uv_perspective,Unmapped,
-node_uv_polar,Unmapped,
-node_uv_project,Unmapped,
-node_value_action,Unmapped,
-node_value_anchor,Unmapped,
-node_value_any,Unmapped,
-node_value_area,Unmapped,
-node_value_armature_bone,Unmapped,
-node_value_armature,Unmapped,
-node_value_atlas,Unmapped,
-node_value_audioBit,Unmapped,
-node_value_base,Unmapped,
-node_value_bool,Unmapped,
-node_value_buffer,Unmapped,
-node_value_color,Unmapped,
-node_value_corner,Unmapped,
-node_value_curve,Unmapped,
-node_value_d3_camera,Unmapped,
-node_value_d3_light,Unmapped,
-node_value_d3_material,Unmapped,
-node_value_d3_mesh,Unmapped,
-node_value_d3_scene,Unmapped,
-node_value_dimension,Unmapped,
-node_value_domain,Unmapped,
-node_value_enum_button,Unmapped,
-node_value_enum_scroll,Unmapped,
-node_value_enum_string,Unmapped,
-node_value_float,Unmapped,
-node_value_font,Unmapped,
-node_value_global,Unmapped,
-node_value_gradient,Unmapped,
-node_value_grid_anchor,Unmapped,
-node_value_int,Unmapped,
-node_value_matrix,Unmapped,
-node_value_mesh,Unmapped,
-node_value_output,Unmapped,
-node_value_padding,Unmapped,
-node_value_palette,Unmapped,
-node_value_particle,Unmapped,
-node_value_path_anchor,Unmapped,
-node_value_path,Unmapped,
-node_value_pathnode,Unmapped,
-node_value_pbbox,Unmapped,
-node_value_puppet_control,Unmapped,
-node_value_quarterion,Unmapped,
-node_value_range,Unmapped,
-node_value_rotation_random,Unmapped,
-node_value_rotation_range,Unmapped,
-node_value_rotation,Unmapped,
-node_value_sdf,Unmapped,
-node_value_slider_range,Unmapped,
-node_value_slider,Unmapped,
-node_value_static,Unmapped,
-node_value_struct,Unmapped,
-node_value_surface,Unmapped,
-node_value_text,Unmapped,
-node_value_tileset,Unmapped,
-node_value_toggle,Unmapped,
-node_value_transform,Unmapped,
-node_value_trigger,Unmapped,
-node_value_types,Unmapped,
-node_value_validators,Unmapped,
-node_value_vec2_array,Unmapped,
-node_value_vec2_path,Unmapped,
-node_value_vec2_range,Unmapped,
-node_value_vec2,Unmapped,
-node_value_vec3_range,Unmapped,
-node_value_vec3,Unmapped,
-node_value_vec4,Unmapped,
-node_value,Unmapped,
-node_VCT,Unmapped,
-node_vec2_cart_to_polar,Unmapped,
-node_vec2_polar_to_cart,Unmapped,
-node_vector_cross_2D,Unmapped,
-node_vector_cross_3D,Unmapped,
-node_vector_direction,Unmapped,
-node_vector_dot,Unmapped,
-node_vector_magnitude,Unmapped,
-node_vector_math,Unmapped,
-node_vector_normalize,Unmapped,
-node_vector_split,Unmapped,
-node_vector_swizzle,Unmapped,
-node_vector2,Unmapped,
-node_vector3,Unmapped,
-node_vector4,Unmapped,
-node_verletSim_bloat,Unmapped,
-node_verletSim_collide,Unmapped,
-node_verletSim_drag,Unmapped,
-node_verletSim_force,Unmapped,
-node_verletSim_group_inline,Unmapped,
-node_verletSim_mesh_bridge,Unmapped,
-node_verletSim_mesh_cache_lerp,Unmapped,
-node_verletSim_mesh_cache,Unmapped,
-node_verletSim_mesh_disk,Unmapped,
-node_verletSim_mesh_grid,Unmapped,
-node_verletSim_mesh_pin,Unmapped,
-node_verletSim_mesh_pleat,Unmapped,
-node_verletSim_mesh_tear,Unmapped,
-node_verletSim_mesh,Unmapped,
-node_verletSim_path,Unmapped,
-node_verletSim_render,Unmapped,
-node_verletSim_simple,Unmapped,
-node_verletSim_step,Unmapped,
-node_verletSim_to_path,Unmapped,
-node_verletSim_wind,Unmapped,
-node_VFX_accelerate,Unmapped,
-node_VFX_attract,Unmapped,
-node_VFX_boids,Unmapped,
-node_VFX_destroy,Unmapped,
-node_VFX_group_inline,Unmapped,
-node_VFX_group,Unmapped,
-node_VFX_oscillate,Unmapped,
-node_VFX_override,Unmapped,
-node_VFX_renderer_output,Unmapped,
-node_VFX_renderer,Unmapped,
-node_VFX_repel,Unmapped,
-node_VFX_spawner,Unmapped,
-node_VFX_trail,Unmapped,
-node_VFX_triangulate,Unmapped,
-node_VFX_turbulence,Unmapped,
-node_VFX_variable,Unmapped,
-node_VFX_vortex,Unmapped,
-node_VFX_wind,Unmapped,
-node_vignette,Unmapped,
-node_voronoi_extra,Unmapped,
-node_warp,Unmapped,
-node_wav_file_read,Unmapped,
-node_wav_file_write,Unmapped,
-node_wave_interfere,Unmapped,
-node_wavelet_noise,Unmapped,
-node_waveSim_inline,Unmapped,
-node_waveSim_render,Unmapped,
-node_waveSim_solid,Unmapped,
-node_waveSim_source,Unmapped,
-node_weave,Unmapped,
-node_websocket_receiver,Unmapped,
-node_websocket_sender,Unmapped,
-node_weld,Unmapped,
-node_white_balance,Unmapped,
-node_widget_test,Unmapped,
-node_wrap_area,Unmapped,
-node_wrap_perspective,Unmapped,
-node_xdog_threshold,Unmapped,
-node_xml_file_read,Unmapped,
-node_xml_file_write,Unmapped,
-node_zigzag,Unmapped,
+"Desktop type","Category","Support","Mobile type","Static write-back candidates"
+"Node_3D_Affector","3D","Graph only","",""
+"Node_3D_Camera","3D","Graph only","",""
+"Node_3D_Camera_Set","3D","Limited cases","",""
+"Node_3D_Displace","3D","Graph only","",""
+"Node_3D_Get_Data","3D","Graph only","",""
+"Node_3D_Instancer","3D","Graph only","",""
+"Node_3D_Light_Directional","3D","Graph only","",""
+"Node_3D_Light_Point","3D","Graph only","",""
+"Node_3D_Material","3D","Graph only","",""
+"Node_3D_Mesh_Cone","3D","Graph only","",""
+"Node_3D_Mesh_Convex_Hull","3D","Graph only","",""
+"Node_3D_Mesh_Cube","3D","Graph only","",""
+"Node_3D_Mesh_Cylinder","3D","Graph only","",""
+"Node_3D_Mesh_Export","3D","Graph only","",""
+"Node_3D_Mesh_Extrude","3D","Approximation","2d_extrude",""
+"Node_3D_Mesh_Extrude_Mesh","3D","Graph only","",""
+"Node_3D_Mesh_Json","3D","Graph only","",""
+"Node_3D_Mesh_Obj","3D","Graph only","",""
+"Node_3D_Mesh_Path_Extrude","3D","Graph only","",""
+"Node_3D_Mesh_Path_Map","3D","Graph only","",""
+"Node_3D_Mesh_Path_Revolve","3D","Graph only","",""
+"Node_3D_Mesh_Plane","3D","Graph only","",""
+"Node_3D_Mesh_Sphere_Ico","3D","Graph only","",""
+"Node_3D_Mesh_Sphere_UV","3D","Graph only","",""
+"Node_3D_Mesh_Stack_Slice","3D","Graph only","",""
+"Node_3D_Mesh_Terrain","3D","Graph only","",""
+"Node_3D_Mesh_Torus","3D","Graph only","",""
+"Node_3D_Mesh_Vertex_Points","3D","Graph only","",""
+"Node_3D_Mesh_Wall_Builder","3D","Graph only","",""
+"Node_3D_Mirror","3D","Graph only","",""
+"Node_3D_Particle","3D","Approximation","3d_particle","seed"
+"Node_3D_Point_Affector","3D","Graph only","",""
+"Node_3D_Render_UV","3D","Graph only","",""
+"Node_3D_Repeat","3D","Graph only","",""
+"Node_3D_Round_Vertex","3D","Graph only","",""
+"Node_3D_Scene","3D","Graph only","",""
+"Node_3D_Set_Material","3D","Graph only","",""
+"Node_3D_Set_Origin","3D","Graph only","",""
+"Node_3D_Subdivide","3D","Graph only","",""
+"Node_3D_Transform","3D","Graph only","",""
+"Node_3D_Transform_Image","3D","Approximation","3d_transform_image",""
+"Node_3D_Transform_Scene","3D","Graph only","",""
+"Node_3D_UV_Remap","3D","Graph only","",""
+"Node_Ambient_Occlusion","3D","Graph only","",""
+"Node_Bevel","3D","Approximation","bevel",""
+"Node_Fast3D_Cone","3D","Graph only","",""
+"Node_Fast3D_Cube","3D","Graph only","",""
+"Node_Fast3D_Cylinder","3D","Graph only","",""
+"Node_Fast3D_Sphere","3D","Graph only","",""
+"Node_Fast3D_Torus","3D","Graph only","",""
+"Node_Heightmap_Project_3D","3D","Graph only","",""
+"Node_Normal","3D","Approximation","normal","depth"
+"Node_Normal_Adjust","3D","Graph only","",""
+"Node_Normal_Blend","3D","Graph only","",""
+"Node_Normal_Light","3D","Approximation","relight",""
+"Node_Normal_to_Direction","3D","Graph only","",""
+"Node_Normal_to_Height","3D","Graph only","",""
+"Node_Shape_3D","3D","Graph only","",""
+"Node_Sprite_Stack","3D","Graph only","",""
+"Node_Surface_Cube","3D","Graph only","",""
+"Node_Surface_Project_3D","3D","Graph only","",""
+"Node_Surface_Project_Cylinder_3D","3D","Graph only","",""
+"Node_Surface_Project_Volume_3D","3D","Graph only","",""
+"Node_RM_Cloud","3D","Graph only","",""
+"Node_RM_Combine","3D","Graph only","",""
+"Node_RM_Primitive","3D","Graph only","",""
+"Node_RM_Render","3D","Graph only","",""
+"Node_RM_Render_Cross","3D","Graph only","",""
+"Node_RM_Render_Scatter","3D","Graph only","",""
+"Node_RM_Terrain","3D","Graph only","",""
+"Node_RM_to_Mesh","3D","Graph only","",""
+"Node_RM_to_Voxel","3D","Graph only","",""
+"Node_Anim_Curve","Animation","Graph only","",""
+"Node_Anim_Loop","Animation","Graph only","",""
+"Node_Anim_Speed","Animation","Graph only","",""
+"Node_Audio_Loudness","Animation","Graph only","",""
+"Node_Audio_Window","Animation","Graph only","",""
+"Node_Counter","Animation","Graph only","",""
+"Node_Delay","Animation","Graph only","",""
+"Node_Delay_Value","Animation","Graph only","",""
+"Node_Fn_Ease","Animation","Graph only","",""
+"Node_Fn_Math","Animation","Graph only","",""
+"Node_Fn_SmoothStep","Animation","Graph only","",""
+"Node_Fn_WaveTable","Animation","Graph only","",""
+"Node_Optical_Flow","Animation","Graph only","",""
+"Node_Rate_Remap","Animation","Graph only","",""
+"Node_Revert","Animation","Limited cases","",""
+"Node_Stagger","Animation","Graph only","",""
+"Node_Wiggler","Animation","Graph only","",""
+"Node_Color","Color","Static value","",""
+"Node_Color_Data","Color","Graph only","",""
+"Node_Color_HSV","Color","Graph only","",""
+"Node_Color_Math","Color","Graph only","",""
+"Node_Color_Mix","Color","Static value","",""
+"Node_Color_OKLCH","Color","Graph only","",""
+"Node_Color_RGB","Color","Static value","",""
+"Node_Color_Temp","Color","Graph only","",""
+"Node_Color_to_HSV","Color","Graph only","",""
+"Node_Color_to_OKLCH","Color","Graph only","",""
+"Node_Color_to_RGB","Color","Graph only","",""
+"Node_Find_Pixel","Color","Graph only","",""
+"Node_Gradient_Cube","Color","Graph only","",""
+"Node_Gradient_Extract","Color","Graph only","",""
+"Node_Gradient_Out","Color","Graph only","",""
+"Node_Gradient_Palette","Color","Graph only","",""
+"Node_Gradient_Replace_Color","Color","Graph only","",""
+"Node_Gradient_Sample","Color","Graph only","",""
+"Node_Gradient_Shift","Color","Graph only","",""
+"Node_Gradient_from_Surface","Color","Graph only","",""
+"Node_Palette","Color","Graph only","",""
+"Node_Palette_Channel_Sweep","Color","Graph only","",""
+"Node_Palette_Draw","Color","Graph only","",""
+"Node_Palette_Extract","Color","Graph only","",""
+"Node_Palette_Filter","Color","Graph only","",""
+"Node_Palette_Multiply_Alpha","Color","Graph only","",""
+"Node_Palette_Replace","Color","Graph only","",""
+"Node_Palette_Shrink","Color","Graph only","",""
+"Node_Palette_Sort","Color","Graph only","",""
+"Node_Palette_Visualize","Color","Graph only","",""
+"Node_Pixel_Extract","Color","Graph only","",""
+"Node_Sampler","Color","Graph only","",""
+"Node_Armature","Compose","Graph only","",""
+"Node_Armature_Bind","Compose","Graph only","",""
+"Node_Armature_Bone","Compose","Graph only","",""
+"Node_Armature_From_Path","Compose","Graph only","",""
+"Node_Armature_Human","Compose","Graph only","",""
+"Node_Armature_IK","Compose","Graph only","",""
+"Node_Armature_Mesh_Rig","Compose","Graph only","",""
+"Node_Armature_Mirror","Compose","Graph only","",""
+"Node_Armature_Path","Compose","Graph only","",""
+"Node_Armature_Pose","Compose","Graph only","",""
+"Node_Armature_Pose_Bone","Compose","Graph only","",""
+"Node_Armature_Pose_Stagger","Compose","Graph only","",""
+"Node_Armature_Sample","Compose","Graph only","",""
+"Node_Armature_Skin","Compose","Graph only","",""
+"Node_Armature_Subdivide","Compose","Graph only","",""
+"Node_Blend","Compose","Approximation","blend","opacity"
+"Node_Blend_Depth","Compose","Approximation","blend_depth",""
+"Node_Blend_Height","Compose","Approximation","blend_height",""
+"Node_Camera","Compose","Graph only","",""
+"Node_Compose_Texture","Compose","Graph only","",""
+"Node_Composite","Compose","Approximation","composite",""
+"Node_Composite_Tag","Compose","Graph only","",""
+"Node_Image_Grid","Compose","Graph only","",""
+"Node_Pack_Sprites","Compose","Graph only","",""
+"Node_Project_Ground","Compose","Graph only","",""
+"Node_Render_Sprite_Sheet","Compose","Graph only","",""
+"Node_Separate","Compose","Graph only","",""
+"Node_Stack","Compose","Graph only","",""
+"Node_Surface_Tag","Compose","Graph only","",""
+"Node_Weld","Compose","Graph only","",""
+"Node_FLIP_Apply_Force","FLIP Fluid","Graph only","",""
+"Node_FLIP_Apply_Velocity","FLIP Fluid","Graph only","",""
+"Node_FLIP_Destroy","FLIP Fluid","Graph only","",""
+"Node_FLIP_Domain","FLIP Fluid","Graph only","",""
+"Node_FLIP_Fill","FLIP Fluid","Graph only","",""
+"Node_FLIP_Render","FLIP Fluid","Graph only","",""
+"Node_FLIP_Repel","FLIP Fluid","Graph only","",""
+"Node_FLIP_Solid","FLIP Fluid","Graph only","",""
+"Node_FLIP_Spawner","FLIP Fluid","Graph only","",""
+"Node_FLIP_Update","FLIP Fluid","Graph only","",""
+"Node_FLIP_Vortex","FLIP Fluid","Graph only","",""
+"Node_FLIP_to_VFX","FLIP Fluid","Graph only","",""
+"Node_Feedback_Inline_Input","Feedback","Graph only","",""
+"Node_Feedback_Inline_Output","Feedback","Graph only","",""
+"Node_Feedback_Input","Feedback","Graph only","",""
+"Node_Feedback_Output","Feedback","Graph only","",""
+"Node_2D_Extrude","Filter","Approximation","2d_extrude","angle"
+"Node_2D_light","Filter","Graph only","",""
+"Node_Alpha_Cutoff","Filter","Approximation","alpha_cutoff","cut"
+"Node_Alpha_Grey","Filter","Approximation","alpha_grey",""
+"Node_Atlas","Filter","Graph only","",""
+"Node_Average","Filter","Approximation","average",""
+"Node_BW","Filter","Approximation","bw",""
+"Node_Barrel_Distort","Filter","Approximation","barrel_distort",""
+"Node_Bit_Reduce","Filter","Approximation","bit_reduce",""
+"Node_Blend_Edge","Filter","Graph only","",""
+"Node_Blobify","Filter","Approximation","blobify","cut"
+"Node_Bloom","Filter","Approximation","bloom","cut strength"
+"Node_Blur","Filter","Approximation","gaussian","radius"
+"Node_Blur_Bokeh","Filter","Graph only","",""
+"Node_Blur_Box","Filter","Approximation","blur","radius"
+"Node_Blur_Contrast","Filter","Approximation","blur_contrast",""
+"Node_Blur_Directional","Filter","Approximation","blur_directional","angle"
+"Node_Blur_Path","Filter","Graph only","",""
+"Node_Blur_Radial","Filter","Approximation","blur_radial",""
+"Node_Blur_Shape","Filter","Graph only","",""
+"Node_Blur_Simple","Filter","Approximation","blur_simple",""
+"Node_Blur_Slope","Filter","Graph only","",""
+"Node_Blur_Zoom","Filter","Approximation","blur_zoom",""
+"Node_Brush_Linear","Filter","Graph only","",""
+"Node_Channel_Swizzle","Filter","Approximation","channel_swizzle",""
+"Node_Chromatic_Aberration","Filter","Approximation","chromatic_aberration",""
+"Node_Color_Blind","Filter","Approximation","color_blind",""
+"Node_Color_Remove","Filter","Approximation","color_remove",""
+"Node_Color_Select","Filter","Approximation","color_select",""
+"Node_Color_Separate","Filter","Graph only","",""
+"Node_Color_adjust","Filter","Approximation","adjust","brightness contrast"
+"Node_Color_replace","Filter","Approximation","color_replace","tolerance"
+"Node_Colorize","Filter","Approximation","ramp","mix"
+"Node_Colors_Replace","Filter","Approximation","colors_replace","tolerance"
+"Node_Combine_HSV","Filter","Graph only","",""
+"Node_Combine_RGB","Filter","Graph only","",""
+"Node_Convolution","Filter","Approximation","convolution",""
+"Node_Corner","Filter","Graph only","",""
+"Node_Corner_Detect","Filter","Graph only","",""
+"Node_Curvature","Filter","Graph only","",""
+"Node_Curve","Filter","Approximation","curve",""
+"Node_Curve_HSV","Filter","Graph only","",""
+"Node_De_Corner","Filter","Graph only","",""
+"Node_De_Stray","Filter","Approximation","de_stray",""
+"Node_Deblur","Filter","Approximation","deblur",""
+"Node_Deflate","Filter","Graph only","",""
+"Node_Dilate","Filter","Approximation","dilate","radius"
+"Node_Displace","Filter","Approximation","displace",""
+"Node_Dither","Filter","Approximation","dither",""
+"Node_Dither_Diffuse","Filter","Approximation","dither_diffuse",""
+"Node_Edge_Detect","Filter","Approximation","edge_detect",""
+"Node_Emboss","Filter","Approximation","emboss",""
+"Node_Erode","Filter","Approximation","erode","radius"
+"Node_Extends","Filter","Graph only","",""
+"Node_FXAA","Filter","Approximation","fxaa",""
+"Node_Filter_Direction","Filter","Graph only","",""
+"Node_Flow_Path","Filter","Graph only","",""
+"Node_Fluffify","Filter","Graph only","",""
+"Node_Gamma_Map","Filter","Approximation","gamma_map",""
+"Node_Gap_Contract","Filter","Graph only","",""
+"Node_Glow","Filter","Approximation","glow","strength"
+"Node_Grain","Filter","Approximation","grain","strength seed"
+"Node_Grey_Alpha","Filter","Approximation","grey_alpha","color"
+"Node_Greyscale","Filter","Approximation","gray",""
+"Node_HSV_Channel","Filter","Approximation","hsv_channel",""
+"Node_Heightmap_Offset","Filter","Graph only","",""
+"Node_Heightmap_Shadow","Filter","Graph only","",""
+"Node_High_Pass","Filter","Approximation","high_pass",""
+"Node_Hough_Transform","Filter","Graph only","",""
+"Node_Interlaced","Filter","Approximation","interlaced",""
+"Node_Invert","Filter","Approximation","invert","mix"
+"Node_JPEG","Filter","Graph only","",""
+"Node_Kuwahara","Filter","Approximation","kuwahara",""
+"Node_LUT","Filter","Graph only","",""
+"Node_Level","Filter","Approximation","level","strength"
+"Node_Level_Selector","Filter","Graph only","",""
+"Node_Line_Match","Filter","Graph only","",""
+"Node_Linearize","Filter","Approximation","linearize",""
+"Node_Liquefy","Filter","Graph only","",""
+"Node_Local_Analyze","Filter","Graph only","",""
+"Node_Mirror","Filter","Approximation","mirror",""
+"Node_Mirror_Path","Filter","Graph only","",""
+"Node_Mirror_Polar","Filter","Approximation","mirror_polar",""
+"Node_Morph_Surface","Filter","Graph only","",""
+"Node_Multiply_Alpha","Filter","Approximation","multiply_alpha",""
+"Node_Normalize","Filter","Approximation","normalize",""
+"Node_Outline","Filter","Approximation","outline","width color"
+"Node_Override_Channel","Filter","Approximation","override_channel",""
+"Node_Palette_Shift","Filter","Graph only","",""
+"Node_Pixel_Cloud","Filter","Approximation","pixel_cloud",""
+"Node_Pixel_Connect","Filter","Graph only","",""
+"Node_Pixel_Math","Filter","Approximation","pixel_math",""
+"Node_Pixel_Sort","Filter","Graph only","",""
+"Node_Posterize","Filter","Approximation","poster","levels mix"
+"Node_RGB_Channel","Filter","Approximation","rgb_channel",""
+"Node_Refract","Filter","Graph only","",""
+"Node_SDF","Filter","Approximation","sdf",""
+"Node_Shadow","Filter","Approximation","shadow","color strength"
+"Node_Shadow_Cast","Filter","Graph only","",""
+"Node_Shape_Map","Filter","Graph only","",""
+"Node_Shuffle","Filter","Approximation","shuffle",""
+"Node_Smear","Filter","Approximation","smear","angle"
+"Node_Spherize","Filter","Approximation","spherize",""
+"Node_Surface_Replace","Filter","Graph only","",""
+"Node_Symmetric_NN","Filter","Graph only","",""
+"Node_Texture_Remap","Filter","Approximation","texture_remap",""
+"Node_Threshold","Filter","Approximation","threshold","cut"
+"Node_Time_Remap","Filter","Graph only","",""
+"Node_Tonemap_ACE","Filter","Approximation","tonemap_ace",""
+"Node_Trail","Filter","Graph only","",""
+"Node_Twirl","Filter","Approximation","twirl",""
+"Node_Vignette","Filter","Approximation","vignette","strength"
+"Node_White_Balance","Filter","Approximation","white_balance",""
+"Node_XDoG_Threshold","Filter","Graph only","",""
+"Node_Box_Pattern","Generate","Graph only","",""
+"Node_Caustic","Generate","Graph only","",""
+"Node_Cellular","Generate","Approximation","cellular","seed"
+"Node_Cellular_Cube","Generate","Graph only","",""
+"Node_Checker","Generate","Approximation","checker","a b"
+"Node_Crack_Pattern","Generate","Approximation","crack_pattern",""
+"Node_Cross_Section","Generate","Graph only","",""
+"Node_Diffuse","Generate","Graph only","",""
+"Node_Dotted","Generate","Approximation","dotted",""
+"Node_FLIP_Group_Inline","Generate","Approximation","flip_group_inline",""
+"Node_Flood_Fill","Generate","Graph only","",""
+"Node_Flow_Noise","Generate","Approximation","flow_noise",""
+"Node_Fold_Noise","Generate","Approximation","fold_noise",""
+"Node_Fur","Generate","Graph only","",""
+"Node_Gabor_Noise","Generate","Graph only","",""
+"Node_Gradient","Generate","Approximation","gradient_stops",""
+"Node_Gradient_Cos","Generate","Approximation","gradient_cos",""
+"Node_Gradient_Grid","Generate","Graph only","",""
+"Node_Gradient_Path","Generate","Graph only","",""
+"Node_Gradient_Points","Generate","Graph only","",""
+"Node_Gradient_Points_N","Generate","Graph only","",""
+"Node_Grid","Generate","Approximation","grid",""
+"Node_Grid_Hex","Generate","Approximation","grid_hex",""
+"Node_Grid_Pentagonal","Generate","Graph only","",""
+"Node_Grid_Tri","Generate","Approximation","grid_tri",""
+"Node_Herringbone_Tile","Generate","Graph only","",""
+"Node_Hilbert","Generate","Graph only","",""
+"Node_Honeycomb_Noise","Generate","Graph only","",""
+"Node_Interpret_Matrix","Generate","Graph only","",""
+"Node_Interpret_Number","Generate","Graph only","",""
+"Node_Julia_Set","Generate","Approximation","julia_set",""
+"Node_Kisrhombille","Generate","Graph only","",""
+"Node_Line","Generate","Approximation","line_2points",""
+"Node_Line_2Points","Generate","Approximation","line_2points",""
+"Node_Line_Data","Generate","Graph only","",""
+"Node_Markov","Generate","Graph only","",""
+"Node_Markov_Gradient","Generate","Graph only","",""
+"Node_Maze_Pattern","Generate","Graph only","",""
+"Node_Noise","Generate","Approximation","noise","seed"
+"Node_Noise_Aniso","Generate","Approximation","noise_aniso",""
+"Node_Noise_Blue","Generate","Graph only","",""
+"Node_Noise_Bubble","Generate","Approximation","noise_bubble",""
+"Node_Noise_Cristal","Generate","Graph only","",""
+"Node_Noise_Gaussian","Generate","Approximation","noise_gaussian",""
+"Node_Noise_Scratch","Generate","Graph only","",""
+"Node_Noise_Simplex","Generate","Approximation","noise_simplex","seed octaves"
+"Node_Noise_Strand","Generate","Graph only","",""
+"Node_Particle","Generate","Approximation","particles","seed"
+"Node_Path_Profile","Generate","Graph only","",""
+"Node_Perlin","Generate","Approximation","perlin","seed octaves"
+"Node_Perlin_Cube","Generate","Graph only","",""
+"Node_Perlin_Extra","Generate","Graph only","",""
+"Node_Pixel_Builder","Generate","Graph only","",""
+"Node_Pixel_Sampler","Generate","Graph only","",""
+"Node_Plot_Linear","Generate","Graph only","",""
+"Node_Pytagorean_Tile","Generate","Graph only","",""
+"Node_QR_Code","Generate","Graph only","",""
+"Node_Quasicrystal","Generate","Approximation","quasicrystal",""
+"Node_RD","Generate","Graph only","",""
+"Node_Random_Shape","Generate","Approximation","random_shape","seed"
+"Node_Random_Tile","Generate","Approximation","random_tile",""
+"Node_Recursive_Subdiv","Generate","Approximation","recursive_subdiv","seed depth"
+"Node_Region_Fill","Generate","Approximation","region_fill","seed"
+"Node_Repeat","Generate","Graph only","",""
+"Node_Repeat_Path","Generate","Graph only","",""
+"Node_Repeat_Texture","Generate","Graph only","",""
+"Node_Ribbon","Generate","Graph only","",""
+"Node_Ridge_Noise","Generate","Approximation","ridge_noise",""
+"Node_Rigid_Group_Inline","Generate","Graph only","",""
+"Node_Scatter","Generate","Approximation","scatter",""
+"Node_Scatter_Sampler","Generate","Graph only","",""
+"Node_Seperate_Shape","Generate","Graph only","",""
+"Node_Shape","Generate","Approximation","shape_fast","color angle sides"
+"Node_Shape_Fast","Generate","Approximation","shape_fast","color angle sides"
+"Node_Shape_Polygon","Generate","Approximation","pb_draw_polygon","color angle sides"
+"Node_Shard_Noise","Generate","Graph only","",""
+"Node_Simple_Pattern","Generate","Graph only","",""
+"Node_Simplex_Cube","Generate","Graph only","",""
+"Node_Sky","Generate","Graph only","",""
+"Node_Smoke_Group_Inline","Generate","Graph only","",""
+"Node_Solid","Generate","Approximation","flat","color"
+"Node_Strand_Group_Inline","Generate","Graph only","",""
+"Node_Stripe","Generate","Approximation","stripes","angle a b"
+"Node_Text","Generate","Graph only","",""
+"Node_Text_FreeType","Generate","Graph only","",""
+"Node_UV_Area","Generate","Graph only","",""
+"Node_UV_Blend","Generate","Graph only","",""
+"Node_UV_Cartesian","Generate","Approximation","uv_cartesian",""
+"Node_UV_Height","Generate","Graph only","",""
+"Node_UV_Isometric","Generate","Graph only","",""
+"Node_UV_Perspective","Generate","Graph only","",""
+"Node_UV_Polar","Generate","Approximation","uv_polar",""
+"Node_UV_Project","Generate","Graph only","",""
+"Node_VFX_Group_Inline","Generate","Graph only","",""
+"Node_Voronoi_Extra","Generate","Graph only","",""
+"Node_Wave_Interfere","Generate","Approximation","wave_interfere",""
+"Node_Wavelet_Noise","Generate","Graph only","",""
+"Node_Weave","Generate","Approximation","weave",""
+"Node_Zigzag","Generate","Approximation","zigzag",""
+"Node_Shape_Ellipse","Generate","Approximation","pb_draw_ellipse",""
+"Node_Shape_Half","Generate","Graph only","",""
+"Node_Shape_Rectangle","Generate","Approximation","pb_draw_rectangle",""
+"Node_GrainSim_Destroy","GrainSim","Graph only","",""
+"Node_GrainSim_Domain","GrainSim","Graph only","",""
+"Node_GrainSim_Explode","GrainSim","Graph only","",""
+"Node_GrainSim_Force","GrainSim","Graph only","",""
+"Node_GrainSim_Force_Field","GrainSim","Graph only","",""
+"Node_GrainSim_Inline","GrainSim","Graph only","",""
+"Node_GrainSim_Render","GrainSim","Graph only","",""
+"Node_GrainSim_Solid","GrainSim","Graph only","",""
+"Node_GrainSim_Spawn","GrainSim","Graph only","",""
+"Node_GrainSim_Update","GrainSim","Graph only","",""
+"Node_GrainSim_Wake","GrainSim","Graph only","",""
+"Node_grainSim_Test","GrainSim","Graph only","",""
+"Node_Group_Input","Group","Routing","",""
+"Node_Group_Output","Group","Routing","",""
+"Node_Group_Thumbnail","Group","Graph only","",""
+"Node_ASE_File_Read","IO","Graph only","",""
+"Node_ASE_Tag","IO","Graph only","",""
+"Node_ASE_Tileset","IO","Graph only","",""
+"Node_ASE_layer","IO","Graph only","",""
+"Node_Active_Canvas","IO","Graph only","",""
+"Node_Byte_File_Read","IO","Graph only","",""
+"Node_Byte_File_Write","IO","Graph only","",""
+"Node_CSV_File_Read","IO","Graph only","",""
+"Node_CSV_File_Write","IO","Graph only","",""
+"Node_Canvas","IO","Limited cases","",""
+"Node_Canvas_Group","IO","Routing","",""
+"Node_Canvas_S","IO","Graph only","",""
+"Node_Directory_Search","IO","Graph only","",""
+"Node_Export","IO","Routing","",""
+"Node_GMRoom","IO","Graph only","",""
+"Node_HTTP_Request_File","IO","Graph only","",""
+"Node_HTTP_request","IO","Graph only","",""
+"Node_Image","IO","Limited cases","",""
+"Node_Image_Animated","IO","Graph only","",""
+"Node_Image_Base64","IO","Graph only","",""
+"Node_Image_Buffer","IO","Graph only","",""
+"Node_Image_Sequence","IO","Graph only","",""
+"Node_Image_Sheet","IO","Graph only","",""
+"Node_Image_gif","IO","Graph only","",""
+"Node_Image_mp4","IO","Graph only","",""
+"Node_Json_File_Read","IO","Graph only","",""
+"Node_Json_File_Write","IO","Graph only","",""
+"Node_Krita_File_Read","IO","Graph only","",""
+"Node_Krita_layer","IO","Graph only","",""
+"Node_MIDI_In","IO","Graph only","",""
+"Node_ORA_File_Read","IO","Graph only","",""
+"Node_ORA_layer","IO","Graph only","",""
+"Node_PXC","IO","Graph only","",""
+"Node_SVG","IO","Graph only","",""
+"Node_Sequence_Anim","IO","Graph only","",""
+"Node_Spout_Receive","IO","Graph only","",""
+"Node_Spout_Send","IO","Graph only","",""
+"Node_Text_File_Read","IO","Graph only","",""
+"Node_Text_File_Write","IO","Graph only","",""
+"Node_Tile_Convert","IO","Graph only","",""
+"Node_Tile_Drawer","IO","Graph only","",""
+"Node_Tile_Render","IO","Graph only","",""
+"Node_Tile_Rule","IO","Graph only","",""
+"Node_Tile_Tilemap_Export","IO","Graph only","",""
+"Node_Tile_Tileset","IO","Graph only","",""
+"Node_WAV_File_Read","IO","Graph only","",""
+"Node_WAV_File_Write","IO","Graph only","",""
+"Node_Websocket_Receiver","IO","Graph only","",""
+"Node_Websocket_Sender","IO","Graph only","",""
+"Node_XML_File_Read","IO","Graph only","",""
+"Node_XML_File_Write","IO","Graph only","",""
+"Node_Iterate_Inline_Input","Loop","Graph only","",""
+"Node_Iterate_Inline_Output","Loop","Graph only","",""
+"Node_Iterator_Each_Length","Loop","Graph only","",""
+"Node_Iterator_Index","Loop","Graph only","",""
+"Node_Iterator_Input","Loop","Graph only","",""
+"Node_Iterator_Length","Loop","Graph only","",""
+"Node_Iterator_Output","Loop","Graph only","",""
+"Node_Iterator_Reduce_Inline","Loop","Graph only","",""
+"Node_Iterator_Reduce_Input","Loop","Graph only","",""
+"Node_Iterator_Reduce_Output","Loop","Graph only","",""
+"BaseNode","MKFX","Graph only","",""
+"Node_MK_Blast_Align","MKFX","Graph only","",""
+"Node_MK_Blast_Attract","MKFX","Graph only","",""
+"Node_MK_Blast_Combine","MKFX","Graph only","",""
+"Node_MK_Blast_Flame","MKFX","Graph only","",""
+"Node_MK_Blast_Force","MKFX","Graph only","",""
+"Node_MK_Blast_Gravity","MKFX","Graph only","",""
+"Node_MK_Blast_Inline","MKFX","Graph only","",""
+"Node_MK_Blast_Particle","MKFX","Graph only","",""
+"Node_MK_Blast_Render","MKFX","Graph only","",""
+"Node_MK_Blast_Smoke","MKFX","Graph only","",""
+"Node_MK_Blast_Wave","MKFX","Graph only","",""
+"Node_MK_Tree_Add_Branch","MKFX","Graph only","",""
+"Node_MK_Tree_Add_Leaf","MKFX","Graph only","",""
+"Node_MK_Tree_Attract","MKFX","Graph only","",""
+"Node_MK_Tree_Branch","MKFX","Graph only","",""
+"Node_MK_Tree_Branch_Fan","MKFX","Graph only","",""
+"Node_MK_Tree_Branch_Reroot","MKFX","Graph only","",""
+"Node_MK_Tree_Branch_Split","MKFX","Graph only","",""
+"Node_MK_Tree_Branch_To_Path","MKFX","Graph only","",""
+"Node_MK_Tree_Branch_Trim","MKFX","Graph only","",""
+"Node_MK_Tree_Bush","MKFX","Graph only","",""
+"Node_MK_Tree_Ground_Branch","MKFX","Graph only","",""
+"Node_MK_Tree_Grow","MKFX","Graph only","",""
+"Node_MK_Tree_Inline","MKFX","Graph only","",""
+"Node_MK_Tree_Leaf","MKFX","Graph only","",""
+"Node_MK_Tree_Leaf_Hull","MKFX","Graph only","",""
+"Node_MK_Tree_Leaf_Particle","MKFX","Graph only","",""
+"Node_MK_Tree_Leaf_to_Points","MKFX","Graph only","",""
+"Node_MK_Tree_Path_Root","MKFX","Graph only","",""
+"Node_MK_Tree_Render","MKFX","Graph only","",""
+"Node_MK_Tree_Repulse","MKFX","Graph only","",""
+"Node_MK_Tree_Root","MKFX","Graph only","",""
+"Node_MK_Tree_Smoothen_Branch","MKFX","Graph only","",""
+"Node_MK_Tree_Spiral_Branch","MKFX","Graph only","",""
+"Node_MK_Tree_Subdivide_Branch","MKFX","Graph only","",""
+"Node_MK_Tree_Wave_Branch","MKFX","Graph only","",""
+"Node_MK_Tree_Wiggle","MKFX","Graph only","",""
+"Node_MK_Tree_Wiggle_Leaf","MKFX","Graph only","",""
+"Node_MK_Blinker","MKFX","Graph only","",""
+"Node_MK_Brownian","MKFX","Graph only","",""
+"Node_MK_Cable","MKFX","Graph only","",""
+"Node_MK_Circuit","MKFX","Graph only","",""
+"Node_MK_Cloud","MKFX","Graph only","",""
+"Node_MK_Delay_Machine","MKFX","Graph only","",""
+"Node_MK_Dialog","MKFX","Graph only","",""
+"Node_MK_Drip","MKFX","Graph only","",""
+"Node_MK_Facet","MKFX","Graph only","",""
+"Node_MK_Fall","MKFX","Graph only","",""
+"Node_MK_Flag","MKFX","Graph only","",""
+"Node_MK_Flake","MKFX","Graph only","",""
+"Node_MK_Flame","MKFX","Graph only","",""
+"Node_MK_Flare","MKFX","Graph only","",""
+"Node_MK_Fracture","MKFX","Graph only","",""
+"Node_MK_GodRay","MKFX","Graph only","",""
+"Node_MK_Grass","MKFX","Graph only","",""
+"Node_MK_GridBalls","MKFX","Graph only","",""
+"Node_MK_GridFlip","MKFX","Graph only","",""
+"Node_MK_IsoCube","MKFX","Graph only","",""
+"Node_MK_Isoextrude","MKFX","Approximation","mk_isoextrude","depth"
+"Node_MK_Jigsaw","MKFX","Graph only","",""
+"Node_MK_Panels","MKFX","Graph only","",""
+"Node_MK_Parallax","MKFX","Graph only","",""
+"Node_MK_Pile","MKFX","Graph only","",""
+"Node_MK_Rain","MKFX","Graph only","",""
+"Node_MK_Rock","MKFX","Graph only","",""
+"Node_MK_Saber","MKFX","Graph only","",""
+"Node_MK_Smoke","MKFX","Graph only","",""
+"Node_MK_Sparkle","MKFX","Graph only","",""
+"Node_MK_Subpixel","MKFX","Graph only","",""
+"Node_MK_Tile","MKFX","Graph only","",""
+"Node_MK_WireFrame","MKFX","Graph only","",""
+"Node_Animation_Control","Misc","Graph only","",""
+"Node_Application_In","Misc","Graph only","",""
+"Node_Application_Out","Misc","Graph only","",""
+"Node_Argument","Misc","Graph only","",""
+"Node_Array_Pin","Misc","Graph only","",""
+"Node_Assert","Misc","Graph only","",""
+"Node_Cache","Misc","Graph only","",""
+"Node_Cache_Array","Misc","Graph only","",""
+"Node_Cache_Results","Misc","Graph only","",""
+"Node_Cache_Value_Array","Misc","Graph only","",""
+"Node_Condition","Misc","Graph only","",""
+"Node_Custom","Misc","Graph only","",""
+"Node_Device_Input","Misc","Graph only","",""
+"Node_Display_Image","Misc","Graph only","",""
+"Node_Display_Text","Misc","Graph only","",""
+"Node_Feedback","Misc","Graph only","",""
+"Node_Frame","Misc","Graph only","",""
+"Node_GLSL","Misc","Graph only","",""
+"Node_Gamepad_Input","Misc","Graph only","",""
+"Node_Globalvar","Misc","Graph only","",""
+"Node_Globalvar_Set","Misc","Graph only","",""
+"Node_Graph_Preview","Misc","Graph only","",""
+"Node_Group","Misc","Routing","",""
+"Node_HLSL","Misc","Graph only","",""
+"Node_Image_Grid_Patreon","Misc","Graph only","",""
+"Node_Image_List_Bug","Misc","Graph only","",""
+"Node_Iterate","Misc","Graph only","",""
+"Node_Keyboard_Input","Misc","Graph only","",""
+"Node_Keyboard_Press","Misc","Graph only","",""
+"Node_Layer_Output","Misc","Graph only","",""
+"Node_Lua_Compute","Misc","Graph only","",""
+"Node_Lua_Global","Misc","Graph only","",""
+"Node_Lua_Surface","Misc","Graph only","",""
+"Node_Monitor_Capture","Misc","Graph only","",""
+"Node_Mouse_Input","Misc","Graph only","",""
+"Node_Pin","Misc","Routing","",""
+"Node_Print","Misc","Graph only","",""
+"Node_Project_Data","Misc","Graph only","",""
+"Node_Project_Layer","Misc","Graph only","",""
+"Node_Project_Output","Misc","Graph only","",""
+"Node_Randomizer_Varient","Misc","Graph only","",""
+"Node_Randomizer_Varient_Collect","Misc","Graph only","",""
+"Node_Randomizer_Varient_Combine","Misc","Graph only","",""
+"Node_Shell","Misc","Graph only","",""
+"Node_Slideshow","Misc","Graph only","",""
+"Node_Slideshow_Node_Anchor","Misc","Graph only","",""
+"Node_Switch","Misc","Graph only","",""
+"Node_Terminal_Trigger","Misc","Graph only","",""
+"Node_Threshold_Switch","Misc","Graph only","",""
+"Node_Tunnel_In","Misc","Routing","",""
+"Node_Tunnel_Out","Misc","Routing","",""
+"Node_UI_Delay","Misc","Graph only","",""
+"Node_Widget_Test","Misc","Graph only","",""
+"Node_PCX_Condition","PCX","Graph only","",""
+"Node_PCX_Array_Get","PCX","Graph only","",""
+"Node_PCX_Array_Set","PCX","Graph only","",""
+"Node_PCX_Equation","PCX","Graph only","",""
+"Node_PCX_fn_Math","PCX","Graph only","",""
+"Node_PCX_fn_Random","PCX","Graph only","",""
+"Node_PCX_fn_Surface_Height","PCX","Graph only","",""
+"Node_PCX_fn_Surface_Width","PCX","Graph only","",""
+"Node_PCX_fn_var","PCX","Graph only","",""
+"Node_PCX_var","PCX","Graph only","",""
+"Node_PB_Draw_Curve","Pixel Builder","Graph only","",""
+"Node_PB_Draw_Diamond","Pixel Builder","Approximation","pb_draw_diamond",""
+"Node_PB_Draw_Ellipse","Pixel Builder","Approximation","pb_draw_ellipse",""
+"Node_PB_Draw_Line","Pixel Builder","Approximation","line_2points",""
+"Node_PB_Draw_Pie","Pixel Builder","Approximation","pb_draw_pie",""
+"Node_PB_Draw_Polygon","Pixel Builder","Approximation","pb_draw_polygon",""
+"Node_PB_Draw_Quadrilateral","Pixel Builder","Graph only","",""
+"Node_PB_Draw_Rectangle","Pixel Builder","Approximation","pb_draw_rectangle",""
+"Node_PB_Draw_Round_Rectangle","Pixel Builder","Approximation","pb_draw_round_rectangle",""
+"Node_PB_Draw_Star","Pixel Builder","Approximation","pb_draw_star",""
+"Node_PB_Draw_Surface","Pixel Builder","Graph only","",""
+"Node_PB_Draw_Trapezoid","Pixel Builder","Approximation","pb_draw_trapezoid",""
+"Node_PB_Draw_Triangle","Pixel Builder","Approximation","pb_draw_triangle",""
+"Node_PB_Crop_PBBOX","Pixel Builder","Graph only","",""
+"Node_PB_FX_Bevel","Pixel Builder","Graph only","",""
+"Node_PB_FX_Extrude","Pixel Builder","Graph only","",""
+"Node_PB_FX_Highlight","Pixel Builder","Graph only","",""
+"Node_PB_FX_Shine","Pixel Builder","Graph only","",""
+"Node_PB_Filter_Mirror","Pixel Builder","Graph only","",""
+"Node_PB_Filter_Polar","Pixel Builder","Graph only","",""
+"Node_PB_Box","Pixel Builder","Graph only","",""
+"Node_PB_Box_BBOX","Pixel Builder","Graph only","",""
+"Node_PB_Box_Mirror","Pixel Builder","Graph only","",""
+"Node_PB_Box_Point","Pixel Builder","Graph only","",""
+"Node_PB_Box_Split","Pixel Builder","Graph only","",""
+"Node_PB_Dimension","Pixel Builder","Graph only","",""
+"Node_PB_Output","Pixel Builder","Graph only","",""
+"Node_Rigid_Activate","RigidSim","Graph only","",""
+"Node_Rigid_Explode","RigidSim","Graph only","",""
+"Node_Rigid_Force_Apply","RigidSim","Graph only","",""
+"Node_Rigid_Fracture","RigidSim","Graph only","",""
+"Node_Rigid_Joint_Fix","RigidSim","Graph only","",""
+"Node_Rigid_Joint_Rotate","RigidSim","Graph only","",""
+"Node_Rigid_Object","RigidSim","Graph only","",""
+"Node_Rigid_Object_Get_Collision","RigidSim","Graph only","",""
+"Node_Rigid_Object_Segment","RigidSim","Graph only","",""
+"Node_Rigid_Object_Spawner","RigidSim","Graph only","",""
+"Node_Rigid_Override","RigidSim","Graph only","",""
+"Node_Rigid_Path_Collider","RigidSim","Graph only","",""
+"Node_Rigid_Render","RigidSim","Graph only","",""
+"Node_Rigid_Render_ID","RigidSim","Graph only","",""
+"Node_Rigid_Sensor","RigidSim","Graph only","",""
+"Node_Rigid_Variable","RigidSim","Graph only","",""
+"Node_Rigid_Wall","RigidSim","Graph only","",""
+"Node_Smoke_Add","SmokeSim","Graph only","",""
+"Node_Smoke_Add_Collider","SmokeSim","Graph only","",""
+"Node_Smoke_Apply_Velocity","SmokeSim","Graph only","",""
+"Node_Smoke_Domain","SmokeSim","Graph only","",""
+"Node_Smoke_Domain_Queue","SmokeSim","Graph only","",""
+"Node_Smoke_Render","SmokeSim","Graph only","",""
+"Node_Smoke_Render_Output","SmokeSim","Graph only","",""
+"Node_Smoke_Repulse","SmokeSim","Graph only","",""
+"Node_Smoke_Turbulence","SmokeSim","Graph only","",""
+"Node_Smoke_Update","SmokeSim","Graph only","",""
+"Node_Smoke_Vortex","SmokeSim","Graph only","",""
+"Node_Strand_Break","StrandSim","Graph only","",""
+"Node_Strand_Collision","StrandSim","Graph only","",""
+"Node_Strand_Create","StrandSim","Graph only","",""
+"Node_Strand_Force_Apply","StrandSim","Graph only","",""
+"Node_Strand_Gravity","StrandSim","Graph only","",""
+"Node_Strand_Length_Adjust","StrandSim","Graph only","",""
+"Node_Strand_Move","StrandSim","Graph only","",""
+"Node_Strand_Render","StrandSim","Graph only","",""
+"Node_Strand_Render_Texture","StrandSim","Graph only","",""
+"Node_Strand_Update","StrandSim","Graph only","",""
+"Node_9Slice","Transform","Approximation","9slice",""
+"Node_Align_Content","Transform","Graph only","",""
+"Node_Background","Transform","Graph only","",""
+"Node_Bend","Transform","Approximation","bend",""
+"Node_Crop","Transform","Approximation","crop",""
+"Node_Crop_Content","Transform","Graph only","",""
+"Node_Downscale","Transform","Graph only","",""
+"Node_Flip","Transform","Approximation","flip",""
+"Node_Grid_Warp","Transform","Graph only","",""
+"Node_Mesh_Warp","Transform","Graph only","",""
+"Node_Offset","Transform","Approximation","offset",""
+"Node_Padding","Transform","Approximation","padding","color"
+"Node_Polar","Transform","Approximation","polar",""
+"Node_Puppet_Warp","Transform","Graph only","",""
+"Node_Scale","Transform","Approximation","scale",""
+"Node_Scale_Algo","Transform","Graph only","",""
+"Node_Scale_Content_Aware","Transform","Graph only","",""
+"Node_Skew","Transform","Approximation","skew",""
+"Node_Straighten","Transform","Graph only","",""
+"Node_Stretch","Transform","Graph only","",""
+"Node_Tile","Transform","Approximation","tile",""
+"Node_Tile_Random","Transform","Approximation","tile_random",""
+"Node_Transform","Transform","Approximation","transform","angle"
+"Node_Warp","Transform","Approximation","warp",""
+"Node_Wrap_Area","Transform","Graph only","",""
+"Node_VFX_Accelerate","VFX","Graph only","",""
+"Node_VFX_Attract","VFX","Graph only","",""
+"Node_VFX_Boids","VFX","Graph only","",""
+"Node_VFX_Destroy","VFX","Graph only","",""
+"Node_VFX_Oscillate","VFX","Graph only","",""
+"Node_VFX_Override","VFX","Graph only","",""
+"Node_VFX_Renderer","VFX","Graph only","",""
+"Node_VFX_Renderer_Output","VFX","Graph only","",""
+"Node_VFX_Repel","VFX","Graph only","",""
+"Node_VFX_Spawner","VFX","Graph only","",""
+"Node_VFX_Trail","VFX","Graph only","",""
+"Node_VFX_Triangulate","VFX","Graph only","",""
+"Node_VFX_Turbulence","VFX","Graph only","",""
+"Node_VFX_Variable","VFX","Graph only","",""
+"Node_VFX_Vortex","VFX","Graph only","",""
+"Node_VFX_Wind","VFX","Graph only","",""
+"Node_Array","Values","Graph only","",""
+"Node_Array_Add","Values","Graph only","",""
+"Node_Array_Boolean_Opr","Values","Graph only","",""
+"Node_Array_CSV_Parse","Values","Graph only","",""
+"Node_Array_Composite","Values","Graph only","",""
+"Node_Array_Convolute","Values","Graph only","",""
+"Node_Array_Copy","Values","Static value","",""
+"Node_Array_Cumulative","Values","Graph only","",""
+"Node_Array_Find","Values","Static value","",""
+"Node_Array_Flattern","Values","Graph only","",""
+"Node_Array_Get","Values","Static value","",""
+"Node_Array_Insert","Values","Graph only","",""
+"Node_Array_Length","Values","Static value","",""
+"Node_Array_Partition","Values","Graph only","",""
+"Node_Array_Randomizer","Values","Graph only","",""
+"Node_Array_Range","Values","Static value","",""
+"Node_Array_Rearrange","Values","Graph only","",""
+"Node_Array_Remove","Values","Graph only","",""
+"Node_Array_Reverse","Values","Static value","",""
+"Node_Array_Sample","Values","Graph only","",""
+"Node_Array_Set","Values","Graph only","",""
+"Node_Array_Shift","Values","Graph only","",""
+"Node_Array_Shuffle","Values","Graph only","",""
+"Node_Array_Sort","Values","Static value","",""
+"Node_Array_Split","Values","Graph only","",""
+"Node_Array_Transpose","Values","Graph only","",""
+"Node_Array_Trim","Values","Static value","",""
+"Node_Array_Uniform","Values","Graph only","",""
+"Node_Array_Unique","Values","Static value","",""
+"Node_Array_Zip","Values","Graph only","",""
+"Node_Iterate_Each_Inline","Values","Graph only","",""
+"Node_Iterate_Filter_Inline","Values","Graph only","",""
+"Node_Iterate_Sort_Inline","Values","Graph only","",""
+"Node_Matrix","Values","Graph only","",""
+"Node_Matrix_Color_Apply","Values","Graph only","",""
+"Node_Matrix_Crop","Values","Graph only","",""
+"Node_Matrix_Det","Values","Graph only","",""
+"Node_Matrix_Eigen","Values","Graph only","",""
+"Node_Matrix_Get","Values","Graph only","",""
+"Node_Matrix_Get_Vector","Values","Graph only","",""
+"Node_Matrix_Identity","Values","Graph only","",""
+"Node_Matrix_Invert","Values","Graph only","",""
+"Node_Matrix_Math","Values","Graph only","",""
+"Node_Matrix_Multiply_Vector","Values","Graph only","",""
+"Node_Matrix_Projection","Values","Graph only","",""
+"Node_Matrix_Set","Values","Graph only","",""
+"Node_Matrix_Set_Vector","Values","Graph only","",""
+"Node_Matrix_To_Array","Values","Graph only","",""
+"Node_Matrix_Transform_2D","Values","Graph only","",""
+"Node_Matrix_Transform_3D","Values","Graph only","",""
+"Node_Matrix_Transpose","Values","Graph only","",""
+"Node_Mesh_Create_Lattice","Values","Graph only","",""
+"Node_Mesh_Create_Path","Values","Graph only","",""
+"Node_Mesh_Create_Points","Values","Graph only","",""
+"Node_Mesh_Fill","Values","Graph only","",""
+"Node_Mesh_Set_Points","Values","Graph only","",""
+"Node_Mesh_To_Path","Values","Graph only","",""
+"Node_Mesh_Transform","Values","Graph only","",""
+"Node_Area","Values","Graph only","",""
+"Node_Base_Convert","Values","Graph only","",""
+"Node_Boolean","Values","Static value","",""
+"Node_Compare","Values","Static value","",""
+"Node_Corner_Data","Values","Graph only","",""
+"Node_Differential","Values","Graph only","",""
+"Node_Equation","Values","Graph only","",""
+"Node_FFT","Values","Graph only","",""
+"Node_Logic","Values","Static value","",""
+"Node_Math","Values","Static value","",""
+"Node_Move_Point","Values","Graph only","",""
+"Node_Number","Values","Static value","",""
+"Node_Number_Simple","Values","Static value","",""
+"Node_Padding_Data","Values","Graph only","",""
+"Node_Point_3D_Camera","Values","Graph only","",""
+"Node_Point_In_Area","Values","Graph only","",""
+"Node_Point_SDF","Values","Graph only","",""
+"Node_Points_Remap","Values","Graph only","",""
+"Node_Random","Values","Graph only","",""
+"Node_Rotation_Random_Data","Values","Graph only","",""
+"Node_Rotation_Range_Data","Values","Graph only","",""
+"Node_Scatter_Point_Fibonacci","Values","Graph only","",""
+"Node_Scatter_Point_Lattice","Values","Graph only","",""
+"Node_Scatter_Point_Lattice_3D","Values","Graph only","",""
+"Node_Scatter_Points","Values","Graph only","",""
+"Node_Scatter_Points_3D","Values","Graph only","",""
+"Node_Slider_Range_Data","Values","Graph only","",""
+"Node_Statistic","Values","Graph only","",""
+"Node_Surface_To_Points","Values","Graph only","",""
+"Node_To_Number","Values","Static value","",""
+"Node_Transform_Array","Values","Graph only","",""
+"Node_Curve_Function","Values","Graph only","",""
+"Node_Path","Values","Graph only","",""
+"Node_Path_3D","Values","Graph only","",""
+"Node_Path_3D_Camera","Values","Graph only","",""
+"Node_Path_3D_Transform","Values","Graph only","",""
+"Node_Path_Anchor","Values","Graph only","",""
+"Node_Path_Array","Values","Graph only","",""
+"Node_Path_Bake","Values","Graph only","",""
+"Node_Path_Blend","Values","Graph only","",""
+"Node_Path_Bridge","Values","Graph only","",""
+"Node_Path_Builder","Values","Graph only","",""
+"Node_Path_Extends","Values","Graph only","",""
+"Node_Path_Fill","Values","Graph only","",""
+"Node_Path_Flattern","Values","Graph only","",""
+"Node_Path_From_Mask","Values","Graph only","",""
+"Node_Path_Get_Index","Values","Graph only","",""
+"Node_Path_Join","Values","Graph only","",""
+"Node_Path_L_System","Values","Graph only","",""
+"Node_Path_Length","Values","Graph only","",""
+"Node_Path_Map","Values","Graph only","",""
+"Node_Path_Map_Area","Values","Graph only","",""
+"Node_Path_Morph","Values","Graph only","",""
+"Node_Path_Offset","Values","Graph only","",""
+"Node_Path_Orbital","Values","Graph only","",""
+"Node_Path_Pathfind","Values","Graph only","",""
+"Node_Path_Plot","Values","Graph only","",""
+"Node_Path_Projectile","Values","Graph only","",""
+"Node_Path_Redistribute","Values","Graph only","",""
+"Node_Path_Remap","Values","Graph only","",""
+"Node_Path_Repeat","Values","Graph only","",""
+"Node_Path_Reverse","Values","Graph only","",""
+"Node_Path_Revolve","Values","Graph only","",""
+"Node_Path_SDF","Values","Graph only","",""
+"Node_Path_Sample","Values","Graph only","",""
+"Node_Path_Scatter","Values","Graph only","",""
+"Node_Path_Separate_Folder","Values","Graph only","",""
+"Node_Path_Shape","Values","Graph only","",""
+"Node_Path_Shape_3D","Values","Graph only","",""
+"Node_Path_Shift","Values","Graph only","",""
+"Node_Path_Skew","Values","Graph only","",""
+"Node_Path_Smooth","Values","Graph only","",""
+"Node_Path_Smoothen","Values","Graph only","",""
+"Node_Path_Spiral","Values","Graph only","",""
+"Node_Path_Transform","Values","Graph only","",""
+"Node_Path_Trim","Values","Graph only","",""
+"Node_Path_Wave","Values","Graph only","",""
+"Node_Path_Weight_Adjust","Values","Graph only","",""
+"Node_Path_to_Array","Values","Graph only","",""
+"Node_Path_to_Curve","Values","Graph only","",""
+"Node_Points_Triangulate","Values","Graph only","",""
+"Node_Segment_Filter","Values","Graph only","",""
+"Node_Buffer_to_String","Values","Graph only","",""
+"Node_Datetime_Get","Values","Graph only","",""
+"Node_Font_Bitmap","Values","Graph only","",""
+"Node_Font_Data","Values","Graph only","",""
+"Node_Number_Text_Format","Values","Graph only","",""
+"Node_Sec_Convert","Values","Graph only","",""
+"Node_String","Values","Static value","",""
+"Node_String_Change_Case","Values","Static value","",""
+"Node_String_Count","Values","Static value","",""
+"Node_String_Delete","Values","Static value","",""
+"Node_String_Format","Values","Graph only","",""
+"Node_String_Get_Char","Values","Static value","",""
+"Node_String_Insert","Values","Static value","",""
+"Node_String_Join","Values","Static value","",""
+"Node_String_Length","Values","Static value","",""
+"Node_String_Merge","Values","Graph only","",""
+"Node_String_Regex_Match","Values","Graph only","",""
+"Node_String_Regex_Replace","Values","Graph only","",""
+"Node_String_Regex_Search","Values","Graph only","",""
+"Node_String_Replace","Values","Static value","",""
+"Node_String_Split","Values","Static value","",""
+"Node_String_Trim","Values","Static value","",""
+"Node_To_Text","Values","Static value","",""
+"Node_Unicode","Values","Graph only","",""
+"Node_Struct","Values","Graph only","",""
+"Node_Struct_Get","Values","Graph only","",""
+"Node_Struct_JSON_Parse","Values","Graph only","",""
+"Node_Struct_Set","Values","Graph only","",""
+"Node_Atlas_Affector","Values","Graph only","",""
+"Node_Atlas_Draw","Values","Graph only","",""
+"Node_Atlas_Get","Values","Graph only","",""
+"Node_Atlas_Set","Values","Graph only","",""
+"Node_Atlas_Struct","Values","Graph only","",""
+"Node_IsoSurf","Values","Graph only","",""
+"Node_Surface_From_Buffer","Values","Graph only","",""
+"Node_Surface_Get_BBOX","Values","Graph only","",""
+"Node_Surface_Is_Empty","Values","Graph only","",""
+"Node_Surface_Is_Equal","Values","Graph only","",""
+"Node_Surface_To_Buffer","Values","Graph only","",""
+"Node_Surface_data","Values","Graph only","",""
+"Node_Track_Pixel","Values","Graph only","",""
+"Node_Trigger","Values","Graph only","",""
+"Node_Trigger_Bool","Values","Graph only","",""
+"Node_Trigger_Period","Values","Graph only","",""
+"Node_Lookat","Values","Graph only","",""
+"Node_Quarternion_From_Euler","Values","Graph only","",""
+"Node_Quarternion_Lookat","Values","Graph only","",""
+"Node_Quarternion_To_Euler","Values","Graph only","",""
+"Node_Quaternion_Data","Values","Graph only","",""
+"Node_Vector2","Values","Static value","",""
+"Node_Vector3","Values","Static value","",""
+"Node_Vector4","Values","Static value","",""
+"Node_Vector_Cart_To_Polar","Values","Graph only","",""
+"Node_Vector_Cross_2D","Values","Static value","",""
+"Node_Vector_Cross_3D","Values","Static value","",""
+"Node_Vector_Direction","Values","Graph only","",""
+"Node_Vector_Dot","Values","Static value","",""
+"Node_Vector_Magnitude","Values","Static value","",""
+"Node_Vector_Math","Values","Graph only","",""
+"Node_Vector_Normalize","Values","Static value","",""
+"Node_Vector_Polar_To_Cart","Values","Graph only","",""
+"Node_Vector_Split","Values","Static value","",""
+"Node_Vector_Swizzle","Values","Graph only","",""
+"Node_VerletSim_Bloat","VerletSim","Graph only","",""
+"Node_VerletSim_Collide","VerletSim","Graph only","",""
+"Node_VerletSim_Drag","VerletSim","Graph only","",""
+"Node_VerletSim_Force","VerletSim","Graph only","",""
+"Node_VerletSim_Inline","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Bridge","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Cache","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Cache_Lerp","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Disk","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Grid","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Pin","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Pleat","VerletSim","Graph only","",""
+"Node_VerletSim_Mesh_Tear","VerletSim","Graph only","",""
+"Node_VerletSim_Path","VerletSim","Graph only","",""
+"Node_VerletSim_Render","VerletSim","Graph only","",""
+"Node_VerletSim_Simple","VerletSim","Graph only","",""
+"Node_VerletSim_Step","VerletSim","Graph only","",""
+"Node_VerletSim_Wind","VerletSim","Graph only","",""
+"Node_VerletSim_to_Path","VerletSim","Graph only","",""
+"Node_WaveSim_Inline","WaveSim","Graph only","",""
+"Node_WaveSim_Render","WaveSim","Graph only","",""
+"Node_WaveSim_Solid","WaveSim","Graph only","",""
+"Node_WaveSim_Source","WaveSim","Graph only","",""
+"Node_pSystem_3D_Acceleration","pSystem","Graph only","",""
+"Node_pSystem_3D_Align_to_Velocity","pSystem","Graph only","",""
+"Node_pSystem_3D_Attract","pSystem","Graph only","",""
+"Node_pSystem_3D_Blend","pSystem","Graph only","",""
+"Node_pSystem_3D_Boids","pSystem","Graph only","",""
+"Node_pSystem_3D_Clone","pSystem","Graph only","",""
+"Node_pSystem_3D_Collision","pSystem","Graph only","",""
+"Node_pSystem_3D_Destroy","pSystem","Graph only","",""
+"Node_pSystem_3D_Follow_Path","pSystem","Graph only","",""
+"Node_pSystem_3D_Gravity","pSystem","Graph only","",""
+"Node_pSystem_3D_Inline","pSystem","Graph only","",""
+"Node_pSystem_3D_Mask","pSystem","Graph only","",""
+"Node_pSystem_3D_Mask_Data","pSystem","Graph only","",""
+"Node_pSystem_3D_Render_Model","pSystem","Graph only","",""
+"Node_pSystem_3D_Snap_Transform","pSystem","Graph only","",""
+"Node_pSystem_3D_Spawn","pSystem","Graph only","",""
+"Node_pSystem_3D_Trail","pSystem","Graph only","",""
+"Node_pSystem_3D_Trail_Mesh","pSystem","Graph only","",""
+"Node_pSystem_3D_Transform","pSystem","Graph only","",""
+"Node_pSystem_3D_Wiggle","pSystem","Graph only","",""
+"Node_pSystem_3D_from_Points","pSystem","Graph only","",""
+"Node_pSystem_Acceleration","pSystem","Graph only","",""
+"Node_pSystem_Align_to_Velocity","pSystem","Graph only","",""
+"Node_pSystem_Attract","pSystem","Graph only","",""
+"Node_pSystem_Blend","pSystem","Graph only","",""
+"Node_pSystem_Boids","pSystem","Graph only","",""
+"Node_pSystem_Clone","pSystem","Graph only","",""
+"Node_pSystem_Collision","pSystem","Graph only","",""
+"Node_pSystem_Destroy","pSystem","Graph only","",""
+"Node_pSystem_Follow_Path","pSystem","Graph only","",""
+"Node_pSystem_Gravity","pSystem","Graph only","",""
+"Node_pSystem_Inline","pSystem","Graph only","",""
+"Node_pSystem_Mask","pSystem","Graph only","",""
+"Node_pSystem_Mask_Data","pSystem","Graph only","",""
+"Node_pSystem_Mask_Distance","pSystem","Graph only","",""
+"Node_pSystem_Oscillate","pSystem","Graph only","",""
+"Node_pSystem_Render","pSystem","Graph only","",""
+"Node_pSystem_Render_Line","pSystem","Graph only","",""
+"Node_pSystem_Render_Path","pSystem","Graph only","",""
+"Node_pSystem_Render_Point","pSystem","Graph only","",""
+"Node_pSystem_Render_Trail","pSystem","Graph only","",""
+"Node_pSystem_Render_Triangle","pSystem","Graph only","",""
+"Node_pSystem_Sample_Color","pSystem","Graph only","",""
+"Node_pSystem_Snap_Transform","pSystem","Graph only","",""
+"Node_pSystem_Spawn","pSystem","Graph only","",""
+"Node_pSystem_Trail","pSystem","Graph only","",""
+"Node_pSystem_Transform","pSystem","Graph only","",""
+"Node_pSystem_Triangulate","pSystem","Graph only","",""
+"Node_pSystem_Trigger_Event","pSystem","Graph only","",""
+"Node_pSystem_Vector_Curl","pSystem","Graph only","",""
+"Node_pSystem_Vector_Field","pSystem","Graph only","",""
+"Node_pSystem_Vector_Gradient","pSystem","Graph only","",""
+"Node_pSystem_Wiggle","pSystem","Graph only","",""
+"Node_pSystem_Wrap","pSystem","Graph only","",""
+"Node_pSystem_from_Points","pSystem","Graph only","",""

@@ -44,7 +44,9 @@ const Registry=(()=>{
     ridge: source('Ridge', {color: color('Fill', '#272245'), level: num('Horizon', 65),
       height: num('Relief', 25), seed, trees: num('Pines', 25)}),
     blend: {title: 'Blend', inputs: ['Background','Foreground'], params: {
-      mode: choice('Mode', ['Normal','Multiply','Screen','Add','Difference']), opacity: mix}},
+      mode: choice('Mode', ['Normal','Multiply','Screen','Add','Difference','Subtract','Divide','Minimum','Maximum',
+        'Overlay','Hard light','Soft light','Exclusion','Linear burn','Linear light','Color burn','Color dodge','Pin light','Vivid light']),
+      opacity: mix,alpha:choice('Alpha',['Composite','Keep background'])}},
     invert: effect('Invert', {mix, channel: choice('Channels',['RGB','Red','Green','Blue'])}),
     gray: effect('Greyscale', {mix}),
     adjust: effect('Color adjust', {brightness: num('Brightness', 0,-100,100),
@@ -55,7 +57,7 @@ const Registry=(()=>{
     offset: effect('Offset', {dx: num('Horizontal', 8,-256,256), dy: num('Vertical', 0,-256,256),
       edge: choice('Edge', ['Wrap','Clear'])}),
     mosaic: effect('Pixelate', {size: num('Block size', 3,1,32)}),
-    outline: effect('Outline', {color: color('Edge', '#181524'), width: num('Width',1,1,8)})
+    outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,8)})
   };
   const categories={
     'Generate':['image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
@@ -100,7 +102,7 @@ const Registry=(()=>{
     for(const v of Object.values(value))freeze(v);
     return Object.freeze(value);
   }
-  const extended={sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
+  const extended={outline:{position:'Outside'},blend:{alpha:'Composite'},sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
   // The pcm-1 envelope stays readable by 0.6. A missing revision denotes
   // the original schema. Never infer unknown future versions or mutate input.
   function migrate(doc){
