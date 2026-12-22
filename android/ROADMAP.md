@@ -15,10 +15,11 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.8.0 | Signed inputs, dependency-based display order, stylus and canvas controls, project templates and an optional project assistant | Exercise both signs, graph insertion, pen events, session persistence, scoped tool use, undo and native connection settings |
 | 0.9.0 | Offline desktop library, searchable node catalog, expanded surface renderer, value folding, graph inspection and partial keyframe import | Check all 115 original graphs, render mapped outputs, verify a signed upgrade from 0.8.0 |
 | 0.10.0 | Desktop geometry, materials, sprite particles, paths, temporal sampling and visual regression checks | Render all 15 sample graphs, check 14 against saved cover thresholds and verify upgrade from 0.9.0 |
+| 0.11.0 | Imported shader precision, procedural textures, outlines, profile-based cylinder scenes, alpha and exposure | Require 36 byte-exact desktop OpenGL cases, check saved previews and verify the upgrade from 0.10.0 |
 
-## Remaining work after 0.10.0
+## Remaining work after 0.11.0
 
-- Export reference RGBA frames from the desktop runtime at known frame numbers and resolutions. Compare alpha, edges, color and timing independently. Keep the saved cover checks as a smoke test.
+- Export reference RGBA frames from the desktop runtime at known frame numbers and resolutions. Use `android/tests/check-export.py` to compare native frames and isolate the first layer that diverges. Test alpha, edges, color and timing independently. Keep the saved cover checks as a smoke test.
 - Profile continuous dragging, playback, memory and the native document picker on physical phones. Verify large projects on low-memory phones before expanding the current device tiers.
 - Test hover and pressure on physical S Pen hardware and live tool calling with the configured Qwen host.
 - Prioritize the [remaining unmapped outputs](example-coverage.csv). Smoke Explosion still needs the desktop solver and sprite-sheet semantics. Compare the wall material and lighting in Sci-fi Hex Hole, the random shape generator, and strand placement in Grass Block against reference passes.
