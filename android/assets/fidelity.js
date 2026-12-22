@@ -31,7 +31,7 @@ const Fidelity=(()=>{
     const point=i=>dims.map((d,k)=>v(i)?.[k]/(src.inputs[i]?.unit?1:d));
     const number=(i,def)=>Number.isFinite(v(i))?v(i):def;
     switch(n.type){
-      case 'gradient_stops':set({shift:number(5,0),scale:number(9,1)});break;
+      case 'gradient_stops':set({shift:src.inputs[5]?.anim?0:number(5,0),scale:number(9,1)});break;
       case 'threshold':
         if(!v(1)&&v(7))set({alpha:true});
         else if(v(1)&&v(19))set({clip:true});break;
@@ -62,7 +62,7 @@ const Fidelity=(()=>{
       case 'grid':if(Array.isArray(v(2))&&v(10)!==3)set({origin:point(1),cell:point(2),gap:number(3,.2),shift:number(8,0),
         axis:v(9),seed:v(11),keys:gradient(v(5)),size:p.size});break;
       case 'stripes':if(Number.isFinite(v(1))&&v(1)>0)set({period:v(1)/(src.inputs[1].unit?1:local[0]),size:p.size,
-        origin:point(4),ratio:number(10,.5),progress:number(17,0),mode:v(3),coloring:v(6),keys:gradient(v(7))});break;
+        origin:src.inputs[4]?.anim?[0,0]:point(4),ratio:number(10,.5),progress:number(17,0),mode:v(3),coloring:v(6),keys:gradient(v(7))});break;
       case 'polar':set({tile:v(12),swap:v(10),invert:v(5),twist:number(14,0)});break;
       case 'transform':if(Array.isArray(v(6)))set({anchor:v(3),ratio:v(6)[1]/(v(6)[0]||1),tile:v(7)===1});break;
       case 'blend':if(Array.isArray(v(14))||p.mode==='Multiply')set({offset:point(14),gain:Math.max(1,number(3,1))});break;
@@ -454,7 +454,7 @@ const Fidelity=(()=>{
     if(type==='grid'||type==='stripes'){
       const a=hex(p.a),b=hex(p.b),colors=lut(r.keys),out=buf();
       const width=p.size===r.size?(r.cell?.[0]||r.period):p.size/w;
-      const ox=r.origin?.[0]||0,oy=r.origin?.[1]||0;
+      const ox=(r.origin?.[0]||0)+(p.dx||0)/w,oy=(r.origin?.[1]||0)+(p.dy||0)/h;
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         let u=(x+.5)/w-ox,v=(y+.5)/h-oy;
         if(type==='grid'){

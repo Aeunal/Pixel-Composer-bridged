@@ -232,7 +232,7 @@ const Engine = (() => {
       };
       if (src) buf[k+3] = src[k+3];
       switch (n.type) {
-        case 'stripes': put(Math.floor((i*co+j*si)/p.size)%2 ? b:a);break;
+        case 'stripes': put(Math.floor(((i-(p.dx||0))*co+(j-(p.dy||0))*si)/p.size)%2 ? b:a);break;
         case 'mask': {
           const opacity=fg[k+3]/255;
           const luma=(fg[k]*.2126+fg[k+1]*.7152+fg[k+2]*.0722)/255;

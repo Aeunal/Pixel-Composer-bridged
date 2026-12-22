@@ -12,7 +12,7 @@ const D=require(path.join(assets,'desktop.js')),E=require(path.join(assets,'engi
 const Execution=require(path.join(assets,'execution.js'));
 // Sample after the intro for animated paths and the opening cylinder.
 // Smoke's cover is a sheet and has no direct single-frame equivalent.
-const frames={'Magic Circle':52,'Sci-fi Hex Hole':24,'Smoke Explosion':10};
+const frames={'Magic Circle':52,'Sci-fi Hex Hole':24,'Smoke Explosion':10,'Wavy Spiral':12};
 const rows=[];
 for(const e of PCArchive.examples.filter(e=>e.section==='Sample Projects')){
   const data=JSON.parse(z.inflateSync(Buffer.from(e.body,'base64')));

@@ -55,7 +55,7 @@ const Registry=(()=>{
     hue: effect('Hue shift',{angle:num('Degrees',45,-180,180)}),
     tile: effect('Repeat',{cols:num('Columns',2,1,16),rows:num('Rows',2,1,16)}),
     wave: effect('Wave',{strength:num('Strength',4,0,64),period:num('Period',25,1,128),phase:num('Phase',0,0,360)}),
-    stripes: source('Stripes',{angle:num('Angle',45,-180,180),size:num('Width',5,1,64),a:color('First','#262638'),b:color('Second','#59548b')}),
+    stripes: source('Stripes',{dx:num('Offset X',0,-4096,4096),dy:num('Offset Y',0,-4096,4096),angle:num('Angle',45,-180,180),size:num('Width',5,1,64),a:color('First','#262638'),b:color('Second','#59548b')}),
     blur: effect('Box blur',{radius:num('Radius',2,1,16)}),
     sheet: effect('Sheet frame',{cols:num('Columns',4,1,16),rows:num('Rows',4,1,16),frame:num('Cell',0,0,255)}),
     image: source('Image', {}),
@@ -128,7 +128,7 @@ const Registry=(()=>{
     for(const v of Object.values(value))freeze(v);
     return Object.freeze(value);
   }
-  const extended={outline:{position:'Outside'},blend:{alpha:'Composite'},sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
+  const extended={stripes:{dx:0,dy:0},gradient_stops:{shift:0},outline:{position:'Outside'},blend:{alpha:'Composite'},sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
   // The pcm-1 envelope stays readable by 0.6. A missing revision denotes
   // the original schema. Never infer unknown future versions or mutate input.
   function migrate(doc){

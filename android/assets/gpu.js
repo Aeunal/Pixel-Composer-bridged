@@ -12,7 +12,7 @@ class TextureGraph {
     mosaic:['size'],transform:['x','y','scale'],wave:['period','phase','strength'],
     outline:['width'],shader:['strength'],light:['x','y','radius','power']
   };
-  supports(n){return TextureGraph.ops.includes(n.type)&&(n.type!=='outline'||n.p.position==='Outside')&&(n.type!=='blend'||
+  supports(n){return (n.type!=='stripes'||!n.p.dx&&!n.p.dy)&&TextureGraph.ops.includes(n.type)&&(n.type!=='outline'||n.p.position==='Outside')&&(n.type!=='blend'||
     (n.p.alpha!=='Keep background'&&['Normal','Multiply','Screen','Add','Difference'].includes(n.p.mode)));}
   constructor(){
     const gl=this.gl=new OffscreenCanvas(1,1).getContext('webgl2',{

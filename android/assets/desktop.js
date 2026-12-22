@@ -196,6 +196,16 @@ const Desktop=(()=>{
       if(src.inputs[15]?.r?.d===0)for(const [i,key] of ['x','y','w','h'].entries())track(3,key,i,100);
     }
     if(n.type==='threshold'&&src.inputs[7]?.r?.d)track(8,'cut',null,100);
+    if(n.type==='stripes'){
+      track(4,'dx',0,src.inputs[4]?.unit?dims[0]:1);
+      track(4,'dy',1,src.inputs[4]?.unit?dims[1]:1);
+    }
+    if(n.type==='gradient_stops'){
+      track(5,'shift',null,100);
+      track(6,'x',0,src.inputs[6]?.unit?100:100/dims[0]);
+      track(6,'y',1,src.inputs[6]?.unit?100:100/dims[1]);
+    }
+    if(n.type==='offset'){track(1,'dx',null,src.inputs[1]?.unit?dims[0]:1);track(2,'dy',null,src.inputs[2]?.unit?dims[1]:1);}
     if(n.type==='bloom')track(3,'strength',null,100);
     if(n.type==='smear')track(1,'size',null,dims[0]);
     if((n.type==='particles'||n.type==='sprite_emitter')&&!n.keys)n.keys=[{frame:0,key:'phase',value:0},{frame:frames-1,key:'phase',value:100}];

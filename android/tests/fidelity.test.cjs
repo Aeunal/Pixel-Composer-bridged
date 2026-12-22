@@ -82,3 +82,11 @@ test('loop, hold, maximum and feedback replay upstream keys without requiring pl
     assert.deepEqual(pixels,image(d,frame));
   }
 });
+test('animated desktop stripe offsets and gradient shifts keep moving',()=>{
+  const inputs=Array.from({length:18},()=>({})),timed=(start,end)=>({anim:true,unit:false,r:[[[0,0],start],[[0,9],end]]});
+  inputs[1]={unit:true,r:{d:.25}};inputs[2]={r:{d:90}};inputs[4]=timed([0,0],[0,3]);inputs[10]={r:{d:.5}};
+  const grad=Array.from({length:12},()=>({}));grad[5]=timed(.3,-.3);
+  const {doc}=D.convert({attributes:{surface_dimension:[32,32]},animator:{frames_total:10},nodes:[{id:1,type:'Node_Stripe',inputs},{id:2,type:'Node_Gradient',inputs:grad}],previewNode:1});
+  assert.equal(M.sample(doc,9).nodes[0].p.dy,3);assert.notDeepEqual(image(doc),image(doc,9));
+  doc.output=2;assert.notDeepEqual(image(doc),image(doc,9));
+});

@@ -94,7 +94,7 @@ const Kernels=(()=>{
       while(a*a+b*b<4&&k<p.steps){const z=a*a-b*b+p.real/100;b=2*a*b+p.imag/100;a=z;k++;}
       return k/p.steps;
     });
-    gen('Gradient_Stops',{direction:choice('Type',['Linear','Circular','Angular','Diamond']),angle,x,y,
+    gen('Gradient_Stops',{shift:num('Shift %',0,-200,200),direction:choice('Type',['Linear','Circular','Angular','Diamond']),angle,x,y,
       count:num('Stops',2,1,6),...Object.fromEntries(Array.from({length:6},(_,i)=>[
         ['at'+i,num('Position '+(i+1),i?100:0)],['stop'+i,color('Color '+(i+1),i?'#ffbf78':'#20203e')],
         ['opacity'+i,num('Alpha '+(i+1),100)]
@@ -104,8 +104,8 @@ const Kernels=(()=>{
         p.direction==='Diamond'?clamp((Math.abs(u)+Math.abs(v))*2):fract((Math.atan2(v,u)+rad)/tau+.5));
       if(c.desktopGradient){
         if(p.direction==='Angular')t=100*fract(t/100+.5);
-        t=clamp((t/100+c.desktopGradient.shift-.5)/(c.desktopGradient.scale||1)+.5)*100;
-      }
+        t=clamp(((t+p.shift)/100+c.desktopGradient.shift-.5)/(c.desktopGradient.scale||1)+.5)*100;
+      }else if(p.shift)t=clamp((t+p.shift)/100)*100;
       let j=0;
       while(j<stops.length-1&&stops[j].at<t)j++;
       const a=stops[Math.max(0,j-1)],b=stops[j],m=clamp((t-a.at)/(b.at-a.at||1));
