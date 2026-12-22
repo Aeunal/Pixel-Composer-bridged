@@ -103,7 +103,7 @@ const Desktop=(()=>{
       case 'node_bloom':put('radius',v(1));put('cut',v(2)*100);put('strength',v(3)*100);break;
       case 'node_glow':put('radius',v(2));put('strength',v(3)*100);break;
       case 'node_colorize':if(n.type!=='lookup')gradient(1,'a','b');break;
-      case 'node_color_adjust':put('brightness',100*v(1));put('contrast',200*v(2)-100);put('saturation',100+100*v(4));break;
+      case 'node_color_adjust':if(src.inputs[8]?.from_node==null)put('exposure',100*v(10));put('brightness',100*v(1));put('contrast',200*v(2)-100);put('saturation',100+100*v(4));break;
       case 'node_level':put('low',v(1)?.[0]*100);put('high',v(1)?.[1]*100);break;
       case 'node_colors_replace':{
         const a=v(1),b=v(2);
@@ -131,7 +131,7 @@ const Desktop=(()=>{
       case 'node_line':
         pair(32,'x1','y1');pair(33,'x2','y2');put('width',v(3)?.[0]);gradient(10,'color');break;
       case 'node_transform':pair(2,'x','y');put('scale',100*v(6)?.[0]);break;
-      case 'node_offset':put('dx',px(1));put('dy',px(2,1));break;
+      case 'node_offset':put('dx',v(1)*dims[0]);put('dy',v(2)*dims[1]);break;
       case 'node_shadow':put('dx',v(3)?.[0]);put('dy',v(3)?.[1]);break;
       case 'node_tile':put('cols',v(3)?.[0]);put('rows',v(3)?.[1]);break;
       case 'node_grid':put('size',v(2)?.[0]*(src.inputs[2]?.unit?dims[0]:1));put('width',v(26));gradient(5,'a');if(Number.isFinite(v(6)))p.b=color(v(6));break;
@@ -180,7 +180,7 @@ const Desktop=(()=>{
         const frame=clamp(Array.isArray(pair[0])?time:time*(frames-1),0,frames-1);
         points.set(frame,{frame,key,value:clamp(value*scale,spec.min,spec.max)});
       }
-      if(points.size)n.keys=[...(n.keys||[]),...points.values()].slice(0,1000);
+      if(points.size)n.keys=[...(n.keys||[]).filter(k=>k.key!==key),...points.values()].slice(0,1000);
     }
     for(const [key,[i,kind]] of Object.entries(fields))track(i,key,null,kind==='unit'?100:1);
     if(n.type==='transform'||n.type==='shape_fast'){
@@ -205,8 +205,8 @@ const Desktop=(()=>{
       track(6,'x',0,src.inputs[6]?.unit?100:100/dims[0]);
       track(6,'y',1,src.inputs[6]?.unit?100:100/dims[1]);
     }
-    if(n.type==='offset'){track(1,'dx',null,src.inputs[1]?.unit?dims[0]:1);track(2,'dy',null,src.inputs[2]?.unit?dims[1]:1);}
-    if(n.type==='bloom')track(3,'strength',null,100);
+    if(n.type==='offset'){track(1,'dx',null,dims[0]);track(2,'dy',null,dims[1]);}
+    if(n.type==='adjust')track(10,'exposure',null,100);
     if(n.type==='smear')track(1,'size',null,dims[0]);
     if((n.type==='particles'||n.type==='sprite_emitter')&&!n.keys)n.keys=[{frame:0,key:'phase',value:0},{frame:frames-1,key:'phase',value:100}];
   }
@@ -385,9 +385,25 @@ const Desktop=(()=>{
           const n=E.node(idx+1,'polygon_wall');
           n.p.sides=clamp(read(cylinder.inputs[4])||6,3,32);n.p.pitch=clamp(read(src.inputs[17])||30,1,89);
           n.p.zoom=clamp((read(src.inputs[12])||.75)*100,1,150);
-          const keys=cylinder.inputs[2]?.r;
-          if(Array.isArray(keys))n.keys=keys.filter(k=>Number.isFinite(k?.[0]?.[1])&&Number.isFinite(k[1]?.[0])).slice(0,64)
-            .map(k=>({frame:clamp(k[0][1],0,d.frames-1),key:'scale',value:clamp(100*k[1][0],1,200)}));
+          const triplet=(node,i,def=[0,0,0])=>{
+            const a=read(node.inputs[i]);
+            return Array.isArray(a)&&a.length>=def.length&&a.slice(0,def.length).every(Number.isFinite)?a.slice(0,def.length):def;
+          };
+          n.p.yaw=clamp(read(src.inputs[16])||0,-180,180);
+          const pitch=read(src.inputs[17])||30;
+          n.renderParams={fraction:pitch-Math.round(pitch),pos:triplet(cylinder,0),floor:triplet(plane,0),focus:triplet(src,14),
+            tile:triplet(material,9,[1,1]),shift:triplet(material,10,[0,0]),
+            cull:read(src.inputs[11]),floorBoth:!!read(plane.inputs[6]),floorRotation:read(plane.inputs[1]),
+            rotation:read(cylinder.inputs[1]),
+            profile:read(cylinder.inputs[11])||[],segments:clamp(read(cylinder.inputs[10])||1,1,32)};
+          function scaleKeys(node,key,component,min){
+            const port=node.inputs[2],keys=port?.r;
+            const val=read(port)?.[component];
+            if(Number.isFinite(val))n.p[key]=clamp(val*100,min,200);
+            if(port?.anim&&Array.isArray(keys))n.keys=[...(n.keys||[]),...keys.filter(k=>Number.isFinite(k?.[0]?.[1])&&Number.isFinite(k[1]?.[component])).slice(0,64)
+              .map(k=>({frame:clamp(k[0][1],0,d.frames-1),key,value:clamp(100*k[1][component],min,200)}))];
+          }
+          scaleKeys(cylinder,'scale',0,1);scaleKeys(cylinder,'height',2,0);scaleKeys(plane,'floorScale',0,0);
           pending.push({n,src,deps:[source(material.inputs[0]),source(plane.inputs[4])]});continue;
         }
       }
@@ -500,7 +516,7 @@ const Desktop=(()=>{
           }
         }
       }
-      if(key==='node_color_adjust'&&source(src.inputs[8])==null&&read(src.inputs[10])>1)n.renderParams={...n.renderParams,exposure:read(src.inputs[10])};
+
 
       if(key==='node_particle'&&Array.isArray(read(src.inputs[3]))){
         let sprite=inputNode(src,0);

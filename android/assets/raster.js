@@ -1,0 +1,493 @@
+'use strict';
+// Scalar ports for selected desktop passes. Render only graph data. Never
+// consult an example's name or thumbnail, including when an input is missing.
+const Raster=(()=>{
+  const tau=2*Math.PI,clamp=t=>Math.max(0,Math.min(1,t)),fract=x=>x-Math.floor(x);
+  // Use unsigned WELL512 shifts with GameMaker-style seeding. Its range
+  // and integer helpers consume a second draw, unlike irandom_range.
+  function artRandom(seed){
+    const words=new Uint32Array(16);
+    for(let i=0;i<16;i++)words[i]=seed=((Math.imul(seed,214013)+2531011)>>16)&0x7fffffff;
+    let j=0;
+    function next(){
+      const first=words[j],tap=words[(j+13)&15],other=words[(j+9)&15];
+      const u=first^(first<<16)^tap^(tap<<15),v=other^(other>>>11);
+      const mix=words[j]=u^v;
+      j=(j+15)&15;
+      const back=words[j];
+      words[j]=back^(back<<2)^u^(u<<18)^(v<<28)^mix^((mix<<5)&0xda442d24);
+      return (words[j]&0x7fffffff)/2147483647;
+    }
+    function pair(){const x=next();next();return x;}
+    return {next,range:(a,b)=>a===b?a:Math.min(a,b)+Math.abs(a-b)*pair(),
+      index:n=>Math.min(n-1,Math.floor(pair()*n)),letter:s=>s[Math.min(s.length-1,Math.floor(next()*s.length))]};
+  }
+  function silhouette(out,w,h,p,r,ink){
+    const rng=artRandom(p.seed),limit=Math.min(w,h);
+    const count=()=>{
+      const weights=Array.isArray(r.amount)?r.amount.slice(0,128):[];
+      const n=weights[rng.index(weights.length||1)];
+      return Math.max(1,Math.min(40,n|0));
+    };
+    function make(scale,amount){
+      const list=[];
+      for(let i=0;i<amount;i++){
+        const size=Math.ceil(rng.range(r.range?.[0]||0,r.range?.[1]||1)*scale);
+        if(!size)continue;
+        const kind=rng.letter(r.forms);
+        const corner=kind==='r'?Math.min(size/2,rng.index(5)):0;
+        const offset=()=>Math.round(size*rng.range(r.offset?.[0]||0,r.offset?.[1]??1));
+        list.push({kind,size,corner,x:offset(),y:offset()});
+      }
+      const mirror=rng.letter(typeof r.mirror==='string'?r.mirror:'');
+      function hit(u,v){
+        for(const s of list){
+          const a=u+s.x,b=v+s.y,d=s.size;
+          if(a<0||b<0||a>=d||b>=d)continue;
+          const x=Math.abs(a-d/2),y=Math.abs(b-d/2);
+          if(s.kind==='t'?x<=b/2:s.kind==='e'?x*x+y*y<=d*d/4:
+            Math.max(0,x-d/2+s.corner)**2+Math.max(0,y-d/2+s.corner)**2<=s.corner**2)return true;
+        }
+        return false;
+      }
+      const mx=mirror==='h'||mirror==='b',my=mirror==='v'||mirror==='b';
+      return (u,v)=>hit(u,v)||mx&&hit(-u,v)||my&&hit(u,-v)||mx&&my&&hit(-u,-v);
+    }
+    const selected=count(),base=make(p.size/(r.range?.[1]||1),p.count===r.initialCount?selected:p.count);
+    let erase,radial=false;
+    if(rng.next()<r.cut){
+      const scale=clamp(r.cutSize),negative=make(scale*limit,count()),side=rng.index(3);
+      const shift=len=>Math.round(len/2-scale*len*rng.range(r.cutOffset?.[0]||0,r.cutOffset?.[1]??1));
+      const cx=(side===0?shift(w):w/2)+w*(scale-1)/2,cy=(side===1?shift(h):h/2)+h*(scale-1)/2;
+      radial=rng.next()<r.polar;
+      const dir=rng.letter(typeof r.cutMirror==='string'?r.cutMirror:'');
+      const mx=dir==='h'||dir==='b',my=dir==='v'||dir==='b';
+      const cut=(x,y)=>Math.abs(x-cx)<=scale*w/2&&Math.abs(y-cy)<=scale*h/2&&negative(x-cx,y-cy);
+      erase=(x,y)=>cut(x,y)||mx&&cut(-x,y)||my&&cut(x,-y)||mx&&my&&cut(-x,-y);
+    }
+    const corners=Array.isArray(r.corners)?r.corners.slice(0,128):[],style=corners[rng.index(corners.length||1)];
+    const disk=new Map();
+    function circular(x,y){
+      // Keep at most four radial samples per pixel for large canvases.
+      const q=x*x+y*y,square=limit<=128?q:(Math.round(Math.sqrt(q)*4)/4)**2;
+      if(!disk.has(square)){
+        const radius=1.5*Math.sqrt(square),steps=Math.ceil(tau*radius);
+        let hit=false;
+        if(radius<=limit*.71)for(let j=0;j<steps;j++){
+          const angle=j/radius;
+          if(base(Math.floor(Math.cos(angle)*radius)+.5,Math.floor(Math.sin(angle)*radius)+.5)){hit=true;break;}
+        }
+        disk.set(square,hit);
+      }
+      return disk.get(square);
+    }
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const u=x+.5-w/2,v=y+.5-h/2;
+      if((radial?circular(u,v):base(u,v))&&!erase?.(u,v))out.set(ink,i);
+    }
+    if(!style)return out;
+    // sh_rsh_corner uses the eight neighbors of the unmodified mask.
+    const pixels=out.slice();
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      if(style===2&&x>=w/2||style===3&&y>=h/2)continue;
+      let bits=0;
+      for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
+        if(!u&&!v)continue;
+        const inside=x+u>=0&&x+u<w&&y+v>=0&&y+v<h&&pixels[i+(u+v*w)*4+3];
+        bits=bits*2+(inside?1:0);
+      }
+      if(pixels[i+3]){
+        if(!(bits&0x18)||!(bits&0x42)||[0xd0,0x68,0x16,0x0b].includes(bits))out.fill(0,i,i+4);
+      }else if((bits&0x18)===0x18||(bits&0x42)===0x42||[0xf4,0xe9,0x97,0x2f].includes(bits))out.set(ink,i);
+    }
+    return out;
+  }
+
+  // A rolling count rejects neighborhoods with no possible outline hit.
+  // Extra storage is one counter per column even at the largest resolution.
+  function outlineBand(src,w,h,radius,alpha,inside){
+    const columns=new Uint16Array(w);
+    const limit=255*(inside?1-alpha:alpha);
+    let count=0;
+    function row(y,delta){
+      if(y<0||y>=h)return;
+      for(let x=0,i=4*w*y+3;x<w;x++,i+=4){
+        if(inside?src[i]<=limit:src[i]>=limit)columns[x]+=delta;
+      }
+    }
+    for(let y=0;y<radius;y++)row(y,1);
+    return (x,y)=>{
+      if(x===0){
+        row(y-radius-1,-1);row(y+radius,1);
+        count=0;
+        for(let j=0;j<Math.min(w,radius);j++)count+=columns[j];
+      }
+      if(x+radius<w)count+=columns[x+radius];
+      if(x>radius)count-=columns[x-radius-1];
+      return count||inside&&(x<radius||x>=w-radius||y<radius||y>=h-radius);
+    };
+  }
+  function stroke(out,w,h,src,p,r,color){
+    const start=Math.max(0,Math.min(32,r.start|0)),width=r.hairline&&p.width===1?0:p.width;
+    const alpha=r.threshold??.5,mix=r.blend??1;
+    // Preserve the shader's nearest-texel order on ties. Width zero uses
+    // the four axis-aligned samples, positive widths use concentric rings.
+    function taps(radius){
+      const list=[],seen=new Set();
+      function push(x,y,dist){
+        const id=x*128+y;
+        if(!seen.has(id)){seen.add(id);list.push({x,y,dist});}
+      }
+      if(!radius){
+        for(const [x,y] of [[1,0],[0,1],[-1,0],[0,-1]])push(x,y,0);
+      }else if(r.profile===1||r.profile===2){
+        for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+          const d=r.profile===1?Math.max(Math.abs(x),Math.abs(y)):Math.abs(x)+Math.abs(y);
+          if(d&&d<=radius)push(x,y,d);
+        }
+      }else for(let z=1;z<=radius;z++){
+        const count=4+8*z;
+        for(let j=0;j<count;j++){
+          const a=j*tau/count;
+          const x=Math.round(z*Math.cos(a)),y=Math.round(z*Math.sin(a));
+          push(x,y,Math.hypot(x,y));
+        }
+      }
+      return list.sort((a,b)=>a.dist-b.dist);
+    }
+    const samples=taps(width+start);
+    const band=width+start>=3&&p.position!=='Middle'&&outlineBand(src,w,h,width+start,alpha,p.position==='Inside');
+    if(!r.only)out.set(src);
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      if(band&&!band(x,y))continue;
+      const inside=src[i+3]>255*(1-alpha);
+      if(inside?p.position==='Outside':p.position==='Inside')continue;
+      for(const q of samples){
+        const u=x+q.x,v=y+q.y;
+        const j=u<0||u>=w||v<0||v>=h?-1:4*(u+v*w);
+        const a=j<0?0:src[j+3];
+        if(inside?a>255*(1-alpha):a<255*alpha)continue;
+        const extent=p.position==='Middle'?(inside?Math.floor(width/2):Math.ceil(width/2)):width;
+        if(q.dist<start-.5||q.dist>start+extent+.5)break;
+        const k=inside?i:j;
+        for(let c=0;c<3;c++)out[i+c]=src[k+c]*(1-mix)+color[c]*mix;
+        out[i+3]=inside?src[i+3]:255;
+        break;
+      }
+    }
+    return out;
+  }
+  // Preserve the source color while taking the minimum neighbor alpha.
+  // Deduplicate nearest texels shared by the 65 radial samples per ring.
+  function erode(out,w,h,src,radius,keep){
+    const taps=[],seen=new Set();
+    for(let d=1;d<=radius;d++)for(let n=0;n<=64;n++){
+      const step=n?2**Math.floor(Math.log2(n)):1;
+      const angle=n?Math.PI*(2*(n-step)+1)/step:0;
+      const x=Math.round(Math.cos(angle)*d),y=Math.round(Math.sin(angle)*d),id=y*128+x;
+      if(!seen.has(id)){seen.add(id);taps.push([x,y]);}
+    }
+    out.set(src);
+    for(let y=0,i=3;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      let a=src[i];
+      if(!a)continue;
+      for(let j=0;j<taps.length&&a;j++){
+        const u=x+taps[j][0],v=y+taps[j][1];
+        if(u<0||v<0||u>=w||v>=h){if(!keep)a=0;continue;}
+        a=Math.min(a,src[4*(v*w+u)+3]);
+      }
+      out[i]=a;
+    }
+    return out;
+  }
+  // Desktop curves store a header and six numbers per knot. Solve x(t)
+  // before evaluating y(t), including when the two handles are asymmetric.
+  function curve(values,argument){
+    if(!Array.isArray(values)||values.length<18||values.length%6||values.length>390||!values[1])return argument;
+    let x=argument/values[1]-values[0];
+    x=values[1]<1?fract(x):clamp(x);
+    const at=(a,b,c,d,t)=>a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3;
+    let y=values[9];
+    for(let i=8;i+6<values.length;i+=6){
+      const x0=values[i],x1=values[i+6];
+      if(x<=x0)break;
+      y=values[i+7];
+      if(x>=x1)continue;
+      const k=Math.min(1,2*(x1-x0)/(Math.abs(values[i+2])+Math.abs(values[i+4])||1));
+      if(values[2]===1){y=values[i+1];break;}
+      const start=values[i+1],end=y,dx=x1-x0,xA=values[i+2]*k/dx,xB=1+values[i+4]*k/dx;
+      const target=(x-x0)/dx;
+      if(!values[i+2]&&!values[i+3]&&!values[i+4]&&!values[i+5]){
+        y=start+(end-start)*target;break;
+      }
+      let t=target;
+      for(let j=0;j<8;j++){
+        const diff=at(0,xA,xB,1,t)-target;
+        if(Math.abs(diff)<.0001)break;
+        const slope=3*(1-t)**2*xA+6*t*(1-t)*(xB-xA)+3*t*t*(1-xB);
+        if(Math.abs(slope)<1e-9)break;
+        t-=diff/slope;
+      }
+      y=at(start,start+values[i+3],end+values[i+5],end,t);
+      break;
+    }
+    const low=values[3],high=values[4]||(!low?1:0);
+    return low+(high-low)*y;
+  }
+  function remap(out,src,p,r){
+    const tables=r.curves.slice(0,5).map((knots,k)=>Float32Array.from({length:k===0?766:256},
+      (_,i)=>255*curve(knots,i/(k===0?765:255))));
+    for(let i=0;i<src.length;i+=4){
+      const a=tables[1][src[i]],b=tables[2][src[i+1]],c=tables[3][src[i+2]];
+      const t=(a+b+c)/3,target=tables[0][Math.round(clamp(t/255)*765)];
+      for(let j=0;j<3;j++){
+        const value=t?tables[j+1][src[i+j]]*target/t:target;
+        out[i+j]=value+value*(1-value/255)*p.amount/100;
+      }
+      out[i+3]=tables[4][src[i+3]];
+    }
+    return out;
+  }
+  // Fixed binary32 sine for procedural texture hashes. Use the same
+  // Cephes polynomials and quadrant reduction as Mesa's software GL.
+  // Platform Math.sin rounding would be amplified by the large seeds.
+  function textureSin(x){
+    const f=Math.fround,a=Math.abs(x);
+    if(a>8192)return f(Math.sin(x));
+    const q=(Math.floor(f(a*f(4/Math.PI)))+1)&~1;
+    let t=f(a-q*.78515625);
+    t=f(t-q*.00024187564849853515625);
+    t=f(t-q*f(3.774894977445941e-8));
+    const z=f(t*t);
+    let y;
+    if(q&2){
+      const c=f(z*f(z*f(2.443315711809948e-5)+f(-.001388731625493765))+f(.04166664568298827));
+      y=f(1+f(f(f(c*z)*z)-.5*z));
+    }else{
+      const s=f(z*f(z*f(-.00019515295891)+f(.0083321608736))+f(-.16666654611));
+      y=f(t+t*f(s*z));
+    }
+    return Boolean(q&4)!==(x<0)?-y:y;
+  }
+  // iq_noise in sh_simplex uses three lattice corners per octave. In
+  // particular, the sine hash is very sensitive to precision before sin().
+  function simplex(out,w,h,p,r,a,b){
+    const f=Math.fround,K1=f(.366025404),K2=f(.211324865);
+    const seed=f(p.seed/100),cs=Math.cos(r.rotation),sn=Math.sin(r.rotation);
+    const scale=p.scale===r.size?r.period:p.scale/w;
+    const sx=.5/scale,sy=.5/(scale*r.aspect),cache=new Map();
+    function corner(x,y,i,j){
+      const k=Math.max(0,.5-x*x-y*y);
+      if(!k)return 0;
+      const key=i*65536+j;
+      let v=Math.abs(j)<32768?cache.get(key):undefined;
+      if(!v){
+        const hash=(a,b)=>2*fract(f(textureSin(f(f(i*f(a))+f(j*f(b))))*seed))-1;
+        v=[hash(127.1,311.7),hash(269.5,183.3)];
+        if(cache.size<4096&&Math.abs(j)<32768)cache.set(key,v);
+      }
+      return k*k*k*k*(v[0]*x+v[1]*y);
+    }
+    const decay=r.decay,initial=decay===1?1/p.octaves:decay/(1-decay**p.octaves);
+    function sample(u,v){
+      let x=(u*cs-v*sn)*sx,y=(u*sn+v*cs)*sy;
+      let value=r.mode>=2?1:0,gain=initial;
+      for(let n=0;n<p.octaves;n++){
+        const skew=(x+y)*K1,i=Math.floor(x+skew),j=Math.floor(y+skew);
+        const d=(i+j)*K2,ax=x-i+d,ay=y-j+d,ox=+(ax>=ay),oy=1-ox;
+        const t=corner(ax,ay,i,j)+corner(ax-ox+K2,ay-oy+K2,i+ox,j+oy)+corner(ax-1+2*K2,ay-1+2*K2,i+1,j+1);
+        const q=(49*t+.6)*gain;
+        value=r.mode===1?Math.max(value,q):r.mode===2?Math.min(value,q):r.mode===3?value*q:value+q;
+        x*=r.frequency;y*=r.frequency;gain*=decay;
+      }
+      return value;
+    }
+    const [low,high]=r.input,[from,to]=r.output;
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const u=(x+.5)/w,v=(y+.5)/w,dx=u-r.origin[0],dy=v-r.origin[1];
+      let q=sample(dx,dy);
+      if(r.tile){
+        const s=q*u+sample(dx+1,dy)*(1-u),t=sample(dx,dy+1)*u+sample(dx+1,dy+1)*(1-u);
+        q=s*v+t*(1-v);
+      }
+      q=clamp(from+(to-from)*(q-low)/(high-low||1));
+      for(let k=0;k<3;k++)out[i+k]=a[k]+(b[k]-a[k])*q;
+      out[i+3]=255;
+    }
+    return out;
+  }
+  function patternNoise(x,y,seed,grid){
+    const f=Math.fround;
+    if(grid){x=f(f(x)+f(85.456));y=f(f(y)+f(64.54));}
+    const angle=f(f(x*f(grid?12.989:12.9898))+f(y*f(78.233)));
+    const strength=f(f(grid?758.545:43758.5453123)+seed)%100000;
+    return fract(f(f(textureSin(angle)*strength)/10));
+  }
+  function zigzag(out,w,h,p,r,a,b){
+    // On a threshold crossing even sin(180 degrees) at shader precision
+    // can select a different color. Round the intermediate coordinates.
+    const f32=Math.fround,theta=f32(r.angle*f32(tau/360)),cs=f32(Math.cos(theta)),sn=f32(Math.sin(theta));
+    const size=p.size===r.size?r.period*w:p.size,scale=f32(2*w/size);
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const u=(x/w-r.origin[0])*w/h,v=y/h-r.origin[1]+r.offset*size/w;
+      const s=f32(f32(f32(f32(u*cs)-f32(v*sn))/r.sx)*scale);
+      const t=f32(f32(f32(f32(v*cs)+f32(u*sn))/r.sy)*scale);
+      const dx=Math.floor(s)&1?f32(1-f32(fract(s))):f32(fract(s)),dy=f32(fract(t));
+      const flip=(Math.floor(t)+(dx>dy?1:0))&1;
+      let f=dx>dy?f32(dy+f32(1-dx)):f32(dy-dx);
+      if(r.mode===2)f=(f+flip)/2;
+      else{
+        if(flip)f=f32(1-f);
+        const cut=p.width===r.width?r.cut:p.width/p.size;
+        if(!r.mode)f=f<cut?0:1;
+        if(r.mode===3){f=clamp(.5+(f-cut)*Math.max(w,h)/2);f=f*f*(3-2*f);}
+      }
+      for(let k=0;k<4;k++)out[i+k]=a[k]+(b[k]-a[k])*f;
+    }
+    return out;
+  }
+
+  // Orthographic, unlit cylinder side plus its floor. Interpolate the
+  // material UVs on the very same pairs of triangles as d3d_cylinder.
+  function wall(out,w,h,p,r,texture,floor){
+    const depth=new Float32Array(w*h).fill(-Infinity);
+    const pitch=(p.pitch+(r.fraction||0))*tau/360,yaw=p.yaw*tau/360;
+    const sn=Math.sin(pitch),cs=Math.cos(pitch),right=Math.cos(yaw),toward=Math.sin(yaw);
+    const scale=w*p.zoom/100;
+    // Older files stored Euler degrees, newer files use [x,y,z,w].
+    function rotation(a){
+      if(!Array.isArray(a)||a.length<3||!a.every(Number.isFinite))return (x,y,z)=>[x,y,z];
+      let [i,j,k,l]=a;
+      if(a.length===3){
+        const [x,y,z]=a.map(v=>v*tau/720);
+        const sx=Math.sin(x),sy=Math.sin(y),sz=Math.sin(z),cx=Math.cos(x),cy=Math.cos(y),cz=Math.cos(z);
+        i=sx*cy*cz-cx*sy*sz;j=cx*sy*cz+sx*cy*sz;k=cx*cy*sz-sx*sy*cz;l=cx*cy*cz+sx*sy*sz;
+      }
+      return (x,y,z)=>{
+        const u=2*(j*z-k*y),v=2*(k*x-i*z),w=2*(i*y-j*x);
+        return [x+l*u+j*w-k*v,y+l*v+k*u-i*w,z+l*w+i*v-j*u];
+      };
+    }
+    const rotate=rotation(r.rotation),rotateFloor=rotation(r.floorRotation);
+    function project(x,y,z,u,v){
+      x-=r.focus[0];y-=r.focus[1];z-=r.focus[2];
+      const d=x*toward+y*right;
+      return [w/2+(y*toward-x*right)*scale,h/2+(sn*d-cs*z)*scale,cs*d+sn*z,u,v];
+    }
+    function triangle(a,b,c,tex,both=false){
+      const bx=b[0]-a[0],by=b[1]-a[1],cx=c[0]-a[0],cy=c[1]-a[1],det=bx*cy-by*cx;
+      if(Math.abs(det)<1e-7)return;
+      if(!both&&(r.cull===1&&det>0||r.cull===2&&det<0))return;
+      const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w,Math.ceil(Math.max(a[0],b[0],c[0])));
+      const y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h,Math.ceil(Math.max(a[1],b[1],c[1])));
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+        const dx=x+.5-a[0],dy=y+.5-a[1];
+        const m=(dx*cy-dy*cx)/det,n=(dy*bx-dx*by)/det,l=1-m-n;
+        if(m< -1e-7||n< -1e-7||l< -1e-7)continue;
+        const z=a[2]*l+b[2]*m+c[2]*n,i=y*w+x;
+        if(z<depth[i])continue;
+        const u=fract(a[3]*l+b[3]*m+c[3]*n),v=fract(a[4]*l+b[4]*m+c[4]*n);
+        const j=4*(Math.floor(v*h)*w+Math.floor(u*w));
+        if(!tex[j+3])continue;
+        depth[i]=z;
+        for(let k=0;k<4;k++)out[4*i+k]=tex[j+k];
+      }
+    }
+    if(p.floorScale){
+      const base=(u,v)=>{
+        const [x,y,z]=rotateFloor((u-.5)*p.floorScale/100,(v-.5)*p.floorScale/100,0);
+        return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,u,v);
+      };
+      const a=base(0,0),b=base(1,0),c=base(1,1),d=base(0,1);
+      triangle(a,b,c,floor,r.floorBoth);triangle(a,c,d,floor,r.floorBoth);
+    }
+    const segments=Math.min(32,Math.max(1,r.segments|0));
+    let prev;
+    for(let j=0;j<=segments;j++){
+      const t=j/segments,radius=curve(r.profile,t)*p.scale/200;
+      const row=[];
+      for(let i=0;i<=p.sides;i++){
+        const u=i/p.sides,angle=u*tau;
+        const [x,y,z]=rotate(Math.cos(angle)*radius,-Math.sin(angle)*radius,(t-.5)*p.height/100);
+        row.push(project(r.pos[0]+x,r.pos[1]+y,r.pos[2]+z,u*r.tile[0]+r.shift[0],t*r.tile[1]+r.shift[1]));
+        if(!prev||!i)continue;
+        triangle(row[i-1],prev[i-1],row[i],texture);
+        triangle(prev[i-1],prev[i],row[i],texture);
+      }
+      prev=row;
+    }
+    return out;
+  }
+  // The blur kernel size includes the center. Normalize each pass in
+  // premultiplied space so transparent pixels don't produce dark edges.
+  function gaussian(out,w,h,src,size,bloom){
+    const weights=[],sigma=.3*((size-1)*.5-1)+.8;
+    let total=0;
+    for(let j=0;j<size;j++){
+      const q=Math.exp(-j*j/(8*sigma*sigma));
+      weights.push(q);total+=j?2*q:q;
+    }
+    const temp=new Uint8ClampedArray(src.length);
+    for(let pass=0;pass<2;pass++){
+      const from=pass?temp:src,to=pass?out:temp,step=pass?4*w:4,edge=pass?h:w;
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const pos=pass?y:x;
+        let R=0,G=0,B=0,A=0;
+        for(let j=Math.max(-pos,1-size);j<=Math.min(edge-1-pos,size-1);j++){
+          const k=i+j*step,wg=weights[Math.abs(j)]*from[k+3];
+          R+=wg*from[k];G+=wg*from[k+1];B+=wg*from[k+2];A+=wg;
+        }
+        const denom=bloom?total*255:A||1;
+        to[i]=R/denom;to[i+1]=G/denom;to[i+2]=B/denom;to[i+3]=bloom?255:A/total;
+      }
+    }
+    return out;
+  }
+  function bloom(out,w,h,src,p,r){
+    const threshold=p.cut*2.55;
+    const luminance=(a,i)=>a[i]*.2126+a[i+1]*.7152+a[i+2]*.0722;
+    for(let i=0;i<src.length;i+=4){
+      if(luminance(src,i)>threshold){
+        out[i]=src[i];out[i+1]=src[i+1];out[i+2]=src[i+2];out[i+3]=src[i+3];
+      }else out[i+3]=255;
+    }
+    gaussian(out,w,h,out,p.radius,true);
+    const tint=r.tint,sat=r.saturation??1,amount=p.strength/100;
+    for(let i=0;i<src.length;i+=4){
+      const top=Math.max(out[i],out[i+1],out[i+2]);
+      for(let j=0;j<3;j++)out[i+j]=(top+(out[i+j]-top)*sat)*tint[j]/255;
+      out[i+3]=src[i+3]+amount*luminance(out,i);
+      for(let j=0;j<3;j++)out[i+j]=src[i+j]+amount*out[i+j];
+    }
+    return out;
+  }
+  // Separate source coverage from the requested composite alpha. The
+  // original four sh_blend_* shaders have different normalization rules.
+  const unit=Float32Array.from({length:256},(_,i)=>Math.fround(i*Math.fround(1/255)));
+  function blend(out,src,fg,p,gain){
+    const f=Math.fround,mode=p.mode,keep=p.alpha==='Keep background',opacity=f(p.opacity*gain/100);
+    for(let i=0;i<src.length;i+=4){
+      const b=unit[src[i+3]],a0=unit[fg[i+3]],a=mode==='Multiply'?a0:f(a0*opacity);
+      const remain=f(1-a),alpha=f(a+f(b*remain));
+      if(!alpha)continue;
+      const amount=keep?a:opacity;
+      for(let k=0;k<3;k++){
+        const left=unit[src[i+k]],right=unit[fg[i+k]];
+        let v;
+        if(mode==='Normal')v=f(f(right*a)+f(f(left*b)*remain));
+        else if(mode==='Multiply')v=f(f(left*f(1-opacity))+f(f(left*right)*opacity));
+        else if(mode==='Subtract'){
+          const l=f(left*b);
+          v=f(f(l*f(1-amount))+f(f(l-f(right*a))*amount));
+        }else v=f(f(left*b)+f(right*a));
+        out[i+k]=f(f(v/alpha)*255);
+      }
+      const coverage=keep?b:mode==='Add'?f(a+b):mode==='Subtract'?f(b-a*amount):
+        mode==='Multiply'?f(b*(1-opacity)+b*a*opacity):alpha;
+      out[i+3]=f(coverage*255);
+    }
+    return out;
+  }
+  return {simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall};
+})();
+if(typeof module!=='undefined')module.exports=Raster;

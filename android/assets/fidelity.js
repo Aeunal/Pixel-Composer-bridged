@@ -2,6 +2,7 @@
 // Desktop-only settings travel with an imported node, including into worker snapshots.
 // No project names, preview images or executable desktop expressions are used.
 const Fidelity=(()=>{
+  const raster=typeof module==='undefined'?Raster:require('./raster.js');
   const tau=2*Math.PI,fract=t=>t-Math.floor(t),clamp=t=>Math.max(0,Math.min(1,t));
   const rgb=v=>[v&255,(v>>>8)&255,(v>>>16)&255,v>>>24];
   const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)).concat(255);
@@ -31,7 +32,29 @@ const Fidelity=(()=>{
     const point=i=>dims.map((d,k)=>v(i)?.[k]/(src.inputs[i]?.unit?1:d));
     const number=(i,def)=>Number.isFinite(v(i))?v(i):def;
     switch(n.type){
-      case 'gradient_stops':set({shift:src.inputs[5]?.anim?0:number(5,0),scale:number(9,1)});break;
+      case 'noise_simplex':
+        if(!v(4)&&v(2)?.[0]>0&&v(2)?.[1]>0&&Array.isArray(v(1))){
+          const [sx,sy]=point(2);
+          set({period:sx,size:p.scale,aspect:sy/sx,origin:point(1),rotation:number(10,0)*tau/360,
+            frequency:number(11,2),decay:number(12,.5),tile:!!v(17),mode:number(20,0),
+            input:v(18)||[0,1],output:v(19)||[0,1]});
+        }
+        break;
+      case 'curve':
+        if(Array.isArray(v(1))){p.amount=0;set({curves:[1,2,3,4,11].map(i=>v(i))});}
+        break;
+      case 'zigzag':
+        if(Number.isFinite(v(1))&&v(1)>0&&Array.isArray(v(2))){
+          const period=v(1)/(src.inputs[1].unit?1:local[0]);
+          p.size=integer(period*dims[0],1,128);p.width=integer(v(10)*p.size,1,24);
+          const color=c=>'#'+rgb(c).slice(0,3).map(x=>x.toString(16).padStart(2,'0')).join('');
+          p.a=color(v(3));p.b=color(v(4));
+          set({period,size:p.size,width:p.width,origin:point(2),angle:number(8,0),offset:number(14,0),mode:v(5),
+            cut:number(10,.5),sx:v(13)?.[0]||1,sy:v(13)?.[1]||1});
+        }
+        break;
+      case 'override_channel':set({sameChannel:v(5)===1});break;
+      case 'gradient_stops':set({ratio:v(17),radius:number(4,.5),loop:v(7),aspect:v(14),shift:src.inputs[5]?.anim?0:number(5,0),scale:number(9,1)});break;
       case 'threshold':
         if(!v(1)&&v(7))set({alpha:true});
         else if(v(1)&&v(19))set({clip:true});break;
@@ -42,11 +65,18 @@ const Fidelity=(()=>{
       case 'sdf':if(v(2)===1)set({distance:number(3,1)});break;
       case 'random_shape':
         if(Array.isArray(v(5))&&Array.isArray(v(6))){
-          const rand=random(p.seed),amount=v(5);
-          p.count=integer(amount[Math.floor(rand()*amount.length)],1,40);
+          const amount=v(5).slice(0,128);
+          p.count=integer(amount[raster.artRandom(p.seed).index(amount.length)],1,40);
           p.size=integer(Math.min(...dims)*v(6)[1],1,128);p.color='#ffffff';
-          set({forms:String(v(7)),mirror:String(v(9)),range:v(6),offset:v(8),cut:number(11,0),
+          set({amount,initialCount:p.count,corners:v(10),polar:v(14),forms:String(v(7)),mirror:String(v(9)),range:v(6),offset:v(8),cut:number(11,0),
             cutSize:number(12,.6),cutOffset:v(13),cutMirror:String(v(15))});
+        }
+        break;
+      case 'erode':if(v(1)>0&&v(11)===0&&v(3))set({radial:true,keepBorder:!!v(2)});break;
+      case '2d_extrude':
+        if(src.type==='Node_2D_Extrude'&&typeof v(3)==='string'){
+          p.strength=100;
+          set({keys:gradient(v(3)),highlight:v(5)?v(6):null,amount:v(19),clone:v(4),wrap:v(7)});
         }
         break;
       case '9slice':if(Array.isArray(v(1))&&Array.isArray(v(2)))set({target:v(1),margins:v(2)});break;
@@ -60,9 +90,11 @@ const Fidelity=(()=>{
       case 'color_remove':
         if(Array.isArray(v(1))){p.tolerance=Math.round(100*clamp(number(2,.1)));set({invert:!!v(6)});}break;
       case 'grid':if(Array.isArray(v(2))&&v(10)!==3)set({origin:point(1),cell:point(2),gap:number(3,.2),shift:number(8,0),
-        axis:v(9),seed:v(11),keys:gradient(v(5)),size:p.size});break;
+        axis:v(9),seed:number(11,0),gradientSeed:number(43,0),gradientShift:number(42,0),keys:gradient(v(5)),size:p.size,uniform:!!v(28),invert:!!v(36),cells:v(2)});
+        if(n.renderParams&&v(36)&&v(2)?.[0]>0){p.size=integer(dims[0]/v(2)[0],1,128);n.renderParams.size=p.size;}
+        break;
       case 'stripes':if(Number.isFinite(v(1))&&v(1)>0)set({period:v(1)/(src.inputs[1].unit?1:local[0]),size:p.size,
-        origin:src.inputs[4]?.anim?[0,0]:point(4),ratio:number(10,.5),progress:number(17,0),mode:v(3),coloring:v(6),keys:gradient(v(7))});break;
+        origin:src.inputs[4]?.anim?[0,0]:point(4),ratio:number(10,.5),progress:number(17,0),mode:v(3),coloring:v(6),seed:number(19,0),gradientShift:number(25,0),keys:gradient(v(7))});break;
       case 'polar':set({tile:v(12),swap:v(10),invert:v(5),twist:number(14,0)});break;
       case 'transform':if(Array.isArray(v(6)))set({anchor:v(3),ratio:v(6)[1]/(v(6)[0]||1),tile:v(7)===1});break;
       case 'blend':if(Array.isArray(v(14))||p.mode==='Multiply')set({offset:point(14),gain:Math.max(1,number(3,1))});break;
@@ -70,8 +102,11 @@ const Fidelity=(()=>{
         p.size=Math.max(1,Math.min(128,Math.round(dims[0]*v(1))));set({invert:v(14),alpha:v(11),mode:v(16)});
       }break;
       case 'padding':if(Array.isArray(v(1)))set({pad:v(1).slice(0,4)});break;
-      case 'outline':if(v(3))set({blend:number(4,1)});break;
-      case 'bloom':set({});break;
+      case 'outline':if(src.type==='Node_Outline'&&Number.isFinite(v(1)))set({stroke:true,profile:v(18),threshold:number(19,.5),
+        hairline:v(1)===0,start:number(8,0),blend:v(3)?number(4,1):1});break;
+      case 'bloom':set({tint:rgb(number(15,0xffffffff)),saturation:number(16,1)});break;
+      case 'gaussian':if(src.type==='Node_Blur'&&!v(2)&&!v(3)&&!v(11)&&!v(13))set({gaussian:true});break;
+      case 'colors_replace':if(Array.isArray(v(2)))set({alphas:v(2).slice(0,8).map(v=>v>>>24)});break;
       case 'pixel_cloud':p.seed=integer(v(10),0,999999);set({keys:gradient(v(11))});break;
     }
   }
@@ -83,6 +118,44 @@ const Fidelity=(()=>{
     const copy=(out,i,s,j)=>{if(j>=0){out[i]=s[j];out[i+1]=s[j+1];out[i+2]=s[j+2];out[i+3]=s[j+3];}};
     const angle=p.angle*tau/360,co=Math.cos(angle),si=Math.sin(angle);
     const mean=(s,k)=>(s[k]+s[k+1]+s[k+2])/3;
+    if(type==='noise_simplex'&&r.period&&Array.isArray(r.origin)&&Array.isArray(r.input)&&Array.isArray(r.output))
+      return raster.simplex(buf(),w,h,p,r,hex(p.a),hex(p.b));
+    if(type==='curve'&&Array.isArray(r.curves)&&r.curves.length===5)return raster.remap(buf(),src,p,r);
+    if(type==='zigzag'&&r.period)return raster.zigzag(buf(),w,h,p,r,hex(p.a),hex(p.b));
+    if(type==='polygon_wall'&&Array.isArray(r.profile)&&[r.pos,r.floor,r.focus,r.tile,r.shift].every(Array.isArray))return raster.wall(buf(),w,h,p,r,src,fg);
+    if(type==='override_channel'){
+      const out=buf(),ch=['Red','Green','Blue','Alpha'].indexOf(p.channel);
+      out.set(src);
+      for(let i=0;i<src.length;i+=4)out[i+ch]=r.sameChannel?fg[i+ch]:mean(fg,i)*fg[i+3]/255;
+      return out;
+    }
+    if(type==='erode'&&r.radial&&p.mode==='Alpha')return raster.erode(buf(),w,h,src,p.radius,r.keepBorder);
+    if(type==='2d_extrude'&&Array.isArray(r.keys)){
+      const colors=lut(r.keys),shine=r.highlight!=null?rgb(r.highlight):null,amount=r.amount??1;
+      const out=buf();
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const sample=t=>{
+          const u=(x+.5-t*co)/w,v=(y+.5+t*si)/h;
+          return r.wrap?at(fract(u),fract(v)):at(u,v);
+        };
+        if(src[i+3]){
+          copy(out,i,src,i);
+          if(shine&&(sample(-1)<0||!src[sample(-1)+3]))for(let k=0;k<3;k++)out[i+k]+=amount*(shine[k]-out[i+k]);
+          continue;
+        }
+        for(let step=1;step<=p.depth;step+=.5){
+          const j=sample(step);
+          if(j<0||!src[j+3])continue;
+          const c=colors?.[Math.round(255*step/p.depth)]||[255,255,255,255];
+          for(let k=0;k<3;k++){
+            const tinted=r.clone===1?c[k]*src[j+k]/255:r.clone===2?c[k]+src[j+k]:c[k];
+            out[i+k]=src[j+k]+(tinted-src[j+k])*p.strength/100;
+          }
+          out[i+3]=src[j+3];break;
+        }
+      }
+      return out;
+    }
     if(type==='9slice'&&Array.isArray(r.target)&&Array.isArray(r.margins)){
       const out=buf();
       function sample(t,length,j){
@@ -96,6 +169,9 @@ const Fidelity=(()=>{
         copy(out,i,src,at(sample((x+.5)/w,w,0),sample((y+.5)/h,h,1)));
       return out;
     }
+    if(type==='outline'&&r.stroke)return raster.stroke(buf(),w,h,src,p,r,hex(p.color));
+    if(type==='random_shape'&&typeof r.forms==='string'&&Array.isArray(r.amount))
+      return raster.silhouette(buf(),w,h,p,r,hex(p.color));
     if(type==='random_shape'&&typeof r.forms==='string'){
       const out=buf(),rand=random(p.seed),ink=hex(p.color);
       const choose=s=>typeof s==='string'?s[Math.floor(rand()*s.length)]:'';
@@ -137,7 +213,7 @@ const Fidelity=(()=>{
     if(type==='textured_cube'||type==='polygon_wall'){
       const out=buf(),sin=Math.sin(p.pitch*tau/360),cos=Math.cos(p.pitch*tau/360);
       const cube=type==='textured_cube',size=p.zoom/100*(cube?Math.SQRT2:p.scale/100);
-      const depth=cos*(cube?size/Math.SQRT2:.30*size);
+      const depth=cos*(cube?size/Math.SQRT2:(p.height??30)*size/100);
       const cy=.5+(cube?p.offset*p.zoom/10000*cos:0);
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         const dx=((x+.5)/w-.5)*2/size,dy=((y+.5)/h-cy)*2;
@@ -158,14 +234,15 @@ const Fidelity=(()=>{
           const step=tau/p.sides;
           for(let layer=0;layer<=Math.ceil(h*depth);layer++){
             const v=(dy-depth+2*layer/h)/(size*sin);
-            const a=Math.atan2(v,dx),t=(fract(a/step)-.5)*step;
+            const a=Math.atan2(v,dx)-(p.yaw||0)*tau/360,t=(fract(a/step)-.5)*step;
             const d=Math.hypot(dx,v)*Math.cos(t)/Math.cos(step/2);
             if(d>1||d<.93)continue;
             const k=at(fract(a/step),1-(layer+.5)/(Math.ceil(h*depth)+1));
             copy(out,i,src,k);
             if(out[i+3])break;
           }
-          if(!out[i+3])copy(out,i,fg,at(.5+dx*.5,.5+dy/(size*sin)*.5));
+          const floor=(p.floorScale??100)/100;
+          if(floor&&!out[i+3])copy(out,i,fg,at(.5+dx*.5/floor,.5+dy/(size*sin)*.5/floor));
         }
       }
       return out;
@@ -388,25 +465,23 @@ const Fidelity=(()=>{
     if(type==='blend'){
       const dx=Math.round(((r.offset?.[0]??.5)-.5)*w)||0,dy=Math.round(((r.offset?.[1]??.5)-.5)*h)||0;
       if(dx||dy)fg=process({type:'offset',p:{dx,dy,edge:'Clear'}},w,h,fg);
-      if(p.mode==='Add'&&r.gain>1){
-        const out=buf();
-        for(let i=0;i<out.length;i+=4){
-          const amount=fg[i+3]*p.opacity*r.gain/25500;
-          const alpha=Math.min(1,src[i+3]/255+amount);
-          if(!alpha)continue;
-          out[i+3]=p.alpha==='Keep background'?src[i+3]:alpha*255;
-          for(let c=0;c<3;c++)out[i+c]=(src[i+c]*src[i+3]/255+fg[i+c]*amount)/alpha;
+      if(['Normal','Multiply','Add','Subtract'].includes(p.mode))return raster.blend(buf(),src,fg,p,r.gain||1);
+      return native(type,src,fg);
+    }
+    if(type==='gaussian'&&r.gaussian)return raster.gaussian(buf(),w,h,src,p.radius,false);
+    if(type==='colors_replace'&&Array.isArray(r.alphas)){
+      const out=native();
+      const list=Array.from({length:p.count},(_,j)=>hex(p['from'+j]));
+      for(let i=0;i<src.length;i+=4){
+        let best=p.tolerance*4.417;
+        for(let j=0;j<list.length;j++){
+          const c=list[j],d=Math.hypot(src[i]-c[0],src[i+1]-c[1],src[i+2]-c[2]);
+          if(d<=best){out[i+3]=src[i+3]*(r.alphas[j]??255)/255;best=d;}
         }
-        return out;
-      }
-      if(p.mode!=='Multiply')return native(type,src,fg);
-      const out=buf(),mix=p.opacity/100;
-      for(let i=0;i<out.length;i+=4){
-        for(let k=0;k<4;k++)out[i+k]=src[i+k]*(1-mix+mix*fg[i+k]/255);
-        if(p.alpha==='Keep background')out[i+3]=src[i+3];
       }
       return out;
     }
+    if(type==='bloom'&&Array.isArray(r.tint))return raster.bloom(buf(),w,h,src,p,r);
     if(type==='bloom'){
       const out=buf(),threshold=p.cut*2.55;
       for(let i=0;i<src.length;i+=4){
@@ -453,25 +528,28 @@ const Fidelity=(()=>{
     }
     if(type==='grid'||type==='stripes'){
       const a=hex(p.a),b=hex(p.b),colors=lut(r.keys),out=buf();
-      const width=p.size===r.size?(r.cell?.[0]||r.period):p.size/w;
+      const width=p.size===r.size?(r.invert?1/r.cells[0]:(r.cell?.[0]||r.period)):p.size/w;
       const ox=(r.origin?.[0]||0)+(p.dx||0)/w,oy=(r.origin?.[1]||0)+(p.dy||0)/h;
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         let u=(x+.5)/w-ox,v=(y+.5)/h-oy;
         if(type==='grid'){
-          u/=width;v/=r.cell?.[1]||width;
+          const height=(r.invert?1/r.cells[1]:r.cell?.[1])||width;
+          u/=width;v/=height;
           if(r.axis)v+=Math.floor(u)*r.shift;else u+=Math.floor(v)*r.shift;
-          const t=fract(Math.sin(Math.floor(u)*43+Math.floor(v)*73+r.seed)*4596);
-          const c=colors?.[Math.floor(256*t)]||a;
-          const gap=r.gap*p.width*Math.min(width*w,r.cell?.[1]*h);
-          out.set(fract(u)*width*w<gap||fract(v)*r.cell?.[1]*h<gap?b:c,i);
+          const shift=(r.gradientSeed||0)/1000;
+          const t=colors?raster.patternNoise(Math.floor(u)*width+shift,Math.floor(v)*height+shift,r.seed||0,true):0;
+          const c=colors?.[Math.round(255*fract(t+(r.gradientShift||0)))]||a;
+          const gap=r.gap*p.width,fx=1-Math.abs(fract(u)*2-1),fy=1-Math.abs(fract(v)*2-1);
+          const ratio=r.uniform?width*w/(height*h):1;
+          out.set((r.axis?Math.min(fx,fy/ratio):Math.min(fx*ratio,fy))<gap?b:c,i);
         }else{
           const z=(u*co-v*si*h/w)/width,t=fract(z+r.progress);
           if(r.mode===1){
             const m=.5+.5*Math.sin(t*tau);
             for(let k=0;k<4;k++)out[i+k]=a[k]+(b[k]-a[k])*m;
           }else if(colors&&(r.coloring===2||r.mode===2)){
-            const shade=r.mode===2?t:fract(Math.sin(Math.floor(z)*46.2)*9853);
-            out.set(colors[Math.floor(255*shade)]||a,i);
+            const shade=r.mode===2?t:raster.patternNoise(Math.floor(z),Math.floor(z),r.seed||0,false);
+            out.set(colors[Math.round(255*fract(shade+(r.gradientShift||0)))]||a,i);
           }else out.set(t>=r.ratio+.001?a:b,i);
         }
       }

@@ -18,7 +18,8 @@ const Registry=(()=>{
     textured_cube:{title:'Textured cube',inputs:['Top','Wall'],params:{pitch:num('Elevation',30,1,89),
       zoom:num('Zoom %',50,1,150),offset:num('Vertical shift',0,-100,100)}},
     polygon_wall:{title:'Polygon wall',inputs:['Wall','Floor'],params:{pitch:num('Elevation',30,1,89),
-      zoom:num('Zoom %',80,1,150),scale:num('Scale %',100,1,200),sides:num('Sides',6,3,32)}},
+      zoom:num('Zoom %',80,1,150),scale:num('Scale %',100,1,200),sides:num('Sides',6,3,32),
+      height:num('Height %',30,0,200),floorScale:num('Floor %',100,0,200),yaw:num('Azimuth',0,-180,180)}},
     frame_history:effect('Frame history',{mode:choice('Operation',['Loop','Hold','Maximum','Feedback']),
       frame:num('Frame',0,0,119),start:num('First frame',0,0,119),count:num('Samples',4,1,120),
       step:num('Frame spacing',1,1,120),decay:num('Feedback %',75)}),
@@ -80,7 +81,7 @@ const Registry=(()=>{
     poster: effect('Posterize', {levels: num('Levels', 5,2,32), mix}),
     dither: effect('Dither', {levels: num('Levels', 6,2,32), strength: num('Strength',65)}),
     mirror: effect('Mirror', {axis: choice('Reflect', ['Left','Right','Top','Bottom','Flip X','Flip Y'])}),
-    offset: effect('Offset', {dx: num('Horizontal', 8,-256,256), dy: num('Vertical', 0,-256,256),
+    offset: effect('Offset', {dx: num('Horizontal', 8,-4096,4096), dy: num('Vertical', 0,-4096,4096),
       edge: choice('Edge', ['Wrap','Clear'])}),
     mosaic: effect('Pixelate', {size: num('Block size', 3,1,32)}),
     outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,8)})
@@ -108,6 +109,9 @@ const Registry=(()=>{
 
   const kernels=typeof module==='undefined'?Kernels:require('./kernels.js');
   kernels.register({types,categories,mappings,num,color,choice});
+  types.bloom.params.strength=num('Strength %',50,0,400);
+  types.bloom.params.radius=num('Radius',2,1,64);
+  types.adjust.params.exposure=num('Exposure %',100,0,400);
   const schema=2;
   const effects=new Set(['sphere','cube','shader','light','normal','relight','particles','life']);
   for(const [category,list] of Object.entries(categories)){
@@ -128,7 +132,7 @@ const Registry=(()=>{
     for(const v of Object.values(value))freeze(v);
     return Object.freeze(value);
   }
-  const extended={stripes:{dx:0,dy:0},gradient_stops:{shift:0},outline:{position:'Outside'},blend:{alpha:'Composite'},sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
+  const extended={adjust:{exposure:100},polygon_wall:{height:30,floorScale:100,yaw:0},stripes:{dx:0,dy:0},gradient_stops:{shift:0},outline:{position:'Outside'},blend:{alpha:'Composite'},sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
   // The pcm-1 envelope stays readable by 0.6. A missing revision denotes
   // the original schema. Never infer unknown future versions or mutate input.
   function migrate(doc){

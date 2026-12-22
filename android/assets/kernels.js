@@ -103,8 +103,12 @@ const Kernels=(()=>{
       let t=100*(p.direction==='Linear'?clamp(.5+c.A/w):p.direction==='Circular'?clamp(Math.hypot(u,v)*2):
         p.direction==='Diamond'?clamp((Math.abs(u)+Math.abs(v))*2):fract((Math.atan2(v,u)+rad)/tau+.5));
       if(c.desktopGradient){
-        if(p.direction==='Angular')t=100*fract(t/100+.5);
-        t=clamp(((t+p.shift)/100+c.desktopGradient.shift-.5)/(c.desktopGradient.scale||1)+.5)*100;
+        const r=c.desktopGradient;
+        const x=u*(r.aspect?w/h:1)/(r.ratio?.[0]||1),y=v/(r.ratio?.[1]||1);
+        let value=p.direction==='Linear'?.5+u*c.co-v*c.si:p.direction==='Angular'?fract((Math.atan2(v,u)+rad)/tau):
+          (p.direction==='Circular'?Math.hypot(x,y):Math.abs(x*c.co-y*c.si)+Math.abs(y*c.co+x*c.si))/((r.radius||.5)*Math.SQRT2);
+        value=(value+p.shift/100+r.shift-.5)/(r.scale||1)+.5;
+        t=100*(r.loop===1?fract(value):r.loop===2?1-Math.abs(2*fract(value/2)-1):clamp(value));
       }else if(p.shift)t=clamp((t+p.shift)/100)*100;
       let j=0;
       while(j<stops.length-1&&stops[j].at<t)j++;
@@ -266,7 +270,7 @@ const Kernels=(()=>{
       c.gray(Math.hypot(b+e-a-d+2*(f(1,0)-f(-1,0)),d+e-a-b+2*(f(0,1)-f(0,-1)))*c.p.strength/100);
     });
     for(const name of ['Dilate','Erode']){
-      fx(name,{radius,mode:choice('Metric',['Alpha','Luminance'])},c=>{
+      fx(name,{radius:num('Radius',2,1,32),mode:choice('Metric',['Alpha','Luminance'])},c=>{
         let best=c.i,score=name==='Dilate'?-1:256;
         for(let k=-c.p.radius;k<=c.p.radius;k++){
           const j=c.vertical?c.at(c.X,c.Y+k):c.at(c.X+k,c.Y);

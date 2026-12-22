@@ -177,6 +177,11 @@ const Engine = (() => {
     }
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(n.type==='adjust'&&Number.isFinite(n.p.exposure)&&n.p.exposure!==100){
+      const out=process({...n,p:{...n.p,exposure:100}},w,h,src,fg,reuse,extra);
+      for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]*=n.p.exposure/100;
+      return out;
+    }
     if(n.type==='frame_history'){
       if(!reuse)return src.slice();
       reuse.set(src);return reuse;
