@@ -54,3 +54,51 @@ test('animated camera import retains separate floor and wall tracks, profile, of
   wall.p.yaw+=20;
   assert.notDeepEqual(before,E.process(wall,64,64,tex,tex));
 });
+test('distance field matches brute force on rectangular masks, both sides and empty masks',()=>{
+  const w=13,h=7,src=new Uint8ClampedArray(4*w*h);
+  for(const j of [2,23,24,25,36,49,62,80])src[j*4+3]=255;
+  for(const side of [0,1])for(const invert of [true,false]){
+    const field=R.sdf(new Uint8ClampedArray(src.length),w,h,src,
+      {mode:'Alpha',size:4,cut:50},{side,invert,alpha:true});
+    for(let i=0;i<w*h;i++){
+      let best=Infinity;
+      for(let j=0;j<w*h;j++)if(src[j*4+3]===255*side)
+        best=Math.min(best,Math.hypot(i%w-j%w,(Math.floor(i/w)-Math.floor(j/w))*w/h));
+      const expected=best?Math.abs(Number(!invert)-Math.min(best/4,1)):side;
+      assert.equal(field[4*i],Math.round(255*expected));
+      assert.equal(field[4*i+3],src[4*i+3]);
+    }
+  }
+  src.fill(0);
+  const glow=R.glow(src.slice(),w,h,src,{radius:32,strength:100},{glow:[255,127,63]});
+  assert.deepEqual(glow,src);
+  src[3]=255;
+  const out=R.glow(new Uint8ClampedArray(src.length),w,h,src,
+    {radius:10,strength:100},{draw:true,glow:[255,127,63]});
+  assert.equal(out[3],255);
+  assert.deepEqual([...out.slice((3*w+4)*4,(3*w+5)*4)],[255,127,63,128]);
+});
+test('masked adjustment uses coverage and color channels and supports alpha-only inversion',()=>{
+  const n=E.node(4,'mask_mix',[1,2,3]),src=Uint8ClampedArray.of(0,0,0,255);
+  const fg=Uint8ClampedArray.of(200,100,50,255),mask=Uint8ClampedArray.of(255,0,255,128);
+  assert.deepEqual([...E.process(n,1,1,src,fg,null,[mask])],[100,0,25,255]);
+  n.renderParams={alpha:true,invert:true};mask[3]=255;
+  assert.deepEqual(E.process(n,1,1,src,fg,null,[mask]),src);
+});
+test('region labels stay independent of almost transparent palette colors',()=>{
+  const src=new Uint8ClampedArray(24).fill(255),rgba=[12,34,56,1];
+  src.fill(0,4,8);
+  const out=R.regions(new Uint8ClampedArray(src.length),3,2,src,31,[rgba],[255,255,255,255],0);
+  for(let j=0;j<6;j++)assert.deepEqual([...out.slice(4*j,4*j+4)],j===1?[0,0,0,0]:rgba);
+});
+test('disabled desktop processors retain editable controls and bypass their effect',()=>{
+  const {doc}=require('../assets/desktop').convert({attributes:{surface_dimension:[3,2]},previewNode:'inv',nodes:[
+    {type:'Node_Solid',id:'src',inputs:[{},{r:{d:0xffaabbcc}}]},
+    {type:'Node_Invert',id:'inv',inputs:[{from_node:'src'},null,{r:{d:1}},{r:{d:false}}]}
+  ]});
+  const fx=doc.nodes.find(n=>n.type==='invert');
+  assert.equal(fx.bypass,true);
+  const render=()=>E.render(doc,new Map(),[doc.output]).get(doc.output);
+  const before=render();fx.bypass=false;
+  assert.notDeepEqual(before,render());
+});

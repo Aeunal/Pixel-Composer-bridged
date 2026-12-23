@@ -13,12 +13,19 @@ function add(shader,uniforms,node,sourceImage=source,other=second){
 function imported(type,p,renderParams={}){
   return {...E.node(1,type,[],p),renderParams};
 }
-for(const mode of ['Normal','Subtract','Add','Multiply']){
+for(const mode of ['Normal','Subtract','Add','Multiply','Minimum','Maximum','Screen']){
   for(const [opacity,keep] of [[100,false],[40,true]]){
     const n=imported('blend',{mode,alpha:keep?'Keep background':'Composite',opacity},{gain:1});
-    add('sh_blend_'+mode.toLowerCase(),{fore:1,preserveAlpha:+keep,opacity:opacity/100},n);
+    add('sh_blend_'+({Minimum:'min',Maximum:'max'}[mode]||mode.toLowerCase()),{fore:1,preserveAlpha:+keep,opacity:opacity/100},n);
   }
 }
+const full=[0,1];
+add('sh_level',{lwi:[.82,1],lwo:[0,.31],lri:full,lgi:full,lbi:full,lai:full,
+  lro:full,lgo:full,lbo:full,lao:full},imported('level',{low:82,high:100,strength:100},
+  {range:[0,.31],channels:Array(4).fill([full,full])}));
+add('sh_vignette',{color:[1,1,1,1],dimension:[width,height],center:[width/2,height/2],
+  exposure:[95.98,0],strength:[1,0],smoothness:[0,0]},imported('vignette',
+  {strength:100,x:50,y:50},{exposure:95.98,smooth:0,light:false,tint:[255,255,255,255]}));
 for(const [ch,channel] of ['Red','Green','Blue','Alpha'].entries()){
   for(const mode of [0,1]){
     const c='RGBA'[ch];
