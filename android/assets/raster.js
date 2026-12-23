@@ -428,6 +428,74 @@ const Raster=(()=>{
     }
     return out;
   }
+  // Circular Blobify weights repeated nearest texels, including the full
+  // center ring. The threshold gates the original color, not a binary mask.
+  function blobify(out,w,h,src,p,r){
+    // The GLSL float angle accumulator lands just below TAU at step 64.
+    // Include that last sample, which falls on the positive X axis.
+    const counts=new Map();
+    for(let z=0;z<p.radius;z++)for(let j=0;j<65;j++){
+      const x=Math.round(z*Math.cos(j*tau/64)),y=Math.round(z*Math.sin(j*tau/64));
+      const id=(x+16)*32+y+16;
+      counts.set(id,(counts.get(id)||0)+1);
+    }
+    const taps=Array.from(counts,([id,n])=>({x:(id>>5)-16,y:(id&31)-16,n}));
+    const limit=(255*65*p.radius)**2*3*p.cut/100;
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      if(!src[i+3]&&!src[i]&&!src[i+1]&&!src[i+2])continue;
+      let sum=0,alpha=0;
+      for(const t of taps){
+        const u=x+t.x,v=y+t.y;
+        if(u<0||u>=w||v<0||v>=h)continue;
+        const j=4*(v*w+u);
+        sum+=(src[j]+src[j+1]+src[j+2])*t.n;alpha+=src[j+3]*t.n;
+      }
+      if(sum*alpha>=limit){
+        out[i]=src[i];out[i+1]=src[i+1];out[i+2]=src[i+2];out[i+3]=src[i+3];
+      }else if(r.keep)out[i+3]=src[i+3];
+    }
+    return out;
+  }
+  // For axis-aligned smears every ray traverses one row or column.
+  // Store only non-black contributors on that line. The first visit to
+  // each texel is the strongest, so repeated subpixel samples can be skipped.
+  function axisSmear(out,w,h,src,p,r){
+    const vertical=Math.abs(p.angle)===90,reverse=p.angle===0||p.angle===-90;
+    const length=vertical?h:w,lines=vertical?w:h,step=(vertical?w:1)*4*(reverse?-1:1);
+    const pos=new Uint16Array(length),light=new Float64Array(length);
+    const reach=Math.min(length-1,p.size),fade=new Float64Array(reach+1);
+    const samples=Math.max(w,h);
+    fade[0]=1;
+    for(let j=1;j<=reach;j++){
+      const start=(j-.5)*samples/p.size;
+      const first=reverse?Math.floor(start)+1:Math.ceil(start);
+      fade[j]=r.modulate===2?1:1-first/samples;
+    }
+    for(let line=0;line<lines;line++){
+      const base=4*(vertical?line:line*w)+(reverse?(1-length)*step:0);
+      let count=0;
+      for(let x=0,i=base;x<length;x++,i+=step){
+        const a=src[i+3]/255,L=(src[i]+src[i+1]+src[i+2])*a*a;
+        if(L){pos[count]=x;light[count++]=L;}
+      }
+      let first=0;
+      for(let x=0,i=base;x<length;x++,i+=step){
+        while(first<count&&pos[first]<x)first++;
+        let best=0,hit=i,gain=1;
+        for(let j=first;j<count;j++){
+          const d=pos[j]-x;
+          if(d>reach||765*fade[d]<=best)break;
+          const value=light[j]*fade[d];
+          if(value>best){best=value;hit=i+d*step;gain=fade[d];}
+        }
+        if(r.modulate===1){hit=i;gain=best/765;}
+        const f=Math.fround,alpha=unit[src[hit+3]],factor=r.alpha?1:f(gain);
+        for(let c=0;c<3;c++)out[i+c]=f(f(f(unit[src[hit+c]]*alpha)*factor)*255);
+        out[i+3]=r.alpha?f(f(alpha*f(gain))*255):src[hit+3];
+      }
+    }
+    return out;
+  }
   // The blur kernel size includes the center. Normalize each pass in
   // premultiplied space so transparent pixels don't produce dark edges.
   function gaussian(out,w,h,src,size,bloom){
@@ -438,17 +506,27 @@ const Raster=(()=>{
       weights.push(q);total+=j?2*q:q;
     }
     const temp=new Uint8ClampedArray(src.length);
+    // Keep nonzero texels in scan order. Empty bloom regions then cost
+    // one lookup per pixel without changing the separable kernel or rounding.
+    const positions=new Uint16Array(Math.max(w,h));
     for(let pass=0;pass<2;pass++){
       const from=pass?temp:src,to=pass?out:temp,step=pass?4*w:4,edge=pass?h:w;
-      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
-        const pos=pass?y:x;
-        let R=0,G=0,B=0,A=0;
-        for(let j=Math.max(-pos,1-size);j<=Math.min(edge-1-pos,size-1);j++){
-          const k=i+j*step,wg=weights[Math.abs(j)]*from[k+3];
-          R+=wg*from[k];G+=wg*from[k+1];B+=wg*from[k+2];A+=wg;
+      for(let line=0;line<(pass?w:h);line++){
+        const base=pass?line*4:line*w*4;
+        let count=0,first=0;
+        for(let pos=0,k=base;pos<edge;pos++,k+=step){
+          if(from[k+3]&&(!bloom||from[k]||from[k+1]||from[k+2]))positions[count++]=pos;
         }
-        const denom=bloom?total*255:A||1;
-        to[i]=R/denom;to[i+1]=G/denom;to[i+2]=B/denom;to[i+3]=bloom?255:A/total;
+        for(let pos=0,i=base;pos<edge;pos++,i+=step){
+          while(first<count&&positions[first]<=pos-size)first++;
+          let R=0,G=0,B=0,A=0;
+          for(let j=first;j<count&&positions[j]<pos+size;j++){
+            const x=positions[j],k=base+x*step,wg=weights[Math.abs(x-pos)]*from[k+3];
+            R+=wg*from[k];G+=wg*from[k+1];B+=wg*from[k+2];A+=wg;
+          }
+          const denom=bloom?total*255:A||1;
+          to[i]=R/denom;to[i+1]=G/denom;to[i+2]=B/denom;to[i+3]=bloom?255:A/total;
+        }
       }
     }
     return out;
@@ -662,6 +740,6 @@ const Raster=(()=>{
     }
     return out;
   }
-  return {simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
+  return {blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

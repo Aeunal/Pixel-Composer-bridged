@@ -88,6 +88,10 @@ def render(file, row, w, h):
         gl.glBindTexture(TEX, textures[i])
         for param in (0x2800, 0x2801):
             gl.glTexParameteri(TEX, param, 0x2600)
+        if row['shader']=='sh_smear':
+            # A projected UV of exactly 1.0 addresses the last texel.
+            for param in (0x2802, 0x2803):
+                gl.glTexParameteri(TEX, param, 0x812F)  # GL_CLAMP_TO_EDGE
         gl.glTexImage2D(TEX, 0, RGBA, w, h, 0, RGBA, BYTE, pixels)
     for key, value in row['uniforms'].items():
         loc = gl.glGetUniformLocation(handle, key.encode())
@@ -100,7 +104,7 @@ def render(file, row, w, h):
                 getattr(gl, f'glUniform{n}fv')(loc, 1, array)
             else:
                 gl.glUniform1fv(loc, n, array)
-        elif key in ('opacity','angle','threshold','seed','itrScaling','itrAmplitude','progress'):
+        elif key in ('opacity','angle','threshold','seed','itrScaling','itrAmplitude','progress','size','resolution','smoothness'):
             gl.glUniform1f(loc, F(value))
         else:
             gl.glUniform1i(loc, value)

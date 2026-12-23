@@ -111,6 +111,9 @@ const Registry=(()=>{
   const kernels=typeof module==='undefined'?Kernels:require('./kernels.js');
   kernels.register({types,categories,mappings,num,color,choice});
   types.bloom.params.strength=num('Strength %',50,0,400);
+  types.shape_fast.params.angle=num('Angle',0,-360,360);
+  // A desktop smear can reach half of the longest supported edge.
+  types.smear.params.size=num('Size',8,1,512);
   types.glow.params.radius=num('Radius',2,1,128);
   types.bloom.params.radius=num('Radius',2,1,64);
   types.adjust.params.exposure=num('Exposure %',100,0,400);

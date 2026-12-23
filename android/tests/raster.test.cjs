@@ -102,3 +102,48 @@ test('disabled desktop processors retain editable controls and bypass their effe
   const before=render();fx.bypass=false;
   assert.notDeepEqual(before,render());
 });
+test('solid padding composites transparency and respects asymmetric left and right margins',()=>{
+  const n=E.node(2,'padding',[1],{color:'#0000ff'});
+  const args=[null,[2,0,1,0],1,0xffff0000];
+  require('../assets/fidelity').configure(n,{inputs:[]},i=>args[i],[3,1],[3,1]);
+  assert.deepEqual(n.renderParams.pad,[1,0,2,0]);
+  const src=Uint8ClampedArray.of(255,0,0,128,0,0,0,0,0,255,0,255);
+  assert.deepEqual([...E.process(n,3,1,src)],[128,0,127,255,0,255,0,255,0,0,255,255]);
+});
+test('animated imported shape turns and smear lengths retain full desktop range',()=>{
+  const doc=E.blank(512,512),shape=E.node(1,'shape_fast'),light=E.node(2,'smear',[1]);
+  doc.frames=3;doc.nodes=[shape,light];doc.output=2;
+  shape.keys=[{key:'angle',frame:0,value:0},{key:'angle',frame:2,value:360}];
+  light.keys=[{key:'size',frame:0,value:128},{key:'size',frame:2,value:256}];
+  const sampled=M.sample(E.validate(doc),1);
+  assert.equal(sampled.nodes[0].p.angle,180);
+  assert.equal(sampled.nodes[1].p.size,192);
+});
+test('sparse blur matches a direct separable convolution including edges and transparent color',()=>{
+  const w=31,h=9,src=new Uint8ClampedArray(w*h*4);
+  for(let i=0;i<w*h;i+=7)src.set([i%256,20,200,i%4*85],4*i);
+  for(const size of [1,4,16])for(const bloom of [true,false]){
+    const sigma=.3*((size-1)*.5-1)+.8;
+    const g=Array.from({length:size},(_,i)=>Math.exp(-i*i/(8*sigma*sigma)));
+    const sum=g.reduce((s,v,i)=>s+(i?2*v:v),0);
+    let a=src;
+    for(const vertical of [false,true]){
+      const b=new Uint8ClampedArray(a.length);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4,c=[0,0,0,0];
+        for(let d=1-size;d<size;d++){
+          const u=vertical?x:x+d,v=vertical?y+d:y;
+          if(u<0||u>=w||v<0||v>=h)continue;
+          const k=(v*w+u)*4,q=g[Math.abs(d)]*a[k+3];
+          for(let j=0;j<3;j++)c[j]+=q*a[k+j];
+          c[3]+=q;
+        }
+        for(let j=0;j<3;j++)b[i+j]=c[j]/(bloom?sum*255:c[3]||1);
+        b[i+3]=bloom?255:c[3]/sum;
+      }
+      a=b;
+    }
+    const copy=src.slice();
+    assert.deepEqual(R.gaussian(copy,w,h,copy,size,bloom),a);
+  }
+});

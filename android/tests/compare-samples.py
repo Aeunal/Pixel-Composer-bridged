@@ -45,8 +45,8 @@ if __name__ == '__main__':
 
     if check:
         ceilings = {
-            'Box Explode 3D': 16, 'Castle': 19, 'Cogwheels': 9, 'Cyber Frame': 20,
-            'Grass Block': 15, 'Magic Circle': 14, 'Ornate circle': 9,
+            'Box Explode 3D': 16, 'Castle': 18, 'Cogwheels': 9, 'Cyber Frame': 19,
+            'Grass Block': 13.9, 'Magic Circle': 7, 'Ornate circle': 9,
             'Random Shape Processor': 40, 'Sci-fi Hex Hole': 38, 'Spiral': 7,
             'Star Collapse': 10, 'Tree': 16, 'Wavy Spiral': 10, 'Wood Floor': 10
         }

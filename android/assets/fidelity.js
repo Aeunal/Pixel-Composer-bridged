@@ -129,15 +129,24 @@ const Fidelity=(()=>{
       case 'transform':if(Array.isArray(v(6)))set({anchor:v(3),ratio:v(6)[1]/(v(6)[0]||1),tile:v(7)===1});break;
       case 'blend':if(Array.isArray(v(14))||p.mode==='Multiply')set({offset:point(14),gain:Math.max(1,number(3,1))});break;
       case 'smear':if(Number.isFinite(v(1))){
-        p.size=Math.max(1,Math.min(128,Math.round(dims[0]*v(1))));set({invert:v(14),alpha:v(11),mode:v(16)});
+        p.size=integer(dims[0]*v(1),1,512);
+        set({invert:v(14),alpha:v(11),mode:v(16),modulate:number(12,0)});
       }break;
-      case 'padding':if(Array.isArray(v(1)))set({pad:v(1).slice(0,4)});break;
+      case 'blobify':
+        if(v(2)>0&&v(2)<=12&&v(11)===0&&!v(10)&&!v(12)&&!v(14)){
+          p.radius=integer(v(2),1,12);set({rings:true,keep:!!v(13)});
+        }
+        break;
+      case 'padding':if(Array.isArray(v(1))){
+        const [right,top,left,bottom]=v(1);
+        set({pad:[left,top,right,bottom],fill:v(2)===1?rgb(number(3,0xff000000)):null});
+      }break;
       case 'outline':if(src.type==='Node_Outline'&&Number.isFinite(v(1)))set({stroke:true,profile:v(18),threshold:number(19,.5),
         hairline:v(1)===0,start:number(8,0),blend:v(3)?number(4,1):1});break;
       case 'bloom':set({tint:rgb(number(15,0xffffffff)),saturation:number(16,1)});break;
       case 'gaussian':if(src.type==='Node_Blur'&&!v(2)&&!v(3)&&!v(11)&&!v(13))set({gaussian:true});break;
       case 'colors_replace':if(Array.isArray(v(2)))set({alphas:v(2).slice(0,8).map(v=>v>>>24)});break;
-      case 'pixel_cloud':p.seed=integer(v(10),0,999999);set({keys:gradient(v(11))});break;
+      case 'pixel_cloud':p.seed=integer(v(10),0,999999);set({keys:gradient(v(11)),diameter:v(3)});break;
     }
   }
   function render(n,w,h,src,fg,extra,reuse,process){
@@ -371,10 +380,11 @@ const Fidelity=(()=>{
         const tint=tints?.[Math.round(255*b.color)],steps=Math.ceil(b.length);
         for(let j=1;j<=steps;j++){
           const t=j/steps,z=t*b.length;
-          const shade=colors?.[Math.round(255*t)]||[85,184,93,255];
+          const shade=colors?.[Math.round(255*fract(t))]||[85,184,93,255];
           const ink=tint?shade.map((v,k)=>v*tint[k]/255):shade;
           const radius=Array.isArray(r.thickness)?raster.curve(r.thickness,t):1;
-          segment(out,w,h,b.x+b.wind*z,b.y-z,b.x+b.wind*z,b.y-z,Math.min(4,(r.width?.[0]||1)*radius),ink);
+          const prev=(j-1)*b.length/steps;
+          segment(out,w,h,b.x+b.wind*prev,b.y-prev,b.x+b.wind*z,b.y-z,Math.min(4,(r.width?.[0]||1)*radius/2),ink);
         }
       }
       return out;
@@ -698,6 +708,18 @@ const Fidelity=(()=>{
       }
       return out;
     }
+    if(type==='blobify'&&r.rings)return raster.blobify(buf(),w,h,src,p,r);
+    if(type==='padding'&&Array.isArray(r.fill)){
+      const out=buf(),[left,top,right,bottom]=r.pad,fill=hex(p.color);
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const j=at(((x+.5)*(w+left+right)/w-left)/w,((y+.5)*(h+top+bottom)/h-top)/h);
+        const a=j<0?0:src[j+3]/255,b=(1-a)*r.fill[3]/255;
+        if(a+b===0)continue;
+        for(let k=0;k<3;k++)out[i+k]=((a?src[j+k]*a:0)+fill[k]*b)/(a+b);
+        out[i+3]=255*(a+b);
+      }
+      return out;
+    }
     if(type==='polar'||type==='transform'||type==='padding'){
       const out=buf();
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
@@ -723,6 +745,7 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='smear'&&!r.invert){
+      if(p.angle%90===0)return raster.axisSmear(buf(),w,h,src,p,r);
       const out=buf();
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         let max=0;out[i+3]=255;
@@ -762,7 +785,11 @@ const Fidelity=(()=>{
         let lo=0,hi=weights.length-1;
         const t=rand()*sum;
         while(lo<hi){const mid=(lo+hi)>>1;if(weights[mid]<=t)lo=mid+1;else hi=mid;}
-        out.set(colors?.[Math.floor(rand()*256)]||fill,4*lo);
+        const ink=colors?.[Math.floor(rand()*256)]||fill;
+        if(Array.isArray(r.diameter)){
+          const [a,b]=r.diameter,x=lo%w+.5,y=Math.floor(lo/w)+.5;
+          segment(out,w,h,x,y,x,y,Math.min(8,(a+(b-a)*rand())/2),ink);
+        }else out.set(ink,4*lo);
       }
       return out;
     }

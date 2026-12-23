@@ -32,6 +32,8 @@ jobs:
             /shaders/sh_override_channel/sh_override_channel.fsh
             /shaders/sh_level/sh_level.fsh
             /shaders/sh_vignette/sh_vignette.fsh
+            /shaders/sh_smear/sh_smear.fsh
+            /shaders/sh_blobify/sh_blobify.fsh
             /shaders/sh_offset/sh_offset.fsh
             /shaders/sh_zigzag/sh_zigzag.fsh
             /shaders/sh_curve/sh_curve.fsh
@@ -94,10 +96,10 @@ jobs:
           persist-credentials: false
       - name: Compare all v0.6 node outputs, preview transfers and retained undo steps
         run: node android/tests/compatibility.cjs
-      - name: Check out the v0.11.0 upgrade fixture
+      - name: Check out the v0.12.0 upgrade fixture
         uses: actions/checkout@v4
         with:
-          ref: 4ff948e0382972f776857e5a2c4c8128c556ac24
+          ref: 2f69b44fe4cf54cefdc8d2fedfbacf176a83fee6
           path: upgrade
           sparse-checkout: android
           persist-credentials: false
@@ -112,9 +114,9 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/datasrc" upgrade/datasrc
           ln -s "$GITHUB_WORKSPACE/scripts" upgrade/scripts
-          PYTHON=/usr/bin/python3 BUILD_CODE=11040 bash upgrade/android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=12041 bash upgrade/android/build.sh
           mv upgrade/android/build/*.apk "$RUNNER_TEMP/previous.apk"
-          PYTHON=/usr/bin/python3 BUILD_CODE=$((12000 + BUILD_CODE)) bash android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=$((13000 + BUILD_CODE)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Pixel-Composer-Mobile-${{ github.run_number }}

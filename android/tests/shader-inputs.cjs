@@ -19,6 +19,14 @@ for(const mode of ['Normal','Subtract','Add','Multiply','Minimum','Maximum','Scr
     add('sh_blend_'+({Minimum:'min',Maximum:'max'}[mode]||mode.toLowerCase()),{fore:1,preserveAlpha:+keep,opacity:opacity/100},n);
   }
 }
+for(const radius of [2,4,7]){
+  add('sh_blobify',{dimension:[width,height],radius:[radius,0],threshold:.18,smoothness:0,shape:0},
+    imported('blobify',{radius,cut:18},{rings:true}));
+}
+for(const angle of [0,90,-90,180]){
+  add('sh_smear',{size:width,resolution:1,direction:[angle,0],strength:[.375,0],blendSide:[1,1,1,1]},
+    imported('smear',{angle,size:24}));
+}
 const full=[0,1];
 add('sh_level',{lwi:[.82,1],lwo:[0,.31],lri:full,lgi:full,lbi:full,lai:full,
   lro:full,lgo:full,lbo:full,lao:full},imported('level',{low:82,high:100,strength:100},
