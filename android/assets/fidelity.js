@@ -854,12 +854,10 @@ const Fidelity=(()=>{
     r.min=integer(v(3)?.[0],1,64);r.keys=gradient(v(11));
     if(r.keys.length)p.color='#'+rgb(r.keys[0][1]).slice(0,3).map(x=>x.toString(16).padStart(2,'0')).join('');
   }
-  function drawPaths(n,w,h,out){
-    const {p,renderParams:r={}}=n,rand=random(p.seed),color=hex(p.color),colors=lut(r.keys,color);
-    const paths=Array.isArray(r.paths)?r.paths.slice(0,16):[{points:[[.2,.5,0,0,.15,-.5],[.8,.5,-.15,.5,0,0]]}];
+  function flattenPaths(paths,w,h){
     // Flatten cubic handles in pixel space. Equal-length sampling keeps dense
     // control points from attracting more stamps than long smooth arcs.
-    const curves=paths.map(path=>{
+    return paths.map(path=>{
       if(!Array.isArray(path?.points))return;
       const points=path.points.slice(0,256).filter(q=>Array.isArray(q)&&q.length>=6&&q.slice(0,6).every(x=>Number.isFinite(x)&&Math.abs(x)<=16));
       if(points.length<2)return;
@@ -876,18 +874,23 @@ const Fidelity=(()=>{
       }
       return {samples,length};
     }).filter(Boolean);
+  }
+  function point({samples,length},t){
+    let a=0,b=samples.length-1;
+    while(b-a>1){let m=(a+b)>>1;if(samples[m][2]<t*length)a=m;else b=m;}
+    const l=samples[a],u=samples[b],f=(t*length-l[2])/(u[2]-l[2]||1);
+    return [l[0]+(u[0]-l[0])*f,l[1]+(u[1]-l[1])*f];
+  }
+  function drawPaths(n,w,h,out){
+    const {p,renderParams:r={}}=n,rand=random(p.seed),color=hex(p.color),colors=lut(r.keys,color);
+    const paths=Array.isArray(r.paths)?r.paths.slice(0,16):[{points:[[.2,.5,0,0,.15,-.5],[.8,.5,-.15,.5,0,0]]}];
+    const curves=flattenPaths(paths,w,h);
     if(!curves.length)return out;
     if(n.type==='path_stroke'){
       const {samples,length}=curves[0];
       for(let k=1;k<samples.length&&samples[k][2]<=length*p.end/100;k++)
         segment(out,w,h,samples[k-1][0],samples[k-1][1],samples[k][0],samples[k][1],p.width/2,color);
       return out;
-    }
-    function point({samples,length},t){
-      let a=0,b=samples.length-1;
-      while(b-a>1){let m=(a+b)>>1;if(samples[m][2]<t*length)a=m;else b=m;}
-      const l=samples[a],u=samples[b],f=(t*length-l[2])/(u[2]-l[2]||1);
-      return [l[0]+(u[0]-l[0])*f,l[1]+(u[1]-l[1])*f];
     }
     const steps=curves.length>1?integer(r.steps,2,64):1;
     if(r.bridge&&curves.length>1){
@@ -941,7 +944,7 @@ const Fidelity=(()=>{
     p.radius=integer(100*area[2]/dims[0],1,100);p.count=integer(v(4),1,500);p.seed=integer(v(2)%1000,0,999);
     n.renderParams={fall:true,keys:gradient(v(13)),floor:v(16)};
   }
-  function emitter(n,v,dims,frames,sprite){
+  function emitter(n,v,dims,frames,sprite,active){
     const area=v(3),p=n.p,stamp=n.type==='sprite_emitter';
     if(!Array.isArray(area))return;
     p.x=integer(area[0]*100,stamp?-200:0,stamp?300:100);
@@ -949,7 +952,13 @@ const Fidelity=(()=>{
     p.count=integer(v(2)?.[0]??v(2),1,stamp?256:500);p.radius=integer(area[2]*100,1,200);
     p.seed=integer(v(32)%1000,0,999);
     if(!stamp)p.size=integer(v(17)?.[0],1,10);
-    n.renderParams={emitter:true,frames,sprite,dims,delay:v(1),area,burst:v(16)===1,loop:v(21),source:v(4),
+    // Spawn switches are discrete. Existing particles live until their own expiry.
+    const switches=active?.anim&&Array.isArray(active.r)?active.r.slice(0,256)
+      .filter(k=>Number.isFinite(k?.[0]?.[1])&&typeof k[1]==='boolean')
+      .map(k=>[k[0][1],k[1]]).sort((a,b)=>a[0]-b[0]):[];
+    if(!switches.length&&v(27)===false)switches.push([0,false]);
+    const preroll=v(65)===-1||!Number.isFinite(v(65))?frames:integer(v(65),0,frames);
+    n.renderParams={emitter:true,frames,sprite,dims,switches,preroll,delay:v(1),area,burst:v(16)===1,loop:v(21),source:v(4),
       seed:v(32),scaleCurve:v(11),alphaCurve:v(14),snap:!!v(72),
       speed:v(18),life:Number.isFinite(v(5))?[v(5),v(5)]:v(5),direction:v(6),radial:v(29),rotation:v(8),align:v(15),scale:v(10),size:v(17),turn:v(34),
       keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),mode:v(73)};
@@ -968,21 +977,53 @@ const Fidelity=(()=>{
     }
     const delay=integer(r.delay,1,512),time=Math.round(p.phase/100*(integer(r.frames,1,120)-1));
     const lifeMax=integer(Math.max(r.life?.[0]||1,r.life?.[1]||1),1,240);
-    const start=r.burst?delay:Math.floor(time/delay)*delay;
+    const frames=integer(r.frames,1,120);
+    const periodic=!r.burst&&Number.isFinite(r.preroll);
+    const warm=r.loop&&periodic?integer(r.preroll,0,frames):0;
     const sx=w/(r.dims?.[0]||w),sy=h/(r.dims?.[1]||h);
+    // Replay only eligible births. Restart the schedule at frame zero even
+    // when the timeline length isn't divisible by the emission interval.
+    const births=[];
+    const switches=Array.isArray(r.switches)?r.switches.slice(0,256).filter(Array.isArray):[];
+    if(periodic){
+      for(const cycle of warm?[-frames,0]:[0]){
+        let ordinal=0,enabled=switches[0]?.[1]!==false,k=0;
+        for(let f=0;f<frames&&cycle+f<=time;f+=delay){
+          if(cycle+f< -warm)continue;
+          while(k<switches.length&&switches[k][0]<=f)enabled=switches[k++][1];
+          if(!enabled)continue;
+          // Point emitters advance the seed once per spawn. Textured emitters
+          // retain their sprite stream, replaying the matching local frame.
+          const offset=src?Math.imul(f+512,131071):ordinal*1000;
+          ordinal++;
+          if(cycle+f>=time-lifeMax)births.push([cycle+f,offset]);
+        }
+      }
+    }else{
+      // Keep older saved graphs and single bursts on their original stream.
+      const start=r.burst?delay:Math.floor(time/delay)*delay;
+      for(let born=start;born>=time-lifeMax&&born<=time&&(born>=0||r.loop);born-=delay){
+        births.unshift([born,Math.imul(born+512,131071)]);
+        if(r.burst)break;
+      }
+    }
+    const path=r.source===3&&r.spawnPath?flattenPaths([r.spawnPath],w,h)[0]:null;
+    const lifeRange=periodic&&!src&&Number.isFinite(r.life?.[1])?[r.life[0],r.life[1]+1]:null;
     let remaining=2048,budget=16000000;
-    for(let born=start;born>=time-lifeMax&&remaining>0;born-=delay){
-      if(born>time||born<0&&!r.loop)break;
-      const randomAtBirth=random((p.seed===r.seed%1000?r.seed:p.seed)+Math.imul((born+512),131071));
+    for(let index=births.length-1;index>=0&&remaining>0;index--){
+      const [born,offset]=births[index];
+      const randomAtBirth=random((p.seed===r.seed%1000?r.seed:p.seed)+offset);
       for(let m=0;m<p.count&&remaining-->0;m++){
         // Re-seed at birth so seeking and playing use identical trajectories.
         const seed=randomAtBirth()*4294967296,randomValue=random(seed);
         const pick=(a,d,j=0)=>{const l=Number(a?.[j]??d);return l+(Number(a?.[j+1]??l)-l)*randomValue();};
-        const age=time-born,t=age/Math.max(1,pick(r.life,20));
+        const age=time-born,life=lifeRange?Math.floor(pick(lifeRange,20)):pick(r.life,20);
+        const t=age/Math.max(1,life);
         if(t>=1)continue;
         const a=randomValue()*tau,dist=r.source===1?1:Math.sqrt(randomValue());
         let x=cx+rx*(r.area?.[4]?Math.cos(a)*dist:2*randomValue()-1);
         let y=cy+ry*(r.area?.[4]?-Math.sin(a)*dist:2*randomValue()-1);
+        if(path)[x,y]=point(path,a/tau);
         const dir=pick(r.direction,0,1)*tau/360+(r.radial?a:0),turn=pick(r.turn,0)*tau/360;
         const speed=pick(r.speed,0),acc=pick(r.accel,0),gravity=pick(r.gravity,0);
         for(let j=0;j<age;j++){
@@ -1018,7 +1059,6 @@ const Fidelity=(()=>{
             out[i+3]=255*(alpha+rest);
           }
       }
-      if(r.burst)break;
     }
     return out;
   }

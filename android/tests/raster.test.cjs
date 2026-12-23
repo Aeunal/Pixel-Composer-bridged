@@ -147,3 +147,27 @@ test('sparse blur matches a direct separable convolution including edges and tra
     assert.deepEqual(R.gaussian(copy,w,h,copy,size,bloom),a);
   }
 });
+test('particle switches gate births, retain live particles and sample the path on backward seeks',()=>{
+  const n=E.node(1,'particles',[],{phase:0,seed:17,count:2,x:50,y:50,radius:1,size:1});
+  n.renderParams={emitter:true,frames:5,delay:1,life:[2,2],preroll:0,loop:false,source:3,
+    switches:[[0,false],[1,true],[2,false]],spawnPath:{points:[[0,.25,0,0,0,0],[1,.25,0,0,0,0]]}};
+  const draw=frame=>{n.p.phase=frame*25;return E.process(n,32,32);};
+  assert.ok(!draw(0).some(Boolean));
+  const born=draw(1);
+  assert.ok(born.some(Boolean));
+  for(let i=3;i<born.length;i+=4)if(born[i])assert.ok([7,8].includes(Math.floor(i/128)));
+  assert.deepEqual(draw(2),born);
+  assert.ok(!draw(3).some(Boolean));
+  assert.deepEqual(draw(1),born);
+});
+test('loop preroll uses the end of the timeline and observes its spawn interval',()=>{
+  const n=E.node(1,'particles',[],{phase:0,count:4,size:2});
+  n.renderParams={emitter:true,frames:5,delay:2,life:[3,3],loop:true,preroll:0,
+    switches:[[0,false],[4,true]],area:[.5,.5,.25,.25]};
+  const draw=()=>E.process(n,32,32);
+  assert.ok(!draw().some(Boolean));
+  n.renderParams.preroll=1;
+  assert.ok(draw().some(Boolean));
+  n.renderParams.loop=false;
+  assert.ok(!draw().some(Boolean));
+});

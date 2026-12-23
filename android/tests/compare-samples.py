@@ -28,6 +28,8 @@ if __name__ == '__main__':
     batches = [compare(folder) for folder in folders]
     if not batches:
         raise SystemExit('Provide at least one directory written by render-samples.cjs')
+    if any(len(batch) != len(batches[0]) for batch in batches):
+        raise ValueError('Different sample counts')
     selected = [[] for batch in batches]
     print('Sample,Frame,' + ','.join(folders))
     for i, row in enumerate(batches[0]):
@@ -44,11 +46,16 @@ if __name__ == '__main__':
           ','.join(f'{sum(nums)/len(nums):.2f}' for nums in selected if nums),sep='')
 
     if check:
+        # With a baseline, compare the last pair before rounding the CSV.
+        if len(batches) > 1:
+            for old, new in zip(batches[-2], batches[-1]):
+                if old['outputMapped'] and (not new['outputMapped'] or new['mae'] > old['mae']):
+                    raise SystemExit(f"{old['title']} regressed from {old['mae']:.6f} to {new['mae']:.6f}")
         ceilings = {
             'Box Explode 3D': 16, 'Castle': 18, 'Cogwheels': 9, 'Cyber Frame': 19,
             'Grass Block': 13.9, 'Magic Circle': 7, 'Ornate circle': 9,
             'Random Shape Processor': 40, 'Sci-fi Hex Hole': 38, 'Spiral': 7,
-            'Star Collapse': 10, 'Tree': 16, 'Wavy Spiral': 10, 'Wood Floor': 10
+            'Star Collapse': 9, 'Tree': 16, 'Wavy Spiral': 10, 'Wood Floor': 10
         }
         current = {row['title']: row for row in batches[-1]}
         for title, limit in ceilings.items():

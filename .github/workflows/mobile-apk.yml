@@ -103,6 +103,11 @@ jobs:
           path: upgrade
           sparse-checkout: android
           persist-credentials: false
+      - name: Reject unrounded regressions against the 0.12.0 renderer
+        run: |
+          cp android/assets/archive.js upgrade/android/assets/
+          node android/tests/render-samples.cjs "$RUNNER_TEMP/baseline" upgrade/android/assets
+          /usr/bin/python3 android/tests/compare-samples.py --check "$RUNNER_TEMP/baseline" "$RUNNER_TEMP/renders"
       - name: Verify encrypted configuration with a disposable key
         run: |
           /usr/bin/python3 android/tests/provision.py

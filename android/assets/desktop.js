@@ -479,7 +479,7 @@ const Desktop=(()=>{
         if(upstream?.type==='Node_Particle'){
           const n=E.node(idx+1,'particles');
           adapt('node_particle',upstream,n,dims,read,clamp);
-          renderer.emitter(n,i=>read(upstream.inputs[i]),dims,d.frames);
+          renderer.emitter(n,i=>read(upstream.inputs[i]),dims,d.frames,undefined,upstream.inputs[27]);
           n.label='Particles · reverse';
           n.keys=[{frame:0,key:'phase',value:100},{frame:d.frames-1,key:'phase',value:0}];
           pending.push({n,src,deps:[]});continue;
@@ -570,7 +570,11 @@ const Desktop=(()=>{
         if(sprite?.type==='Node_Cache_Array')sprite=inputNode(sprite,0);
         if(sprite?.type==='Node_Grey_Alpha')sprite=inputNode(sprite,0);
         if(sprite?.type==='Node_Threshold')sprite=inputNode(sprite,0);
-        renderer.emitter(n,i=>read(src.inputs[i]),dims,d.frames,dimension(sprite,dims,read));
+        renderer.emitter(n,i=>read(src.inputs[i]),dims,d.frames,dimension(sprite,dims,read),src.inputs[27]);
+        if(n.renderParams?.source===3&&read(src.inputs[24])===1){
+          const path=pathOf(inputNode(src,55));
+          if(path)n.renderParams.spawnPath=path;
+        }
       }
       if(key==='node_3d_particle'){
         const mesh=originals.get(source(src.inputs[0]));
