@@ -58,11 +58,31 @@ const Fidelity=(()=>{
       case 'threshold':
         if(!v(1)&&v(7))set({alpha:true});
         else if(v(1)&&v(19))set({clip:true});break;
-      case 'adjust':if(v(14)===3&&v(7)>0)set({tint:v(6),amount:v(7)});break;
-      case 'level':if(Array.isArray(v(12)))set({range:v(12)});break;
+      case 'adjust':if([0,3,11].includes(v(14))&&v(7)>0)set({tint:v(6),amount:v(7),replace:v(14)!==3});break;
+      case 'vignette':set({exposure:number(2,16),smooth:number(5,0),light:!!v(6),tint:rgb(number(16,0xffffffff))});break;
+      case '3d_transform_image':if(v(5)===1)set({orthographic:true});break;
+      case 'edge_detect':if(v(1)===3&&Array.isArray(src.attri?.filter))
+        set({sides:src.attri.filter.slice(0,9),edge:v(12)!==false,colorMode:v(9)});break;
+      case 'displace':if(v(5)===0&&Array.isArray(v(2))&&!v(6)&&!v(19)){
+        // Older files also store pixel distances on a normalized socket.
+        const pos=v(2).slice(0,2).map((x,i)=>x*number(3,1)*(src.inputs[2].unit&&Math.abs(x)<=1?dims[i]:1));
+        p.dx=integer(pos[0]/2,-128,128);p.dy=integer(pos[1]/2,-128,128);
+        p.edge=['Clear','Clamp','Wrap'][v(7)]||'Clamp';
+        set({pos,initial:[p.dx,p.dy],middle:number(4,.5)});
+      }break;
+      case 'level':if(Array.isArray(v(12)))set({range:v(12),channels:[2,3,4,5].map(k=>[v(k),v(k+11)])});break;
       case 'mirror':if(Array.isArray(v(1)))set({origin:point(1),rotation:number(2,0)+(v(5)?180:0),both:v(4)});break;
-      case 'region_fill':if(Array.isArray(v(2)))set({palette:v(2).slice(0,256)});break;
-      case 'sdf':if(v(2)===1)set({distance:number(3,1)});break;
+      case 'region_fill':if(Array.isArray(v(2)))set({palette:v(2).slice(0,256),
+        match:v(11)&&v(8)===0?number(5,0xffffffff):null,tolerance:number(13,.1)});break;
+      case 'sdf':if((v(2)===0||v(2)===1)&&v(3)>0&&!v(6)&&!v(13)){
+        p.size=integer(v(3)*dims[0],1,128);p.mode='Brightness';p.cut=integer(100*number(15,.5),0,100);
+        set({distance:v(3),side:v(2),alpha:!!v(4),invert:!!v(5),initial:p.size});
+      }break;
+      case 'glow':if(v(10)===1&&!v(12)&&!v(1)&&v(2)>0&&!v(19)){
+        p.radius=integer(v(2),1,128);
+        set({glow:rgb(v(4)),radius:integer(v(2),1,256),initial:p.radius,draw:v(11),
+          curve:src.inputs[3].attri?.curved?v(15):null});
+      }break;
       case 'random_shape':
         if(Array.isArray(v(5))&&Array.isArray(v(6))){
           const amount=v(5).slice(0,128);
@@ -83,10 +103,20 @@ const Fidelity=(()=>{
       case 'iso_material':set({wallTint:gradient(v(2))});break;
       case 'gear':set({local});break;
       case 'shape_fast':
-        if(src.type==='Node_Shape')set({bg:v(1)==1?v(11):null,height:!!v(12),levels:v(20),opacity:v(37),scale:number(28,1),corner:v(9),range:v(8),local,line:v(2)==='Line'?[...point(32),...point(33)]:null});
+        if(src.type==='Node_Shape'){
+          const scale=number(28,1);
+          const box=v(15)===2?[.5,.5,.5,.5]:v(15)===0&&Array.isArray(v(3))?
+            v(3).slice(0,4).map((a,i)=>a/(src.inputs[3].unit?1:local[i%2])):[...point(16),...point(17)];
+          set({bg:v(1)==1?v(11):null,height:!!v(12),levels:v(20),opacity:v(37),scale,corner:v(9),range:v(8),local,
+            bounds:[box[0],box[1],box[2]*scale,box[3]*scale],initial:[p.x,p.y,p.w,p.h,p.inner],
+            animatedScale:!!src.inputs[28]?.anim,curve:v(12)?v(29):null,
+            inner:number(5,.5),outer:number(13,0),cap:v(30)===1,rotation:number(7,0),line:v(2)==='Line'?[...point(32),...point(33)]:null});
+        }
         break;
-      case 'ramp':if(typeof v(1)==='string')set({keys:gradient(v(1))});break;
-      case 'poster':if(v(2)&&Array.isArray(v(1)))set({colors:v(1).filter(Number.isFinite).slice(0,256)});break;
+      case 'ramp':if(typeof v(1)==='string')set({keys:gradient(v(1)),multiplyAlpha:!!v(6),
+        keepAlpha:v(13)!==false,shift:number(2,0),range:v(14),repeat:v(15)===1});break;
+      case 'poster':if(v(2)&&Array.isArray(v(1)))set({colors:v(1).filter(Number.isFinite).slice(0,256),alpha:!!v(6)});break;
+      case 'color_replace':if(v(13)===0&&v(4)&&Array.isArray(v(1)))set({others:v(1).slice(1,128),background:number(15,0xff000000)});break;
       case 'color_remove':
         if(Array.isArray(v(1))){p.tolerance=Math.round(100*clamp(number(2,.1)));set({invert:!!v(6)});}break;
       case 'grid':if(Array.isArray(v(2))&&v(10)!==3)set({origin:point(1),cell:point(2),gap:number(3,.2),shift:number(8,0),
@@ -118,6 +148,71 @@ const Fidelity=(()=>{
     const copy=(out,i,s,j)=>{if(j>=0){out[i]=s[j];out[i+1]=s[j+1];out[i+2]=s[j+2];out[i+3]=s[j+3];}};
     const angle=p.angle*tau/360,co=Math.cos(angle),si=Math.sin(angle);
     const mean=(s,k)=>(s[k]+s[k+1]+s[k+2])/3;
+    const luma=(s,k)=>s[k]*.2126+s[k+1]*.7152+s[k+2]*.0722;
+    if(type==='edge_detect'&&Array.isArray(r.sides)){
+      const offsets=[];
+      for(let j=0;j<9;j++)if(j!==4&&r.sides[j])offsets.push([j%3-1,Math.floor(j/3)-1]);
+      const out=buf();
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        for(const [dx,dy] of offsets){
+          const j=4*(Math.min(w-1,Math.max(0,x+dx))+Math.min(h-1,Math.max(0,y+dy))*w);
+          for(let k=0;k<3;k++)out[i+k]=Math.max(out[i+k],Math.abs((r.edge||src[i+3]?src[i+k]:0)-(r.edge||src[j+3]?src[j+k]:0)));
+        }
+        if(p.strength!==50)for(let k=0;k<3;k++)out[i+k]*=p.strength/50;
+        out[i+3]=src[i+3];
+        if(r.colorMode){
+          const value=luma(out,i)*src[i+3]/255;
+          out[i]=out[i+1]=out[i+2]=r.colorMode===2?(value>=127.5?255:0):value;
+        }
+      }
+      return out;
+    }
+    if(type==='displace'&&Array.isArray(r.pos)&&Array.isArray(r.initial)){
+      const out=buf(),dx=p.dx===r.initial[0]?r.pos[0]:2*p.dx,dy=p.dy===r.initial[1]?r.pos[1]:2*p.dy;
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const value=luma(fg,i)*fg[i+3]/65025-r.middle;
+        let u=(x+.5+value*dx)/w,v=(y+.5+value*dy)/h;
+        if(p.edge==='Clamp'){u=Math.min(1-.5/w,clamp(u));v=Math.min(1-.5/h,clamp(v));}
+        if(p.edge==='Wrap'){u=fract(u);v=fract(v);}
+        copy(out,i,src,at(u,v));
+      }
+      return out;
+    }
+    if(type==='mask_mix'){
+      const mask=extra[0],out=buf(),amount=p.mix/100;
+      for(let i=0;i<out.length;i+=4){
+        const alpha=mask[i+3]/255;
+        for(let k=0;k<4;k++){
+          const weight=alpha*(r.alpha?1:mask[i+k%3]/255);
+          out[i+k]=src[i+k]+(fg[i+k]-src[i+k])*(r.invert?1-weight:weight)*amount;
+        }
+      }
+      return out;
+    }
+    if(type==='vignette'&&Array.isArray(r.tint)){
+      const out=buf(),s=r.smooth/2,tint=r.tint.map(c=>r.light?1-c/255:c/255);
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        let u=(x+.5)/w,v=(y+.5)/h;
+        if(s){
+          const a=u-.5,b=v-.5,d=Math.sqrt(a*a+b*b);
+          u+=s*(p.x/100+a*d-u);v+=s*(p.y/100+b*d-v);
+        }
+        const vig=clamp(Math.pow(Math.max(0,u*v*(1-u)*(1-v)*r.exposure),.25+s));
+        let t=1-(1-vig)*p.strength/100;
+        if(r.light)t=t<.001?10000:1/t;
+        for(let k=0;k<3;k++)out[i+k]=src[i+k]*t*(t+(1-t)*tint[k]);
+        out[i+3]=src[i+3];
+      }
+      return out;
+    }
+    if(type==='3d_transform_image'&&r.orthographic&&p.distance===200){
+      const out=buf(),sx=w*Math.cos(p.yaw*tau/360),sy=h*Math.cos(p.pitch*tau/360);
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const a=x+.5-w/2,b=y+.5-h/2;
+        copy(out,i,src,at(.5+(a*co-b*si)/sx,.5+(b*co+a*si)/sy));
+      }
+      return out;
+    }
     if(type==='noise_simplex'&&r.period&&Array.isArray(r.origin)&&Array.isArray(r.input)&&Array.isArray(r.output))
       return raster.simplex(buf(),w,h,p,r,hex(p.a),hex(p.b));
     if(type==='curve'&&Array.isArray(r.curves)&&r.curves.length===5)return raster.remap(buf(),src,p,r);
@@ -215,20 +310,24 @@ const Fidelity=(()=>{
       const cube=type==='textured_cube',size=p.zoom/100*(cube?Math.SQRT2:p.scale/100);
       const depth=cos*(cube?size/Math.SQRT2:(p.height??30)*size/100);
       const cy=.5+(cube?p.offset*p.zoom/10000*cos:0);
+      const faces=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>
+        r.normals?axis.map(c=>c?255:128):raster.lighting(r.lights,axis));
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         const dx=((x+.5)/w-.5)*2/size,dy=((y+.5)/h-cy)*2;
         if(Math.abs(dx)>1)continue;
         if(cube){
           const v=(dy+depth)/(size*sin);
           const j=at(.5*(1+dx+v),.5*(1-dx+v));
+          let face=faces[2];
           if(j>=0)copy(out,i,src,j);
           else{
             const z=(dy+depth-(1-Math.abs(dx))*size*sin)/(2*depth);
             if(z<0||z>=1)continue;
             const k=at(fract(dx),z);
             copy(out,i,fg,k);
-            for(let c=0;c<3;c++)out[i+c]*=dx<0 ? .84 : .64;
+            face=faces[dx<0?0:1];
           }
+          for(let c=0;c<3;c++)out[i+c]=r.normals?face[c]:out[i+c]*face[c];
         }else{
           // Polygon on an inclined plane with vertical UV-mapped walls.
           const step=tau/p.sides;
@@ -261,16 +360,22 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='strands'){
-      const out=buf(),rand=random(p.seed),colors=lut(r.colors),blades=[];
+      const out=buf(),rand=random(p.seed),colors=lut(r.colors),tints=lut(r.tints),blades=[];
+      const min=r.length?.[1]?clamp(r.length[0]/r.length[1]):.4;
       for(let j=0;j<p.count;j++){
         const a=2*rand()-1,b=2*rand()-1;
         blades.push({x:w*(p.x+(a-b)*p.rx/2)/100,y:h*(p.y+(a+b)*p.ry/2)/100,
-          length:p.length*(.4+.6*rand()),wind:Math.sin(p.phase*tau/100+rand()*tau)*.22,color:rand()});
+          length:p.length*(min+(1-min)*rand()),wind:Math.sin(p.phase*tau/100+rand()*tau)*.22,color:rand()});
       }
       for(const b of blades.sort((a,b)=>a.y-b.y)){
-        const shade=clamp(.6*b.color+.4*(1-b.y/h));
-        segment(out,w,h,b.x,b.y,b.x+b.wind*b.length,b.y-b.length,1,colors?.[0]||[23,59,35,255]);
-        segment(out,w,h,b.x,b.y-1,b.x+b.wind*b.length,b.y-b.length,.65,colors?.[Math.round(255*shade)]||[85,184,93,255]);
+        const tint=tints?.[Math.round(255*b.color)],steps=Math.ceil(b.length);
+        for(let j=1;j<=steps;j++){
+          const t=j/steps,z=t*b.length;
+          const shade=colors?.[Math.round(255*t)]||[85,184,93,255];
+          const ink=tint?shade.map((v,k)=>v*tint[k]/255):shade;
+          const radius=Array.isArray(r.thickness)?raster.curve(r.thickness,t):1;
+          segment(out,w,h,b.x+b.wind*z,b.y-z,b.x+b.wind*z,b.y-z,Math.min(4,(r.width?.[0]||1)*radius),ink);
+        }
       }
       return out;
     }
@@ -286,6 +391,11 @@ const Fidelity=(()=>{
         const j=queue[a];
         if(j%(4*w))push(j-4);if((j+4)%(4*w))push(j+4);
         if(j>=4*w)push(j-w*4);if(j+4*w<src.length)push(j+w*4);
+      }
+      if(Number.isFinite(r.fill)){
+        out.set(src);
+        const color=rgb(r.fill);
+        for(let i=0;i<tail;i++)out.set(color,queue[i]);
       }
       return out;
     }
@@ -346,6 +456,18 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='level'&&r.range){
+      if(Array.isArray(r.channels)&&r.channels.length===4){
+        const out=buf();
+        for(let c=0;c<4;c++){
+          const input=r.channels[c]?.[0],output=r.channels[c]?.[1];
+          const a=input?.[0]??0,b=output?.[0]??0;
+          const scale=((output?.[1]??1)-b)/(((input?.[1]??1)-a)||1);
+          const t=c===3?1:(r.range[1]-r.range[0])*100/(p.high-p.low||1);
+          const slope=scale*t,intercept=((b-a*scale)*t+(c===3?0:r.range[0]-t*p.low/100))*255;
+          for(let i=c;i<out.length;i+=4)out[i]=src[i]+(clamp((src[i]*slope+intercept)/255)*255-src[i])*p.strength/100;
+        }
+        return out;
+      }
       const out=native(),[a,b]=Array.isArray(r.range)?r.range:[0,1];
       for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]=255*a+(b-a)*out[i+k];
       return out;
@@ -355,9 +477,12 @@ const Fidelity=(()=>{
       for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]*=r.exposure;
       return out;
     }
-    if(type==='adjust'&&r.tint){
+    if(type==='adjust'&&Number.isFinite(r.tint)){
       const out=native(),color=rgb(r.tint);
-      for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]*=1-r.amount*(1-color[k]/255);
+      for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++){
+        const value=out[i+k];
+        out[i+k]=value*(1-r.amount)+r.amount*color[k]*(r.replace?1:value/255);
+      }
       return out;
     }
     if(type==='threshold'&&r.clip){
@@ -373,10 +498,13 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='region_fill'&&Array.isArray(r.palette)&&r.palette.length){
+      if(Number.isFinite(r.match))return raster.regions(buf(),w,h,src,p.seed,r.palette.slice(0,256).map(rgb),rgb(r.match),r.tolerance);
       const out=native(type,src,fg,{...p,a:'#000000',b:'#ffffff'}),colors=r.palette.slice(0,256).map(rgb);
       for(let i=0;i<out.length;i+=4)if(src[i+3])out.set(colors[Math.floor(out[i]*colors.length/256)],i);
       return out;
     }
+    if(type==='glow'&&Array.isArray(r.glow))return raster.glow(buf(),w,h,src,p,r);
+    if(type==='sdf'&&r.distance&&Number.isFinite(r.side))return raster.sdf(buf(),w,h,src,p,r);
     if(type==='sdf'&&r.distance){
       const out=native(type,src,fg,{...p,size:Math.max(1,r.distance*w)});
       for(let i=0;i<out.length;i+=4)out[i]=out[i+1]=out[i+2]=Math.min(255,out[i]*2);
@@ -430,6 +558,9 @@ const Fidelity=(()=>{
       segment(out,w,h,p.x*w/100,p.y*h/100,r.line[2]*w,r.line[3]*h,p.inner*h/100,color);
       return out;
     }
+    if(type==='shape_fast'&&Array.isArray(r.bounds)&&Array.isArray(r.initial)&&Array.isArray(r.local)&&
+      ['Ellipse','Rectangle','Arc','Pie','Teardrop','Leaf','Polygon','Star'].includes(p.shape))
+      return raster.primitive(buf(),w,h,p,r,hex(p.color),Number.isFinite(r.bg)?rgb(r.bg):null);
     if(type==='shape_fast'){
       const out=native(),bg=Number.isFinite(r.bg)?rgb(r.bg):null;
       const shapeColor=hex(p.color);
@@ -465,7 +596,7 @@ const Fidelity=(()=>{
     if(type==='blend'){
       const dx=Math.round(((r.offset?.[0]??.5)-.5)*w)||0,dy=Math.round(((r.offset?.[1]??.5)-.5)*h)||0;
       if(dx||dy)fg=process({type:'offset',p:{dx,dy,edge:'Clear'}},w,h,fg);
-      if(['Normal','Multiply','Add','Subtract'].includes(p.mode))return raster.blend(buf(),src,fg,p,r.gain||1);
+      if(['Normal','Multiply','Add','Subtract','Screen','Minimum','Maximum'].includes(p.mode))return raster.blend(buf(),src,fg,p,r.gain||1);
       return native(type,src,fg);
     }
     if(type==='gaussian'&&r.gaussian)return raster.gaussian(buf(),w,h,src,p.radius,false);
@@ -496,33 +627,45 @@ const Fidelity=(()=>{
       }
       return out;
     }
+    if(type==='color_replace'&&Array.isArray(r.others)){
+      const out=buf(),target=hex(p.color),bg=rgb(r.background),limit=(p.tolerance*2.55)**2;
+      const palette=[hex(p.target),...r.others.slice(0,128).map(rgb)];
+      for(let i=0;i<src.length;i+=4){
+        const match=palette.some(c=>(c[0]-src[i])**2+(c[1]-src[i+1])**2+(c[2]-src[i+2])**2<=limit);
+        out.set(match?target:bg,i);
+      }
+      return out;
+    }
     if(type==='poster'&&Array.isArray(r.colors)&&r.colors.length){
       const palette=r.colors.slice(0,256).map(rgb),out=buf(),cache=new Map();
       for(let i=0;i<src.length;i+=4){
-        if(!src[i+3])continue;
-        const code=src[i]*65536+src[i+1]*256+src[i+2];
+        if(!src[i+3]&&!r.alpha)continue;
+        const alpha=r.alpha?src[i+3]/255:1,R=src[i]*alpha,G=src[i+1]*alpha,B=src[i+2]*alpha;
+        const code=r.alpha&&alpha!==1?-(1+src[i+3]+256*(src[i]+256*src[i+1]+65536*src[i+2])):R*65536+G*256+B;
         let hit=cache.get(code);
         if(!hit){
           let best=Infinity;
           for(const c of palette){
-            const d=(src[i]-c[0])**2+(src[i+1]-c[1])**2+(src[i+2]-c[2])**2;
+            const d=(R-c[0])**2+(G-c[1])**2+(B-c[2])**2;
             if(d<best){hit=c;best=d;}
           }
           if(cache.size<8192)cache.set(code,hit);
         }
         for(let k=0;k<3;k++)out[i+k]=src[i+k]+(hit[k]-src[i+k])*p.mix/100;
-        out[i+3]=src[i+3];
+        out[i+3]=r.alpha?src[i+3]+(hit[3]-src[i+3])*p.mix/100:src[i+3];
       }
       return out;
     }
     if(type==='color_remove'&&r.invert)return native('color_select');
     if(type==='ramp'){
       const colors=lut(r.keys,hex(p.a),hex(p.b));if(!colors)return native();
-      const out=buf();
+      const out=buf(),lo=r.range?.[0]??0,span=((r.range?.[1]??1)-lo)||1;
       for(let i=0;i<src.length;i+=4){
-        const c=colors[Math.round(mean(src,i))];
+        let t=(luma(src,i)/255+(r.shift||0)-lo)/span;
+        t=r.repeat?fract(t):clamp(t);
+        const c=colors[Math.round(t*(r.multiplyAlpha?src[i+3]:255))];
         for(let k=0;k<3;k++)out[i+k]=src[i+k]+(c[k]-src[i+k])*p.mix/100;
-        out[i+3]=src[i+3]*(1+(c[3]/255-1)*p.mix/100);
+        out[i+3]=r.keepAlpha?src[i+3]:src[i+3]*(1+(c[3]/255-1)*p.mix/100);
       }
       return out;
     }
@@ -664,7 +807,7 @@ const Fidelity=(()=>{
     }
     return null;
   }
-  const integer=(x,min,max)=>Math.min(max,Math.max(min,Math.round(x)||min));
+  const integer=(x,min,max)=>Math.min(max,Math.max(min,Number.isFinite(x)?Math.round(x):min));
   function random(seed){
     let state=seed|0;
     return ()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296;
@@ -679,7 +822,8 @@ const Fidelity=(()=>{
   }
   function pathOptions(n,v){
     const p=n.p,r=n.renderParams;
-    p.seed=integer(v(10),0,999);p.count=integer(v(2),1,256);p.size=integer(v(3)?.[1],1,64);
+    p.seed=integer(v(10),0,999999);p.count=integer(v(2),1,256);p.size=integer(v(3)?.[1],1,64);
+    r.mode=v(18);r.wiggle=v(33);r.scatter=v(9)===1;
     r.min=integer(v(3)?.[0],1,64);r.keys=gradient(v(11));
     if(r.keys.length)p.color='#'+rgb(r.keys[0][1]).slice(0,3).map(x=>x.toString(16).padStart(2,'0')).join('');
   }
@@ -719,6 +863,40 @@ const Fidelity=(()=>{
       return [l[0]+(u[0]-l[0])*f,l[1]+(u[1]-l[1])*f];
     }
     const steps=curves.length>1?integer(r.steps,2,64):1;
+    if(r.bridge&&curves.length>1){
+      // Path Bridge links equal positions across the contours. Scatter
+      // operates along each resulting path, including curved handles.
+      const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+      for(let j=0;j<steps;j++){
+        const pts=curves.map(c=>point(c,Math.min(.999,j/(steps-1||1))));
+        const spans=pts.slice(1).map((b,i)=>distance(pts[i],b)),length=spans.reduce((s,a)=>s+a,0);
+        const tangents=pts.map((a,i)=>{
+          if(!r.smooth||!i||i===pts.length-1)return [0,0];
+          const l=pts[i-1],u=pts[i+1],d=2*(distance(l,u)||1);
+          return [(u[0]-l[0])/d,(u[1]-l[1])/d];
+        });
+        for(let m=0;m<p.count;m++){
+          let pos=length*(r.scatter?rand():m/p.count),i=0;
+          while(i<spans.length-1&&pos>spans[i])pos-=spans[i++];
+          const t=pos/(spans[i]||1),s=1-t;
+          function axis(k){
+            const a=pts[i][k],b=pts[i+1][k],wig=r.wiggle;
+            const d=wig?(wig[2*k]||0)+rand()*((wig[2*k+1]||0)-(wig[2*k]||0)):0;
+            if(!r.smooth)return a*s+b*t+d;
+            return a*s*s*(1+2*t)+b*t*t*(1+2*s)+3*t*s*spans[i]*(s*tangents[i][k]-t*tangents[i+1][k])+d;
+          }
+          const min=Math.min(p.size,r.min||1),radius=(min+rand()*(p.size-min))*.5;
+          const x=axis(0),y=axis(1),ink=colors?.[Math.round(rand()*255)]||color;
+          for(let v=Math.max(0,Math.floor(y-radius));v<Math.min(h,y+radius);v++)
+            for(let u=Math.max(0,Math.floor(x-radius));u<Math.min(w,x+radius);u++){
+              if((u+.5-x)**2+(v+.5-y)**2>radius*radius)continue;
+              const k=4*(u+w*v);
+              for(let c=0;c<4;c++)out[k+c]=r.mode===2?Math.max(out[k+c],ink[c]):r.mode===1?out[k+c]+ink[c]:ink[c];
+            }
+        }
+      }
+      return out;
+    }
     for(let j=steps-1;j>=0;j--){
       const q=j*(curves.length-1)/(steps-1||1),a=Math.floor(q),b=Math.ceil(q);
       for(let i=0;i<p.count;i++){
@@ -745,6 +923,7 @@ const Fidelity=(()=>{
     p.seed=integer(v(32)%1000,0,999);
     if(!stamp)p.size=integer(v(17)?.[0],1,10);
     n.renderParams={emitter:true,frames,sprite,dims,delay:v(1),area,burst:v(16)===1,loop:v(21),source:v(4),
+      seed:v(32),scaleCurve:v(11),alphaCurve:v(14),snap:!!v(72),
       speed:v(18),life:Number.isFinite(v(5))?[v(5),v(5)]:v(5),direction:v(6),radial:v(29),rotation:v(8),align:v(15),scale:v(10),size:v(17),turn:v(34),
       keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),mode:v(73)};
   }
@@ -767,7 +946,7 @@ const Fidelity=(()=>{
     let remaining=2048,budget=16000000;
     for(let born=start;born>=time-lifeMax&&remaining>0;born-=delay){
       if(born>time||born<0&&!r.loop)break;
-      const randomAtBirth=random(p.seed+Math.imul((born+512),131071));
+      const randomAtBirth=random((p.seed===r.seed%1000?r.seed:p.seed)+Math.imul((born+512),131071));
       for(let m=0;m<p.count&&remaining-->0;m++){
         // Re-seed at birth so seeking and playing use identical trajectories.
         const seed=randomAtBirth()*4294967296,randomValue=random(seed);
@@ -787,9 +966,11 @@ const Fidelity=(()=>{
         const base=spawns?.[integer(randomValue()*255,0,255)]||[255,255,255,255];
         const color=colors?.[integer(t*255,0,255)]||[255,255,255,255];
         const tint=color.map((c,i)=>c*base[i]/65025);
-        if(r.align&&src)for(let c=0;c<3;c++)tint[c]*=(1-t);
-        const opacity=clamp(pick(r.alpha,1))*tint[3];
-        const size=src?pick(r.size,1)*p.size/100:p.size;
+        if(r.snap){x=Math.round(x);y=Math.round(y);}
+        const opacity=clamp(pick(r.alpha,1)*(Array.isArray(r.alphaCurve)?raster.curve(r.alphaCurve,t):1))*tint[3];
+        const scale=Array.isArray(r.scaleCurve)?raster.curve(r.scaleCurve,t):1;
+        const size=(src?pick(r.size,1)*p.size/100:p.size)*scale;
+        if(!(size>0&&opacity>0))continue;
         const W=src?(r.sprite?.[0]||1)*sx*pick(r.scale,1)*size:size;
         const H=src?(r.sprite?.[1]||1)*sy*pick(r.scale,1,2)*size:size;
         const bw=(Math.abs(co*W)+Math.abs(si*H))/2,bh=(Math.abs(si*W)+Math.abs(co*H))/2;
@@ -803,7 +984,9 @@ const Fidelity=(()=>{
             if(!alpha)continue;
             for(let c=0;c<3;c++){
               const value=(src?src[k+c]:255)*tint[c];
-              out[i+c]=r.mode===2?out[i+c]+value*alpha:(value*alpha+out[i+c]*rest)/(alpha+rest);
+              out[i+c]=r.mode===2?out[i+c]+value*alpha:
+                r.mode===3?Math.max(out[i+c],value*alpha):
+                r.mode===4&&out[i+3]?Math.min(out[i+c],value):(value*alpha+out[i+c]*rest)/(alpha+rest);
             }
             out[i+3]=255*(alpha+rest);
           }

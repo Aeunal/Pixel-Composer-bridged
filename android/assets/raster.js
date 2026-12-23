@@ -349,6 +349,16 @@ const Raster=(()=>{
 
   // Orthographic, unlit cylinder side plus its floor. Interpolate the
   // material UVs on the very same pairs of triangles as d3d_cylinder.
+  function lighting(lights,axis){
+    if(!Array.isArray(lights?.ambient)||!Array.isArray(lights?.sources))return [1,1,1];
+    const gain=lights.ambient.slice(0,3);
+    for(const l of lights.sources.slice(0,2)){
+      if(!Array.isArray(l))continue;
+      const dot=Math.max(0,l[0]*axis[0]+l[1]*axis[1]+l[2]*axis[2]);
+      for(let k=0;k<3;k++)gain[k]+=l[k+3]*dot;
+    }
+    return gain;
+  }
   function wall(out,w,h,p,r,texture,floor){
     const depth=new Float32Array(w*h).fill(-Infinity);
     const pitch=(p.pitch+(r.fraction||0))*tau/360,yaw=p.yaw*tau/360;
@@ -396,7 +406,7 @@ const Raster=(()=>{
     if(p.floorScale){
       const base=(u,v)=>{
         const [x,y,z]=rotateFloor((u-.5)*p.floorScale/100,(v-.5)*p.floorScale/100,0);
-        return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,u,v);
+        return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,v,u);
       };
       const a=base(0,0),b=base(1,0),c=base(1,1),d=base(0,1);
       triangle(a,b,c,floor,r.floorBoth);triangle(a,c,d,floor,r.floorBoth);
@@ -466,8 +476,13 @@ const Raster=(()=>{
   const unit=Float32Array.from({length:256},(_,i)=>Math.fround(i*Math.fround(1/255)));
   function blend(out,src,fg,p,gain){
     const f=Math.fround,mode=p.mode,keep=p.alpha==='Keep background',opacity=f(p.opacity*gain/100);
+    if(mode==='Minimum'||mode==='Maximum'){
+      const select=mode==='Minimum'?Math.min:Math.max;
+      for(let i=0;i<src.length;i++)out[i]=keep&&i%4===3?src[i]:select(src[i],fg[i]*opacity);
+      return out;
+    }
     for(let i=0;i<src.length;i+=4){
-      const b=unit[src[i+3]],a0=unit[fg[i+3]],a=mode==='Multiply'?a0:f(a0*opacity);
+      const b=unit[src[i+3]],a0=unit[fg[i+3]],a=mode==='Multiply'||mode==='Screen'?a0:f(a0*opacity);
       const remain=f(1-a),alpha=f(a+f(b*remain));
       if(!alpha)continue;
       const amount=keep?a:opacity;
@@ -475,6 +490,7 @@ const Raster=(()=>{
         const left=unit[src[i+k]],right=unit[fg[i+k]];
         let v;
         if(mode==='Normal')v=f(f(right*a)+f(f(left*b)*remain));
+        else if(mode==='Screen')v=f(left+f(f(1-left)*f(right*a))*opacity);
         else if(mode==='Multiply')v=f(f(left*f(1-opacity))+f(f(left*right)*opacity));
         else if(mode==='Subtract'){
           const l=f(left*b);
@@ -483,11 +499,169 @@ const Raster=(()=>{
         out[i+k]=f(f(v/alpha)*255);
       }
       const coverage=keep?b:mode==='Add'?f(a+b):mode==='Subtract'?f(b-a*amount):
-        mode==='Multiply'?f(b*(1-opacity)+b*a*opacity):alpha;
+        mode==='Multiply'?f(b*(1-opacity)+b*a*opacity):mode==='Screen'?f(b+(1-b)*a*opacity):alpha;
       out[i+3]=f(coverage*255);
     }
     return out;
   }
-  return {simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall};
+  // Node_Shape evaluates the distance field at the source resolution. A tiny
+  // sprite sampled by an emitter must still have its original pixel centres.
+  function primitive(out,w,h,p,r,color,bg){
+    const [W,H]=r.local,shape=p.shape;
+    const exact=(i,v)=>v===r.initial[i]&&Number.isFinite(r.bounds[i])?r.bounds[i]:v/100;
+    const cx=exact(0,p.x),cy=exact(1,p.y),sx=exact(2,p.w),sy=exact(3,p.h);
+    const angle=p.angle*tau/360,co=Math.cos(angle),si=Math.sin(angle),ratio=W/H;
+    const inner=p.inner===r.initial[4]?r.inner:p.inner/100,outer=r.outer;
+    const end=inner/2,start=1-end,b=outer-inner,a=Math.sqrt(Math.max(0,1-b*b));
+    const lo=r.levels?.[0]??0,hi=r.levels?.[1]??1,corner=r.corner||0;
+    const scale=r.animatedScale?p.w/50:r.scale||1;
+    // The GML adapter divides both dfLevel endpoints by shapeScale.
+    const ramp=r.height&&Array.isArray(r.curve)?Float32Array.from({length:1025},(_,i)=>curve(r.curve,i/1024)):null;
+    const l=r.range?.[0]??0,u=r.range?.[1]??180,mid=(l+u)*tau/720,span=Math.abs(l-u)*tau/720;
+    const cm=Math.cos(mid),sm=Math.sin(mid),cs=Math.cos(span),ss=Math.sin(span);
+    const sector=Math.PI/p.sides,edge=Math.PI/(2+(1-inner)*(p.sides-2)),turn=(r.rotation||0)*tau/360;
+    const ax=(.9-corner)*Math.cos(sector),ay=(.9-corner)*Math.sin(sector);
+    const ex=shape==='Star'?Math.cos(edge):0,ey=shape==='Star'?Math.sin(edge):1;
+    const xs=new Float64Array(w);
+    for(let x=0;x<w;x++)xs[x]=(Math.floor((x+.5)*W/w)+.5)/W-cx;
+    for(let y=0,i=0;y<h;y++){
+      const v=(Math.floor((y+.5)*H/h)+.5)/H-cy;
+      for(let x=0;x<w;x++,i+=4){
+        const dx=xs[x]*co-v*si,dy=xs[x]*si+v*co;
+        const X=dx/sx,Y=dy/sy;
+        let d;
+        if(shape==='Rectangle'){
+          const m=(Math.abs(dx)-sx)*ratio+corner,n=Math.abs(dy)-sy+corner;
+          d=(m>0&&n>0?Math.sqrt(m*m+n*n):Math.max(m,n))-corner;
+        }else if(shape==='Ellipse')d=Math.sqrt(X*X+Y*Y)-1;
+        else if(shape==='Teardrop'){
+          const m=Math.abs(X),n=Y+.5,k=-b*m+a*n;
+          d=k<0?Math.sqrt(m*m+n*n)-outer:k>a?Math.sqrt(m*m+(n-1)*(n-1))-inner:a*m+b*n-outer;
+        }else if(shape==='Leaf'){
+          const m=Math.abs(X)+outer;
+          d=Math.sqrt(m*m+Y*Y)-inner;
+        }else if(shape==='Star'||shape==='Polygon'){
+          const phase=fract((Math.atan2(X,Y)+Math.PI-turn)/(2*sector))*2*sector-sector;
+          const radius=Math.sqrt(X*X+Y*Y);
+          const a=radius*Math.cos(phase)-ax,b=radius*Math.abs(Math.sin(phase))-ay;
+          const t=Math.max(0,Math.min(ay/ey,-a*ex-b*ey)),u=a+t*ex,v=b+t*ey;
+          d=Math.sqrt(u*u+v*v)*Math.sign(u)-corner;
+        }else{
+          const m=Math.abs(-X*sm-Y*cm),n=X*cm-Y*sm,radius=Math.sqrt(X*X+Y*Y);
+          if(shape==='Pie'){
+            const t=clamp(m*ss+n*cs),ax=m-ss*t,ay=n-cs*t;
+            d=Math.max(radius-1,Math.sqrt(ax*ax+ay*ay)*Math.sign(cs*m-ss*n));
+          }else d=(cs*m>ss*n?(r.cap?Math.hypot(m-ss*start,n-cs*start):1):Math.abs(radius-start))-end;
+        }
+        if(!(d<0)){if(bg)out.set(bg,i);continue;}
+        const depth=r.height?clamp((-d*scale-lo)/(hi-lo||1)):1;
+        const t=ramp?ramp[Math.round(depth*1024)]:depth,shade=r.opacity?1:t;
+        out[i]=color[0]*shade;out[i+1]=color[1]*shade;out[i+2]=color[2]*shade;
+        out[i+3]=color[3]*(r.opacity?t:1);
+      }
+    }
+    return out;
+  }
+  // The desktop region shader hashes the top-left of each connected
+  // component's bounds. Labelling once avoids repeated full-surface passes.
+  function regions(out,w,h,src,seed,palette,target,tolerance){
+    const f=Math.fround,limit=(255*tolerance)**2,shift=f(seed%100000/10);
+    const queue=new Int32Array(w*h),pending=new Uint8Array(w*h);
+    for(let i=0;i<src.length;i+=4){
+      const a=src[i+3]/255;
+      const d=(src[i]*a-target[0])**2+(src[i+1]*a-target[1])**2+(src[i+2]*a-target[2])**2;
+      if(target[3]?d<=limit:!a)pending[i>>2]=1;
+    }
+    let tail=0;
+    function enqueue(j){
+      if(pending[j]){pending[j]=0;queue[tail++]=j;}
+    }
+    for(let j=0;j<w*h;j++){
+      if(!pending[j])continue;
+      let left=j%w;
+      tail=0;enqueue(j);
+      for(let k=0;k<tail;k++){
+        const n=queue[k],x=n%w;
+        if(x<left)left=x;
+        if(x)enqueue(n-1);if(x<w-1)enqueue(n+1);
+        if(n>=w)enqueue(n-w);if(n<w*(h-1))enqueue(n+w);
+      }
+      const x=f(shift+f((left+.5)/w)),y=f(shift+f((Math.floor(j/w)+.5)/h));
+      const angle=f(f(x*f(12.9898))+f(y*f(78.233)));
+      const t=fract(f(textureSin(angle)*f(43758.5453123)));
+      const color=palette[Math.floor(t*palette.length)];
+      for(let k=0;k<tail;k++)out.set(color,queue[k]*4);
+    }
+    return out;
+  }
+  // Separable squared Euclidean transform. The column pass builds the
+  // lower envelope of parabolas for the nearest occupied row. Its cost is
+  // independent of the requested glow radius or SDF distance.
+  function distances(w,h,seed,aspect){
+    const field=new Float32Array(w*h);
+    for(let y=0;y<h;y++){
+      let last=-Infinity;
+      for(let x=0,j=y*w;x<w;x++,j++){
+        if(seed(j*4))last=x;
+        field[j]=(x-last)**2;
+      }
+      last=Infinity;
+      for(let x=w-1,j=y*w+x;x>=0;x--,j--){
+        if(!field[j])last=x;
+        else if((last-x)**2<field[j])field[j]=(last-x)**2;
+      }
+    }
+    const rows=new Int32Array(h),cost=new Float64Array(h),start=new Float64Array(h);
+    const ratio=aspect*aspect;
+    for(let x=0;x<w;x++){
+      let n=-1;
+      for(let y=0;y<h;y++){
+        const value=field[y*w+x];
+        if(!Number.isFinite(value))continue;
+        let cross=-Infinity;
+        while(n>=0){
+          const prev=rows[n];
+          cross=((value-cost[n])/(ratio*(y-prev))+y+prev)/2;
+          if(cross>start[n])break;
+          n--;
+        }
+        n++;rows[n]=y;cost[n]=value;start[n]=n?cross:-Infinity;
+      }
+      if(n<0)continue;
+      for(let y=0,k=0;y<h;y++){
+        while(k<n&&start[k+1]<=y)k++;
+        field[y*w+x]=cost[k]+ratio*(y-rows[k])**2;
+      }
+    }
+    return field;
+  }
+  function sdf(out,w,h,src,p,r){
+    const max=p.size===r.initial?r.distance*w:p.size,cut=p.cut*650.25;
+    const field=distances(w,h,i=>{
+      const value=p.mode==='Alpha'?src[i+3]*255:(src[i]+src[i+1]+src[i+2])*src[i+3];
+      return (value>=cut)===(r.side===1);
+    },w/h);
+    for(let j=0,i=0;j<field.length;j++,i+=4){
+      const t=field[j]===0?r.side:Math.abs(Number(!r.invert)-clamp(Math.sqrt(field[j])/max));
+      out[i]=out[i+1]=out[i+2]=t*255;out[i+3]=r.alpha?src[i+3]:255;
+    }
+    return out;
+  }
+  function glow(out,w,h,src,p,r){
+    const size=p.radius===r.initial?r.radius:p.radius;
+    const field=distances(w,h,i=>src[i+3]>0,1),opacity=new Uint8ClampedArray(Math.min(256,size)+1);
+    for(let k=1;k<opacity.length;k++){
+      const t=1-k/size;
+      opacity[k]=255*p.strength/100*(Array.isArray(r.curve)?curve(r.curve,t):t);
+    }
+    if(r.draw)out.set(src);
+    for(let j=0,i=0;j<field.length;j++,i+=4){
+      if(!field[j]||field[j]>=size*size)continue;
+      const d=Math.round(Math.sqrt(field[j]));
+      out[i]=r.glow[0];out[i+1]=r.glow[1];out[i+2]=r.glow[2];out[i+3]=opacity[d];
+    }
+    return out;
+  }
+  return {simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

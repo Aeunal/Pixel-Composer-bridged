@@ -186,7 +186,7 @@ const Engine = (() => {
       if(!reuse)return src.slice();
       reuse.set(src);return reuse;
     }
-    if (n.renderParams||n.type==='iso_material'||n.type==='gear'||n.type==='radial_repeat'||n.type==='lookup'||['sprite_emitter','path_cloud','path_stroke','strands','flood_region','de_corner','textured_cube','polygon_wall','smoke_density'].includes(n.type)) {
+    if (n.renderParams||n.type==='iso_material'||n.type==='gear'||n.type==='radial_repeat'||n.type==='lookup'||['sprite_emitter','path_cloud','path_stroke','strands','flood_region','mask_mix','de_corner','textured_cube','polygon_wall','smoke_density'].includes(n.type)) {
       const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
       const result=renderer.render(n,w,h,src,fg,extra,reuse,process);
       if(result)return result;

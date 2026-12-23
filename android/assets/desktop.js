@@ -73,7 +73,7 @@ const Desktop=(()=>{
           put('tooth',100*v(26)?.[0]);put('height',100*v(26)?.[1]);
         }else put('inner',(['Line','Donut','Arc'].includes(shape)?v(13):v(5))*100);
         if(shape==='Line'){put('inner',v(34)*100);pair(32,'x','y');}
-        if(shape==='Half')pair(v(40)?.[1]===.5&&v(32)?.[1]?32:40,'x','y');
+        if(shape==='Half')pair(Array.isArray(v(40))?40:32,'x','y');
         break;
       }
       case 'node_mk_isoextrude':
@@ -103,7 +103,7 @@ const Desktop=(()=>{
       case 'node_bloom':put('radius',v(1));put('cut',v(2)*100);put('strength',v(3)*100);break;
       case 'node_glow':put('radius',v(2));put('strength',v(3)*100);break;
       case 'node_colorize':if(n.type!=='lookup')gradient(1,'a','b');break;
-      case 'node_color_adjust':if(src.inputs[8]?.from_node==null)put('exposure',100*v(10));put('brightness',100*v(1));put('contrast',200*v(2)-100);put('saturation',100+100*v(4));break;
+      case 'node_color_adjust':put('exposure',100*v(10));put('brightness',100*v(1));put('contrast',200*v(2)-100);put('saturation',100+100*v(4));break;
       case 'node_level':put('low',v(1)?.[0]*100);put('high',v(1)?.[1]*100);break;
       case 'node_colors_replace':{
         const a=v(1),b=v(2);
@@ -240,6 +240,14 @@ const Desktop=(()=>{
     return E.validate({...doc,width:source.width,height:source.height,frames:source.frames||24,fps:source.fps||12,
       variables:source.variables,nodes,output:map.get(doc.output)});
   }
+  // newActiveInput is not a uniform socket number across desktop processors.
+  const activePorts={
+    node_blend:8,node_bloom:7,node_blur:7,node_chromatic_aberration:3,node_color_adjust:11,
+    node_color_replace:9,node_colorize:5,node_crop:2,node_curve:7,node_displace:10,node_edge_detect:5,
+    node_flood_fill:3,node_glow:7,node_grey_alpha:3,node_invert:3,node_kuwahara:1,node_level:8,
+    node_offset:3,node_outline:11,node_pixel_math:1,node_posterize:5,node_sdf:1,node_smear:5,
+    node_threshold:6,node_transform:11,node_vignette:1
+  };
   function convert(data) {
     if(!Array.isArray(data?.nodes)||(!data.attributes&&!data.versionStr&&!data.version)||!data.nodes.length)throw Error('Not a desktop project');
     const dims=data.attributes?.surface_dimension||[32,32];
@@ -263,11 +271,26 @@ const Desktop=(()=>{
       return id;
     };
     const collection=!data.attributes;
-    const edges=new Map();
+    const edges=new Map(),normals=new Map();
     for(const node of data.nodes)for(const port of node.inputs||[]){
       if(port?.from_index===1&&originals.get(port.from_node)?.type==='Node_Outline')
         edges.set(port.from_node,Symbol());
+      if(port?.from_index===1&&originals.get(port.from_node)?.type==='Node_3D_Camera_Set'&&
+           originals.get(source(originals.get(port.from_node).inputs[8]))?.type==='Node_3D_Mesh_Cube')
+        normals.set(port.from_node,Symbol());
     }
+    // A camera normal texture is not interchangeable with its color
+    // output. Keep an unsupported normal branch editable, but don't let
+    // its fallback RGB image change the exposure of the main pass.
+    const unavailable=new Set(),consumers=new Map();
+    for(const node of data.nodes)for(const port of node.inputs||[]){
+      if(port?.from_node==null)continue;
+      if(port.from_index===1&&originals.get(port.from_node)?.type==='Node_3D_Camera_Set'&&!normals.has(port.from_node))
+        unavailable.add(node.id);
+      if(!consumers.has(port.from_node))consumers.set(port.from_node,[]);
+      consumers.get(port.from_node).push(node.id);
+    }
+    for(const id of unavailable)for(const next of consumers.get(id)||[])unavailable.add(next);
     const root=collection?data.nodes.find(n=>n.type==='Node_Group'&&!n.group)??data.nodes.at(-1):null;
     const final=source({from_node:data.previewNode??root?.id});
     const external=new Map(),slots=[],local=new Set(data.nodes.map(n=>n.id));
@@ -292,6 +315,7 @@ const Desktop=(()=>{
     function surface(port){
       const p=follow(port);
       if(p?.from_index===1&&edges.has(p.from_node))return edges.get(p.from_node);
+      if(p?.from_index===1&&normals.has(p.from_node))return normals.get(p.from_node);
       if(p?.from_index===1000&&originals.get(p.from_node)?.type==='Node_HSV_Channel')
         return source(originals.get(p.from_node).inputs[0]);
       if(!collection)return source(port);
@@ -308,6 +332,22 @@ const Desktop=(()=>{
     }
     const renderer=typeof module==='undefined'?Fidelity:require('./fidelity.js');
     let generated=data.nodes.length,helpers=0;
+    function normalOutput(cam,n,deps){
+      if(!normals.has(cam.id))return;
+      const normal=E.copyNode(n);normal.id=++generated;delete normal.desktopIndex;
+      normal.label='World normals';
+      normal.renderParams={...n.renderParams,normals:true};
+      pending.push({n:normal,src:{id:normals.get(cam.id),type:cam.type},deps,helper:true});
+    }
+    function lights(cam){
+      const c=i=>read(cam.inputs[i]);
+      if(![9,39,40,41,42,43,44,45,46].every(k=>Number.isFinite(c(k))))return;
+      const rgb=(value,amount)=>[0,8,16].map(s=>(value>>>s&255)*amount/255);
+      return {ambient:rgb(c(9),1),sources:[39,43].map(k=>{
+        const a=c(k)*Math.PI/180,b=c(k+1)*Math.PI/180;
+        return [Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b),...rgb(c(k+2),c(k+3))];
+      })};
+    }
     for(const [idx,src] of data.nodes.entries()) {
       const key=String(src.type).toLowerCase();
       const inputNode=(node,i)=>originals.get(source(node?.inputs?.[i]));
@@ -324,6 +364,8 @@ const Desktop=(()=>{
           n.p.pitch=clamp(read(src.inputs[17])||30,1,89);
           n.p.zoom=clamp((read(src.inputs[12])||.5)*100,1,150);
           n.p.offset=clamp(-(read(cube.inputs[0])?.[2]||0)*100,-100,100);
+          n.renderParams={lights:lights(src)};
+          normalOutput(src,n,[top,wall]);
           pending.push({n,src,deps:[top,wall]});continue;
         }
       }
@@ -336,7 +378,8 @@ const Desktop=(()=>{
           p.x=clamp(origin[0]*100,0,100);p.y=clamp(origin[1]*100,0,100);
           p.rx=clamp(size[0]*100,1,100);p.ry=clamp(size[1]*100,1,100);
           p.length=clamp((read(create.inputs[2])?.[1]||3)*(read(create.inputs[3])||1),1,128);
-          n.renderParams={colors:renderer.gradient(read(src.inputs[5]))};
+          n.renderParams={colors:renderer.gradient(read(src.inputs[5])),tints:renderer.gradient(read(src.inputs[4])),
+            length:read(create.inputs[2]),width:read(src.inputs[2]),thickness:read(src.inputs[3])};
           n.keys=[{frame:0,key:'phase',value:0},{frame:d.frames-1,key:'phase',value:100}];
           pending.push({n,src,deps:[]});continue;
         }
@@ -374,6 +417,7 @@ const Desktop=(()=>{
         const n=E.node(idx+1,'flood_region'),point=read(src.inputs[4]);
         n.p.x=clamp(point[0]*100/dims[0],0,100);n.p.y=clamp(point[1]*100/dims[1],0,100);
         n.p.tolerance=clamp((read(src.inputs[6])||0)*100,0,100);
+        if(read(src.inputs[18])===0)n.renderParams={fill:read(src.inputs[5])};
         pending.push({n,src,deps:[source(src.inputs[0])]});continue;
       }
       if(key==='node_de_corner'){
@@ -413,7 +457,8 @@ const Desktop=(()=>{
         const paths=(list?.type==='Node_Path_Array'?list.inputs.slice(0,16).map((_,i)=>inputNode(list,i)):[path]).map(pathOf).filter(Boolean);
         if(paths.length){
           const line=key==='node_line',n=E.node(idx+1,line?'path_stroke':'path_cloud');
-          n.renderParams={paths,steps:clamp(read(path?.inputs?.[1])||1,1,64)};
+          n.renderParams={paths,steps:clamp(read(path?.inputs?.[1])||1,1,64),
+            bridge:path?.type==='Node_Path_Bridge',smooth:!!read(path?.inputs?.[2])};
           if(line){
             adapt(key,src,n,dims,read,clamp);
             const keys=src.inputs[8]?.r;
@@ -494,6 +539,8 @@ const Desktop=(()=>{
       }
       const n=E.node(idx+1,type);
       n.desktopIndex=idx;
+      const active=src.inputs[activePorts[key]];
+      if(!active?.anim&&active?.r?.d===false)n.bypass=true;
       for(const [name,[i,kind]] of Object.entries(fields)) {
         const v=read(src.inputs[i]);
         if(!Number.isFinite(v))continue;
@@ -557,6 +604,16 @@ const Desktop=(()=>{
       const ports=type==='lookup'?[0,11]:type==='iso_material'?[0,3,5,6]:key==='node_normal_light'?[1]:key==='node_3d_mesh_extrude'?[4]:key==='node_3d_transform_image'?[4]:key==='node_pixel_math'?[0,2]:key==='node_override_channel'?[0,1,2,3,4].filter(i=>!i||src.inputs[i]?.from_node!=null):[0,1];
       if(key==='node_override_channel')n.p.channel=['Red','Green','Blue','Alpha'][ports[1]-1]||'Red';
       const deps=E.types[n.type].inputs.map((_,i)=>surface(src.inputs[ports[i]]));
+      if(key==='node_color_adjust'&&src.inputs[8]?.from_node!=null){
+        const mask=surface(src.inputs[8]);
+        if(mask!=null){
+          const id=Symbol(),mix=E.node(++generated,'mask_mix');
+          if(unavailable.has(mask)){mix.bypass=true;mix.label='Mask needs camera normals';}
+          mix.renderParams={invert:!!read(src.inputs[16]),alpha:!!src.inputs[8].attri?.mask_alpha_only};
+          pending.push({n,src:{id,type:src.type},deps,helper:true});
+          pending.push({n:mix,src,deps:[deps[0],id,mask]});continue;
+        }
+      }
       if(edges.has(src.id)){
         const outline=E.copyNode(n);outline.id=++generated;delete outline.desktopIndex;
         outline.label='Outline only';outline.renderParams={...n.renderParams,only:true,start:clamp(read(src.inputs[8])||0,0,32)};
