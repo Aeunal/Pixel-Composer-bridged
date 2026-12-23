@@ -16,8 +16,10 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.9.0 | Offline desktop library, searchable node catalog, expanded surface renderer, value folding, graph inspection and partial keyframe import | Check all 115 original graphs, render mapped outputs, verify a signed upgrade from 0.8.0 |
 | 0.10.0 | Desktop geometry, materials, sprite particles, paths, temporal sampling and visual regression checks | Render all 15 sample graphs, check 14 against saved cover thresholds and verify upgrade from 0.9.0 |
 | 0.11.0 | Imported shader precision, procedural textures, outlines, profile-based cylinder scenes, alpha and exposure | Require 36 byte-exact desktop OpenGL cases, check saved previews and verify the upgrade from 0.10.0 |
+| 0.12.0 | Shape fields, material lighting, masks, glow and animated effects | Check 44 exact OpenGL cases, the 14 mapped covers and upgrade from 0.11.0 |
+| 0.13.0 | Full turns, solid padding, Blobify, sparse blur, smear, strokes, particle scheduling and spawn paths | Check 51 exact OpenGL cases, compare unrounded errors against 0.12.0 and upgrade on Android 15 |
 
-## Remaining work after 0.11.0
+## Remaining work after 0.13.0
 
 - Export reference RGBA frames from the desktop runtime at known frame numbers and resolutions. Use `android/tests/check-export.py` to compare native frames and isolate the first layer that diverges. Test alpha, edges, color and timing independently. Keep the saved cover checks as a smoke test.
 - Profile continuous dragging, playback, memory and the native document picker on physical phones. Verify large projects on low-memory phones before expanding the current device tiers.
