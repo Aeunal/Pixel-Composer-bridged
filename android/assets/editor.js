@@ -151,7 +151,7 @@ function paint(canvas,id) {
   const tile=results.get(id);
   if(!tile||canvas.tile===tile)return;
   const {width,height,pixels}=tile;
-  canvas.width=width;canvas.height=height;
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   canvas.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0);
   canvas.tile=tile;
 }
@@ -164,7 +164,12 @@ function present(next,stats) {
   preview.dataset.renderer=runner.fallback?'local':'worker';
   preview.setAttribute('aria-label','Composition preview · '+(runner.fallback?'Compatibility mode':'Background renderer'));
   $('size').textContent=(stats.reduced?'Draft ':'')+stats.width+'×'+stats.height;
-  if(!stats.reduced&&!runner.active)refreshThumbnail();
+  if(playing&&$('playbackCache')){
+    const loop=runner.loop;
+    $('playbackCache').textContent=loop?loop.frames.size+' / '+(state.doc.frames||24)+' cached · '+
+      (loop.bytes/1048576).toFixed(1)+' MiB'+(stats.playbackHit?' · Replay':''):'';
+  }
+  if(!playing&&!stats.reduced&&!runner.active)refreshThumbnail();
 }
 function draw(changing=false) {
   clearTimeout(settling);
@@ -176,7 +181,7 @@ function draw(changing=false) {
   const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected).map(c=>+c.dataset.id);
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
   const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
-  runner.submit(state.doc,state.frame,state.selected,!!playing,{profile,visible,edge});
+  runner.submit(state.doc,state.frame,state.selected,!!playing,{profile,visible,edge,solo:state.solo});
   $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+numberOf(state.selected):'Output #'+numberOf(state.doc.output));
   $('mode').classList.toggle('solo',state.solo);
   $('mode').setAttribute('aria-label',state.solo?'Preview final output':'Solo selected node');
@@ -247,6 +252,153 @@ function range(parent,label,value,min,max,update,commit) {
   };
   input.onchange=()=>{ if (start && commit) commit(start);start=null; };
 }
+// Work on a copy until Apply so cancellation, undo and playback invalidation
+// behave just like edits made with the main inspector controls.
+function detailedInputs(n){
+  const r=Engine.copyNode(n).renderParams||{},readers=[];
+  panel(n.label||title(n));
+  const group=t=>el(sheet,'h3','',t);
+  const row=t=>el(sheet,'label','field',t);
+  function check(obj,k,label){
+    const i=el(row(label),'input');i.type='checkbox';i.checked=!!obj[k];
+    readers.push(()=>obj[k]=i.checked);
+  }
+  function pick(obj,k,label,names){
+    const s=el(row(label),'select');
+    names.forEach((t,i)=>{if(t)el(s,'option','',t).value=i;});
+    s.value=obj[k]??0;
+    readers.push(()=>{if(s.value==='')throw Error('Select '+label);obj[k]=Number(s.value);});
+  }
+  function value(obj,k,label,min=-10000,max=10000,integer=false,variable=false){
+    const old=obj[k];
+    if(old==null)return;
+    const many=Array.isArray(old);
+    const input=el(row(label),'input');
+    input.type='text';input.value=many?old.join(', '):String(old);
+    input.maxLength=8192;
+    if(!many&&min>=0)input.inputMode=integer?'numeric':'decimal';
+    readers.push(()=>{
+      const a=input.value.split(',').map(v=>v.trim()?Number(v):NaN);
+      if((!variable&&a.length!==(many?old.length:1))||a.length>390||
+          !a.every(v=>Number.isFinite(v)&&v>=min&&v<=max&&(!integer||Number.isInteger(v))))
+        throw Error('Check '+label+' ('+min+' to '+max+')');
+      obj[k]=many?a:a[0];
+    });
+  }
+  function pool(k,label,re){
+    const i=el(row(label),'input');i.value=r[k];i.maxLength=128;
+    readers.push(()=>{if(!re.test(i.value))throw Error('Check '+label);r[k]=i.value;});
+  }
+  function palette(obj,k,label){
+    if(!Array.isArray(obj[k])||!obj[k].length)return;
+    const stops=Array.isArray(obj[k][0]);
+    const i=el(row(label),'textarea');
+    const format=v=>'#'+[0,8,16,24].map(s=>((v>>>s)&255).toString(16).padStart(2,'0')).join('');
+    i.value=obj[k].map(v=>stops?v[0]+' '+format(v[1]):format(v)).join('\n');i.rows=3;
+    readers.push(()=>{
+      const a=i.value.trim().split(/\n/);
+      if(a.length>(stops?128:256))throw Error('Too many colors');
+      obj[k]=a.map(line=>{
+        const parts=line.trim().split(/\s+/),hex=parts.pop(),t=Number(parts[0]);
+        if(!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)||parts.length!==(stops?1:0)||stops&&!(t>=0&&t<=1))
+          throw Error('Check '+label);
+        const c=parseInt((hex.slice(7)||'ff')+hex.slice(5,7)+hex.slice(3,5)+hex.slice(1,3),16);
+        return stops?[t,c]:c;
+      });
+      if(stops)obj[k].sort((a,b)=>a[0]-b[0]);
+    });
+  }
+  el(sheet,'small','','Enter vectors as comma-separated numbers. Use one #RRGGBBAA color per line. Gradient colors start with a position from 0 to 1.');
+  if(n.type==='outline'||n.type==='edge_detect'){
+    const outline=n.type==='outline',key=outline?'filter':'sides';
+    group('Directions');
+    const grid=el(sheet,'div','');grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px';
+    const mask=r[key]?.map(Boolean)||Array(9).fill(true);
+    const buttons=Array.from('↖↑↗←•→↙↓↘',(icon,j)=>button(grid,j===4?'All':icon,()=>{
+      if(j===4)mask.fill(!mask.every((v,i)=>i===4||v));else mask[j]=!mask[j];
+      sync();
+    }));
+    function sync(){
+      buttons.forEach((b,i)=>{
+        const on=i===4?mask.every((v,j)=>j===4||v):mask[i];
+        b.classList.toggle('primary',on);b.setAttribute('aria-pressed',String(on));
+      });
+    }
+    sync();r[key]=mask;
+    if(outline){
+      r.stroke=true;r.start??=0;r.threshold??=.5;r.blend??=1;
+      pick(r,'profile','Profile',['Circle','Square','Diamond']);
+      check(r,'hairline','Hairline at width 1');check(r,'crop','Crop border');
+      check(r,'highRes','High resolution');check(r,'antialias','Anti-aliasing');
+      pick(r,'border','Outside canvas',['Empty','Clamp','Repeat']);
+      value(r,'start','Start (px)',0,32,true);value(r,'threshold','Alpha threshold',0,1);value(r,'blend','Color mix',0,1);
+    }else{check(r,'edge','Include transparent edges');pick(r,'colorMode','Colors',['RGB','Gray','Binary']);}
+  }else if(n.type==='recursive_subdiv'){
+    value(r,'phase','Phase °');value(r,'splits','Split range',0,1);
+    pick(r,'source','Color source',['Palette','Random HSV']);
+    value(r,'colorSeed','Color seed',0,999999,true);palette(r,'palette','Palette');
+    for(const k of ['hue','saturation','value'])value(r,k,k,0,255,true);
+    check(r,'curved','Vary gap by depth');value(r,'gapCurve','Gap curve');
+    check(r,'signed','GameMaker HTML5 random sequence');
+  }else if(n.type==='random_shape'){
+    check(r,'weighted','Use weighted count at imported count');
+    value(r,'amount','Count choices',1,40,true,true);value(r,'range','Size range',0,4);
+    pool('forms','Shapes (r, e, t)',/^[ret]+$/);value(r,'offset','Offset range');
+    pool('mirror','Mirror (n, h, v, b)',/^[nhvb]+$/);
+    value(r,'corners','Corner modes',0,3,true,true);value(r,'cut','Cut probability',0,1);
+    value(r,'cutSize','Cut size',0,1);value(r,'cutOffset','Cut offset');
+    value(r,'polar','Radial probability',0,1);pool('cutMirror','Cut mirror',/^[nhvb]+$/);
+    pick(r,'aa','Sampling',['1×','2×','4×','8×']);check(r,'signed','GameMaker HTML5 random sequence');
+  }else if(n.type==='path_stroke'){
+    value(r,'start','Path start',0,1);value(r,'shift','Shift');
+    check(r,'limit','Clamp shift');check(r,'invert','Invert range');
+    check(r,'variable','Width over path');value(r,'widthCurve','Width curve');
+    check(r,'dash','Dash');value(r,'pattern','Dash distances',0,512,false,true);
+    value(r,'dashShift','Dash shift');palette(r,'keys','Line gradient');
+  }else if(n.type==='displace'){
+    pick(r,'mapMode','Mode',[null,'Vector','Angle','Gradient',null,'Radial','Zoom']);
+    value(r,'strength','Strength');value(r,'middle','Midpoint');value(r,'angle','Gradient angle °');value(r,'center','Center');
+    check(r,'iterate','Iterate');value(r,'iterations','Iterations',1,64,true);value(r,'repeat','Passes',1,8,true);
+    pick(r,'blendMode','Blend',['Replace','Darker','Lighter','Mix']);value(r,'mix','Mix',0,1);
+    check(r,'reposition','Reposition');check(r,'fade','Fade distance');check(r,'stopEmpty','Stop at empty pixels');
+  }else if(n.type==='perlin'){
+    value(r,'lattice','Scale X, Y',.001,1024);value(r,'origin','Position');check(r,'tile','Tile');
+    value(r,'rotation','Rotation °');value(r,'frequency','Octave frequency',.01,16);value(r,'decay','Amplitude',0,4);
+    pick(r,'mode','Blend',['Average','Max','Min','Multiply']);value(r,'input','Input levels');value(r,'output','Output levels');
+    pick(r,'colored','Color',['Grayscale','RGB','HSV']);r.ranges.forEach((_,i)=>value(r.ranges,i,'Channel '+(i+1),0,1));
+  }else if(n.type==='strands'){
+    value(r,'segments','Segments',1,32,true);value(r,'meshAngle','Angle range');value(r,'paintSeed','Color seed',0,999999,true);
+    value(r,'width','Width range',0,8);palette(r,'colors','Along strand');palette(r,'tints','Random tint');
+  }else if(n.type==='3d_particle'){
+    const e=r.emitter,v=r.view;
+    el(sheet,'p','','These settings apply in camera simulation. Fast preview uses the simpler spread and gravity controls.');
+    group('Camera');value(v,'focus','Focus XYZ');value(v,'zoom','Zoom',.001,100);
+    value(v,'yaw','Horizontal °');value(v,'pitch','Elevation °');
+    if(r.lights){value(r.lights,'ambient','Ambient RGB');r.lights.sources.forEach((_,j)=>value(r.lights.sources,j,'Light '+(j+1)+' XYZ, RGB'));}
+    group('Emission');check(e,'enabled','Spawn');pick(e,'mode','Schedule',['Interval','Burst','Trigger']);
+    check(e,'trigger','Trigger active');value(e,'delay','Delay',0,240,true);value(e,'duration','Duration',0,240,true);
+    value(e,'amount','Birth range',0,100,true);check(e,'loop','Loop');value(e,'warm','Pre-roll (−1 for loop)',-1,240,true);
+    pick(e,'shape','Shape',['Box','Sphere','Ring']);value(e,'origin','Origin XYZ');value(e,'span','Extents XYZ');
+    value(e,'quaternion','Rotation XYZW');value(e,'life','Lifetime',1,240);
+    group('Motion and scale');el(sheet,'small','','Use a minimum and maximum for each axis in X, Y, Z order.');
+    for(const [k,t] of Object.entries({speed:'Velocity',accel:'Acceleration',radialSpeed:'Radial speed',speedCurve:'Speed curve',
+      rotation:'Initial angles',spin:'Angular velocity',spinCurve:'Spin curve',axes:'Axis scales',scale:'Scale range',curve:'Scale curve',aspect:'Mesh Y / X'}))value(e,k,t);
+    check(e,'align','Face velocity');check(e,'physics','Use gravity');value(e,'gravity','Gravity range');
+    check(e,'floor','Ground');value(e,'ground','Ground height');value(e,'bounce','Bounce',0,2);value(e,'friction','Friction',0,1);
+    group('Appearance');palette(r,'colors','Random gradient');palette(e,'tint','Lifetime gradient');palette(e,'index','Index palette');
+    pick(e,'selection','Index mode',['Loop','Ping pong','Random']);value(e,'alpha','Opacity range',0,1);value(e,'alphaCurve','Opacity curve');
+  }
+  button(sheet,'Apply',()=>{
+    try{for(const read of readers)read();}
+    catch(err){toast(err.message);return;}
+    edit(()=>{
+      n.renderParams=r;
+      const c=n.type==='recursive_subdiv'?r.palette?.[0]:n.type==='path_stroke'?r.keys?.[0]?.[1]:null;
+      if(c!=null)n.p[n.type==='recursive_subdiv'?'a':'color']='#'+[0,8,16].map(s=>((c>>>s)&255).toString(16).padStart(2,'0')).join('');
+    });
+  },'tile primary');
+}
+
 function inspect() {
   const n=current(), spec=Engine.types[n.type];
   const scroll=inspector.dataset.node===String(n.id)?inspector.scrollTop:0;
@@ -265,6 +417,23 @@ function inspect() {
     const row=el(inspector,'div','field',label);
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
+  const details=n.renderParams||{};
+  if(n.type==='3d_particle'&&details.normals&&get(details.sourceId)){
+    button(inspector,'Edit particle source',()=>choose(details.sourceId));
+    return;
+  }
+  if(n.type==='3d_particle'&&details.emitter){
+    button(inspector,details.simulate?'Use fast preview':'Use particle camera',()=>edit(()=>{
+      Desktop.particleCamera(state.doc,n,!details.simulate);
+    }),'tile primary');
+    el(inspector,'small','',details.simulate?'Simulated camera with normals. Particle placement is approximate.':
+      'Fast preview. Switch to camera simulation for physics and edge highlights.');
+  }
+  if(n.type==='outline'||n.type==='edge_detect'&&details.sides||
+     n.type==='3d_particle'&&details.emitter||n.type==='perlin'&&details.lattice||
+     n.type==='random_shape'&&details.amount||n.type==='recursive_subdiv'&&details.splits||
+     n.type==='displace'&&details.mapMode||n.type==='path_stroke'&&details.paths||n.type==='strands'&&details.segments)
+    button(inspector,n.type==='outline'||n.type==='edge_detect'?'Directions and settings':'Desktop settings',()=>detailedInputs(n));
   if (n.type==='image') {
     button(inspector,'Draw on image',()=>paintEditor(n));
     button(inspector,'Replace image',()=>pickImage({replace:n.id}));
@@ -274,6 +443,7 @@ function inspect() {
   if(n.type==='normal')el(inspector,'p','','Uses the red channel as a height field.');
   if(n.type==='relight')el(inspector,'p','','Connect a normal map as the surface input.');
   for (const [key,param] of Object.entries(spec.params)) {
+    if(n.type==='3d_particle'&&details.simulate&&['x','y','radius','gravity','color'].includes(key))continue;
     if (typeof param.value==='number') {
       const animated=n.keys?.some(k=>k.key===key);
       const shown=animated?Motion.sample(state.doc,state.frame).nodes.find(v=>v.id===n.id).p[key]:n.p[key];
@@ -302,6 +472,8 @@ function inspect() {
       el(b,'span','swatch').style.background=n.p[key];
     }
   }
+  if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
+    button(inspector,'Original inputs · #'+(n.desktopIndex+1),()=>Archive.inspect(Desktop.patch(state.doc).data,state.doc.title,closePanel,n.desktopIndex));
   inspector.scrollTop=scroll;
 }
 function palette(n,key,label) {
@@ -393,7 +565,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.15.0');
+  panel('Pixel Composer  ·  0.16.0');
   el(sheet,'h3','','Project settings');
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);
@@ -671,9 +843,12 @@ function setKey(n,key,value,hold=false) {
 function stopPlayback(){
   const running=playing;
   clearInterval(playing);playing=null;
+  runner.releaseFrames();
+  if($('playbackCache'))$('playbackCache').textContent='';
   if(running)draw();
   if($('play'))$('play').textContent='Play';
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlayback();});
 function timeline(key) {
   if(space!=='timeline'){workspace('timeline');if(!key)return;}
   const sheet=$('track');
@@ -682,7 +857,7 @@ function timeline(key) {
   const params=Object.keys(spec.params).filter(k=>typeof spec.params[k].value==='number');
   key=key||params[0];
   const frames=state.doc.frames||24, fps=state.doc.fps||12;
-  clearInterval(playing);playing=null;
+  stopPlayback();
   const target=el(sheet,'select','trackTarget');
   target.setAttribute('aria-label','Animate node');
   for(const item of layers())el(target,'option','',caption(item)+(item.keys?.length?' ◆':'')).value=item.id;
@@ -690,7 +865,7 @@ function timeline(key) {
   target.onchange=()=>choose(+target.value);
   const row=el(sheet,'div','row');
   const play=button(row,'Play',()=>{
-    if(playing){timeline(key);inspect();return;}
+    if(playing){stopPlayback();timeline(key);inspect();return;}
     play.textContent='Pause';
     playing=setInterval(()=>{if(!runner.active)seek((state.frame+1)%frames);},1000/fps);
   },'primary');
@@ -698,6 +873,7 @@ function timeline(key) {
   const slider=el(row,'input');slider.type='range';slider.min=0;slider.max=frames-1;
   slider.setAttribute('aria-label','Frame');
   const counter=el(row,'small');
+  el(sheet,'small','','').id='playbackCache';
   button(row,fps+' fps',()=>{
     closePanel();panel('Timing');
     const count=field('Frames','number',frames), rate=field('FPS','number',fps);
@@ -719,7 +895,7 @@ function timeline(key) {
       hold.checked=Boolean(k?.hold);
     }
   }
-  slider.oninput=()=>{clearInterval(playing);playing=null;play.textContent='Play';seek(+slider.value,true);inspect();};
+  slider.oninput=()=>{stopPlayback();play.textContent='Play';seek(+slider.value,true);inspect();};
   let value,hold;
   if(key) {
     const line=el(sheet,'div','field');
@@ -733,7 +909,7 @@ function timeline(key) {
     hold=el(label,'input');hold.type='checkbox';
     const buttons=el(sheet,'div','grid');
     function change(fn) {
-      clearInterval(playing);
+      stopPlayback();
       edit(fn);timeline(key);
     }
     button(buttons,'Set key',()=>{

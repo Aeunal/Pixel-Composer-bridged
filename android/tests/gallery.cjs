@@ -42,6 +42,26 @@ const assert=require('node:assert/strict');
     await tap('Add Perlin');
     await page.waitForFunction(()=>state.doc.nodes.some(n=>n.type==='perlin'));
     await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
+    for(const [title,ids] of [['Tree',[15,11,23,26]],['Random Shape Processor',[42,6]],['Box Explode 3D',[1]]]){
+      await page.evaluate(async title=>{
+        const entry=PCArchive.examples.find(e=>e.section==='Sample Projects'&&e.title===title);
+        const data=await Desktop.read(Uint8Array.from(atob(entry.body),c=>c.charCodeAt(0)));
+        await loadProject(Desktop.convert(data).doc);
+      },title);
+      for(const id of ids){
+        await page.evaluate(id=>choose(id),id);
+        await page.locator('#inspector button').filter({hasText:/Directions and settings|Desktop settings/}).first().tap();
+        if(id===15)await page.locator('#sheet button').filter({hasText:'↖'}).tap();
+        await page.locator('#sheet button').filter({hasText:/^Apply$/}).tap();
+        assert.ok(await page.evaluate(()=>$('shade').hidden),title+' settings');
+        if(id===15)assert.ok(await page.evaluate(()=>current().renderParams.filter[0]));
+      }
+      if(title==='Box Explode 3D'){
+        await tap('Use particle camera');
+        assert.ok(await page.evaluate(()=>current().renderParams.simulate));
+        await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
+      }
+    }
     assert.deepEqual(errors,[]);
     console.log('Offline gallery, original graphs, preview editing and catalog passed');
   }finally{await browser.close();}

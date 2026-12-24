@@ -13,7 +13,46 @@ class PreviewQueue {
     this.worker?.terminate();clearTimeout(this.timer);
     this.worker=null;this.local=null;this.active=null;this.pending=null;
     this.samples=[];this.tiles=new Map();this.images=new Map();this.stats=null;
-    this.serial++;
+    this.serial++;this.releaseFrames();
+  }
+  releaseFrames(){
+    this.loop=null;
+  }
+  // Retain only the displayed immutable preview, never the source graph,
+  // desktop file, full set of worker surfaces or an export. Keep the delta
+  // transport cache at the last worker frame, even during a cached loop.
+  playback(request){
+    const {doc,profile,playing,frame,selected,solo}=request;
+    if(!playing||!profile||!(profile.cache>0)){
+      this.releaseFrames();return false;
+    }
+    const id=solo?selected:doc.output;
+    const cap=Math.min(8*1048576,Math.floor(profile.cache/4));
+    const images=[],nodes=doc.nodes.map(({rgba,...node})=>{
+      if(rgba!=null)images.push(rgba);
+      return node;
+    });
+    // Embedded images are replaced on edit. Other node fields can mutate
+    // in place, so identity alone cannot establish a cache hit.
+    const signature=JSON.stringify([id,doc.width,doc.height,doc.frames,doc.fps,doc.variables,nodes,request.edge,cap]);
+    if(signature.length>262144){this.releaseFrames();return false;}
+    let loop=this.loop;
+    if(!loop||signature!==loop.signature||images.length!==loop.images.length||
+       images.some((image,i)=>image!==loop.images[i])){
+      loop=this.loop={signature,images,id,cap,bytes:0,hits:0,frames:new Map()};
+    }
+    const stored=loop.frames.get(frame);
+    if(!stored){
+      // Take the playback allowance out of the normal surface budget.
+      request.profile={...profile,cache:profile.cache-cap};
+      return false;
+    }
+    this.active=null;
+    loop.hits++;
+    this.stats={...this.stats,width:stored.width,height:stored.height,ms:0,elapsed:performance.now()-this.started,
+      bytes:this.stats?.bytes||0,cpu:0,gpu:0,reads:0,transferred:0,updates:0,playbackHit:true};
+    this.present(new Map([[id,stored]]),this.stats);
+    return true;
   }
   submit(doc,frame,selected,playing,options={}){
     const request={doc,frame,selected,playing,...options,serial:++this.serial};
@@ -24,6 +63,7 @@ class PreviewQueue {
   }
   start(request){
     this.active=request;this.started=performance.now();
+    if(this.playback(request))return;
     if(this.fallback){
       this.timer=setTimeout(()=>{
         if(request!==this.active)return;
@@ -64,11 +104,19 @@ class PreviewQueue {
     const current=this.active,next=this.pending;
     this.active=this.pending=null;
     if(next){
-      const continuing=current.edge&&next.edge&&current.doc===next.doc&&current.selected===next.selected;
+      const continuing=!current.playing&&!next.playing&&current.edge&&next.edge&&current.doc===next.doc&&current.selected===next.selected;
       if(!continuing){this.skipped++;this.start(next);return;}
     }
     const elapsed=performance.now()-this.started;
-    if(data.updates.length&&!data.metrics?.reduced){
+    if(current.playing&&this.loop){
+      const loop=this.loop,tile=this.tiles.get(loop.id);
+      // A full cache keeps its prefix for the next pass. Evicting oldest
+      // frames here would thrash on loops larger than the memory allowance.
+      if(tile&&loop.frames.size<120&&!loop.frames.has(current.frame)&&loop.bytes+tile.pixels.byteLength<=loop.cap){
+        loop.frames.set(current.frame,tile);loop.bytes+=tile.pixels.byteLength;
+      }
+    }
+    if(!current.playing&&data.updates.length&&!data.metrics?.reduced){
       this.samples.push(elapsed);
       if(this.samples.length>30)this.samples.shift();
     }

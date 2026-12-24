@@ -128,13 +128,14 @@ const Archive=(()=>{
     }catch(err){toast(err.message);}
   }
   // Work on a detached graph. Never interpret expressions or run embedded code.
-  async function inspect(original,title,back){
+  async function inspect(original,title,back,focus){
     try{
       const {nodes}=await open();
       const index=new Map(nodes.map(n=>[n.key.toLowerCase(),n]));
       const data=JSON.parse(JSON.stringify(original));
       const refs=new Map(data.nodes.map((n,i)=>[n.id,i+1]));
       const rows=data.nodes.map((n,i)=>({n,text:(i+1)+' · '+n.type+' '+(n.name||'')}));
+      if(rows[focus])rows.unshift(...rows.splice(focus,1));
       panel('Original graph');
       button(sheet,'Back without changes',back);
       el(sheet,'p','','Edit static inputs in a copy. Opening it regenerates mobile nodes from the desktop graph. Mobile-only edits stay in the current project.');
@@ -148,6 +149,7 @@ const Archive=(()=>{
       search(rows,'Find node or number',(list,{n,text})=>{
         const row=el(list,'details','archiveRow');
         el(row,'summary','',text+(n.id!=null&&n.id===data.previewNode?' · Output':''));
+        if(n===data.nodes[focus])row.open=true;
         const spec=index.get(String(n.type).toLowerCase());
         row.ontoggle=()=>{
           if(!row.open||row.children.length>1)return;
@@ -161,9 +163,11 @@ const Archive=(()=>{
               el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));return;
             }
             const raw=port.r??port.raw_value,v=raw?.d;
-            if(v==null||kind==='Surface')return;
+            if(v==null||kind==='Surface'){
+              el(row,'small','',caption+(port.anim?' · animated':' · unset')+'\n');return;
+            }
             const simple=Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<2000||
-              Array.isArray(v)&&v.length>0&&v.length<=4&&v.every(Number.isFinite);
+              Array.isArray(v)&&v.length>0&&v.length<=6&&v.every(Number.isFinite);
             if(!simple||port.anim||port.global_use){
               el(row,'small','',caption+' · retained\n');return;
             }

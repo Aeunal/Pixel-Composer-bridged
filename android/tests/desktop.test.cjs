@@ -53,3 +53,62 @@ test('desktop conversion follows this device canvas limit without changing the d
   assert.deepEqual([doc.width,doc.height],[E.limits.edge,Math.min(E.limits.edge,600)]);
   assert.deepEqual(D.patch(doc).data.attributes.surface_dimension,[2048,600]);
 });
+
+const samples=process.env.ARCHIVE_FILE||__dirname+'/../assets/archive.js';
+function sampleDoc(title){
+  require(samples);
+  const asset=PCArchive.examples.find(e=>e.section==='Sample Projects'&&e.title===title);
+  return D.convert(JSON.parse(require('node:zlib').inflateSync(Buffer.from(asset.body,'base64')))).doc;
+}
+const archived={skip:!fs.existsSync(samples)};
+test('Tree animates the actual foliage layer and preserves directional trunk outlines',archived,()=>{
+  const d=sampleDoc('Tree'),phase=f=>M.sample(d,f).nodes.find(n=>n.id===26).p.phase;
+  assert.deepEqual([0,7,15,29].map(phase),[0,84,180,348]);
+  const render=f=>E.render(M.sample(d,f),new Map(),[23,16]);
+  const start=render(0),wind=render(7);
+  for(const id of [26,25,23])assert.notDeepEqual(start.get(id),wind.get(id));
+  for(const id of [7,11,16])assert.deepEqual(start.get(id),wind.get(id));
+  const outline=d.nodes.find(n=>n.id===15);
+  assert.deepEqual(outline.renderParams.filter.map(Number),[0,0,0,1,0,0,1,0,0]);
+  outline.renderParams.filter.fill(false);
+  assert.notDeepEqual(render(0).get(15),start.get(15));
+  assert.deepEqual(D.patch(d).data.nodes[14].attri.filter,Array(9).fill(0));
+});
+test('Subdivision controls and silhouette choices affect independent seeded layers',archived,()=>{
+  const d=sampleDoc('Random Shape Processor'),sub=d.nodes.find(n=>n.id===6),shape=d.nodes.find(n=>n.id===42);
+  assert.equal(sub.p.seed,156600);assert.equal(shape.p.seed,755153);
+  const draw=()=>E.render(d,new Map(),[6,42]);
+  const start=draw();
+  sub.renderParams.phase=75;
+  assert.notDeepEqual(draw().get(6),start.get(6));
+  assert.deepEqual(draw().get(42),start.get(42));
+  sub.renderParams.source=1;
+  const hsv=draw().get(6);sub.renderParams.colorSeed++;
+  assert.notDeepEqual(hsv,draw().get(6));
+  const changed=draw().get(6);
+  shape.renderParams.forms='t';shape.renderParams.aa=1;
+  assert.notDeepEqual(draw().get(42),start.get(42));
+  assert.deepEqual(draw().get(6),changed);
+  assert.equal(D.patch(d).data.nodes[5].inputs[2].r.d,75);
+});
+test('Box camera has a linked normal pass, active mask, stable seeks and reversible fast mode',archived,()=>{
+  const d=sampleDoc('Box Explode 3D'),p=d.nodes.find(n=>n.id===1);
+  const normal=d.nodes.find(n=>n.renderParams?.normals),mix=d.nodes.find(n=>n.type==='mask_mix');
+  const draw=f=>E.render(M.sample(d,f),new Map(),[d.output]);
+  const fast=draw(0).get(d.output);
+  assert.equal(normal.renderParams.sourceId,p.id);
+  assert.equal(d.nodes.find(n=>n.id===4).inputs[0],normal.id);
+  D.particleCamera(d,p,true);E.validate(d);
+  assert.equal(mix.p.mix,100);assert.ok(!mix.bypass);
+  const camera=draw(0);
+  assert.notDeepEqual(camera.get(mix.id),camera.get(p.id));
+  assert.notDeepEqual(camera.get(p.id),camera.get(normal.id));
+  assert.deepEqual(camera.get(p.id).filter((_,i)=>i%4===3),camera.get(normal.id).filter((_,i)=>i%4===3));
+  assert.notDeepEqual(camera.get(normal.id),draw(7).get(normal.id));
+  p.p.seed++;
+  assert.notDeepEqual(camera.get(normal.id),draw(0).get(normal.id));
+  p.p.seed--;
+  assert.deepEqual(camera.get(d.output),draw(0).get(d.output));
+  D.particleCamera(d,p,false);
+  assert.deepEqual(fast,draw(0).get(d.output));
+});

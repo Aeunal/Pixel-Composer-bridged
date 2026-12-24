@@ -53,10 +53,13 @@ const Fidelity=(()=>{
     const number=(i,def)=>Number.isFinite(v(i))?v(i):def;
     switch(n.type){
       case 'recursive_subdiv':
-        if(v(4)===0&&Array.isArray(v(5))&&v(5).length&&Array.isArray(v(13))&&v(13).length===2&&v(13).every(Number.isFinite)){
+        if([0,1].includes(v(4))&&Array.isArray(v(13))&&v(13).length===2&&v(13).every(Number.isFinite)){
           const swatch=c=>'#'+rgb(c).slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');
-          p.a=swatch(v(5)[0]);p.b=swatch(v(11));p.width=v(10)?integer(v(12),0,8):0;
-          set({palette:v(5).slice(0,256),colorSeed:number(9,0),phase:number(2,0),splits:v(13)});
+          const palette=Array.isArray(v(5))&&v(5).length?v(5).slice(0,256):[0xff000000];
+          p.a=swatch(palette[0]);p.b=swatch(v(11));p.width=v(10)?integer(v(12),0,8):0;
+          set({palette,colorSeed:number(9,0),phase:number(2,0),splits:v(13),source:v(4),
+            hue:v(6)||[0,255],saturation:v(7)||[0,255],value:v(8)||[0,255],
+            curved:!!src.inputs[12]?.attri?.curved,gapCurve:v(14)});
         }
         break;
       case 'chromatic_aberration':
@@ -68,6 +71,14 @@ const Fidelity=(()=>{
         break;
       case 'noise':
         if(v(2)===0&&Array.isArray(v(9))&&Array.isArray(v(10)))set({grayNoise:true,input:v(9),output:v(10)});
+        break;
+      case 'perlin':
+        if(Array.isArray(v(1))&&v(2)?.[0]>0&&v(2)?.[1]>0){
+          p.phase=integer(number(13,0),-3600,3600);
+          set({lattice:v(2).slice(0,2),origin:point(1),initialScale:p.scale,tile:!!v(4),rotation:number(11,0),
+            frequency:number(14,2),decay:number(15,.5),mode:number(20,0),input:v(21)||[0,1],output:v(22)||[0,1],
+            colored:number(6,0),ranges:[v(7),v(8),v(9)]});
+        }
         break;
       case 'noise_simplex':
         if(!v(4)&&v(2)?.[0]>0&&v(2)?.[1]>0&&Array.isArray(v(1))){
@@ -100,7 +111,12 @@ const Fidelity=(()=>{
       case '3d_transform_image':if(v(5)===1)set({orthographic:true});break;
       case 'edge_detect':if(v(1)===3&&Array.isArray(src.attri?.filter))
         set({sides:src.attri.filter.slice(0,9),edge:v(12)!==false,colorMode:v(9)});break;
-      case 'displace':if(v(5)===0&&Array.isArray(v(2))&&!v(6)&&!v(19)){
+      case 'displace':if([1,2,3,5,6].includes(v(5))&&!v(16)){
+        p.dx=p.dy=0;p.edge=['Clear','Clamp','Wrap'][v(7)]||'Clear';
+        set({mapMode:v(5),strength:number(3,1),middle:number(4,.5),angle:number(28,0),
+          center:Array.isArray(v(26))?point(26):[.5,.5],iterate:!!v(6),iterations:integer(v(18),1,64),
+          blendMode:v(11),mix:number(27,.5),reposition:!!v(20),fade:!!v(19),stopEmpty:!!v(29),repeat:integer(v(21),1,8)});
+      }else if(v(5)===0&&Array.isArray(v(2))&&!v(6)){
         // Older files also store pixel distances on a normalized socket.
         const pos=v(2).slice(0,2).map((x,i)=>x*number(3,1)*(src.inputs[2].unit&&Math.abs(x)<=1?dims[i]:1));
         p.dx=integer(pos[0]/2,-128,128);p.dy=integer(pos[1]/2,-128,128);
@@ -125,7 +141,7 @@ const Fidelity=(()=>{
           const amount=v(5).slice(0,128);
           p.count=integer(amount[raster.artRandom(p.seed).index(amount.length)],1,40);
           p.size=integer(Math.min(...dims)*v(6)[1],1,128);p.color='#ffffff';
-          set({amount,initialCount:p.count,corners:v(10),polar:v(14),forms:String(v(7)),mirror:String(v(9)),range:v(6),offset:v(8),cut:number(11,0),
+          set({amount,initialCount:p.count,initialSize:p.size,weighted:true,aa:integer(v(2),0,3),corners:v(10),polar:v(14),forms:String(v(7)),mirror:String(v(9)),range:v(6),offset:v(8),cut:number(11,0),
             cutSize:number(12,.6),cutOffset:v(13),cutMirror:String(v(15))});
         }
         break;
@@ -178,7 +194,8 @@ const Fidelity=(()=>{
         const [right,top,left,bottom]=v(1);
         set({pad:[left,top,right,bottom],fill:v(2)===1?rgb(number(3,0xff000000)):null});
       }break;
-      case 'outline':if(src.type==='Node_Outline'&&Number.isFinite(v(1)))set({stroke:true,profile:v(18),threshold:number(19,.5),
+      case 'outline':if(src.type==='Node_Outline'&&Number.isFinite(v(1)))set({stroke:true,filter:src.attri?.filter?.length===9?src.attri.filter.map(Boolean):undefined,
+        border:number(7,0),crop:!!v(12),highRes:!!v(20),antialias:!!v(6),profile:v(18),threshold:number(19,.5),
         hairline:v(1)===0,start:number(8,0),blend:v(3)?number(4,1):1});break;
       case 'bloom':set({tint:rgb(number(15,0xffffffff)),saturation:number(16,1)});break;
       case 'gaussian':if(src.type==='Node_Blur'&&!v(2)&&!v(3)&&!v(11)&&!v(13))set({gaussian:true});break;
@@ -217,6 +234,8 @@ const Fidelity=(()=>{
       }
       return out;
     }
+    if(type==='perlin'&&Array.isArray(r.lattice))return raster.perlin(buf(),w,h,p,r,hex(p.a),hex(p.b));
+    if(type==='displace'&&r.mapMode)return raster.displace(buf(),w,h,src,fg,p,r);
     if(type==='displace'&&Array.isArray(r.pos)&&Array.isArray(r.initial)){
       const out=buf(),dx=p.dx===r.initial[0]?r.pos[0]:2*p.dx,dy=p.dy===r.initial[1]?r.pos[1]:2*p.dy;
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
@@ -318,7 +337,7 @@ const Fidelity=(()=>{
     if(type==='outline'&&r.stroke)return raster.stroke(buf(),w,h,src,p,r,hex(p.color));
     if(type==='recursive_subdiv'&&Array.isArray(r.palette)&&r.palette.length&&Array.isArray(r.splits)&&
       r.splits.length===2&&r.splits.every(Number.isFinite)&&Number.isFinite(r.phase)){
-      const out=buf(),colors=r.palette.slice(0,256).map(rgb),lines=[],rng=raster.artRandom(p.seed);
+      const out=buf(),colors=r.palette.slice(0,256).map(rgb),lines=[],rng=raster.artRandom(p.seed,r.signed);
       colors[0]=hex(p.a);
       const split=()=>clamp(r.splits[0]+(r.splits[1]-r.splits[0])*(.5+.5*Math.sin(r.phase*tau/360+rng.next()*tau)));
       // node_recursive_subdiv draws three split ratios per box in breadth-first
@@ -330,7 +349,7 @@ const Fidelity=(()=>{
           const a=split(),b=split(),c=split(),flip=rng.next()>=.5;
           const [x,y,W,H]=flip?[box[1],box[0],box[3],box[2]]:box;
           const add=(x,y,u,v)=>next.push(flip?[y,x,v,u]:[x,y,u,v]);
-          const line=(x,y,u,v)=>lines.push(flip?[y,x,v,u]:[x,y,u,v]);
+          const line=(x,y,u,v)=>lines.push(flip?[y,x,v,u,i]:[x,y,u,v,i]);
           const A=Math.round(W*a),B=Math.round(H*b),C=Math.round(H*c);
           add(x,y,A,B);add(x,y+B,A,H*(1-b));
           add(x+A,y,W*(1-a),C);add(x+A,y+C,W*(1-a),H*(1-c));
@@ -338,17 +357,25 @@ const Fidelity=(()=>{
         }
         boxes=next;
       }
-      const palette=raster.artRandom(p.seed+r.colorSeed);
+      const palette=raster.artRandom(p.seed+r.colorSeed,r.signed);
+      function hsv(){
+        const [H,S,V]=[r.hue,r.saturation,r.value].map(v=>palette.integer(v[0],v[1])/255);
+        return [0,1,2].map(k=>255*V*(1-S+S*clamp(Math.abs(fract(H-k/3)*6-3)-1))).concat(255);
+      }
       for(const [x,y,W,H] of boxes){
-        const color=colors[palette.index(colors.length)];
+        const color=r.source===1?hsv():colors[palette.index(colors.length)];
         for(let v=y;v<Math.min(h,y+H);v++)for(let u=x;u<Math.min(w,x+W);u++)out.set(color,(v*w+u)*4);
       }
       if(p.width){
-        const color=hex(p.b),half=Math.floor(p.width/2);
-        for(const [x,y,X,Y] of lines){
+        const color=hex(p.b);
+        for(const [x,y,X,Y,level] of lines){
+          const t=level/Math.max(1,Math.min(5,p.depth)-1);
+          const width=r.curved&&r.gapCurve?Math.round(p.width*clamp(raster.curve(r.gapCurve,t))):p.width;
+          if(!width)continue;
+          const half=Math.floor(width/2);
           const x0=x===X?x-half:x,y0=y===Y?y-half:y;
-          for(let j=Math.max(0,y0);j<Math.min(h,y===Y?y0+p.width:Y);j++)
-            for(let i=Math.max(0,x0);i<Math.min(w,x===X?x0+p.width:X);i++)out.set(color,(j*w+i)*4);
+          for(let j=Math.max(0,y0);j<Math.min(h,y===Y?y0+width:Y);j++)
+            for(let i=Math.max(0,x0);i<Math.min(w,x===X?x0+width:X);i++)out.set(color,(j*w+i)*4);
         }
       }
       return out;
@@ -473,6 +500,21 @@ const Fidelity=(()=>{
       if(!mesh)blades.sort((a,b)=>a.y-b.y);
       for(const b of blades){
         const tint=tints?.[Math.round(255*b.color)],steps=Math.ceil(b.length);
+        if(mesh&&r.segments&&colors){
+          // node_strand_render submits two tinted vertex colors per segment.
+          // Interpolate in the rasterizer. Sampling the gradient at each
+          // texel instead introduces stops that are absent in the mesh.
+          const count=Math.max(1,Math.min(32,r.segments|0));
+          const paint=t=>colors[Math.round(fract(t)*255)].map((v,k)=>v*(tint?.[k]??255)/255);
+          let start=paint(0);
+          for(let j=0;j<count;j++){
+            const a=j/count,c=(j+1)/count,end=paint(c),z=b.length*a,Z=b.length*c;
+            const width=Math.min(4,(r.width?.[0]||1)*(r.thickness?raster.curve(r.thickness,c):1)/2);
+            segment(out,w,h,b.x+b.wind*z,b.y-z*b.rise,b.x+b.wind*Z,b.y-Z*b.rise,width,start,end);
+            start=end;
+          }
+          continue;
+        }
         for(let j=1;j<=steps;j++){
           const t=j/steps,z=t*b.length;
           const shade=colors?.[Math.round(255*fract(t))]||[85,184,93,255];
@@ -945,12 +987,16 @@ const Fidelity=(()=>{
     let state=seed|0;
     return ()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296;
   }
-  function segment(out,w,h,x,y,X,Y,radius,color){
+  function segment(out,w,h,x,y,X,Y,radius,color,end){
     const dx=X-x,dy=Y-y,len=dx*dx+dy*dy||1,R=Math.max(.5,radius);
     for(let v=Math.max(0,Math.floor(Math.min(y,Y)-R));v<Math.min(h,Math.max(y,Y)+R);v++)
       for(let u=Math.max(0,Math.floor(Math.min(x,X)-R));u<Math.min(w,Math.max(x,X)+R);u++){
         const s=clamp(((u+.5-x)*dx+(v+.5-y)*dy)/len);
-        if((u+.5-x-s*dx)**2+(v+.5-y-s*dy)**2<=R*R)out.set(color,(v*w+u)*4);
+        if((u+.5-x-s*dx)**2+(v+.5-y-s*dy)**2<=R*R){
+          const i=(v*w+u)*4;
+          if(end)for(let k=0;k<4;k++)out[i+k]=color[k]+(end[k]-color[k])*s;
+          else out.set(color,i);
+        }
       }
   }
   function uniformCircle(v){
@@ -1020,10 +1066,19 @@ const Fidelity=(()=>{
     if(!curves.length)return out;
     if(n.type==='path_stroke'){
       const {samples,length}=curves[0];
-      for(let k=1;k<samples.length&&samples[k][2]<=length*p.end/100;k++){
+      const pattern=r.dash&&Array.isArray(r.pattern)?r.pattern.slice(0,16).map(Math.abs):[];
+      const period=pattern.reduce((a,b)=>a+b,0);
+      for(let k=1;k<samples.length;k++){
         const t=(samples[k-1][2]+samples[k][2])/(2*length||1);
-        const scale=Array.isArray(r.widthCurve)?clamp(raster.curve(r.widthCurve,t)):1;
-        segment(out,w,h,samples[k-1][0],samples[k-1][1],samples[k][0],samples[k][1],scale*p.width/2,color);
+        const pos=r.shift?(r.limit?clamp(t-r.shift):fract(t-r.shift)):samples[k][2]/(length||1);
+        if((pos>p.end/100||pos<(r.start||0))!==!!r.invert)continue;
+        if(period){
+          let d=fract((t*length+(r.dashShift||0))/period)*period,j=0;
+          while(j<pattern.length&&d>=pattern[j])d-=pattern[j++];
+          if(j%2)continue;
+        }
+        const scale=r.variable!==false&&Array.isArray(r.widthCurve)?clamp(raster.curve(r.widthCurve,t)):1;
+        segment(out,w,h,samples[k-1][0],samples[k-1][1],samples[k][0],samples[k][1],scale*p.width/2,colors?.[Math.round(t*255)]||color);
       }
       return out;
     }
@@ -1285,6 +1340,6 @@ const Fidelity=(()=>{
     return out;
   }
 
-  return {configure,render,pathOptions,emitter,falling,gradient};
+  return {lut,gradientMode,configure,render,pathOptions,emitter,falling,gradient};
 })();
 if(typeof module!=='undefined')module.exports=Fidelity;

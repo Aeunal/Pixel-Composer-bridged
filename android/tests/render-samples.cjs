@@ -20,10 +20,26 @@ for(const e of PCArchive.examples.filter(e=>e.section==='Sample Projects')){
   const data=JSON.parse(z.inflateSync(Buffer.from(e.body,'base64')));
   const {doc,outputMapped}=D.convert(data),frame=title?Number(index):frames[e.title]||0;
   if(!Number.isInteger(frame)||frame<0||frame>=(doc.frames??24))throw Error('Frame outside project timeline');
-  const output=target===undefined?doc.output:Number(target);
+  if(process.env.PARTICLE_CAMERA==='1'){
+    for(const n of doc.nodes)if(n.renderParams?.emitter&&!n.renderParams.normals)D.particleCamera(doc,n,true);
+  }
+  const layers=target==='layers';
+  const output=target===undefined||layers?doc.output:Number(target);
   if(!doc.nodes.some(n=>n.id===output))throw Error('No such mobile node');
   if(title&&!target&&!outputMapped)throw Error('No mapped output. Specify a mobile node ID.');
   const id=rows.length,run=new Execution();
+  if(layers){
+    // Stream intermediates in dependency order. Never use the final cover
+    // as a reference for a node or load reference data in the renderer.
+    const trace=[];
+    for(const n of E.order(doc,[output])){
+      const file='layer-'+n.id+'.rgba';
+      run.visit(doc,frame,[n.id],E.limits,(_,version,read)=>fs.writeFileSync(path.join(dir,file),read()));
+      trace.push({file,node:n.id,type:n.type,desktopNode:n.desktopIndex==null?null:n.desktopIndex+1,
+        inputs:n.inputs,label:n.label,seed:n.p.seed,bypass:!!n.bypass});
+    }
+    fs.writeFileSync(path.join(dir,'layers.json'),JSON.stringify({title,frame,width:doc.width,height:doc.height,trace},null,2));
+  }
   run.visit(doc,frame,[output],E.limits,(_,version,read)=>{
     const pixels=read();
     if(pixels.length!==doc.width*doc.height*4)throw Error(e.title);

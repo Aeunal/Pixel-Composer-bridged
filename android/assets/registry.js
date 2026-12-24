@@ -117,6 +117,7 @@ const Registry=(()=>{
   types.glow.params.radius=num('Radius',2,1,128);
   types.bloom.params.radius=num('Radius',2,1,64);
   types.adjust.params.exposure=num('Exposure %',100,0,400);
+  types.perlin.params.phase=num('Phase °',0,-3600,3600);
   const schema=2;
   const effects=new Set(['sphere','cube','shader','light','normal','relight','particles','life']);
   for(const [category,list] of Object.entries(categories)){
@@ -137,7 +138,7 @@ const Registry=(()=>{
     for(const v of Object.values(value))freeze(v);
     return Object.freeze(value);
   }
-  const extended={adjust:{exposure:100},polygon_wall:{height:30,floorScale:100,yaw:0},stripes:{dx:0,dy:0},gradient_stops:{shift:0},outline:{position:'Outside'},blend:{alpha:'Composite'},sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
+  const extended={perlin:{phase:0},adjust:{exposure:100},polygon_wall:{height:30,floorScale:100,yaw:0},stripes:{dx:0,dy:0},gradient_stops:{shift:0},outline:{position:'Outside'},blend:{alpha:'Composite'},sphere:{x:50,y:50},cube:{x:50,y:50},particles:{direction:0,arc:360}};
   // The pcm-1 envelope stays readable by 0.6. A missing revision denotes
   // the original schema. Never infer unknown future versions or mutate input.
   function migrate(doc){

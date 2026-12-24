@@ -5,13 +5,13 @@ const Raster=(()=>{
   const tau=2*Math.PI,clamp=t=>Math.max(0,Math.min(1,t)),fract=x=>x-Math.floor(x);
   // Use unsigned WELL512 shifts with GameMaker-style seeding. Its range
   // and integer helpers consume a second draw, unlike irandom_range.
-  function artRandom(seed){
+  function artRandom(seed,signed=false){
     const words=new Uint32Array(16);
     for(let i=0;i<16;i++)words[i]=seed=((Math.imul(seed,214013)+2531011)>>16)&0x7fffffff;
     let j=0;
     function next(){
       const first=words[j],tap=words[(j+13)&15],other=words[(j+9)&15];
-      const u=first^(first<<16)^tap^(tap<<15),v=other^(other>>>11);
+      const u=first^(first<<16)^tap^(tap<<15),v=other^(signed?other>>11:other>>>11);
       const mix=words[j]=u^v;
       j=(j+15)&15;
       const back=words[j];
@@ -43,7 +43,21 @@ const Raster=(()=>{
     return t===0?a:a+(firstDraw(i+1)-a)*t;
   }
   function silhouette(out,w,h,p,r,ink){
-    const rng=artRandom(p.seed),limit=Math.min(w,h);
+    // Oversampling operates on a temporary mask. Cap it independently of
+    // the requested factor so a large project cannot allocate a 4K tile.
+    let aa=1<<Math.min(3,Math.max(0,r.aa|0));
+    while(aa>1&&w*h*aa*aa>1048576)aa>>=1;
+    if(aa>1){
+      const big=silhouette(new Uint8ClampedArray(out.length*aa*aa),w*aa,h*aa,
+        {...p,size:p.size*aa},{...r,aa:0,samples:aa},ink);
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        let a=0;
+        for(let v=0;v<aa;v++)for(let u=0;u<aa;u++)a+=big[4*((y*aa+v)*w*aa+x*aa+u)+3];
+        if(a){out.set(ink,i);out[i+3]=a/(aa*aa);}
+      }
+      return out;
+    }
+    const rng=artRandom(p.seed,r.signed),limit=Math.min(w,h),samples=r.samples||1;
     const count=()=>{
       const weights=Array.isArray(r.amount)?r.amount.slice(0,128):[];
       const n=weights[rng.index(weights.length||1)];
@@ -52,10 +66,10 @@ const Raster=(()=>{
     function make(scale,amount){
       const list=[];
       for(let i=0;i<amount;i++){
-        const size=Math.ceil(rng.range(r.range?.[0]||0,r.range?.[1]||1)*scale);
+        const size=samples*Math.ceil(rng.range(r.range?.[0]??0,r.range?.[1]??1)*scale/samples);
         if(!size)continue;
         const kind=rng.letter(r.forms);
-        const corner=kind==='r'?Math.min(size/2,rng.index(5)):0;
+        const corner=kind==='r'?Math.min(size/2,rng.index(5)*samples):0;
         const offset=()=>Math.round(size*rng.range(r.offset?.[0]||0,r.offset?.[1]??1));
         list.push({kind,size,corner,x:offset(),y:offset()});
       }
@@ -65,6 +79,7 @@ const Raster=(()=>{
           const a=u+s.x,b=v+s.y,d=s.size;
           if(a<0||b<0||a>=d||b>=d)continue;
           const x=Math.abs(a-d/2),y=Math.abs(b-d/2);
+          if(!'ret'.includes(s.kind))continue;
           if(s.kind==='t'?x<=b/2:s.kind==='e'?x*x+y*y<=d*d/4:
             Math.max(0,x-d/2+s.corner)**2+Math.max(0,y-d/2+s.corner)**2<=s.corner**2)return true;
         }
@@ -73,7 +88,8 @@ const Raster=(()=>{
       const mx=mirror==='h'||mirror==='b',my=mirror==='v'||mirror==='b';
       return (u,v)=>hit(u,v)||mx&&hit(-u,v)||my&&hit(u,-v)||mx&&my&&hit(-u,-v);
     }
-    const selected=count(),base=make(p.size/(r.range?.[1]||1),p.count===r.initialCount?selected:p.count);
+    const selected=count(),base=make(r.initialSize&&p.size===r.initialSize*samples?limit:p.size/(r.range?.[1]||1),
+      p.count===r.initialCount&&r.weighted!==false?selected:p.count);
     let erase,radial=false;
     if(rng.next()<r.cut){
       const scale=clamp(r.cutSize),negative=make(scale*limit,count()),side=rng.index(3);
@@ -188,32 +204,45 @@ const Raster=(()=>{
     const alpha=r.threshold??.5,mix=r.blend??1;
     // Preserve the shader's nearest-texel order on ties. Width zero uses
     // the four axis-aligned samples, positive widths use concentric rings.
-    function taps(radius){
+    // sh_outline applies the direction mask to the angle before rounding
+    // the sample to a texel. Inner borders reverse the ray by 180 degrees.
+    function taps(radius,inner){
+      const mask=Array.isArray(r.filter)&&r.filter.length===9?r.filter:null;
+      function allowed(turn){
+        if(!mask)return true;
+        const q=((turn+(inner?.5:0))%1)*4;
+        return mask[Number.isInteger(q)?[3,1,5,7][q]:[0,2,8,6][Math.floor(q)]];
+      }
       const list=[],seen=new Set();
       function push(x,y,dist){
         const id=x*128+y;
         if(!seen.has(id)){seen.add(id);list.push({x,y,dist});}
       }
       if(!radius){
-        for(const [x,y] of [[1,0],[0,1],[-1,0],[0,-1]])push(x,y,0);
+        for(const [j,[x,y]] of [[1,0],[0,1],[-1,0],[0,-1]].entries())if(allowed(j/4))push(x,y,0);
       }else if(r.profile===1||r.profile===2){
         for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
           const d=r.profile===1?Math.max(Math.abs(x),Math.abs(y)):Math.abs(x)+Math.abs(y);
-          if(d&&d<=radius)push(x,y,d);
+          if(d&&d<=radius&&allowed((Math.atan2(y,x)/tau+1)%1))push(x,y,d);
         }
       }else for(let z=1;z<=radius;z++){
-        const count=4+8*z;
+        const count=4+(r.highRes?16:8)*z;
         for(let j=0;j<count;j++){
-          const a=j*tau/count;
+          const base=2**Math.floor(Math.log2(j||1));
+          const turn=r.highRes?(j?(2*(j-base)+1)/(base*2):0):j/count;
+          if(!allowed(turn))continue;
+          const a=turn*tau;
           const x=Math.round(z*Math.cos(a)),y=Math.round(z*Math.sin(a));
           push(x,y,Math.hypot(x,y));
         }
       }
       return list.sort((a,b)=>a.dist-b.dist);
     }
-    const samples=taps(width+start);
-    const hits=width>8&&!start&&p.position==='Inside'&&innerHits(samples,src,w,h,width,alpha);
-    const band=!hits&&width+start>=3&&p.position!=='Middle'&&outlineBand(src,w,h,width+start,alpha,p.position==='Inside');
+    const aa=r.antialias&&width?1:0;
+    const samples=taps(width+start+aa,p.position!=='Outside');
+    const outer=p.position==='Middle'?taps(width+start+aa,false):samples;
+    const hits=!aa&&!r.border&&width>8&&!r.crop&&!start&&p.position==='Inside'&&innerHits(samples,src,w,h,width,alpha);
+    const band=!hits&&!r.border&&!aa&&width+start>=3&&p.position!=='Middle'&&outlineBand(src,w,h,width+start,alpha,p.position==='Inside');
     if(!r.only)out.set(src);
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
       if(hits){
@@ -226,16 +255,24 @@ const Raster=(()=>{
       if(band&&!band(x,y))continue;
       const inside=src[i+3]>255*(1-alpha);
       if(inside?p.position==='Outside':p.position==='Inside')continue;
-      for(const q of samples){
-        const u=x+q.x,v=y+q.y;
+      for(const q of inside?samples:outer){
+        let u=x+q.x,v=y+q.y;
+        if(r.border===1){u=Math.max(0,Math.min(w-1,u));v=Math.max(0,Math.min(h-1,v));}
+        if(r.border===2){u=((u%w)+w)%w;v=((v%h)+h)%h;}
         const j=u<0||u>=w||v<0||v>=h?-1:4*(u+v*w);
+        if(j<0&&inside&&r.crop)continue;
         const a=j<0?0:src[j+3];
         if(inside?a>255*(1-alpha):a<255*alpha)continue;
         const extent=p.position==='Middle'?(inside?Math.floor(width/2):Math.ceil(width/2)):width;
         if(q.dist<start-.5||q.dist>start+extent+.5)break;
+        const t=aa?clamp(1+2*Math.min(q.dist-start,start+extent-q.dist)):1;
+        const coverage=t*t*(3-2*t);
         const k=inside?i:j;
-        for(let c=0;c<3;c++)out[i+c]=src[k+c]*(1-mix)+color[c]*mix;
-        out[i+3]=inside?src[i+3]:255;
+        for(let c=0;c<3;c++){
+          const value=src[k+c]*(1-mix)+color[c]*mix;
+          out[i+c]=inside&&!r.only?src[i+c]+(value-src[i+c])*coverage:value;
+        }
+        out[i+3]=inside&&!r.only?src[i+3]:coverage*(inside?src[i+3]:255);
         break;
       }
     }
@@ -336,6 +373,109 @@ const Raster=(()=>{
   }
   // iq_noise in sh_simplex uses three lattice corners per octave. In
   // particular, the sine hash is very sensitive to precision before sin().
+  // sh_perlin_tiled hashes integer lattice coordinates once per render.
+  // Rotating the gradients animates the field without sliding the grid.
+  function perlin(out,w,h,p,r,a,b){
+    const f=Math.fround,cache=new Map(),phase=f(p.phase/360),seed=f(f(43758.545)+p.seed%100000);
+    const ratio=p.scale===r.initialScale?1:r.initialScale/p.scale;
+    const cells=r.lattice.map(x=>r.tile?Math.max(1,Math.floor(x*ratio)):x*ratio);
+    const rot=r.tile?0:r.rotation*tau/360,c=Math.cos(rot),s=Math.sin(rot);
+    function dot(i,j,x,y){
+      const key=i*65536+j;
+      const small=Math.abs(i)<32768&&Math.abs(j)<32768&&Number.isInteger(i)&&Number.isInteger(j);
+      let g=small&&cache.get(key);
+      if(!g){
+        const t=f(f(f(i+f(21.456))*f(12.989))+f(f(j+f(46.856))*f(78.233)));
+        const z=Math.abs(fract(f(textureSin(t)*seed))*2-1);
+        const angle=f(fract(f(f(f(z*z)*f(3-2*z))+phase))*f(6.28319));
+        g=[Math.cos(angle),Math.sin(angle)];
+        if(small&&cache.size<4096)cache.set(key,g);
+      }
+      return g[0]*x+g[1]*y;
+    }
+    const wrap=(x,n)=>x-n*Math.floor(x/n);
+    function sample(x,y){
+      let [u,v]=cells,amp=1,weight=0,val=r.mode>=2?1:0;
+      for(let j=0;j<p.octaves;j++){
+        let x0=Math.floor(x),y0=Math.floor(y),x1=x0+1,y1=y0+1;
+        const dx=x-x0,dy=y-y0,tx=dx*dx*(3-2*dx),ty=dy*dy*(3-2*dy);
+        if(r.tile){x0=wrap(x0,u);y0=wrap(y0,v);x1=wrap(x1,u);y1=wrap(y1,v);}
+        const l0=dot(x0,y0,dx,dy)*(1-tx)+dot(x1,y0,dx-1,dy)*tx;
+        const l1=dot(x0,y1,dx,dy-1)*(1-tx)+dot(x1,y1,dx-1,dy-1)*tx;
+        const n=(.5+l0*(1-ty)+l1*ty)*amp;
+        val=r.mode===1?Math.max(val,n):r.mode===2?Math.min(val,n):r.mode===3?val*n:val+n;
+        weight+=amp;amp*=r.decay;u*=r.frequency;v*=r.frequency;x*=r.frequency;y*=r.frequency;
+      }
+      if(!r.mode)val/=weight||1;
+      return r.output[0]+(val-r.input[0])/(r.input[1]-r.input[0]||1)*(r.output[1]-r.output[0]);
+    }
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const u=(x+.5)/w-r.origin[0],v=(y+.5)/h-r.origin[1];
+      const X=(r.tile?fract(u):u*c-v*s)*cells[0],Y=(r.tile?fract(v):v*c+u*s)*cells[1];
+      const t=sample(X,Y);
+      if(!r.colored)for(let k=0;k<3;k++)out[i+k]=a[k]+(b[k]-a[k])*t;
+      else{
+        const channels=[t,sample(X+1.7227,Y+4.55529),sample(X+6.995,Y+6.82063)].map((t,j)=>{
+          const [min,max]=r.ranges[j]||[0,1];return min+(max-min)*t;
+        });
+        const [hue,sat,val]=channels;
+        for(let k=0;k<3;k++)out[i+k]=255*(r.colored===1?channels[k]:
+          val*(1-sat+sat*clamp(Math.abs(fract(hue-k/3)*6-3)-1)));
+      }
+      out[i+3]=255;
+    }
+    return out;
+  }
+  // Nonlinear maps work in normalized texture coordinates, including
+  // subpixel strength. Apply the boundary policy only to the final lookup.
+  function displace(out,w,h,src,map,p,r){
+    const iterations=r.iterate?Math.max(1,Math.min(64,r.iterations|0)):1;
+    const repeat=Math.max(1,Math.min(8,r.repeat|0));
+    if(w*h*iterations*repeat>32000000)throw Error('Reduce displacement iterations or canvas size');
+    const cos=Math.cos(r.angle*tau/360),sin=Math.sin(r.angle*tau/360);
+    const index=(x,y)=>4*(Math.max(0,Math.min(w-1,x))+w*Math.max(0,Math.min(h-1,y)));
+    const gray=i=>(map[i]+map[i+1]+map[i+2])/765;
+    const brightness=(a,i)=>(a[i]*.2126+a[i+1]*.7152+a[i+2]*.0722)*a[i+3]/65025;
+    const temp=repeat>1?new Uint8ClampedArray(out.length):null;
+    for(let pass=0;pass<repeat;pass++){
+      const dst=(repeat-pass)%2?out:temp;
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const u=(x+.5)/w,v=(y+.5)/h;
+        let X=u,Y=v;
+        for(let k=0;k<4;k++)dst[i+k]=src[i+k];
+        if(r.iterate&&r.stopEmpty&&!src[i+3])continue;
+        for(let n=1;n<=iterations;n++){
+          if(!r.reposition){X=u;Y=v;}
+          const x0=Math.floor(X*w),y0=Math.floor(Y*h),j=index(x0,y0),t=r.strength*n/iterations;
+          if(r.mapMode===1){X+=(map[j]/255-r.middle)*t;Y+=(map[j+1]/255-r.middle)*t;}
+          else if(r.mapMode===2){
+            const angle=map[j]*tau/255,d=(map[j+1]/255-r.middle)*t;
+            X+=Math.cos(angle)*d;Y+=Math.sin(angle)*d;
+          }else if(r.mapMode===3){
+            const dx=gray(index(x0+1,y0))-gray(index(x0-1,y0)),dy=gray(index(x0,y0+1))-gray(index(x0,y0-1));
+            X+=(dx*cos-dy*sin-r.middle)*t;Y+=(dx*sin+dy*cos-r.middle)*t;
+          }else{
+            const d=(brightness(map,j)-r.middle)*t,cx=r.center[0],cy=r.center[1],dx=X-cx,dy=Y-cy;
+            const a=r.mapMode===5?Math.cos(Math.PI*d):d,b=r.mapMode===5?Math.sin(Math.PI*d):0;
+            X=cx+dx*a-dy*b;Y=cy+dy*a+dx*b;
+          }
+          let U=X+p.dx/w,V=Y+p.dy/h;
+          if(p.edge==='Wrap'){U=fract(U);V=fract(V);}
+          const pos=p.edge==='Clear'&&(U<0||V<0||U>1||V>1)?-1:index(Math.floor(U*w),Math.floor(V*h));
+          if(r.iterate&&r.stopEmpty&&(pos<0||!src[pos+3]))break;
+          const fade=r.iterate&&r.fade?1-(n-1)/iterations:1;
+          const t0=brightness(dst,i),t1=pos<0?0:brightness(src,pos)*fade;
+          if(r.blendMode===1&&t0<t1||r.blendMode===2&&t0>t1)continue;
+          for(let k=0;k<4;k++){
+            const value=pos<0?0:src[pos+k]*(k===3?1:fade);
+            dst[i+k]=r.blendMode===3?dst[i+k]+(value-dst[i+k])*r.mix:value;
+          }
+        }
+      }
+      src=dst;
+    }
+    return out;
+  }
   function simplex(out,w,h,p,r,a,b){
     const f=Math.fround,K1=f(.366025404),K2=f(.211324865);
     const seed=f(p.seed/100),cs=Math.cos(r.rotation),sn=Math.sin(r.rotation);
@@ -847,6 +987,6 @@ const Raster=(()=>{
     }
     return out;
   }
-  return {random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
+  return {perlin,displace,random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

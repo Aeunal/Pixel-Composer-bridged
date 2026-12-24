@@ -76,3 +76,33 @@ test('continuous drags show intermediate drafts but release suppresses a late dr
   assert.deepEqual(q.tiles.get(9).pixels,E.render(doc).get(9));
   q.clear();
 });
+test('repeat playback uses immutable preview tiles and invalidates on edits, solo and pause',()=>{
+  let jobs=0,screen;
+  const f=new Pipeline.Frames(),q=new Queue(tiles=>screen=tiles,assert.fail,()=>({
+    postMessage(msg){jobs++;this.job=structuredClone(msg);},
+    finish(){this.onmessage({data:f.render(this.job)});},terminate(){}
+  }));
+  const profile={...E.limits,cache:65536},d=E.example();
+  d.width=d.height=32;d.frames=6;
+  d.nodes[2].keys=[{key:'x',frame:0,value:10},{key:'x',frame:5,value:90}];
+  function visit(i,playing=true,solo=false){
+    q.submit(d,i,3,playing,{profile,solo,edge:32});
+    if(q.active)q.worker.finish();
+    return screen.get(solo?3:d.output).pixels;
+  }
+  const first=visit(0).slice();
+  assert.notDeepEqual(visit(1),first);
+  assert.deepEqual(visit(0),first);assert.equal(jobs,2);
+  assert.equal(q.stats.transferred,0);assert.equal(q.loop.hits,1);
+  for(let j=1;j<6;j++)visit(j);
+  assert.equal(q.loop.frames.size,4);assert.equal(q.loop.bytes,profile.cache/4);
+  const requests=jobs;
+  visit(0);assert.equal(jobs,requests);
+  // Last worker frame is 5. Replaying 0 must not corrupt the delta for 5.
+  const paused=visit(5,false);
+  assert.equal(q.loop,null);assert.notDeepEqual(paused,first);
+  visit(0);d.nodes[2].keys[0].value=77;
+  const changed=visit(0);assert.notDeepEqual(changed,first);assert.equal(q.loop.hits,0);
+  assert.notDeepEqual(visit(0,true,true),changed);
+  q.clear();assert.equal(q.loop,null);
+});

@@ -5,7 +5,7 @@ function volume(out,w,h,p,ink,hash,settings){
   const palette=Array.isArray(settings?.colors)?settings.colors.slice(0,128).map(c=>[c?.[1]&255,c?.[1]>>>8&255,c?.[1]>>>16&255]):[];
   const depth=new Float32Array(w*h).fill(Infinity);
   const time=p.phase/100,span=Math.min(w,h),tau=2*Math.PI;
-  function triangle(a,b,c,gain){
+  function triangle(a,b,c,gain,face,alpha=255){
     const ax=b[0]-a[0],ay=b[1]-a[1],bx=c[0]-a[0],by=c[1]-a[1];
     const det=ax*by-ay*bx;
     if(Math.abs(det)<1e-6)return;
@@ -18,9 +18,107 @@ function volume(out,w,h,p,ink,hash,settings){
       const j=y*w+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
       if(z>=depth[j])continue;
       depth[j]=z;
-      for(let k=0;k<3;k++)out[4*j+k]=ink[k]*gain;
-      out[4*j+3]=255;
+      for(let k=0;k<3;k++)out[4*j+k]=face?face[k]:ink[k]*gain;
+      out[4*j+3]=alpha;
     }
+  }
+  // Orthographic particle cameras use a reproducible frame-local replay.
+  // Nothing is retained between seeks, including the preroll RNG state.
+  if(settings?.simulate&&settings.emitter&&settings.view){
+    const R=typeof module==='undefined'?Raster:require('./raster.js');
+    const F=typeof module==='undefined'?Fidelity:require('./fidelity.js');
+    const r=settings.emitter,view=settings.view;
+    if(!r.enabled)return out;
+    const rad=tau/360,yaw=view.yaw*rad,pitch=view.pitch*rad;
+    const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+    const scale=w*view.zoom,focus=view.focus;
+    const frames=Math.max(1,Math.min(240,r.frames|0)),frame=Math.round(time*(frames-1));
+    const delay=Math.max(0,r.delay|0),warm=r.loop?Math.max(0,Math.min(240,r.warm===-1?frames:r.warm|0)):0;
+    const colors=F.lut(settings.colors,null,null,r.gradient),tint=F.lut(r.tint);
+    const ramp=(curve,t)=>curve?.length>=18?R.curve(curve,t):1;
+    const vector=(rng,v)=>[rng.range(v[0],v[1]),rng.range(v[2],v[3]),rng.range(v[4],v[5])];
+    const rotate=(v,[a,b,c,d])=>{
+      const [x,y,z]=v,i=2*(b*z-c*y),j=2*(c*x-a*z),k=2*(a*y-b*x);
+      return [x+d*i+b*k-c*j,y+d*j+c*i-a*k,z+d*k+a*j-b*i];
+    };
+    const commands=[];
+    let index=0;
+    for(let t=-warm;t<=frame;t++){
+      const f=t<0?t+frames:t;
+      if(!t)index=0;
+      if(r.mode===1?f<delay||f>=delay+r.duration:r.mode===2?!r.trigger:f%Math.max(1,delay))continue;
+      const amount=Math.max(0,Math.min(100,R.artRandom(p.seed+f).integer(...r.amount)));
+      if(frame-t<Math.max(...r.life))commands.push([index,amount,frame-t]);
+      index+=amount;
+    }
+    let count=0;
+    for(const [first,amount,age] of commands.reverse()){
+      for(let j=0;j<amount&&count<p.count;j++){
+        const id=first+j,seed=p.seed+id*78,rng=R.artRandom(seed),physics=R.artRandom(seed);
+        const velocity=vector(rng,r.speed),radial=rng.range(...r.radialSpeed);
+        let delta;
+        if(r.shape===0)delta=r.span.map(v=>v*rng.range(-1,1));
+        else{
+          const a=tau*rng.next(),b=r.shape===1?Math.PI*rng.next():Math.PI/2,l=r.shape===1?rng.next():1;
+          delta=[Math.cos(a)*Math.sin(b),Math.sin(a)*Math.sin(b),Math.cos(b)].map((v,i)=>v*r.span[i]*l);
+        }
+        delta=rotate(delta,r.quaternion);
+        const pos=delta.map((v,i)=>v+r.origin[i]),dir=r.shape===2?rotate(delta,r.quaternion):delta;
+        const len=Math.hypot(...dir)||1;
+        for(let i=0;i<3;i++)velocity[i]+=radial*dir[i]/len;
+        const rotation=vector(rng,r.rotation),life=rng.range(...r.life);
+        if(age+1>life)continue;
+        count++;
+        // The original step reseeds for every active slot each frame.
+        // Sample its time-invariant ranges once, in the original order.
+        const accel=vector(physics,r.accel),gravity=r.physics?physics.range(...r.gravity):0;
+        const ground=r.floor?physics.range(...r.ground):null,spin=vector(physics,r.spin);
+        const ratio=age/life,factor=physics.range(...r.scale)*ramp(r.curve,ratio);
+        const sizes=vector(physics,r.axes).map((v,i)=>v*p.size/200*factor*(i===2?p.stretch/100:i===1?r.aspect:1));
+        for(let s=0;s<=age;s++){
+          const speed=ramp(r.speedCurve,s/life),turn=ramp(r.spinCurve,s/life);
+          for(let i=0;i<3;i++){
+            velocity[i]+=accel[i]*s*speed;rotation[i]+=spin[i]*turn;
+          }
+          velocity[2]-=gravity;
+          if(ground!=null&&pos[2]+velocity[2]<ground){
+            pos[2]=ground;velocity[2]*=-r.bounce;
+            if(Math.abs(velocity[2])<.1){velocity[0]*=r.friction;velocity[1]*=r.friction;}
+          }
+          for(let i=0;i<3;i++)pos[i]+=velocity[i]*speed;
+        }
+        const random=physics.next(),swatch=colors?.[Math.round(random*255)]||ink;
+        const n=r.index.length,period=Math.max(1,2*n-2);
+        const ix=r.selection===2?physics.index(n):r.selection===1?Math.min(id%period,period-id%period):id%n;
+        const mask=r.index[ix]??0xffffffff,over=tint?.[Math.round(255*ratio)];
+        const color=swatch.slice(0,3).map((v,i)=>v*(over?.[i]??255)*(mask>>>(8*i)&255)/65025);
+        const alpha=255*physics.range(...r.alpha)*ramp(r.alphaCurve,ratio);
+        if(alpha<=0)continue;
+        const [vx,vy,vz]=velocity,align=r.align&&age>0;
+        const angle=align?Math.atan2(vy,vx):0,tilt=align?Math.atan2(Math.hypot(vx,vy),vz):0;
+        const a=Math.cos(angle),b=Math.sin(angle),c=Math.cos(tilt),s=Math.sin(tilt);
+        const axes=[[a*c,b*c,-s],[-b,a,0],[a*s,b*s,c]];
+        for(let k=0;k<3;k++){
+          if(!rotation[k])continue;
+          const u=(k+1)%3,v=(k+2)%3,co=Math.cos(rotation[k]*rad),si=Math.sin(rotation[k]*rad);
+          const U=axes[u],V=axes[v];
+          axes[u]=U.map((x,i)=>x*co+V[i]*si);axes[v]=V.map((x,i)=>x*co-U[i]*si);
+        }
+        const verts=[];
+        for(let i=0;i<8;i++){
+          const [X,Y,Z]=pos.map((v,k)=>v-focus[k]+axes.reduce((sum,axis,j)=>sum+(i&(1<<j)?1:-1)*axis[k]*sizes[j],0));
+          const d=X*sy+Y*cy;
+          verts.push([w*.5+(Y*sy-X*cy)*scale,h*.5+(sp*d-cp*Z)*scale,-cp*d-sp*Z]);
+        }
+        for(const [i,k,l,m,axis,sign] of [[0,1,3,2,2,-1],[4,5,7,6,2,1],[0,4,6,2,0,-1],[1,5,7,3,0,1],[0,1,5,4,1,-1],[2,3,7,6,1,1]]){
+          const normal=axes[axis].map(v=>v*sign);
+          const light=R.lighting(settings.lights,normal);
+          const rgb=settings.normals?normal.map(v=>(v+1)*127.5):color.map((v,c)=>v*light[c]);
+          triangle(verts[i],verts[k],verts[l],1,rgb,alpha);triangle(verts[i],verts[l],verts[m],1,rgb,alpha);
+        }
+      }
+    }
+    return out;
   }
   for(let j=0;j<p.count;j++){
     const rand=k=>hash(j,k,p.seed),angle=tau*rand(1),speed=(.15+.85*rand(2))*p.radius/100*time;
@@ -39,10 +137,14 @@ function volume(out,w,h,p,ink,hash,settings){
       const scale=span/(1+d*.45);
       verts.push([w*p.x/100+(x0+u)*scale,h*p.y/100+(y0+cb*y-sb*v)*scale,d]);
     }
-    for(const [i,k,l,m] of [[0,1,3,2],[4,5,7,6],[0,4,6,2],[1,5,7,3],[0,1,5,4],[2,3,7,6]]){
+    // Use the same local basis, triangles and depth test for fast preview
+    // normals. The perspective divide is only for the projected positions.
+    const axes=settings?.normals?[[ca,-sb*sa,cb*sa],[0,cb,sb],[-sa,-sb*ca,cb*ca]]:null;
+    for(const [i,k,l,m,axis,sign] of [[0,1,3,2,2,-1],[4,5,7,6,2,1],[0,4,6,2,0,-1],[1,5,7,3,0,1],[0,1,5,4,1,-1],[2,3,7,6,1,1]]){
       const v=verts[i],s=verts[k],t=verts[l],f=verts[m];
       const gain=.32+.68*Math.min(1,Math.abs((s[0]-v[0])*(f[1]-v[1])-(s[1]-v[1])*(f[0]-v[0]))/(4*r*r*span*span));
-      triangle(v,s,t,gain);triangle(v,t,f,gain);
+      const normal=axes&&axes[axis].map(n=>(n*sign+1)*127.5);
+      triangle(v,s,t,gain,normal);triangle(v,t,f,gain,normal);
     }
   }
   return out;

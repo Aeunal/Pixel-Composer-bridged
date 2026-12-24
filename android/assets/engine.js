@@ -54,7 +54,11 @@ const Engine = (() => {
       n.inputs.forEach(visit);
       active.delete(id);
       done.add(id);
-      sorted.push(n);
+      // A camera exposes two outputs of the same particle simulation.
+      // Resolve the live sampled values here for both worker and CPU renders.
+      const idRef=n.type==='3d_particle'&&n.renderParams?.normals&&n.renderParams.sourceId;
+      const source=idRef&&doc.nodes.find(v=>v.id===idRef&&v.type===n.type&&!v.renderParams?.normals);
+      sorted.push(source?{...n,p:source.p,renderParams:{...source.renderParams,normals:true,sourceId:idRef}}:n);
     }
     if(targets)targets.forEach(visit);
     else {visit(doc.output);doc.nodes.forEach(n=>visit(n.id));}
