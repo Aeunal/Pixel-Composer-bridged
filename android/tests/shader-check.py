@@ -88,7 +88,7 @@ def render(file, row, w, h):
         gl.glBindTexture(TEX, textures[i])
         for param in (0x2800, 0x2801):
             gl.glTexParameteri(TEX, param, 0x2600)
-        if row['shader']=='sh_smear':
+        if row['shader'] in ('sh_smear', 'sh_chromatic_aberration'):
             # A projected UV of exactly 1.0 addresses the last texel.
             for param in (0x2802, 0x2803):
                 gl.glTexParameteri(TEX, param, 0x812F)  # GL_CLAMP_TO_EDGE
@@ -100,7 +100,11 @@ def render(file, row, w, h):
         if isinstance(value, list):
             n = len(value)
             array = (F*n)(*value)
-            if n in (2,3,4):
+            if key == 'gradient_color':
+                gl.glUniform4fv(loc, n//4, array)
+            elif key == 'gradient_time':
+                gl.glUniform1fv(loc, n, array)
+            elif n in (2,3,4):
                 getattr(gl, f'glUniform{n}fv')(loc, 1, array)
             else:
                 gl.glUniform1fv(loc, n, array)

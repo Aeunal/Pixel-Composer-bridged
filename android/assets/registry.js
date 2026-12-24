@@ -68,7 +68,7 @@ const Registry=(()=>{
       color: color('Fill', '#ffda87'), radius: num('Radius', 19, 1, 100), x, y}),
     checker: source('Checker', {size: num('Tile size', 8, 1, 64),
       a: color('First', '#262638'), b: color('Second', '#59548b')}),
-    noise: source('Noise', {seed, mode: choice('Channels', ['Gray','RGB'])}),
+    noise: source('Noise', {seed:num('Seed',17,0,999999), mode: choice('Channels', ['Gray','RGB'])}),
     ridge: source('Ridge', {color: color('Fill', '#272245'), level: num('Horizon', 65),
       height: num('Relief', 25), seed, trees: num('Pines', 25)}),
     blend: {title: 'Blend', inputs: ['Background','Foreground'], params: {
@@ -85,7 +85,7 @@ const Registry=(()=>{
     offset: effect('Offset', {dx: num('Horizontal', 8,-4096,4096), dy: num('Vertical', 0,-4096,4096),
       edge: choice('Edge', ['Wrap','Clear'])}),
     mosaic: effect('Pixelate', {size: num('Block size', 3,1,32)}),
-    outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,8)})
+    outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,31)})
   };
   const categories={
     'Generate':['strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],

@@ -14,16 +14,36 @@ const Fidelity=(()=>{
     }catch{}
     return [];
   }
-  function lut(keys,a,b){
+  function gradientMode(value){
+    try{return JSON.parse(value).type|0;}catch{return 0;}
+  }
+  // sh_colorize evaluates the selected color space between adjacent stops.
+  // Keep the nonlinear transforms in the 256-entry table, outside the pixel loop.
+  function cone(color){
+    const [r,g,b]=color.slice(0,3).map(x=>(x/255)**2.2);
+    return [Math.cbrt(.412165612*r+.536275208*g+.0514575653*b),
+      Math.cbrt(.211859107*r+.6807189584*g+.107406579*b),
+      Math.cbrt(.0883097947*r+.2818474174*g+.6302613616*b)];
+  }
+  function lut(keys,a,b,mode=0){
     if(!Array.isArray(keys))return;
     const stops=keys.slice(0,128).filter(k=>Number.isFinite(k?.[0])&&Number.isFinite(k[1])).map(([t,v])=>[t,rgb(v)]);
     if(!stops.length)return;
     if(a)stops[0][1].splice(0,3,...a.slice(0,3));
     if(b&&stops.length>1)stops.at(-1)[1].splice(0,3,...b.slice(0,3));
+    const cones=mode===3?stops.map(s=>cone(s[1])):null;
     let j=0;
     return Array.from({length:256},(_,i)=>{
       while(j+1<stops.length&&stops[j][0]<i/255)j++;
       const [s,x]=stops[Math.max(j-1,0)],[t,y]=stops[j],m=clamp((i/255-s)/(t-s||1));
+      if(mode===1)return m===1?y:x;
+      if(cones&&j>0&&m>0&&m<1){
+        const [l,u,v]=cones[j-1].map((a,k)=>(a+(cones[j][k]-a)*m)**3);
+        return [4.0767245293*l-3.3072168827*u+.2307590544*v,
+          -1.2681437731*l+2.6093323231*u-.341134429*v,
+          -.0041119885*l-.7034763098*u+1.7068625689*v].map(c=>Math.round(255*clamp(c)**(1/2.2)))
+          .concat(Math.round(x[3]+(y[3]-x[3])*m));
+      }
       return x.map((v,k)=>Math.round(v+(y[k]-v)*m));
     });
   }
@@ -32,6 +52,16 @@ const Fidelity=(()=>{
     const point=i=>dims.map((d,k)=>v(i)?.[k]/(src.inputs[i]?.unit?1:d));
     const number=(i,def)=>Number.isFinite(v(i))?v(i):def;
     switch(n.type){
+      case 'chromatic_aberration':
+        if(v(5)===0&&Array.isArray(v(1))&&Number.isFinite(v(2))&&src.inputs[4]?.from_node==null&&src.inputs[7]?.from_node==null){
+          const strength=number(2,0);
+          p.dx=p.dy=integer(strength,-128,128);
+          set({radial:true,center:point(1),strength,initial:p.dx,intensity:number(6,1),steps:integer(v(20),1,16)});
+        }
+        break;
+      case 'noise':
+        if(v(2)===0&&Array.isArray(v(9))&&Array.isArray(v(10)))set({grayNoise:true,input:v(9),output:v(10)});
+        break;
       case 'noise_simplex':
         if(!v(4)&&v(2)?.[0]>0&&v(2)?.[1]>0&&Array.isArray(v(1))){
           const [sx,sy]=point(2);
@@ -113,7 +143,7 @@ const Fidelity=(()=>{
             inner:number(5,.5),outer:number(13,0),cap:v(30)===1,rotation:number(7,0),line:v(2)==='Line'?[...point(32),...point(33)]:null});
         }
         break;
-      case 'ramp':if(typeof v(1)==='string')set({keys:gradient(v(1)),multiplyAlpha:!!v(6),
+      case 'ramp':if(typeof v(1)==='string')set({keys:gradient(v(1)),mode:gradientMode(v(1)),multiplyAlpha:!!v(6),
         keepAlpha:v(13)!==false,shift:number(2,0),range:v(14),repeat:v(15)===1});break;
       case 'poster':if(v(2)&&Array.isArray(v(1)))set({colors:v(1).filter(Number.isFinite).slice(0,256),alpha:!!v(6)});break;
       case 'color_replace':if(v(13)===0&&v(4)&&Array.isArray(v(1)))set({others:v(1).slice(1,128),background:number(15,0xff000000)});break;
@@ -158,6 +188,9 @@ const Fidelity=(()=>{
     const angle=p.angle*tau/360,co=Math.cos(angle),si=Math.sin(angle);
     const mean=(s,k)=>(s[k]+s[k+1]+s[k+2])/3;
     const luma=(s,k)=>s[k]*.2126+s[k+1]*.7152+s[k+2]*.0722;
+    if(type==='chromatic_aberration'&&r.radial&&Array.isArray(r.center)){
+      return raster.chroma(buf(),w,h,src,p,r);
+    }
     if(type==='edge_detect'&&Array.isArray(r.sides)){
       const offsets=[];
       for(let j=0;j<9;j++)if(j!==4&&r.sides[j])offsets.push([j%3-1,Math.floor(j/3)-1]);
@@ -222,6 +255,7 @@ const Fidelity=(()=>{
       }
       return out;
     }
+    if(type==='noise'&&r.grayNoise&&p.mode==='Gray'&&Array.isArray(r.input)&&Array.isArray(r.output))return raster.grain(buf(),w,h,p,r);
     if(type==='noise_simplex'&&r.period&&Array.isArray(r.origin)&&Array.isArray(r.input)&&Array.isArray(r.output))
       return raster.simplex(buf(),w,h,p,r,hex(p.a),hex(p.b));
     if(type==='curve'&&Array.isArray(r.curves)&&r.curves.length===5)return raster.remap(buf(),src,p,r);
@@ -668,7 +702,7 @@ const Fidelity=(()=>{
     }
     if(type==='color_remove'&&r.invert)return native('color_select');
     if(type==='ramp'){
-      const colors=lut(r.keys,hex(p.a),hex(p.b));if(!colors)return native();
+      const colors=lut(r.keys,hex(p.a),hex(p.b),r.mode);if(!colors)return native();
       const out=buf(),lo=r.range?.[0]??0,span=((r.range?.[1]??1)-lo)||1;
       for(let i=0;i<src.length;i+=4){
         let t=(luma(src,i)/255+(r.shift||0)-lo)/span;
@@ -683,7 +717,9 @@ const Fidelity=(()=>{
       const a=hex(p.a),b=hex(p.b),colors=lut(r.keys),out=buf();
       const width=p.size===r.size?(r.invert?1/r.cells[0]:(r.cell?.[0]||r.period)):p.size/w;
       const ox=(r.origin?.[0]||0)+(p.dx||0)/w,oy=(r.origin?.[1]||0)+(p.dy||0)/h;
-      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      // Axis-aligned stripes repeat the same row, including all seeded colors.
+      const rows=type==='stripes'&&si===0?1:h;
+      for(let y=0,i=0;y<rows;y++)for(let x=0;x<w;x++,i+=4){
         let u=(x+.5)/w-ox,v=(y+.5)/h-oy;
         if(type==='grid'){
           const height=(r.invert?1/r.cells[1]:r.cell?.[1])||width;
@@ -706,6 +742,7 @@ const Fidelity=(()=>{
           }else out.set(t>=r.ratio+.001?a:b,i);
         }
       }
+      for(let end=4*w*rows;end<out.length;end*=2)out.copyWithin(end,0,end);
       return out;
     }
     if(type==='blobify'&&r.rings)return raster.blobify(buf(),w,h,src,p,r);
@@ -888,8 +925,11 @@ const Fidelity=(()=>{
     if(!curves.length)return out;
     if(n.type==='path_stroke'){
       const {samples,length}=curves[0];
-      for(let k=1;k<samples.length&&samples[k][2]<=length*p.end/100;k++)
-        segment(out,w,h,samples[k-1][0],samples[k-1][1],samples[k][0],samples[k][1],p.width/2,color);
+      for(let k=1;k<samples.length&&samples[k][2]<=length*p.end/100;k++){
+        const t=(samples[k-1][2]+samples[k][2])/(2*length||1);
+        const scale=Array.isArray(r.widthCurve)?clamp(raster.curve(r.widthCurve,t)):1;
+        segment(out,w,h,samples[k-1][0],samples[k-1][1],samples[k][0],samples[k][1],scale*p.width/2,color);
+      }
       return out;
     }
     const steps=curves.length>1?integer(r.steps,2,64):1;
@@ -959,14 +999,16 @@ const Fidelity=(()=>{
     if(!switches.length&&v(27)===false)switches.push([0,false]);
     const preroll=v(65)===-1||!Number.isFinite(v(65))?frames:integer(v(65),0,frames);
     n.renderParams={emitter:true,frames,sprite,dims,switches,preroll,delay:v(1),area,burst:v(16)===1,loop:v(21),source:v(4),
-      seed:v(32),scaleCurve:v(11),alphaCurve:v(14),snap:!!v(72),
+      tickOnSpawn:stamp,seed:v(32),scaleCurve:v(11),initialArea:stamp?[p.x,p.y,p.radius]:undefined,alphaCurve:v(14),snap:!!v(72),
       speed:v(18),life:Number.isFinite(v(5))?[v(5),v(5)]:v(5),direction:v(6),radial:v(29),rotation:v(8),align:v(15),scale:v(10),size:v(17),turn:v(34),
-      keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),mode:v(73)};
+      keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),physics:v(57),mode:v(73)};
   }
   function particles(n,w,h,src,out){
     const {p,renderParams:r={}}=n,rand=random(p.seed),colors=lut(r.keys),spawns=lut(r.spawn);
     const range=(a,b,i=0)=>{const l=Number(a?.[i]??b);return l+(Number(a?.[i+1]??l)-l)*rand();};
-    const cx=p.x*w/100,cy=p.y*h/100,rx=p.radius*w/100,ry=h*(r.area?.[3]??p.radius/100);
+    // Preserve sub-percent positions until the corresponding editor control changes.
+    const center=(k,value)=>r.initialArea?.[k]===value&&Number.isFinite(r.area?.[k])?r.area[k]:value/100;
+    const cx=center(0,p.x)*w,cy=center(1,p.y)*h,rx=center(2,p.radius)*w,ry=h*(r.area?.[3]??p.radius/100);
     if(r.fall){
       for(let j=0;j<p.count;j++){
         const t=fract(rand()+p.phase/100),x=cx+rx*(2*rand()-1)+w*.04*Math.sin(t*tau+j);
@@ -1008,7 +1050,7 @@ const Fidelity=(()=>{
       }
     }
     const path=r.source===3&&r.spawnPath?flattenPaths([r.spawnPath],w,h)[0]:null;
-    const lifeRange=periodic&&!src&&Number.isFinite(r.life?.[1])?[r.life[0],r.life[1]+1]:null;
+    const lifeRange=periodic&&(!src||r.tickOnSpawn)&&Number.isFinite(r.life?.[1])?[r.life[0],r.life[1]+1]:null;
     let remaining=2048,budget=16000000;
     for(let index=births.length-1;index>=0&&remaining>0;index--){
       const [born,offset]=births[index];
@@ -1017,20 +1059,30 @@ const Fidelity=(()=>{
         // Re-seed at birth so seeking and playing use identical trajectories.
         const seed=randomAtBirth()*4294967296,randomValue=random(seed);
         const pick=(a,d,j=0)=>{const l=Number(a?.[j]??d);return l+(Number(a?.[j+1]??l)-l)*randomValue();};
-        const age=time-born,life=lifeRange?Math.floor(pick(lifeRange,20)):pick(r.life,20);
+        // Desktop runs a simulation step between spawning a sprite and
+        // drawing it. Include the final pose even for a one-frame sprite.
+        const age=time-born+(r.tickOnSpawn?1:0),life=lifeRange?Math.floor(pick(lifeRange,20)):pick(r.life,20);
         const t=age/Math.max(1,life);
-        if(t>=1)continue;
+        if(t>1||t===1&&!r.tickOnSpawn)continue;
         const a=randomValue()*tau,dist=r.source===1?1:Math.sqrt(randomValue());
         let x=cx+rx*(r.area?.[4]?Math.cos(a)*dist:2*randomValue()-1);
         let y=cy+ry*(r.area?.[4]?-Math.sin(a)*dist:2*randomValue()-1);
         if(path)[x,y]=point(path,a/tau);
         const dir=pick(r.direction,0,1)*tau/360+(r.radial?a:0),turn=pick(r.turn,0)*tau/360;
         const speed=pick(r.speed,0),acc=pick(r.accel,0),gravity=pick(r.gravity,0);
-        for(let j=0;j<age;j++){
-          x+=sx*(speed+acc*j)*Math.cos(dir+turn*j);
-          y+=sy*(gravity*j-(speed+acc*j)*Math.sin(dir+turn*j));
+        // __VFX.step ignores gravity and acceleration when physics is off.
+        // Keep draws for inactive ranges so the size and tint stream is stable.
+        // Turning still uses the legacy angular approximation.
+        if(r.physics===false&&!turn){
+          x+=sx*speed*age*Math.cos(dir);
+          y-=sy*speed*age*Math.sin(dir);
+        }else for(let j=0;j<age;j++){
+          const v=r.physics===false?speed:r.physics===true?Math.max(0,speed+acc*j):speed+acc*j;
+          x+=sx*v*Math.cos(dir+turn*j);
+          y+=sy*((r.physics===false?0:gravity*j)-v*Math.sin(dir+turn*j));
         }
-        const angle=pick(r.rotation,0,1)*tau/360+(r.align?dir+turn*age:0),co=Math.cos(angle),si=Math.sin(angle);
+        const heading=dir+turn*age;
+        const angle=pick(r.rotation,0,1)*tau/360+(r.align?heading:0),co=Math.cos(angle),si=Math.sin(angle);
         const base=spawns?.[integer(randomValue()*255,0,255)]||[255,255,255,255];
         const color=colors?.[integer(t*255,0,255)]||[255,255,255,255];
         const tint=color.map((c,i)=>c*base[i]/65025);

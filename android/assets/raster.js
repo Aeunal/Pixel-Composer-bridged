@@ -127,6 +127,42 @@ const Raster=(()=>{
       return count||inside&&(x<radius||x>=w-radius||y<radius||y>=h-radius);
     };
   }
+  // For an inner stroke starting at zero, any sampled transparent texel
+  // gives the same paint. Group the actual shader taps into horizontal runs.
+  // A rolling prefix sum answers each run in O(1), including gaps in a ring.
+  function innerHits(samples,src,w,h,width,alpha){
+    const stride=w+1,rows=2*width+1,limit=255*(1-alpha);
+    const band=outlineBand(src,w,h,width,alpha,true);
+    const prefix=new Uint16Array(rows*stride);
+    const runs=[];
+    for(const {x,y,dist} of samples.sort((a,b)=>a.y-b.y||a.x-b.x)){
+      if(dist>width+.5)continue;
+      const last=runs.at(-1);
+      if(last&&last.y===y&&last.end===x)last.end++;
+      else runs.push({y,start:x,end:x+1,row:0});
+    }
+    runs.sort((a,b)=>Math.abs(a.y)-Math.abs(b.y));
+    function add(y){
+      const i=y%rows*stride;
+      for(let x=0,j=4*w*y+3;x<w;x++,j+=4)
+        prefix[i+x+1]=prefix[i+x]+(src[j]<=limit);
+    }
+    for(let y=0;y<Math.min(width,h);y++)add(y);
+    return (x,y)=>{
+      if(x===0){
+        if(y+width<h)add(y+width);
+        for(const run of runs)run.row=(y+run.y)%rows*stride;
+      }
+      if(!band(x,y)||src[4*(w*y+x)+3]<=limit)return false;
+      // Every profile includes the four cardinal directions.
+      if(x<width||y<width||x>=w-width||y>=h-width)return true;
+      for(const run of runs){
+        const i=run.row+x;
+        if(prefix[i+run.end]!==prefix[i+run.start])return true;
+      }
+      return false;
+    };
+  }
   function stroke(out,w,h,src,p,r,color){
     const start=Math.max(0,Math.min(32,r.start|0)),width=r.hairline&&p.width===1?0:p.width;
     const alpha=r.threshold??.5,mix=r.blend??1;
@@ -156,9 +192,17 @@ const Raster=(()=>{
       return list.sort((a,b)=>a.dist-b.dist);
     }
     const samples=taps(width+start);
-    const band=width+start>=3&&p.position!=='Middle'&&outlineBand(src,w,h,width+start,alpha,p.position==='Inside');
+    const hits=width>8&&!start&&p.position==='Inside'&&innerHits(samples,src,w,h,width,alpha);
+    const band=!hits&&width+start>=3&&p.position!=='Middle'&&outlineBand(src,w,h,width+start,alpha,p.position==='Inside');
     if(!r.only)out.set(src);
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      if(hits){
+        if(hits(x,y)){
+          for(let c=0;c<3;c++)out[i+c]=src[i+c]*(1-mix)+color[c]*mix;
+          out[i+3]=src[i+3];
+        }
+        continue;
+      }
       if(band&&!band(x,y))continue;
       const inside=src[i+3]>255*(1-alpha);
       if(inside?p.position==='Outside':p.position==='Inside')continue;
@@ -253,7 +297,8 @@ const Raster=(()=>{
   // Platform Math.sin rounding would be amplified by the large seeds.
   function textureSin(x){
     const f=Math.fround,a=Math.abs(x);
-    if(a>8192)return f(Math.sin(x));
+    // The full six-digit noise seed range produces arguments up to 41400.
+    if(a>45000)return f(Math.sin(x));
     const q=(Math.floor(f(a*f(4/Math.PI)))+1)&~1;
     let t=f(a-q*.78515625);
     t=f(t-q*.00024187564849853515625);
@@ -313,6 +358,48 @@ const Raster=(()=>{
       q=clamp(from+(to-from)*(q-low)/(high-low||1));
       for(let k=0;k<3;k++)out[i+k]=a[k]+(b[k]-a[k])*q;
       out[i+3]=255;
+    }
+    return out;
+  }
+  // sh_chromatic_aberration (scaling mode). The three taps are
+  // premultiplied separately, including their contribution to coverage.
+  function chroma(out,w,h,src,p,r){
+    const steps=Math.min(16,Math.max(1,r.steps|0)),mix=r.intensity;
+    const sx=p.dx===r.initial?r.strength:p.dx,sy=p.dy===r.initial?r.strength:p.dy;
+    function index(x,y){
+      if(p.edge==='Wrap'){x=fract(x/w)*w;y=fract(y/h)*h;}
+      else if(p.edge==='Clamp'){x=Math.max(0,Math.min(w-1,x));y=Math.max(0,Math.min(h-1,y));}
+      else if(x<0||x>=w||y<0||y>=h)return -1;
+      return 4*(Math.floor(y)*w+Math.floor(x));
+    }
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const dx=2*((x+.5)/w-r.center[0]),dy=2*((y+.5)/h-r.center[1]),d=(dx*dx+dy*dy)/steps;
+      let red=0,blue=0,alpha=0;
+      for(let t=1;t<=steps;t++){
+        const u=dx*d*sx*t,v=dy*d*sy*t;
+        const j=index(x+.5-u,y+.5-v),k=index(x+.5+u,y+.5+v);
+        if(j>=0){red+=src[j]*src[j+3];alpha+=src[j+3];}
+        if(k>=0){blue+=src[k+2]*src[k+3];alpha+=src[k+3];}
+      }
+      const a=src[i+3]/255;
+      out[i]=src[i]*a*(1-mix)+mix*red/(steps*255);
+      out[i+1]=src[i+1]*a;
+      out[i+2]=src[i+2]*a*(1-mix)+mix*blue/(steps*255);
+      out[i+3]=src[i+3]+mix*alpha/steps;
+    }
+    return out;
+  }
+  function grain(out,w,h,p,r){
+    const f=Math.fround,offset=f(f(p.seed/5000)/10);
+    const lo=r.input[0],gain=(r.output[1]-r.output[0])/(r.input[1]-lo||1);
+    const column=Float32Array.from({length:w},(_,x)=>f(f(f((x+.5)/w)+offset)*f(1892.9898)));
+    for(let y=0,i=0;y<h;y++){
+      const row=f(f(f((y+.5)/h)+offset)*f(78.23453));
+      for(let x=0;x<w;x++,i+=4){
+        const value=fract(f(textureSin(f(column[x]+row))*f(437.54123)));
+        out[i]=out[i+1]=out[i+2]=255*(r.output[0]+(value-lo)*gain);
+        out[i+3]=255;
+      }
     }
     return out;
   }
@@ -740,6 +827,6 @@ const Raster=(()=>{
     }
     return out;
   }
-  return {blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
+  return {grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

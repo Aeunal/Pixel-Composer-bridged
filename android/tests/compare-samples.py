@@ -12,6 +12,10 @@ def compare(folder):
         desktop = Image.open(root/(key+'-desktop.png')).convert('RGBA')
         mobile = Image.frombytes('RGBA', (row['width'], row['height']), (root/(key+'.rgba')).read_bytes())
         mobile.save(root/(key+'.png'))
+        if not row['outputMapped']:
+            # A partial frame has no error score against a sprite sheet.
+            row['mae'] = None
+            continue
         def view(image):
             bg = Image.new('RGB', image.size, '#171525')
             bg.paste(image, mask=image.getchannel('A'))
@@ -40,7 +44,7 @@ if __name__ == '__main__':
                 raise ValueError('Different samples or frame indexes')
             if all(b[i]['outputMapped'] for b in batches):
                 totals.append(other['mae'])
-            scores.append(f"{other['mae']:.2f}")
+            scores.append(f"{other['mae']:.2f}" if other['outputMapped'] else 'unscored')
         print(row['title'], row['frame'], *scores, sep=',')
     print('Mean for shared outputs ('+str(len(selected[0]))+'),,',
           ','.join(f'{sum(nums)/len(nums):.2f}' for nums in selected if nums),sep='')
@@ -52,10 +56,10 @@ if __name__ == '__main__':
                 if old['outputMapped'] and (not new['outputMapped'] or new['mae'] > old['mae']):
                     raise SystemExit(f"{old['title']} regressed from {old['mae']:.6f} to {new['mae']:.6f}")
         ceilings = {
-            'Box Explode 3D': 16, 'Castle': 18, 'Cogwheels': 9, 'Cyber Frame': 19,
-            'Grass Block': 13.9, 'Magic Circle': 7, 'Ornate circle': 9,
+            'Box Explode 3D': 16, 'Castle': 16.4, 'Cogwheels': 9, 'Cyber Frame': 17.8,
+            'Grass Block': 12.9, 'Magic Circle': 7, 'Ornate circle': 5.4,
             'Random Shape Processor': 40, 'Sci-fi Hex Hole': 38, 'Spiral': 7,
-            'Star Collapse': 9, 'Tree': 16, 'Wavy Spiral': 10, 'Wood Floor': 10
+            'Star Collapse': 8.6, 'Tree': 14.6, 'Wavy Spiral': 7.2, 'Wood Floor': 10
         }
         current = {row['title']: row for row in batches[-1]}
         for title, limit in ceilings.items():

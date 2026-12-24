@@ -176,7 +176,30 @@ const Engine = (() => {
       default:return r;
     }
   }
+  // Imported textures can be smaller than the editor canvas. Keep the
+  // public buffer contract and the worker cache intact. Center sampling makes
+  // this nearest-neighbor round trip lossless between adjacent local passes.
+  function localPixels(a,w,h,W,H,b=new Uint8ClampedArray(4*W*H)){
+    const xStep=w/W;
+    for(let y=0,i=0;y<H;y++){
+      const row=Math.floor((y+.5)*h/H)*w;
+      for(let x=0;x<W;x++,i+=4){
+        const j=4*(row+Math.floor((x+.5)*xStep));
+        b[i]=a[j];b[i+1]=a[j+1];b[i+2]=a[j+2];b[i+3]=a[j+3];
+      }
+    }
+    return b;
+  }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    const size=n.renderParams?.textureSize;
+    if(Array.isArray(size)&&n.type!=='image'&&n.type!=='frame_history'){
+      const [W,H]=size;
+      if(int(W,1,w)&&int(H,1,h)&&(W<w||H<h)){
+        const down=a=>a&&localPixels(a,w,h,W,H);
+        const result=process(n,W,H,down(src),down(fg),null,extra.map(down));
+        return localPixels(result,W,H,w,h,reuse||undefined);
+      }
+    }
     if(n.type==='adjust'&&Number.isFinite(n.p.exposure)&&n.p.exposure!==100){
       const out=process({...n,p:{...n.p,exposure:100}},w,h,src,fg,reuse,extra);
       for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]*=n.p.exposure/100;

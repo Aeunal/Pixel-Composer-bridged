@@ -461,6 +461,8 @@ const Desktop=(()=>{
             bridge:path?.type==='Node_Path_Bridge',smooth:!!read(path?.inputs?.[2])};
           if(line){
             adapt(key,src,n,dims,read,clamp);
+            if(src.inputs[3]?.attri?.curved&&Array.isArray(read(src.inputs[11])))
+              n.renderParams.widthCurve=read(src.inputs[11]);
             const keys=src.inputs[8]?.r;
             if(Array.isArray(keys))n.keys=keys.slice(0,128).filter(t=>Number.isFinite(t?.[0]?.[1])&&Number.isFinite(t?.[1]?.[1]))
               .map(t=>({key:'end',frame:clamp(t[0][1],0,d.frames-1),value:clamp(t[1][1]*100,0,100)}));
@@ -670,6 +672,21 @@ const Desktop=(()=>{
         n.inputs=inputs;d.nodes.push(n);ids.set(src.id,n.id);pending.splice(i,1);
       }
       if(before===d.nodes.length)break;
+    }
+    // Preserve smaller generated textures through filters and blends.
+    // A camera or 3D projection begins a new surface at project size.
+    const textureSizes=new Map();
+    for(const n of d.nodes){
+      const src=data.nodes[n.desktopIndex];
+      let size;
+      if(src&&['noise','perlin','gradient_stops','shape_fast','grid','stripes','flat'].includes(n.type))
+        size=dimension(src,dims,read);
+      else if(['level','blend','shadow','colors_replace','ramp','threshold','poster','displace','outline','mask','grey_alpha','polar','transform'].includes(n.type))
+        size=textureSizes.get(n.inputs[0]);
+      if(size&&size[0]*size[1]<d.width*d.height&&size[0]<=d.width&&size[1]<=d.height){
+        n.renderParams={...n.renderParams,textureSize:size};
+        textureSizes.set(n.id,size);
+      }
     }
     for(const {src,helper} of pending)if(!helper)skipped.push(String(src.type));
     const count=d.nodes.length-helpers-slots.length;

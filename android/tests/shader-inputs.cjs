@@ -91,4 +91,17 @@ for(const n of wdoc.nodes){
   if(n.id===4) add('sh_simplex',{dimension:[width,height],position:[0,0],seed:441230,scale:[.37*64,.37*64],iteration:[1,0],itrScaling:2,itrAmplitude:.5,tiled:1,levelIn:[0,1],levelOut:[0,1]},n);
   if(n.id===6||n.id===15) add('sh_stripe',{dimension:[64,64],position:[.5,.5],amount:[n.id===6?.32*64:.25*64,0],angle:[0,0],ratio:[n.id===6?.53:.33,0],progress:n.id===6?.5:.19,color0:[1,1,1,1],color1:[...Array(3).fill(n.id===6?0:209/255),1]},n);
 }
+add('sh_noise',{seed:664072,levelIn:full,levelOut:full,colored:0},
+  imported('noise',{seed:664072},{grayNoise:true,input:full,output:full}));
+add('sh_chromatic_aberration',{dimension:[width,height],center:[32,32],strength:[8,0],
+  intensity:[1,0],iteration:1,sampleMode:3},imported('chromatic_aberration',{dx:8,dy:8,edge:'Clamp'},
+  {radial:true,center:[.5,.5],strength:8,initial:8,intensity:1,steps:1}));
+// Exercise each possible 8-bit lookup index on neutral inputs.
+const gray=source.map((v,i)=>i%4===3?255:(i>>2)&255);
+for(const mode of [1,3]){
+  add('sh_colorize',{gradient_keys:3,gradient_time:[0,.375,1],
+    gradient_color:[0,0,0,1,1,0,0,1,1,1,1,1],gradient_blend:mode,
+    dynamic_range:full,keep_alpha:1},imported('ramp',{a:'#000000',b:'#ffffff',mix:100},
+    {keys:[[0,0xff000000],[.375,0xff0000ff],[1,0xffffffff]],mode,keepAlpha:true}),gray);
+}
 console.log(JSON.stringify({width,height,cases}));

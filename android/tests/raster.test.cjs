@@ -171,3 +171,69 @@ test('loop preroll uses the end of the timeline and observes its spawn interval'
   n.renderParams.loop=false;
   assert.ok(!draw().some(Boolean));
 });
+test('import preserves six-digit seeds and source pixel sizes across uneven canvas scales',()=>{
+  const input=d=>({r:{d}});
+  const inputs=Array.from({length:11},()=>input(0));
+  for(const [i,v] of [[0,[5,3]],[1,664072],[9,[0,1]],[10,[0,1]]])inputs[i]=input(v);
+  const data={attributes:{surface_dimension:[8,7]},previewNode:2,nodes:[
+    {id:1,type:'Node_Noise',inputs},
+    {id:2,type:'Node_Outline',inputs:[{from_node:1,from_index:0},input(17),input(0xffffffff)]}
+  ]};
+  const {doc}=require('../assets/desktop').convert(data);
+  const [n,outline]=E.validate(JSON.parse(JSON.stringify(doc))).nodes;
+  assert.equal(n.p.seed,664072);
+  assert.equal(outline.p.width,17);
+  assert.deepEqual(n.renderParams.textureSize,[5,3]);
+  assert.deepEqual(outline.renderParams.textureSize,[5,3]);
+  const small=E.process(n,5,3),reuse=new Uint8ClampedArray(8*7*4).fill(3);
+  assert.equal(E.process(n,8,7,null,null,reuse),reuse);
+  for(let y=0;y<7;y++)for(let x=0;x<8;x++){
+    const j=4*(Math.floor((x+.5)*5/8)+5*Math.floor((y+.5)*3/7));
+    assert.deepEqual(reuse.slice((8*y+x)*4,(8*y+x+1)*4),small.slice(j,j+4));
+  }
+  n.p.seed=857352;
+  assert.notDeepEqual(small,E.process(n,5,3));
+});
+test('wide inside strokes retain gaps, boundaries and partial source alpha',()=>{
+  const w=85,h=79,src=new Uint8ClampedArray(w*h*4).fill(155);
+  for(const [x,y] of [[15,7],[42,42],[73,23]])src[(x+y*w)*4+3]=32;
+  for(const [width,profile] of [[17,0],[9,1],[10,2]]){
+    const n=E.node(2,'outline',[1],{position:'Inside',width});
+    n.renderParams={stroke:true,profile,only:true,threshold:.5};
+    const out=E.process(n,w,h,src),taps=[];
+    if(!profile)for(let r=1;r<=width;r++)for(let i=0;i<4+8*r;i++){
+      const a=2*Math.PI*i/(4+8*r),x=Math.round(r*Math.cos(a)),y=Math.round(r*Math.sin(a));
+      if(Math.hypot(x,y)<=width+.5)taps.push([x,y]);
+    }
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const j=(x+y*w)*4+3;
+      const edge=Math.min(x,w-1-x,y,h-1-y)<width;
+      const hit=profile?[[15,7],[42,42],[73,23]].some(([u,v])=>{
+        const a=Math.abs(u-x),b=Math.abs(v-y);
+        return (profile===1?Math.max(a,b):a+b)<=width;
+      }):taps.some(([u,v])=>src[j+4*(u+v*w)]<128);
+      assert.equal(out[j],src[j]>127&&(edge||hit)?155:0);
+    }
+  }
+});
+test('sprite birth advances before drawing, honors disabled acceleration and preserves edited coordinates',()=>{
+  const n=E.node(1,'sprite_emitter',[],{phase:0,count:1,x:25,y:50,radius:1,size:100});
+  n.renderParams={emitter:true,frames:3,delay:3,life:[2,2],preroll:0,sprite:[2,2],dims:[100,12],
+    area:[.245,.5,0,0],initialArea:[25,50,1],tickOnSpawn:true,physics:false,speed:[2,2],
+    accel:[-20,-20],gravity:[5,5],direction:[0,0,0]};
+  const src=new Uint8ClampedArray(100*12*4).fill(255);
+  const draw=()=>E.process(n,100,12,src);
+  const x=()=>draw().findIndex(v=>v>0)/4%100;
+  assert.equal(x(),25);
+  n.p.phase=50;assert.equal(x(),27);
+  n.p.x=50;assert.equal(x(),53);
+  n.p.phase=100;assert.ok(!draw().some(Boolean));
+});
+test('a curved line width tapers with arc length',()=>{
+  const n=E.node(1,'path_stroke',[],{width:10,end:100});
+  n.renderParams={paths:[{points:[[0,.5,0,0,0,0],[1,.5,0,0,0,0]]}],
+    widthCurve:[0,1,0,0,1,0,0,0,0,1,0,0,0,0,1,0,0,0]};
+  const out=E.process(n,64,20);
+  const width=x=>out.filter((a,i)=>a&&i%(4*64)===4*x+3).length;
+  assert.ok(width(8)>width(32)&&width(32)>width(56));
+});

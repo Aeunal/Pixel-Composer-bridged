@@ -6,7 +6,7 @@ sdk="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}"
 tools="$sdk/build-tools/35.0.0"
 platform="$sdk/platforms/android-35/android.jar"
 out=build
-apk="$out/Pixel-Composer-Mobile-0.13.0.apk"
+apk="$out/Pixel-Composer-Mobile-0.14.0.apk"
 rm -rf "$out"
 mkdir -p "$out"/{classes,dex}
 cp -R assets "$out/assets"
@@ -14,7 +14,7 @@ cp -R assets "$out/assets"
 if [[ -f "${SEALED_ASSISTANT:-}" ]]; then cp "$SEALED_ASSISTANT" "$out/assets/assistant.pca"; fi
 "$tools/aapt2" compile --dir res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml \
-  --version-code "${BUILD_CODE:-13000}" --replace-version -A "$out/assets" -o "$out/base.zip" "$out/resources.zip"
+  --version-code "${BUILD_CODE:-14000}" --replace-version -A "$out/assets" -o "$out/base.zip" "$out/resources.zip"
 javac --release 8 -classpath "$platform" -d "$out/classes" src/io/github/aeunal/composer/*.java
 jar cf "$out/classes.jar" -C "$out/classes" .
 "$tools/d8" --min-api 26 --lib "$platform" --output "$out/dex" "$out/classes.jar"
@@ -37,7 +37,7 @@ else
     keytool -genkeypair -keystore "$key" -alias androiddebugkey -keyalg RSA -keysize 2048 \
       -validity 10000 -storepass android -keypass android -dname 'CN=Android Debug,O=Android,C=US'
   fi
-  apk="$out/Pixel-Composer-Mobile-0.13.0-test.apk"
+  apk="$out/Pixel-Composer-Mobile-0.14.0-test.apk"
 fi
 "$tools/apksigner" sign --ks "$key" --ks-pass env:MOBILE_STORE_PASSWORD --out "$apk" "$out/aligned.zip"
 "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$out/cert.txt"
