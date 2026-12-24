@@ -19,8 +19,11 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.12.0 | Shape fields, material lighting, masks, glow and animated effects | Check 44 exact OpenGL cases, the 14 mapped covers and upgrade from 0.11.0 |
 | 0.13.0 | Full turns, solid padding, Blobify, sparse blur, smear, strokes, particle scheduling and spawn paths | Check 51 exact OpenGL cases, compare unrounded errors against 0.12.0 and upgrade on Android 15 |
 | 0.14.0 | Local texture sizes, seeded noise, wide outlines, palette modes, radial color shifts, line width and sprite timing | Check 55 exact OpenGL cases, compare unrounded errors against 0.13.0 and upgrade on Android 15 |
+| 0.15.0 | Six-digit emitter seeds, bridge and map scatter, mesh strands, palette subdivisions, ellipse border spawns and sprite origins | Check 82 tests, 55 OpenGL cases, all sample covers and the 0.14.0 upgrade |
 
-## Remaining work after 0.14.0
+## Remaining work after 0.15.0
+
+- Record native desktop draws and intermediate layers at fixed seeds. Start with seed 755153 and capture the second shape choice, the raw mask and the final cutout. Collect emitter birth positions, velocities and sizes before changing rectangle placement or the 3D projection.
 
 - Export reference RGBA frames from the desktop runtime at known frame numbers and resolutions. Use `android/tests/check-export.py` to compare native frames and isolate the first layer that diverges. Test alpha, edges, color and timing independently. Keep the saved cover checks as a smoke test.
 - Profile continuous dragging, playback, memory and the native document picker on physical phones. Verify large projects on low-memory phones before expanding the current device tiers.

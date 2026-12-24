@@ -2,9 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.14.0
+## Updating to 0.15.0
 
-If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0 or 0.13.0 APK, install the signed 0.14.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0 or 0.14.0 APK, install the signed 0.15.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,11 +12,15 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.14.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.15.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
 
-## Testing the renderer in 0.14.0
+## Testing the renderer in 0.15.0
 
-Reopen the bundled example or import the original desktop project to pick up the new settings. Keep any edited copies. The update preserves previously imported graphs.
+Keep your edited copies. Reopen a bundled example or import the original desktop project again to apply the new settings. Use the same frame, resolution and seed when checking a result.
+
+- Open **Tree** and change the seed on a Path scatter node by 1,000. Restore the original number and check the leaf clusters. Repeat on the sprite emitters in **Cyber Frame**. All six digits are editable.
+- In **Random Shape Processor**, change the subdivision seed independently from the shape seed. Inspect the divider lines and the silhouette separately.
+- Scrub **Star Collapse** to another frame and back. Newly imported random ellipse borders replay the same birth sequence after a seek. The rectangular emitter still uses the mobile random stream.
 
 - In **Grass Block**, inspect the dirt patches and the shadow under the grass. In **Castle**, check wall thickness and the roof. The importer preserves smaller texture grids through supported filters.
 - In **Ornate circle**, inspect the rings at full resolution. The graph requests 17- and 10-pixel inner strokes and radial color separation. Several dots still differ in color.
@@ -40,7 +44,7 @@ The renderer also supports independently connected top, wall and height surfaces
 - Timing adapters target compositions of at most 16,384 pixels. History replay is bounded to three nested evaluations and three million node-pixels per replay. When the budget runs out, loop and hold use the current input and trails stop accumulating older frames.
 - Some imported shader settings and curves remain fixed. A mobile save retains the graph. Exporting a desktop copy only writes the static fields supported by the adapter.
 
-## Desktop examples and node coverage in 0.14.0
+## Desktop examples and node coverage in 0.15.0
 
 Open **Assets → Desktop examples and collections**. Swipe the category bar to reach Collections or All. Search by title. **Wood Floor** is a useful graph to start with. **Swing** demonstrates applying a collection to your selected layer.
 
@@ -103,7 +107,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.13.0.apk Pixel-Composer-Mobile-0.14.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.14.0.apk Pixel-Composer-Mobile-0.15.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -173,6 +177,65 @@ The benchmark uses frame 0 except for Magic Circle (52), Sci-fi Hex Hole (24), S
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
 The eight browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Renderer measurements for 0.15.0
+
+[Build 45](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/51586842854) tested [30f0e8f](https://github.com/Aeunal/Pixel-Composer-bridged/commit/30f0e8fcfff8123484b399551a7c54f1be8e635c). The Android 15 emulator checked the upgrade from 0.14.0 with disposable test signatures. The separate release check verified the signed APK against the previous release certificate and compared every asset with this checkout.
+
+### Same-seed replay
+
+The import follows [Pixel Composer at d6dfb0b](https://github.com/Ttanasart-pt/Pixel-Composer/tree/d6dfb0b993acaaa38000ea2c175d3f60c2b0c5f1/scripts). The relevant scripts are `random_function`, `node_recursive_subdiv`, `node_scatter`, `node_path_bridge`, `dynaDraw_circle_fill`, `node_strand_create`, `node_strand_render`, `node_particle`, `area_function` and `__VFX`.
+
+- The fast first draw uses the four WELL512 words needed after a restart. Fractional seeds interpolate between adjacent first draws. Subdivision runs breadth first with a separate color seed. Bridge scatter tracks the copy index, scale draws, distance slots, wiggle and color. Random ellipse borders advance by 1,000 per enabled spawn. Pixel snapping acts on the rotated origin.
+- All 82 automated tests and 55 isolated OpenGL comparisons passed. The signed renderer reproduced the full benchmark. A separate CPU replay check covered 75 frame visits across 15 graphs. All 28 repeated visits matched earlier output byte for byte. In nine imported nodes across six projects, adding 1,000 to a seed changed pixels. Restoring the original seed reproduced every original byte.
+- A diagnostic compared 10,000 seeds, generated as `i * 7919 % 1000000` for `i = 0..9999`, against an independent implementation of the one-argument initializer in [GameMaker HTML5](https://github.com/YoYoGames/GameMaker-HTML5/blob/b32e6cd1b71d1f8ce98aae57b52bc1ea2206fc24/scripts/functions/Function_Maths.js). All first nine draws agreed. Draw ten agreed for 4,975 seeds. Later draws can differ because the mobile sequence uses a logical right shift where HTML5 uses an arithmetic shift. A global shift change worsened the shape benchmark. The native desktop runner still needs separate traces.
+- On the Node 24.24 host, the sum of 15 per-project median process CPU times was 3.76 s with 11 measured runs after three warm-ups. A separate seven-run wall-clock check measured 3.15 s after two warm-ups. Relative to the preceding release, process CPU time fell 1.5% and wall time rose 8.4%. Order alternated, with fresh render caches. In a separate check of the eight changed nodes with fixed input textures, the sum of their median render times rose from 7.42 ms to 7.88 ms over 35 runs after ten warm-ups. The timings were noisy, including on unchanged outputs. Physical-device performance remains unverified.
+
+### Desktop previews and signed Android renderer
+
+Mean absolute RGB difference uses a 0–255 scale. Both images are composited over `#171525` and box-filtered to 64 × 64. The original preview may represent another frame. The benchmark keeps the selected frame fixed. Six scored outputs improved and eight remained byte-identical.
+
+| Sample | Frame | RGB error |
+| --- | ---: | ---: |
+| Random Shape Processor | 0 | 37.68 |
+| Sci-fi Hex Hole | 24 | 36.72 |
+| Cyber Frame | 0 | 17.26 |
+| Castle | 0 | 15.89 |
+| Box Explode 3D | 0 | 15.15 |
+| Tree | 0 | 14.04 |
+| Grass Block | 0 | 12.37 |
+| Wood Floor | 0 | 9.80 |
+| Star Collapse | 0 | 8.32 |
+| Cogwheels | 0 | 7.43 |
+| Wavy Spiral | 12 | 7.07 |
+| Magic Circle | 52 | 6.16 |
+| Spiral | 0 | 5.54 |
+| Ornate circle | 0 | 5.28 |
+| **Mean of 14 outputs** | | **14.19** |
+
+Smoke Explosion remains unscored. The desktop preview contains a sprite sheet. For visual inspection, the 18 frames at desktop slots 3–20 were packed into five columns from the mobile graph before the final sheet operation. Density persists too long. The pressure solver, per-particle frame selection and final sheet operation are incomplete.
+
+### What still differs
+
+- **Random Shape Processor** uses the original subdivision rules. The earlier silhouette and cutout still differ. With seed 755153, the first disagreement with the HTML5 calculation occurs at draw 12, where the second shape is selected. Export the native mask before erosion and nine-slice scaling to isolate this stage.
+- **Sci-fi Hex Hole** matches the tested wall texture, including alpha. The light in the center remains even at the closest frame. Check projected floor depth, visibility, outlines and glow before changing the texture.
+- **Cyber Frame** snaps the transformed sprite origin. Rectangular emitters still use a mobile sequence. Applying the alternative birth stream increased cover error, so it stays restricted to supported random ellipse borders.
+- **Castle** uses deterministic sampling of a weighted mask. Two-pixel sprites now cover a square. The shrub on the right is small and the roof and walls still differ. Check the upstream noise, level and mask before changing scatter density.
+- **Box Explode 3D** lacks the camera normal texture used by its edge mask. A test using mobile projected normals raised the error to 16.85. The experimental camera and normal mask remain disabled. Compare per-spawn transforms, palette draws and depths first.
+- **Tree** follows the bridge span lengths and independent scale and color draws. The trunk and crown still differ. **Grass Block** imports the mesh angles and separates strand painting from geometry. The native script reuses a random value for the triangle and the first barycentric coordinate. That produced a hollow ring here, so the mobile implementation uses the third reserved mesh seed for triangle selection. Strand forces remain approximate.
+- **Ornate circle** still has blue dots where the preview is cyan. **Star Collapse** retains a wide red band. Inspect the inputs to the final palette and glow passes at full resolution. Small details have little weight in a 64 × 64 comparison.
+
+A separate sweep measured all 300 frames of seven animated graphs against their respective desktop covers. These minima quantify sensitivity to timing. They do not establish the original frame or replace the scores above.
+
+| Sample | Frames checked | Closest frame | RGB error there |
+| --- | ---: | ---: | ---: |
+| Cogwheels | 30 | 3 | 4.94 |
+| Cyber Frame | 30 | 18 | 15.76 |
+| Magic Circle | 80 | 46 | 3.88 |
+| Sci-fi Hex Hole | 70 | 57 | 18.36 |
+| Spiral | 30 | 18 | 5.19 |
+| Star Collapse | 30 | 3 | 7.74 |
+| Wavy Spiral | 30 | 11 | 3.61 |
 
 ## Renderer measurements for 0.14.0
 
