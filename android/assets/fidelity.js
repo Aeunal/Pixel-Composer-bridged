@@ -52,6 +52,13 @@ const Fidelity=(()=>{
     const point=i=>dims.map((d,k)=>v(i)?.[k]/(src.inputs[i]?.unit?1:d));
     const number=(i,def)=>Number.isFinite(v(i))?v(i):def;
     switch(n.type){
+      case 'recursive_subdiv':
+        if(v(4)===0&&Array.isArray(v(5))&&v(5).length&&Array.isArray(v(13))&&v(13).length===2&&v(13).every(Number.isFinite)){
+          const swatch=c=>'#'+rgb(c).slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');
+          p.a=swatch(v(5)[0]);p.b=swatch(v(11));p.width=v(10)?integer(v(12),0,8):0;
+          set({palette:v(5).slice(0,256),colorSeed:number(9,0),phase:number(2,0),splits:v(13)});
+        }
+        break;
       case 'chromatic_aberration':
         if(v(5)===0&&Array.isArray(v(1))&&Number.isFinite(v(2))&&src.inputs[4]?.from_node==null&&src.inputs[7]?.from_node==null){
           const strength=number(2,0);
@@ -176,7 +183,8 @@ const Fidelity=(()=>{
       case 'bloom':set({tint:rgb(number(15,0xffffffff)),saturation:number(16,1)});break;
       case 'gaussian':if(src.type==='Node_Blur'&&!v(2)&&!v(3)&&!v(11)&&!v(13))set({gaussian:true});break;
       case 'colors_replace':if(Array.isArray(v(2)))set({alphas:v(2).slice(0,8).map(v=>v>>>24)});break;
-      case 'pixel_cloud':p.seed=integer(v(10),0,999999);set({keys:gradient(v(11)),diameter:v(3)});break;
+      case 'pixel_cloud':p.seed=integer(v(10),0,999999);set({keys:gradient(v(11)),diameter:v(3),
+        mode:v(18),mapSeeded:v(6)===2&&uniformCircle(v)});break;
     }
   }
   function render(n,w,h,src,fg,extra,reuse,process){
@@ -308,6 +316,43 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='outline'&&r.stroke)return raster.stroke(buf(),w,h,src,p,r,hex(p.color));
+    if(type==='recursive_subdiv'&&Array.isArray(r.palette)&&r.palette.length&&Array.isArray(r.splits)&&
+      r.splits.length===2&&r.splits.every(Number.isFinite)&&Number.isFinite(r.phase)){
+      const out=buf(),colors=r.palette.slice(0,256).map(rgb),lines=[],rng=raster.artRandom(p.seed);
+      colors[0]=hex(p.a);
+      const split=()=>clamp(r.splits[0]+(r.splits[1]-r.splits[0])*(.5+.5*Math.sin(r.phase*tau/360+rng.next()*tau)));
+      // node_recursive_subdiv draws three split ratios per box in breadth-first
+      // order. The palette restarts on a separate stream after the final split.
+      let boxes=[[0,0,w,h]];
+      for(let i=0;i<Math.min(5,Math.max(1,p.depth));i++){
+        const next=[];
+        for(const box of boxes){
+          const a=split(),b=split(),c=split(),flip=rng.next()>=.5;
+          const [x,y,W,H]=flip?[box[1],box[0],box[3],box[2]]:box;
+          const add=(x,y,u,v)=>next.push(flip?[y,x,v,u]:[x,y,u,v]);
+          const line=(x,y,u,v)=>lines.push(flip?[y,x,v,u]:[x,y,u,v]);
+          const A=Math.round(W*a),B=Math.round(H*b),C=Math.round(H*c);
+          add(x,y,A,B);add(x,y+B,A,H*(1-b));
+          add(x+A,y,W*(1-a),C);add(x+A,y+C,W*(1-a),H*(1-c));
+          line(x+A,y-1,x+A,y+H);line(x-1,y+B,x+A,y+B);line(x+A,y+C,x+W,y+C);
+        }
+        boxes=next;
+      }
+      const palette=raster.artRandom(p.seed+r.colorSeed);
+      for(const [x,y,W,H] of boxes){
+        const color=colors[palette.index(colors.length)];
+        for(let v=y;v<Math.min(h,y+H);v++)for(let u=x;u<Math.min(w,x+W);u++)out.set(color,(v*w+u)*4);
+      }
+      if(p.width){
+        const color=hex(p.b),half=Math.floor(p.width/2);
+        for(const [x,y,X,Y] of lines){
+          const x0=x===X?x-half:x,y0=y===Y?y-half:y;
+          for(let j=Math.max(0,y0);j<Math.min(h,y===Y?y0+p.width:Y);j++)
+            for(let i=Math.max(0,x0);i<Math.min(w,x===X?x0+p.width:X);i++)out.set(color,(j*w+i)*4);
+        }
+      }
+      return out;
+    }
     if(type==='random_shape'&&typeof r.forms==='string'&&Array.isArray(r.amount))
       return raster.silhouette(buf(),w,h,p,r,hex(p.color));
     if(type==='random_shape'&&typeof r.forms==='string'){
@@ -405,12 +450,28 @@ const Fidelity=(()=>{
     if(type==='strands'){
       const out=buf(),rand=random(p.seed),colors=lut(r.colors),tints=lut(r.tints),blades=[];
       const min=r.length?.[1]?clamp(r.length[0]/r.length[1]):.4;
+      const mesh=Array.isArray(r.meshAngle)&&r.meshAngle.length===2;
+      const dx=[1,0,-1,0,1],dy=[0,-1,0,1,0];
       for(let j=0;j<p.count;j++){
+        if(mesh){
+          // Strand Create reserves five seeds per mesh point and one for
+          // direction. Use the third slot for triangle selection. Reusing
+          // the first barycentric value biases the density on this runner.
+          const seed=p.seed+j*6,t=raster.random1D(seed),i=Math.min(3,Math.floor(raster.random1D(seed+2)*4));
+          const u=Math.sqrt(t),v=raster.random1D(seed+1),rng=raster.artRandom(seed+5);
+          const coord=a=>u*((1-v)*a[i]+v*a[i+1]);
+          const angle=rng.range(r.meshAngle[0],r.meshAngle[1])*tau/360;
+          blades.push({x:w*(p.x+p.rx*coord(dx))/100,y:h*(p.y+p.ry*coord(dy))/100,
+            length:p.length*rng.range(min,1),wind:Math.cos(angle)+Math.sin(p.phase*tau/100)*.22,
+            rise:Math.sin(angle),color:raster.random1D(r.paintSeed+j)});
+          continue;
+        }
         const a=2*rand()-1,b=2*rand()-1;
         blades.push({x:w*(p.x+(a-b)*p.rx/2)/100,y:h*(p.y+(a+b)*p.ry/2)/100,
           length:p.length*(min+(1-min)*rand()),wind:Math.sin(p.phase*tau/100+rand()*tau)*.22,color:rand()});
       }
-      for(const b of blades.sort((a,b)=>a.y-b.y)){
+      if(!mesh)blades.sort((a,b)=>a.y-b.y);
+      for(const b of blades){
         const tint=tints?.[Math.round(255*b.color)],steps=Math.ceil(b.length);
         for(let j=1;j<=steps;j++){
           const t=j/steps,z=t*b.length;
@@ -418,7 +479,7 @@ const Fidelity=(()=>{
           const ink=tint?shade.map((v,k)=>v*tint[k]/255):shade;
           const radius=Array.isArray(r.thickness)?raster.curve(r.thickness,t):1;
           const prev=(j-1)*b.length/steps;
-          segment(out,w,h,b.x+b.wind*prev,b.y-prev,b.x+b.wind*z,b.y-z,Math.min(4,(r.width?.[0]||1)*radius/2),ink);
+          segment(out,w,h,b.x+b.wind*prev,b.y-prev*(b.rise??1),b.x+b.wind*z,b.y-z*(b.rise??1),Math.min(4,(r.width?.[0]||1)*radius/2),ink);
         }
       }
       return out;
@@ -820,8 +881,16 @@ const Fidelity=(()=>{
       const fill=hex(p.color);
       for(let i=0;i<p.count;i++){
         let lo=0,hi=weights.length-1;
-        const t=rand()*sum;
+        const t=(r.mapSeeded?raster.random1D(p.seed+i):rand())*sum;
         while(lo<hi){const mid=(lo+hi)>>1;if(weights[mid]<=t)lo=mid+1;else hi=mid;}
+        if(r.mapSeeded&&Array.isArray(r.diameter)){
+          const seed=p.seed+i+i*100*Math.PI,[a,b]=r.diameter;
+          const radius=Math.min(8,scatterScale(a,b,seed)/2);
+          const colorSeed=seed+(a===b?0:2)+6;
+          const ink=colors?.[Math.round(255*raster.random1D(colorSeed))]||fill;
+          stampCircle(out,w,h,lo%w+.5,Math.floor(lo/w)+.5,radius,ink,r.mode,true);
+          continue;
+        }
         const ink=colors?.[Math.floor(rand()*256)]||fill;
         if(Array.isArray(r.diameter)){
           const [a,b]=r.diameter,x=lo%w+.5,y=Math.floor(lo/w)+.5;
@@ -884,10 +953,36 @@ const Fidelity=(()=>{
         if((u+.5-x-s*dx)**2+(v+.5-y-s*dy)**2<=R*R)out.set(color,(v*w+u)*4);
       }
   }
+  function uniformCircle(v){
+    const scale=v(3);
+    return v(0)?.type==='dynaDraw_circle_fill'&&v(8)&&Array.isArray(scale)&&scale.length===4&&
+      scale.every(Number.isFinite)&&scale[0]===scale[2]&&scale[1]===scale[3];
+  }
+  function scatterScale(a,b,seed){
+    if(a===b)return a;
+    const x=a+(b-a)*raster.random1D(seed),y=a+(b-a)*raster.random1D(seed+1);
+    return Math.max(x,y);
+  }
+  // dynaDraw_circle_fill uses point stamps below four pixels. In
+  // particular a 2x2 stamp starts at the selected pixel, a 3x3 is a cross.
+  function stampCircle(out,w,h,x,y,radius,ink,mode,pixel){
+    const size=Math.round(radius*2),small=pixel&&size<=3?Math.max(1,size):0;
+    const left=small?Math.floor(x)-(small===3?1:0):Math.floor(x-radius);
+    const top=small?Math.floor(y)-(small===3?1:0):Math.floor(y-radius);
+    for(let v=Math.max(0,top);v<Math.min(h,small?top+small:y+radius);v++)
+      for(let u=Math.max(0,left);u<Math.min(w,small?left+small:x+radius);u++){
+        if(small?small===3&&u!==left+1&&v!==top+1:(u+.5-x)**2+(v+.5-y)**2>radius*radius)continue;
+        const k=4*(u+w*v);
+        for(let c=0;c<4;c++)out[k+c]=mode===2?Math.max(out[k+c],ink[c]):mode===1?out[k+c]+ink[c]:ink[c];
+      }
+  }
   function pathOptions(n,v){
     const p=n.p,r=n.renderParams;
     p.seed=integer(v(10),0,999999);p.count=integer(v(2),1,256);p.size=integer(v(3)?.[1],1,64);
     r.mode=v(18);r.wiggle=v(33);r.scatter=v(9)===1;
+    if(v(6)===4&&r.scatter&&uniformCircle(v)){
+      r.pathSeeded=true;r.distance=Number(v(22))||0;r.shift=Number(v(21))||0;r.hueShift=Number(v(58))||0;
+    }
     r.min=integer(v(3)?.[0],1,64);r.keys=gradient(v(11));
     if(r.keys.length)p.color='#'+rgb(r.keys[0][1]).slice(0,3).map(x=>x.toString(16).padStart(2,'0')).join('');
   }
@@ -939,30 +1034,63 @@ const Fidelity=(()=>{
       const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
       for(let j=0;j<steps;j++){
         const pts=curves.map(c=>point(c,Math.min(.999,j/(steps-1||1))));
-        const spans=pts.slice(1).map((b,i)=>distance(pts[i],b)),length=spans.reduce((s,a)=>s+a,0);
+        const chords=pts.slice(1).map((b,i)=>distance(pts[i],b));
         const tangents=pts.map((a,i)=>{
           if(!r.smooth||!i||i===pts.length-1)return [0,0];
           const l=pts[i-1],u=pts[i+1],d=2*(distance(l,u)||1);
           return [(u[0]-l[0])/d,(u[1]-l[1])/d];
         });
-        for(let m=0;m<p.count;m++){
-          let pos=length*(r.scatter?rand():m/p.count),i=0;
-          while(i<spans.length-1&&pos>spans[i])pos-=spans[i++];
-          const t=pos/(spans[i]||1),s=1-t;
-          function axis(k){
-            const a=pts[i][k],b=pts[i+1][k],wig=r.wiggle;
-            const d=wig?(wig[2*k]||0)+rand()*((wig[2*k+1]||0)-(wig[2*k]||0)):0;
-            if(!r.smooth)return a*s+b*t+d;
-            return a*s*s*(1+2*t)+b*t*t*(1+2*s)+3*t*s*spans[i]*(s*tangents[i][k]-t*tangents[i+1][k])+d;
+        function axis(i,t,k){
+          const a=pts[i][k],b=pts[i+1][k],s=1-t;
+          if(!r.smooth)return a*s+b*t;
+          return a*s*s*(1+2*t)+b*t*t*(1+2*s)+3*t*s*chords[i]*(s*tangents[i][k]-t*tangents[i+1][k]);
+        }
+        // Node_Path_Bridge estimates each cubic with 32 samples on [0, 1).
+        // Its local parameter is linear within that span.
+        const spans=r.pathSeeded&&r.smooth?chords.map((_,i)=>{
+          let x=pts[i][0],y=pts[i][1],length=0;
+          for(let k=1;k<32;k++){
+            const u=axis(i,k/32,0),v=axis(i,k/32,1);
+            length+=Math.hypot(u-x,v-y);x=u;y=v;
           }
-          const min=Math.min(p.size,r.min||1),radius=(min+rand()*(p.size-min))*.5;
-          const x=axis(0),y=axis(1),ink=colors?.[Math.round(rand()*255)]||color;
-          for(let v=Math.max(0,Math.floor(y-radius));v<Math.min(h,y+radius);v++)
-            for(let u=Math.max(0,Math.floor(x-radius));u<Math.min(w,x+radius);u++){
-              if((u+.5-x)**2+(v+.5-y)**2>radius*radius)continue;
-              const k=4*(u+w*v);
-              for(let c=0;c<4;c++)out[k+c]=r.mode===2?Math.max(out[k+c],ink[c]):r.mode===1?out[k+c]+ink[c]:ink[c];
+          return length;
+        }):chords;
+        const length=spans.reduce((s,a)=>s+a,0),min=Math.min(p.size,r.min||1);
+        // Scatter advances the line index at the end of the copy.
+        const end=Math.min(steps*p.count,(j+1)*p.count+(r.pathSeeded?1:0));
+        for(let m=j*p.count+(r.pathSeeded&&j?1:0);m<end;m++){
+          const seed=p.seed+2*m;
+          let local=seed+m*100*Math.PI;
+          const progress=r.pathSeeded?fract(raster.random1D(seed)+r.shift):r.scatter?rand():(m-j*p.count)/p.count;
+          let pos=length*progress,i=0;
+          while(i<spans.length-1&&pos>spans[i])pos-=spans[i++];
+          const t=pos/(spans[i]||1);
+          let radius,x=axis(i,t,0),y=axis(i,t,1),sample;
+          const wig=r.wiggle||[];
+          if(r.pathSeeded){
+            // Only variable axes consume scale seeds. Uniform scale uses
+            // the larger draw. Distance always reserves two seed slots.
+            radius=scatterScale(min,p.size,local)*.5;
+            if(min!==p.size)local+=2;
+            if(r.distance){
+              x+=(2*raster.random1D(local)-1)*r.distance;
+              y+=(2*raster.random1D(local+1)-1)*r.distance;
             }
+            local+=2;
+            if(wig[0]||wig[1])x+=wig[0]+raster.random1D(local++)*(wig[1]-wig[0]);
+            if(wig[2]||wig[3])y+=wig[2]+raster.random1D(local++)*(wig[3]-wig[2]);
+            // Position, rotation and scale offsets each reserve two slots.
+            sample=colors?fract(raster.random1D(local+6)+r.hueShift):0;
+          }else{
+            radius=(min+rand()*(p.size-min))*.5;
+            if(r.wiggle){
+              x+=(wig[0]||0)+rand()*((wig[1]||0)-(wig[0]||0));
+              y+=(wig[2]||0)+rand()*((wig[3]||0)-(wig[2]||0));
+            }
+            sample=colors?rand():0;
+          }
+          const ink=colors?.[Math.round(sample*255)]||color;
+          stampCircle(out,w,h,x,y,radius,ink,r.mode,r.pathSeeded);
         }
       }
       return out;
@@ -981,7 +1109,7 @@ const Fidelity=(()=>{
   function falling(n,v,dims){
     const area=v(3),p=n.p;
     p.x=integer(100*area[0]/dims[0],0,100);p.y=integer(100*area[1]/dims[1],0,100);
-    p.radius=integer(100*area[2]/dims[0],1,100);p.count=integer(v(4),1,500);p.seed=integer(v(2)%1000,0,999);
+    p.radius=integer(100*area[2]/dims[0],1,100);p.count=integer(v(4),1,500);p.seed=integer(v(2),0,999999);
     n.renderParams={fall:true,keys:gradient(v(13)),floor:v(16)};
   }
   function emitter(n,v,dims,frames,sprite,active){
@@ -990,7 +1118,7 @@ const Fidelity=(()=>{
     p.x=integer(area[0]*100,stamp?-200:0,stamp?300:100);
     p.y=integer(area[1]*100,stamp?-200:0,stamp?300:100);
     p.count=integer(v(2)?.[0]??v(2),1,stamp?256:500);p.radius=integer(area[2]*100,1,200);
-    p.seed=integer(v(32)%1000,0,999);
+    p.seed=integer(v(32),0,999999);
     if(!stamp)p.size=integer(v(17)?.[0],1,10);
     // Spawn switches are discrete. Existing particles live until their own expiry.
     const switches=active?.anim&&Array.isArray(active.r)?active.r.slice(0,256)
@@ -999,9 +1127,36 @@ const Fidelity=(()=>{
     if(!switches.length&&v(27)===false)switches.push([0,false]);
     const preroll=v(65)===-1||!Number.isFinite(v(65))?frames:integer(v(65),0,frames);
     n.renderParams={emitter:true,frames,sprite,dims,switches,preroll,delay:v(1),area,burst:v(16)===1,loop:v(21),source:v(4),
-      tickOnSpawn:stamp,seed:v(32),scaleCurve:v(11),initialArea:stamp?[p.x,p.y,p.radius]:undefined,alphaCurve:v(14),snap:!!v(72),
+      tickOnSpawn:stamp,fullSeed:true,seed:v(32),
+      borderStream:stamp&&v(16)===0&&v(24)===1&&v(4)===1&&area[4]===1&&v(6)?.[0]===0&&v(8)?.[0]===0,
+      animSpeed:v(23),rotationSpeed:v(9),pathIndex:v(84),scaleCurve:v(11),initialArea:stamp?[p.x,p.y,p.radius]:undefined,alphaCurve:v(14),snap:!!v(72),snapOrigin:stamp&&!!v(72),
       speed:v(18),life:Number.isFinite(v(5))?[v(5),v(5)]:v(5),direction:v(6),radial:v(29),rotation:v(8),align:v(15),scale:v(10),size:v(17),turn:v(34),
       keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),physics:v(57),mode:v(73)};
+  }
+  // Random ellipse borders reseed for the angle. random_seed leaves the
+  // first draw of the next seed consumed, which is also the next angle.
+  // Advance this stream even for particles that have expired when seeking.
+  function borderStream(r,seed){
+    let theta=raster.random1D(seed)*tau,rng;
+    function range(a,def=0,k=0){
+      const x=Number(a?.[k]??def);
+      return rng.range(x,Number(a?.[k+1]??x));
+    }
+    return ()=>{
+      const x=Math.cos(theta),y=-Math.sin(theta);
+      rng=raster.artRandom(++seed);
+      theta=rng.next()*tau;
+      const life=rng.integer(r.life?.[0]??20,r.life?.[1]??20);
+      rng.next(); // per-particle seed
+      range(r.animSpeed,1);
+      const rotation=range(r.rotation,0,1);
+      range(r.rotationSpeed,0,1);
+      const size=range(r.size,1),scaleX=range(r.scale,1),scaleY=range(r.scale,1,2);
+      const alpha=range(r.alpha,1),tint=rng.next();
+      if(r.pathIndex===0)rng.index(1);
+      const direction=range(r.direction,0,1),speed=range(r.speed),acc=range(r.accel);
+      return {x,y,life,rotation,size,scaleX,scaleY,alpha,tint,direction,speed,acc,gravity:range(r.gravity),turn:range(r.turn)};
+    };
   }
   function particles(n,w,h,src,out){
     const {p,renderParams:r={}}=n,rand=random(p.seed),colors=lut(r.keys),spawns=lut(r.spawn);
@@ -1034,9 +1189,9 @@ const Fidelity=(()=>{
           if(cycle+f< -warm)continue;
           while(k<switches.length&&switches[k][0]<=f)enabled=switches[k++][1];
           if(!enabled)continue;
-          // Point emitters advance the seed once per spawn. Textured emitters
-          // retain their sprite stream, replaying the matching local frame.
-          const offset=src?Math.imul(f+512,131071):ordinal*1000;
+          // Each enabled border spawn advances the emitter seed by 1000.
+          // Keep the original replay stream for older saved sprite graphs.
+          const offset=src&&!r.borderStream?Math.imul(f+512,131071):ordinal*1000;
           ordinal++;
           if(cycle+f>=time-lifeMax)births.push([cycle+f,offset]);
         }
@@ -1054,22 +1209,32 @@ const Fidelity=(()=>{
     let remaining=2048,budget=16000000;
     for(let index=births.length-1;index>=0&&remaining>0;index--){
       const [born,offset]=births[index];
-      const randomAtBirth=random((p.seed===r.seed%1000?r.seed:p.seed)+offset);
+      const streamSeed=(!r.fullSeed&&p.seed===r.seed%1000?r.seed:p.seed)+offset;
+      const spawn=r.borderStream?borderStream(r,streamSeed):null;
+      const randomAtBirth=spawn?null:random(streamSeed);
       for(let m=0;m<p.count&&remaining-->0;m++){
         // Re-seed at birth so seeking and playing use identical trajectories.
-        const seed=randomAtBirth()*4294967296,randomValue=random(seed);
+        const bornAt=spawn?.(),randomValue=spawn?null:random(randomAtBirth()*4294967296);
         const pick=(a,d,j=0)=>{const l=Number(a?.[j]??d);return l+(Number(a?.[j+1]??l)-l)*randomValue();};
         // Desktop runs a simulation step between spawning a sprite and
         // drawing it. Include the final pose even for a one-frame sprite.
-        const age=time-born+(r.tickOnSpawn?1:0),life=lifeRange?Math.floor(pick(lifeRange,20)):pick(r.life,20);
+        const age=time-born+(r.tickOnSpawn?1:0),life=bornAt?.life??(lifeRange?Math.floor(pick(lifeRange,20)):pick(r.life,20));
         const t=age/Math.max(1,life);
         if(t>1||t===1&&!r.tickOnSpawn)continue;
-        const a=randomValue()*tau,dist=r.source===1?1:Math.sqrt(randomValue());
-        let x=cx+rx*(r.area?.[4]?Math.cos(a)*dist:2*randomValue()-1);
-        let y=cy+ry*(r.area?.[4]?-Math.sin(a)*dist:2*randomValue()-1);
-        if(path)[x,y]=point(path,a/tau);
-        const dir=pick(r.direction,0,1)*tau/360+(r.radial?a:0),turn=pick(r.turn,0)*tau/360;
-        const speed=pick(r.speed,0),acc=pick(r.accel,0),gravity=pick(r.gravity,0);
+        let x,y,a;
+        if(bornAt){
+          x=cx+rx*bornAt.x;y=cy+ry*bornAt.y;
+          a=Math.atan2(cy-y,x-cx);
+        }else{
+          a=randomValue()*tau;
+          const dist=r.source===1?1:Math.sqrt(randomValue());
+          x=cx+rx*(r.area?.[4]?Math.cos(a)*dist:2*randomValue()-1);
+          y=cy+ry*(r.area?.[4]?-Math.sin(a)*dist:2*randomValue()-1);
+          if(path)[x,y]=point(path,a/tau);
+        }
+        const dir=(bornAt?.direction??pick(r.direction,0,1))*tau/360+(r.radial?a:0);
+        const turn=(bornAt?.turn??pick(r.turn,0))*tau/360;
+        const speed=bornAt?.speed??pick(r.speed,0),acc=bornAt?.acc??pick(r.accel,0),gravity=bornAt?.gravity??pick(r.gravity,0);
         // __VFX.step ignores gravity and acceleration when physics is off.
         // Keep draws for inactive ranges so the size and tint stream is stable.
         // Turning still uses the legacy angular approximation.
@@ -1082,17 +1247,22 @@ const Fidelity=(()=>{
           y+=sy*((r.physics===false?0:gravity*j)-v*Math.sin(dir+turn*j));
         }
         const heading=dir+turn*age;
-        const angle=pick(r.rotation,0,1)*tau/360+(r.align?heading:0),co=Math.cos(angle),si=Math.sin(angle);
-        const base=spawns?.[integer(randomValue()*255,0,255)]||[255,255,255,255];
+        const angle=(bornAt?.rotation??pick(r.rotation,0,1))*tau/360+(r.align?heading:0),co=Math.cos(angle),si=Math.sin(angle);
+        const base=spawns?.[integer((bornAt?.tint??randomValue())*255,0,255)]||[255,255,255,255];
         const color=colors?.[integer(t*255,0,255)]||[255,255,255,255];
         const tint=color.map((c,i)=>c*base[i]/65025);
-        if(r.snap){x=Math.round(x);y=Math.round(y);}
-        const opacity=clamp(pick(r.alpha,1)*(Array.isArray(r.alphaCurve)?raster.curve(r.alphaCurve,t):1))*tint[3];
+        if(r.snap&&!r.snapOrigin){x=Math.round(x);y=Math.round(y);}
+        const opacity=clamp((bornAt?.alpha??pick(r.alpha,1))*(Array.isArray(r.alphaCurve)?raster.curve(r.alphaCurve,t):1))*tint[3];
         const scale=Array.isArray(r.scaleCurve)?raster.curve(r.scaleCurve,t):1;
-        const size=(src?pick(r.size,1)*p.size/100:p.size)*scale;
+        const size=(src?(bornAt?.size??pick(r.size,1))*p.size/100:p.size)*scale;
         if(!(size>0&&opacity>0))continue;
-        const W=src?(r.sprite?.[0]||1)*sx*pick(r.scale,1)*size:size;
-        const H=src?(r.sprite?.[1]||1)*sy*pick(r.scale,1,2)*size:size;
+        const W=src?(r.sprite?.[0]||1)*sx*(bornAt?.scaleX??pick(r.scale,1))*size:size;
+        const H=src?(r.sprite?.[1]||1)*sy*(bornAt?.scaleY??pick(r.scale,1,2))*size:size;
+        if(r.snap&&r.snapOrigin){
+          // VFX snaps the transformed sprite origin, after rotating its pivot.
+          const px=(W*co+H*si)*.5,py=(H*co-W*si)*.5;
+          x=Math.round(x-px)+px;y=Math.round(y-py)+py;
+        }
         const bw=(Math.abs(co*W)+Math.abs(si*H))/2,bh=(Math.abs(si*W)+Math.abs(co*H))/2;
         for(let v=Math.max(0,Math.floor(y-bh));v<Math.min(h,y+bh);v++)
           for(let u=Math.max(0,Math.floor(x-bw));u<Math.min(w,x+bw);u++){

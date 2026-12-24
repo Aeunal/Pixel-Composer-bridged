@@ -380,6 +380,12 @@ const Desktop=(()=>{
           p.length=clamp((read(create.inputs[2])?.[1]||3)*(read(create.inputs[3])||1),1,128);
           n.renderParams={colors:renderer.gradient(read(src.inputs[5])),tints:renderer.gradient(read(src.inputs[4])),
             length:read(create.inputs[2]),width:read(src.inputs[2]),thickness:read(src.inputs[3])};
+          const angle=read(create.inputs[18]);
+          if(read(create.inputs[0])===2&&read(area.inputs[4])===1&&Array.isArray(angle)&&angle[0]===0){
+            n.renderParams.meshAngle=angle.slice(1,3);
+            n.renderParams.paintSeed=read(src.inputs[6])||0;
+            if(!src.inputs[2]?.attri?.curved)delete n.renderParams.thickness;
+          }
           n.keys=[{frame:0,key:'phase',value:0},{frame:d.frames-1,key:'phase',value:100}];
           pending.push({n,src,deps:[]});continue;
         }

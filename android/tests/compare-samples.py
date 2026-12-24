@@ -56,10 +56,10 @@ if __name__ == '__main__':
                 if old['outputMapped'] and (not new['outputMapped'] or new['mae'] > old['mae']):
                     raise SystemExit(f"{old['title']} regressed from {old['mae']:.6f} to {new['mae']:.6f}")
         ceilings = {
-            'Box Explode 3D': 16, 'Castle': 16.4, 'Cogwheels': 9, 'Cyber Frame': 17.8,
-            'Grass Block': 12.9, 'Magic Circle': 7, 'Ornate circle': 5.4,
-            'Random Shape Processor': 40, 'Sci-fi Hex Hole': 38, 'Spiral': 7,
-            'Star Collapse': 8.6, 'Tree': 14.6, 'Wavy Spiral': 7.2, 'Wood Floor': 10
+            'Box Explode 3D': 16, 'Castle': 16, 'Cogwheels': 9, 'Cyber Frame': 17.4,
+            'Grass Block': 12.5, 'Magic Circle': 7, 'Ornate circle': 5.4,
+            'Random Shape Processor': 37.8, 'Sci-fi Hex Hole': 38, 'Spiral': 7,
+            'Star Collapse': 8.4, 'Tree': 14.2, 'Wavy Spiral': 7.2, 'Wood Floor': 10
         }
         current = {row['title']: row for row in batches[-1]}
         for title, limit in ceilings.items():

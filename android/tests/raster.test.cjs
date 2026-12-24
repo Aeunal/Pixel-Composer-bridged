@@ -237,3 +237,82 @@ test('a curved line width tapers with arc length',()=>{
   const width=x=>out.filter((a,i)=>a&&i%(4*64)===4*x+3).length;
   assert.ok(width(8)>width(32)&&width(32)>width(56));
 });
+test('independent seed draws match WELL512 restart vectors and interpolate fractional seeds',()=>{
+  for(const [seed,word] of [[0,1304452559],[1,392972662],[17,130890976],[755153,944821375],[999999,1256822036]]){
+    assert.equal(R.random1D(seed),word/2147483647);
+    assert.equal(R.random1D(seed),R.artRandom(seed).next());
+  }
+  const a=R.artRandom(17),b=R.artRandom(17);
+  assert.equal(a.integer(3,3),3);
+  b.next();
+  assert.equal(a.integer(20,30),20+Math.floor(b.next()*11));
+  assert.equal(a.next(),b.next());
+  const left=R.artRandom(667682).next(),right=R.artRandom(667683).next();
+  assert.equal(R.random1D(667682.25),left+(right-left)*.25);
+});
+test('an imported emitter preserves all seed digits and a deliberate short seed edit',()=>{
+  const F=require('../assets/fidelity');
+  const n=E.node(1,'sprite_emitter');
+  const data={1:1,2:[1,1],3:[.5,.5,.25,.25,1,0],4:1,5:[1,1],6:[0,0,0],8:[0,0,0],
+    16:0,24:1,32:776578,72:true};
+  F.emitter(n,i=>data[i],[32,32],3,[1,1]);
+  assert.equal(n.p.seed,776578);
+  const sprite=new Uint8ClampedArray(32*32*4).fill(255);
+  const draw=frame=>{n.p.phase=50*frame;return E.process(n,32,32,sprite);};
+  const before=draw(0);
+  for(const frame of [2,1,0]){
+    const a=2*Math.PI*R.artRandom(776578+1000*frame).next();
+    const x=Math.round(16+8*Math.cos(a)-.5),y=Math.round(16-8*Math.sin(a)-.5);
+    const pixels=draw(frame);
+    assert.equal(pixels[(32*y+x)*4+3],255);
+    assert.equal(pixels.filter(v=>v!==0).length,4);
+  }
+  n.p.seed=578;
+  assert.notDeepEqual(draw(0),before);
+  n.p.seed=776578;
+  assert.deepEqual(draw(0),before);
+  const legacy=E.copyNode(n);
+  legacy.p.seed=578;
+  delete legacy.renderParams.fullSeed;
+  assert.deepEqual(E.process(legacy,32,32,sprite),before);
+});
+test('recursive subdivisions keep split geometry independent from the palette stream',()=>{
+  const n=E.node(1,'recursive_subdiv',[],{seed:701129,depth:2,width:1,a:'#ffffff',b:'#000000'});
+  n.renderParams={palette:[0xffffffff,0xff00ff00],splits:[.25,.75],phase:0,colorSeed:0};
+  const mask=buf=>buf.filter((_,i)=>i%4===1);
+  const image=E.process(n,48,32);
+  n.renderParams.colorSeed=1;
+  const recolored=E.process(n,48,32);
+  assert.notDeepEqual(image,recolored);
+  assert.deepEqual(mask(image),mask(recolored));
+  n.p.seed++;
+  assert.notDeepEqual(mask(image),mask(E.process(n,48,32)));
+  n.p.seed--;n.renderParams.colorSeed=0;
+  assert.deepEqual(E.process(n,48,32,null,null,recolored),image);
+});
+test('small scatter stamps use an anchored square or centered cross without wrapping',()=>{
+  const n=E.node(1,'pixel_cloud',[],{seed:927347,count:1,color:'#ffffff'});
+  const src=new Uint8ClampedArray(64);
+  const draw=(pos,d)=>{
+    src.fill(0);src.fill(255,4*pos,4*pos+4);
+    n.renderParams={mapSeeded:true,diameter:[d,d,d,d]};
+    const out=E.process(n,4,4,src);
+    return Array.from({length:16},(_,i)=>i).filter(i=>out[i*4+3]);
+  };
+  assert.deepEqual(draw(5,2),[5,6,9,10]);
+  assert.deepEqual(draw(5,3),[1,4,5,6,9]);
+  assert.deepEqual(draw(15,2),[15]);
+});
+test('seeded bridge scatter is repeatable after edits and buffer reuse',()=>{
+  const n=E.node(1,'path_cloud',[],{count:5,size:5,seed:667682});
+  const paths=[.25,.5,.75].map(y=>({points:[[.1,y,0,0,0,0],[.9,y,0,0,0,0]]}));
+  n.renderParams={paths,steps:6,smooth:true,bridge:true,scatter:true,pathSeeded:true,
+    wiggle:[-1,1,0,0],min:2,distance:1,shift:.25,hueShift:0};
+  const initial=E.process(n,32,32);
+  assert.ok(initial.some(Boolean));
+  n.p.seed++;
+  const changed=E.process(n,32,32);
+  assert.notDeepEqual(changed,initial);
+  n.p.seed--;
+  assert.deepEqual(E.process(E.copyNode(n),32,32,null,null,changed),initial);
+});

@@ -6,7 +6,7 @@ const Registry=(()=>{
   const choice = (label, options) => ({label, value: options[0], options});
   const source = (title, params) => ({title, inputs: [], params});
   const effect = (title, params) => ({title, inputs: ['Surface'], params});
-  const seed = num('Seed', 17, 0, 999);
+  const seed = num('Seed', 17, 0, 999999);
   const x = num('Center X', 50), y = num('Center Y', 50);
   const mix = num('Mix', 100);
   const angle=num('Angle',30,-180,180),ambient=num('Ambient',35);

@@ -19,8 +19,28 @@ const Raster=(()=>{
       return (words[j]&0x7fffffff)/2147483647;
     }
     function pair(){const x=next();next();return x;}
-    return {next,range:(a,b)=>a===b?a:Math.min(a,b)+Math.abs(a-b)*pair(),
+    return {next,integer:(a,b)=>Math.min(Math.max(a,b),Math.min(a,b)+Math.floor(next()*(Math.abs(b-a)+1))),
+      range:(a,b)=>a===b?a:Math.min(a,b)+Math.abs(a-b)*pair(),
       index:n=>Math.min(n-1,Math.floor(pair()*n)),letter:s=>s[Math.min(s.length-1,Math.floor(next()*s.length))]};
+  }
+  // Pixel Composer random_function.gml reseeds on every random1D call.
+  // Only four of the sixteen WELL512 words affect the first draw. Keep
+  // these in registers so scatter can sample thousands of independent seeds.
+  function firstDraw(seed){
+    let a,b,c;
+    for(let i=0;i<16;i++){
+      seed=((Math.imul(seed,214013)+2531011)>>16)&0x7fffffff;
+      if(i===0)a=seed;
+      if(i===9)b=seed;
+      if(i===13)c=seed;
+    }
+    const u=a^(a<<16)^c^(c<<15),v=b^(b>>>11),mix=u^v;
+    const z=seed^(seed<<2)^u^(u<<18)^(v<<28)^mix^((mix<<5)&0xda442d24);
+    return (z&0x7fffffff)/2147483647;
+  }
+  function random1D(seed){
+    const i=Math.floor(seed),t=seed-i,a=firstDraw(i);
+    return t===0?a:a+(firstDraw(i+1)-a)*t;
   }
   function silhouette(out,w,h,p,r,ink){
     const rng=artRandom(p.seed),limit=Math.min(w,h);
@@ -827,6 +847,6 @@ const Raster=(()=>{
     }
     return out;
   }
-  return {grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
+  return {random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

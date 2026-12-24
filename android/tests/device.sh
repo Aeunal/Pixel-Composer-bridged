@@ -86,7 +86,7 @@ grep -q 'Add node' window.xml
 grep -q 'Export' window.xml
 wait_for_control 'Background renderer'
 adb exec-out screencap -p > android15.png
-echo 'The 11-node draft survived the 0.13.0 to 0.14.0 update and the background renderer started.'
+echo 'The 11-node draft survived the 0.14.0 to 0.15.0 update and the background renderer started.'
 adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
 echo "Android 15 launched the editor and exposed the node and export controls."
 
