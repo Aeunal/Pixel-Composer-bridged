@@ -2,9 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.15.0
+## Updating to 0.16.0
 
-If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0 or 0.14.0 APK, install the signed 0.15.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0 or 0.15.0 APK, install the signed 0.16.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,7 +12,34 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.15.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.16.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+
+## Testing the renderer in 0.16.0
+
+Keep your edited mobile projects. Open **Assets → Desktop examples and collections**, choose an example, then tap **Open mobile graph** to import the new settings into a separate project. Existing mobile copies keep their converted settings. A saved cover can represent a different animation frame from the one selected in the editor.
+
+- **Tree** — Play the timeline. The moving canopy is visible on the second Displace layer even with the falling particles out of view. Tap a trunk Outline and open **Directions and settings**. Each arrow toggles one direction. **All** toggles the group. The **Line** layer has separate range, dash, width curve and gradient controls.
+- **Random Shape Processor** — Use **Desktop settings** on **Draw Random Shape** for the weighted shape counts, types, sizes, offsets, mirrors, cutouts, corners and sampling. The subdivision layer has separate split, phase, gap, palette and HSV inputs. Both layers offer the signed HTML5 random sequence for diagnosis. The native desktop sequence remains unverified.
+- **Box Explode 3D** — Select the **3D Particle** source and tap **Use particle camera**. Inspect **World normals** and **Camera highlights** to see the mask. In **Desktop settings**, configure the orthographic view, lights, schedule, box, sphere or ring emission, lifetime, velocity, spin, scale, palettes, opacity, gravity and bounce. These controls apply to the simulation. Tap **Use fast preview** to return to the initial geometry. Fast preview starts with highlight mix at zero. Both modes allow manual adjustment of the mix.
+- **Grass Block** — The strand gradient is evaluated at mesh vertices and interpolated between them. Blade motion, clump placement and shadow softness remain approximate.
+
+Use the preview label to isolate the selected node. **Original inputs** opens the original graph with the corresponding desktop node first. This view preserves more information than the mobile renderer uses. Opening an edited desktop copy regenerates the graph. Save a mobile project to preserve mobile-only controls. Desktop export writes back supported literal fields and direction filters. It cannot round-trip every mobile setting.
+
+### Temporary playback cache
+
+Playback retains displayed frames in memory, with a maximum of 120 frames and 3, 5 or 8 MiB depending on device tier. The allowance comes from the existing worker cache budget. If a loop does not fit, its cached prefix is reused and later frames render on demand. Editing the graph, changing the preview target or resolution, pausing, hiding the app or opening a different project invalidates the cache. No preview files are written. Export renders at project resolution independently.
+
+### Inspecting intermediate layers
+
+After generating the bundled library, run the following commands from the repository root.
+
+```sh
+node android/tests/render-samples.cjs /tmp/tree android/assets Tree 7 layers
+PARTICLE_CAMERA=1 node android/tests/render-samples.cjs /tmp/boxes android/assets 'Box Explode 3D' 0 layers
+python3 android/tests/check-export.py Tree 7 /tmp/desktop-leaves.png --node 23
+```
+
+The first two commands write a dependency-ordered manifest in `layers.json` and native-size, straight-alpha RGBA buffers in `layer-<id>.rgba`. Use the desktop node number in the manifest to identify the corresponding export. Some derived helpers have no standalone desktop node. The third command requires a separately exported, same-frame 64 × 64 desktop PNG. Compare the first input layers before checking downstream composites. Set the same camera flag when checking an individual simulated layer.
 
 ## Testing the renderer in 0.15.0
 
@@ -44,7 +71,7 @@ The renderer also supports independently connected top, wall and height surfaces
 - Timing adapters target compositions of at most 16,384 pixels. History replay is bounded to three nested evaluations and three million node-pixels per replay. When the budget runs out, loop and hold use the current input and trails stop accumulating older frames.
 - Some imported shader settings and curves remain fixed. A mobile save retains the graph. Exporting a desktop copy only writes the static fields supported by the adapter.
 
-## Desktop examples and node coverage in 0.15.0
+## Desktop examples and node coverage in 0.16.0
 
 Open **Assets → Desktop examples and collections**. Swipe the category bar to reach Collections or All. Search by title. **Wood Floor** is a useful graph to start with. **Swing** demonstrates applying a collection to your selected layer.
 
@@ -107,7 +134,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.14.0.apk Pixel-Composer-Mobile-0.15.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.15.0.apk Pixel-Composer-Mobile-0.16.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -177,6 +204,39 @@ The benchmark uses frame 0 except for Magic Circle (52), Sci-fi Hex Hole (24), S
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
 The eight browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Renderer measurements for 0.16.0
+
+[Build 46](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/51635854327) tested [0d1c27a](https://github.com/Aeunal/Pixel-Composer-bridged/commit/0d1c27af32b82f444ec1b743817e311f7e621712). The same 15 graphs ran against assets extracted from the signed APK. Across 14 comparable saved covers, mean absolute RGB error was **14.10** on a 0–255 scale. Images were composited on #171525 and reduced to 64 × 64. No unrounded default score increased against the signed 0.15.0 baseline. Build 46 passed 86 tests. Its Android 15 emulator retained an 11-node draft during the upgrade and exported a 24-frame GIF. Smoke Explosion outputs one simulation frame at a time. Its saved cover contains a sprite sheet.
+
+| Project | Frame | Mean absolute RGB error |
+| --- | ---: | ---: |
+| Box Explode 3D | 0 | 15.15 |
+| Castle | 0 | 15.89 |
+| Cogwheels | 0 | 7.43 |
+| Cyber Frame | 0 | 17.26 |
+| Grass Block | 0 | 11.74 |
+| Magic Circle | 52 | 6.16 |
+| Ornate circle | 0 | 5.28 |
+| Random Shape Processor | 0 | 37.68 |
+| Sci-fi Hex Hole | 24 | 36.72 |
+| Smoke Explosion | 10 | Unscored |
+| Spiral | 0 | 5.54 |
+| Star Collapse | 0 | 8.28 |
+| Tree | 0 | 13.43 |
+| Wavy Spiral | 12 | 7.06 |
+| Wood Floor | 0 | 9.80 |
+
+### What the layers show
+
+- In **Tree**, the original desktop Perlin track ends at 360° on frame 30. The imported 30-frame loop now samples 0° through 348°. The gradient displacement strength of 0.012 stays in normalized coordinates. Frame 7 changes 333 of 4,096 pixels on the isolated foliage layer while its undisplaced input and trunk remain fixed. The wind and two displacement passes were checked against the [original shaders](https://github.com/Ttanasart-pt/Pixel-Composer/tree/d6dfb0b993acaaa38000ea2c175d3f60c2b0c5f1/shaders) on Mesa at frames 0, 7, 15, 22 and 29 using shared inputs. This isolates shader math. Native leaf geometry is still unverified.
+- In **Random Shape Processor**, node 42 uses seed 755153 and node 6 uses seed 156600. Incrementing the former alone changed 1,115 final pixels. Incrementing the latter alone changed 138. These are sensitivity checks. The shape branch has a different second shape choice between the two supported random streams at draw 12. The split branch first differs at draw 10. The native runner's sequence and the saved silhouette remain unresolved.
+- **Box Explode 3D** uses matching depth-tested triangles for color and normal outputs. Camera mode restores the bright edges, but frame 0 scores 21.17 with different box placement. The default stays on fast preview. Camera simulation covers cuboid particles with geometric emitters, an orthographic focus camera and a maximum of 100 visible particles. Path, arbitrary mesh and external data emitters and a complete scene renderer remain open.
+- **Sci-fi Hex Hole** still diverges in the projected wall, opening and light response. **Wood Floor** retains grain and edge differences. **Ornate circle** retains dot and line differences. Native same-frame intermediate exports are needed to assign those residuals to specific passes.
+
+A host-side preview queue check replayed all 30 frames of Tree, Random Shape Processor and simulated Box Explode 3D. Each second loop reproduced all 30 frames without worker requests. Tree and Random Shape Processor each used 480 KiB of retained pixels. Box used 1,920 KiB. These figures exclude canvas memory and JavaScript object overhead. On-device frame times still require profiling.
+
+In an alternating CPU test on Node 24 with fresh render caches, the sum of the 15 project medians was 3.01 seconds versus 3.35 seconds in 0.15.0. Each median used 11 trials after three warm-ups. Individual timings varied. Box Explode increased from 34 to 52 ms with its additional normal branch. Avoiding work on unused mask inputs is a priority for the next pass. These timings do not measure WebView frame rate.
 
 ## Renderer measurements for 0.15.0
 
