@@ -2,9 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.17.0
+## Updating to 0.18.0
 
-If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0 or 0.16.0 APK, install the signed 0.17.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0 or 0.17.0 APK, install the signed 0.18.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,7 +12,17 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.17.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.18.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+
+## Testing the renderer in 0.18.0
+
+Reopen a bundled example or import its original graph. Saved mobile drafts retain their previous nodes and settings. Use **Desktop settings** on the imported nodes to inspect compatibility options.
+
+- **Smoke Explosion** uses a bounded density solver for the imported single-brush domain. Check the grid, velocity expansion, density alpha, advection and particle playback settings. The emitter samples its input by particle age. The desktop sheet operation is still partial.
+- **Ornate circle** uses the legacy seed calculation for region fill with a boolean expand port. Inspect the cyan dots at node 26 before mirroring.
+- **Sci-fi Hex Hole** accepts off-canvas gradient centers. Inspect the material alpha over frames 48–67. The plane supports a winding switch, axis, alpha cutoff and two-sided drawing.
+- **Grass Block** uses the final unshifted gradient stop on older strand tips. Inspect node 3 before compositing.
+- **Box Explode 3D** uses a separate overhead particle view for the shadow. Fast preview and the optional camera both feed the highlight mask. The camera remains opt-in.
 
 ## Testing the renderer in 0.17.0
 
@@ -79,7 +89,7 @@ Keep your edited mobile projects. Open **Assets → Desktop examples and collect
 
 - **Tree** — Play the timeline. The moving canopy is visible on the second Displace layer even with the falling particles out of view. Tap a trunk Outline and open **Directions and settings**. Each arrow toggles one direction. **All** toggles the group. The **Line** layer has separate range, dash, width curve and gradient controls.
 - **Random Shape Processor** — Use **Desktop settings** on **Draw Random Shape** for the weighted shape counts, types, sizes, offsets, mirrors, cutouts, corners and sampling. The subdivision layer has separate split, phase, gap, palette and HSV inputs. Both layers offer the signed HTML5 random sequence for diagnosis. The native desktop sequence remains unverified.
-- **Box Explode 3D** — Select the **3D Particle** source and tap **Use particle camera**. Inspect **World normals** and **Camera highlights** to see the mask. In **Desktop settings**, configure the orthographic view, lights, schedule, box, sphere or ring emission, lifetime, velocity, spin, scale, palettes, opacity, gravity and bounce. These controls apply to the simulation. Tap **Use fast preview** to return to the initial geometry. Fast preview starts with highlight mix at zero. Both modes allow manual adjustment of the mix.
+- **Box Explode 3D** — Select the **3D Particle** source and tap **Use particle camera**. Inspect **World normals** and **Camera highlights** to see the mask. In **Desktop settings**, configure the orthographic view, lights, schedule, box, sphere or ring emission, lifetime, velocity, spin, scale, palettes, opacity, gravity and bounce. These controls apply to the simulation. Tap **Use fast preview** to return to the initial geometry. New imports use the connected mask in fast preview. Both modes allow manual adjustment of the mix.
 - **Grass Block** — The strand gradient is evaluated at mesh vertices and interpolated between them. Blade motion, clump placement and shadow softness remain approximate.
 
 Use the preview label to isolate the selected node. **Original inputs** opens the original graph with the corresponding desktop node first. This view preserves more information than the mobile renderer uses. Opening an edited desktop copy regenerates the graph. Save a mobile project to preserve mobile-only controls. Desktop export writes back supported literal fields and direction filters. It cannot round-trip every mobile setting.
@@ -125,12 +135,12 @@ Open **Assets → Desktop examples and collections → Cogwheels → Open mobile
 
 The renderer also supports independently connected top, wall and height surfaces, gear teeth and bores, outline-only outputs, radial copies, curved strokes, sprite emitters, and selected animation history operations. Some simulations are approximations. The reference images are used in tests only and do not supply pixels to these layers.
 
-- Smoke Explosion opens on the animated branch before the desktop sprite-sheet operation. The mobile sheet exporter has its own grid layout. Its smoke model uses moving density packets and a short feedback trail.
+- Smoke Explosion opens on the animated branch before the desktop sprite-sheet operation. The mobile sheet exporter has its own grid layout. Older drafts can retain the packet approximation. New single-brush imports use a density grid and a short feedback trail.
 - Sci-fi Hex Hole still differs in illumination and the opening geometry. The camera adapter covers one orthographic scene arrangement. Tree and Grass Block still use approximations for procedural placement and lighting.
 - Timing adapters target compositions of at most 16,384 pixels. History replay is bounded to three nested evaluations and three million node-pixels per replay. When the budget runs out, loop and hold use the current input and trails stop accumulating older frames.
 - Some imported shader settings and curves remain fixed. A mobile save retains the graph. Exporting a desktop copy only writes the static fields supported by the adapter.
 
-## Desktop examples and node coverage in 0.17.0
+## Desktop examples and node coverage in 0.18.0
 
 Open **Assets → Desktop examples and collections**. Swipe the category bar to reach Collections or All. Search by title. **Wood Floor** is a useful graph to start with. **Swing** demonstrates applying a collection to your selected layer.
 
@@ -193,7 +203,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.16.0.apk Pixel-Composer-Mobile-0.17.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.17.0.apk Pixel-Composer-Mobile-0.18.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -263,6 +273,34 @@ The benchmark uses frame 0 except for Magic Circle (52), Sci-fi Hex Hole (24), S
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
 The eight browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Renderer measurements for 0.18.0
+
+[Build 49](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/51800517902) tested [c945ea2](https://github.com/Aeunal/Pixel-Composer-bridged/commit/c945ea27b80641eb6a039a16a76b52208ed4e1c9). The suite passed 98 tests. In the Android 15 emulator an 11-node draft survived the upgrade and the exported GIF decoded to 24 frames. A separate replay exercised 75 visits across all 15 graphs, including 28 returns to previously rendered frames. This checks deterministic replay on the mobile renderer. It does not establish identical random streams on a desktop runner.
+
+| Project | Frame | RGB error |
+| --- | ---: | ---: |
+| Box Explode 3D | 0 | 15.15 |
+| Castle | 0 | 15.89 |
+| Cogwheels | 0 | 7.43 |
+| Cyber Frame | 0 | 17.26 |
+| Grass Block | 0 | 10.00 |
+| Magic Circle | 52 | 6.16 |
+| Ornate circle | 0 | 4.72 |
+| Random Shape Processor | 0 | 19.42 |
+| Sci-fi Hex Hole | 24 | 36.72 |
+| Smoke Explosion | 10 | Partial |
+| Spiral | 0 | 5.54 |
+| Star Collapse | 0 | 8.28 |
+| Tree | 0 | 10.93 |
+| Wavy Spiral | 12 | 7.06 |
+| Wood Floor | 0 | 9.80 |
+
+The full mean was **12.45** over the 14 mapped outputs using the signed APK assets. No unrounded per-project error increased. The desktop inputs were saved covers. The native desktop intermediate layers and exact cover times were unavailable.
+
+The Hex Hole benchmark stays at frame 24. A separate sweep showed brighter panels at frame 57, with some extra history edges. Smoke Explosion is unscored. Of the 18 requested sheet cells the last five are transparent. At frame 10 the density no longer clears the first threshold. At frame 15 the second threshold removes the remaining feedback. Box highlights are active but the projected boxes are still clustered.
+
+Smoke replay retains one simulation per worker. Density snapshots have a 262,144-cell budget. The seek-local texture cache holds at most 64 inputs of up to 65,536 bytes each and is released after evaluation. Verify playback on actual devices before drawing conclusions about sustained frame rate.
 
 ## Renderer measurements for 0.17.0
 

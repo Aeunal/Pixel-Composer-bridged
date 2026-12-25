@@ -22,10 +22,11 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.15.0 | Six-digit emitter seeds, bridge and map scatter, mesh strands, palette subdivisions, ellipse border spawns and sprite origins | Check 82 tests, 55 OpenGL cases, all sample covers and the 0.14.0 upgrade |
 | 0.16.0 | Direction filters, animated noise and displacement, subdivision and path controls, optional particle camera, bounded loop playback | Test individual layers, run 86 tests, compare fixed frames and verify the 0.15.0 upgrade |
 | 0.17.0 | Desktop sequence for shapes, subdivision, path scatter and strands. Live maps, fractional keyframes and structured inputs | Compare independent arithmetic models, restore seeds, test map routing and validate the 0.16.0 upgrade |
+| 0.18.0 | Smoke density and cached particles, legacy color and strand sampling, off-canvas gradients and linked camera views | Check layer outputs, replay seeks, regression scores and the Android 15 upgrade |
 
-## Remaining work after 0.17.0
+## Remaining work after 0.18.0
 
-- Compare the projected particle positions, birth order, color selection and preroll against a native camera trace. Skip inactive mask work when only the fast output is requested. Check that the debugger can still display the normal layer.
+- Compare the projected particle positions, birth order, color selection and preroll against a native camera trace. Profile the normal and shadow passes during fast playback. Check that the debugger can still display the normal layer.
 - Expand typed ports and animated inputs. Raw desktop controls and renderer behavior need separate coverage checks. Use the socket report to prioritize untouched controls. Compare strand forces, shadows and mapped texture sampling with native layers.
 
 - Run the README trace probe on a native desktop runner and capture intermediate layers at fixed seeds. Start with seed 755153 and capture the second shape choice, the raw mask and the final cutout. Collect emitter birth positions, velocities and sizes before changing rectangle placement or the 3D projection.
@@ -33,7 +34,7 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 - Export reference RGBA frames from the desktop runtime at known frame numbers and resolutions. Use `android/tests/check-export.py` to compare native frames and isolate the first layer that diverges. Test alpha, edges, color and timing independently. Keep the saved cover checks as a smoke test.
 - Profile continuous dragging, playback, memory and the native document picker on physical phones. Verify large projects on low-memory phones before expanding the current device tiers.
 - Test hover and pressure on physical S Pen hardware and live tool calling with the configured Qwen host.
-- Prioritize the [remaining unmapped outputs](example-coverage.csv). Smoke Explosion still needs the desktop solver and sprite-sheet semantics. Compare the wall material and lighting in Sci-fi Hex Hole, the random shape generator, and strand placement in Grass Block against reference passes.
+- Prioritize the [remaining unmapped outputs](example-coverage.csv). Compare Smoke Explosion advection, feedback decay and sheet timing with native layers. Compare the wall material and lighting in Sci-fi Hex Hole, the random shape generator, and strand placement in Grass Block against reference passes.
 - Track the [desktop inventory](desktop-coverage.csv) separately from the mobile type count. Add typed connections, multi-output nodes and live values before increasing graph limits. Verify original desktop round trips in GameMaker.
 - Provision protected signing secrets for automated release builds and retain a secure independent key backup.
 

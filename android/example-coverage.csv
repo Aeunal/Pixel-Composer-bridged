@@ -16,7 +16,7 @@
 "Getting started","400 Strandsim","44","3","0","Partial","0","1","Node_Display_Text Node_Path_Shape Node_Slideshow Node_Strand_Break Node_Strand_Gravity Node_Strand_Group_Inline Node_Strand_Render_Texture"
 "Getting started","090 Expression","20","2","0","Partial","0","0","Node_Display_Image Node_Display_Text Node_Slideshow"
 "Getting started","120 UV Workflow","36","15","0","Mapped","0","0","Node_Combine_RGB Node_Display_Text Node_Slideshow Node_Slideshow_Node_Anchor Node_UV_Area Node_UV_Height"
-"Sample Projects","Box Explode 3D","16","13","0","Mapped","0","2",""
+"Sample Projects","Box Explode 3D","16","13","0","Mapped","0","3",""
 "Sample Projects","Castle","40","40","0","Mapped","0","0",""
 "Sample Projects","Cogwheels","22","22","0","Mapped","0","4",""
 "Sample Projects","Cyber Frame","15","15","0","Mapped","0","2",""
