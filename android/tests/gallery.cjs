@@ -56,6 +56,19 @@ const assert=require('node:assert/strict');
         assert.ok(await page.evaluate(()=>$('shade').hidden),title+' settings');
         if(id===15)assert.ok(await page.evaluate(()=>current().renderParams.filter[0]));
       }
+      if(title==='Random Shape Processor'){
+        await page.evaluate(()=>choose(42));
+        await tap('Original inputs · #42');
+        const label='5 · Amount · value and options';
+        await tap(label);
+        const field=page.getByLabel(label,{exact:true});
+        const orig=JSON.parse(await field.inputValue());
+        orig.r.d=[2,2,2,2,2,2,2];
+        await field.fill(JSON.stringify(orig));
+        await tap('Open edited copy');
+        await page.waitForFunction(()=>state.doc.nodes.find(n=>n.id===42)?.p.count===2);
+        assert.equal(await page.evaluate(()=>state.doc.nodes.find(n=>n.id===42).renderParams.sequence),2);
+      }
       if(title==='Box Explode 3D'){
         await tap('Use particle camera');
         assert.ok(await page.evaluate(()=>current().renderParams.simulate));

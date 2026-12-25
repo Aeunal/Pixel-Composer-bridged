@@ -118,6 +118,16 @@ const Registry=(()=>{
   types.bloom.params.radius=num('Radius',2,1,64);
   types.adjust.params.exposure=num('Exposure %',100,0,400);
   types.perlin.params.phase=num('Phase °',0,-3600,3600);
+  // Keep required arity stable for PCM projects. Optional connected maps
+  // travel with the ordinary dependency list, including worker/cache keys.
+  types.random_shape.maps={uv:[3,'UV']};
+  types.perlin.maps={scale:[10,'Scale'],mask:[12,'Mask'],uv:[16,'UV'],frequency:[18,'Octave scaling'],decay:[19,'Amplitude']};
+  types.displace.maps={mask:[8,'Mask'],strength:[15,'Strength'],axis:[17,'Second axis'],uv:[22,'UV'],middle:[24,'Midpoint']};
+  // These continuous controls retain subpixel precision between keyframes.
+  types.perlin.tracks={lattice:2,rotation:11,frequency:14,decay:15,uvMix:17,input:21,output:22};
+  types.random_shape.tracks={uvMix:4,range:6,offset:8,cut:11,cutSize:12,cutOffset:13,polar:14};
+  types.recursive_subdiv.tracks={phase:2,hue:6,saturation:7,value:8,splits:13};
+  types.displace.tracks={strength:3,middle:4,maskMix:9,uvMix:23,mix:27,angle:28};
   const schema=2;
   const effects=new Set(['sphere','cube','shader','light','normal','relight','particles','life']);
   for(const [category,list] of Object.entries(categories)){

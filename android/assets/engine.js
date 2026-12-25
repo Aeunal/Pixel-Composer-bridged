@@ -43,6 +43,14 @@ const Engine = (() => {
     return {format:'pcm-1',schema,title:'Untitled',width,height,output:1,nodes:[node(1,'flat')]};
   }
   const int = (v,lo,hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  function inputLabels(n){
+    const spec=types[n.type],maps=n.renderParams?.maps;
+    if(maps===undefined)return spec.inputs;
+    if(!Array.isArray(maps)||!spec.maps||maps.length>Object.keys(spec.maps).length||
+      new Set(maps).size!==maps.length||maps.some(k=>typeof k!=='string'||!Object.hasOwn(spec.maps,k)))
+      throw Error('Invalid input maps');
+    return spec.inputs.concat(maps.map(k=>spec.maps[k][1]));
+  }
   function order(doc,targets) {
     const sorted = [], active = new Set(), done = new Set();
     function visit(id) {
@@ -86,7 +94,7 @@ const Engine = (() => {
       ids.add(n.id);
       const spec = types[n.type];
       if(n.version!==spec.version)throw Error('Unsupported version for '+n.type);
-      if (!Array.isArray(n.inputs) || n.inputs.length !== spec.inputs.length ||
+      if (!Array.isArray(n.inputs) || n.inputs.length !== inputLabels(n).length ||
           n.inputs.some(id => !int(id,1,999999)) || !n.p || typeof n.p !== 'object' ||
           Object.keys(n.p).length !== Object.keys(spec.params).length) fail();
       for (const [key,param] of Object.entries(spec.params)) {
@@ -108,6 +116,24 @@ const Engine = (() => {
     (typeof module==="undefined"?Motion:require("./motion.js")).validate(doc,types);
     if (JSON.stringify(split(doc,()=>null)).length > 2000000) throw Error('Project metadata exceeds 2 million characters');
     return doc;
+  }
+  function setMap(doc,n,key,id){
+    const spec=types[n.type],r=n.renderParams;
+    if(!spec.maps||!Object.hasOwn(spec.maps,key)||!r)throw Error('Unknown map');
+    const maps=[...(r.maps||[])],inputs=n.inputs.slice(),i=maps.indexOf(key);
+    if(i>=0){
+      maps.splice(i,1);inputs.splice(spec.inputs.length+i,1);
+    }
+    if(id!=null){maps.push(key);inputs.push(id);}
+    const next={...n,inputs,renderParams:{...r,maps}};
+    if(key==='axis'){
+      next.renderParams.separate=id!=null;
+      if(next.label==='Missing second map'){delete next.label;delete next.bypass;}
+    }
+    validate({...doc,nodes:doc.nodes.map(a=>a===n?next:a)});
+    if(!next.label)delete n.label;
+    if(!next.bypass)delete n.bypass;
+    Object.assign(n,next);
   }
   function connect(doc,id,port,target) {
     const n = doc.nodes.find(n => n.id === id);
@@ -436,6 +462,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {inputLabels,setMap,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

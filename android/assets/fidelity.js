@@ -51,13 +51,14 @@ const Fidelity=(()=>{
     const p=n.p,set=params=>n.renderParams=params;
     const point=i=>dims.map((d,k)=>v(i)?.[k]/(src.inputs[i]?.unit?1:d));
     const number=(i,def)=>Number.isFinite(v(i))?v(i):def;
+    const mapped=(i,def)=>Array.isArray(v(i))&&v(i).length===2&&v(i).every(Number.isFinite)?v(i):number(i,def);
     switch(n.type){
       case 'recursive_subdiv':
         if([0,1].includes(v(4))&&Array.isArray(v(13))&&v(13).length===2&&v(13).every(Number.isFinite)){
           const swatch=c=>'#'+rgb(c).slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');
           const palette=Array.isArray(v(5))&&v(5).length?v(5).slice(0,256):[0xff000000];
           p.a=swatch(palette[0]);p.b=swatch(v(11));p.width=v(10)?integer(v(12),0,8):0;
-          set({palette,colorSeed:number(9,0),phase:number(2,0),splits:v(13),source:v(4),
+          set({sequence:raster.DESKTOP,palette,colorSeed:number(9,0),phase:number(2,0),splits:v(13),source:v(4),
             hue:v(6)||[0,255],saturation:v(7)||[0,255],value:v(8)||[0,255],
             curved:!!src.inputs[12]?.attri?.curved,gapCurve:v(14)});
         }
@@ -76,7 +77,7 @@ const Fidelity=(()=>{
         if(Array.isArray(v(1))&&v(2)?.[0]>0&&v(2)?.[1]>0){
           p.phase=integer(number(13,0),-3600,3600);
           set({lattice:v(2).slice(0,2),origin:point(1),initialScale:p.scale,tile:!!v(4),rotation:number(11,0),
-            frequency:number(14,2),decay:number(15,.5),mode:number(20,0),input:v(21)||[0,1],output:v(22)||[0,1],
+            uvMix:number(17,1),frequency:mapped(14,2),decay:mapped(15,.5),mode:number(20,0),input:v(21)||[0,1],output:v(22)||[0,1],
             colored:number(6,0),ranges:[v(7),v(8),v(9)]});
         }
         break;
@@ -111,17 +112,15 @@ const Fidelity=(()=>{
       case '3d_transform_image':if(v(5)===1)set({orthographic:true});break;
       case 'edge_detect':if(v(1)===3&&Array.isArray(src.attri?.filter))
         set({sides:src.attri.filter.slice(0,9),edge:v(12)!==false,colorMode:v(9)});break;
-      case 'displace':if([1,2,3,5,6].includes(v(5))&&!v(16)){
+      case 'displace':if([0,1,2,3,5,6].includes(v(5))&&Array.isArray(v(2))){
+        const position=v(2).slice(0,2).map((x,i)=>x*(src.inputs[2].unit&&Math.abs(x)<=1?dims[i]:1));
         p.dx=p.dy=0;p.edge=['Clear','Clamp','Wrap'][v(7)]||'Clear';
-        set({mapMode:v(5),strength:number(3,1),middle:number(4,.5),angle:number(28,0),
+        set({mapMode:v(5),strength:mapped(3,1),middle:mapped(4,.5),angle:number(28,0),
+          position,separate:!!v(16),maskMix:number(9,1),uvMix:number(23,1),channels:number(12,15),
+          alphaOnly:!!src.inputs[8]?.attri?.mask_alpha_only,invertMask:!!v(13),
+          curved:!!src.inputs[3]?.attri?.curved,strengthCurve:v(25),
           center:Array.isArray(v(26))?point(26):[.5,.5],iterate:!!v(6),iterations:integer(v(18),1,64),
           blendMode:v(11),mix:number(27,.5),reposition:!!v(20),fade:!!v(19),stopEmpty:!!v(29),repeat:integer(v(21),1,8)});
-      }else if(v(5)===0&&Array.isArray(v(2))&&!v(6)){
-        // Older files also store pixel distances on a normalized socket.
-        const pos=v(2).slice(0,2).map((x,i)=>x*number(3,1)*(src.inputs[2].unit&&Math.abs(x)<=1?dims[i]:1));
-        p.dx=integer(pos[0]/2,-128,128);p.dy=integer(pos[1]/2,-128,128);
-        p.edge=['Clear','Clamp','Wrap'][v(7)]||'Clamp';
-        set({pos,initial:[p.dx,p.dy],middle:number(4,.5)});
       }break;
       case 'level':if(Array.isArray(v(12)))set({range:v(12),channels:[2,3,4,5].map(k=>[v(k),v(k+11)])});break;
       case 'mirror':if(Array.isArray(v(1)))set({origin:point(1),rotation:number(2,0)+(v(5)?180:0),both:v(4)});break;
@@ -139,9 +138,9 @@ const Fidelity=(()=>{
       case 'random_shape':
         if(Array.isArray(v(5))&&Array.isArray(v(6))){
           const amount=v(5).slice(0,128);
-          p.count=integer(amount[raster.artRandom(p.seed).index(amount.length)],1,40);
+          p.count=integer(amount[raster.artRandom(p.seed,raster.DESKTOP).index(amount.length)],1,40);
           p.size=integer(Math.min(...dims)*v(6)[1],1,128);p.color='#ffffff';
-          set({amount,initialCount:p.count,initialSize:p.size,weighted:true,aa:integer(v(2),0,3),corners:v(10),polar:v(14),forms:String(v(7)),mirror:String(v(9)),range:v(6),offset:v(8),cut:number(11,0),
+          set({sequence:raster.DESKTOP,uvMix:number(4,1),amount,initialCount:p.count,initialSize:p.size,weighted:true,aa:integer(v(2),0,3),corners:v(10),polar:v(14),forms:String(v(7)),mirror:String(v(9)),range:v(6),offset:v(8),cut:number(11,0),
             cutSize:number(12,.6),cutOffset:v(13),cutMirror:String(v(15))});
         }
         break;
@@ -234,8 +233,13 @@ const Fidelity=(()=>{
       }
       return out;
     }
-    if(type==='perlin'&&Array.isArray(r.lattice))return raster.perlin(buf(),w,h,p,r,hex(p.a),hex(p.b));
-    if(type==='displace'&&r.mapMode)return raster.displace(buf(),w,h,src,fg,p,r);
+    function maps(){
+      if(!r.maps)return {};
+      const list=type==='displace'?extra:[src,fg,...extra];
+      return Object.fromEntries(r.maps.map((key,i)=>[key,list[i]]));
+    }
+    if(type==='perlin'&&Array.isArray(r.lattice))return raster.perlin(buf(),w,h,p,r,hex(p.a),hex(p.b),maps());
+    if(type==='displace'&&r.mapMode!=null)return raster.displace(buf(),w,h,src,fg,p,r,maps());
     if(type==='displace'&&Array.isArray(r.pos)&&Array.isArray(r.initial)){
       const out=buf(),dx=p.dx===r.initial[0]?r.pos[0]:2*p.dx,dy=p.dy===r.initial[1]?r.pos[1]:2*p.dy;
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
@@ -337,7 +341,7 @@ const Fidelity=(()=>{
     if(type==='outline'&&r.stroke)return raster.stroke(buf(),w,h,src,p,r,hex(p.color));
     if(type==='recursive_subdiv'&&Array.isArray(r.palette)&&r.palette.length&&Array.isArray(r.splits)&&
       r.splits.length===2&&r.splits.every(Number.isFinite)&&Number.isFinite(r.phase)){
-      const out=buf(),colors=r.palette.slice(0,256).map(rgb),lines=[],rng=raster.artRandom(p.seed,r.signed);
+      const out=buf(),colors=r.palette.slice(0,256).map(rgb),lines=[],rng=raster.artRandom(p.seed,r.sequence??r.signed);
       colors[0]=hex(p.a);
       const split=()=>clamp(r.splits[0]+(r.splits[1]-r.splits[0])*(.5+.5*Math.sin(r.phase*tau/360+rng.next()*tau)));
       // node_recursive_subdiv draws three split ratios per box in breadth-first
@@ -346,7 +350,7 @@ const Fidelity=(()=>{
       for(let i=0;i<Math.min(5,Math.max(1,p.depth));i++){
         const next=[];
         for(const box of boxes){
-          const a=split(),b=split(),c=split(),flip=rng.next()>=.5;
+          const a=split(),b=split(),c=split(),flip=rng.choose?rng.choose(2):rng.next()>=.5;
           const [x,y,W,H]=flip?[box[1],box[0],box[3],box[2]]:box;
           const add=(x,y,u,v)=>next.push(flip?[y,x,v,u]:[x,y,u,v]);
           const line=(x,y,u,v)=>lines.push(flip?[y,x,v,u,i]:[x,y,u,v,i]);
@@ -357,7 +361,7 @@ const Fidelity=(()=>{
         }
         boxes=next;
       }
-      const palette=raster.artRandom(p.seed+r.colorSeed,r.signed);
+      const palette=raster.artRandom(p.seed+r.colorSeed,r.sequence??r.signed);
       function hsv(){
         const [H,S,V]=[r.hue,r.saturation,r.value].map(v=>palette.integer(v[0],v[1])/255);
         return [0,1,2].map(k=>255*V*(1-S+S*clamp(Math.abs(fract(H-k/3)*6-3)-1))).concat(255);
@@ -381,7 +385,7 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='random_shape'&&typeof r.forms==='string'&&Array.isArray(r.amount))
-      return raster.silhouette(buf(),w,h,p,r,hex(p.color));
+      return raster.silhouette(buf(),w,h,p,r,hex(p.color),maps().uv);
     if(type==='random_shape'&&typeof r.forms==='string'){
       const out=buf(),rand=random(p.seed),ink=hex(p.color);
       const choose=s=>typeof s==='string'?s[Math.floor(rand()*s.length)]:'';
@@ -479,18 +483,23 @@ const Fidelity=(()=>{
       const min=r.length?.[1]?clamp(r.length[0]/r.length[1]):.4;
       const mesh=Array.isArray(r.meshAngle)&&r.meshAngle.length===2;
       const dx=[1,0,-1,0,1],dy=[0,-1,0,1,0];
+      const varying=r.width?.[0]!==r.width?.[1],stepsPerBlade=1+(varying?r.segments+1:0);
+      const children=r.scatter?integer(r.children,0,16):0;
+      if(children*p.count*r.segments>65536)throw Error('Reduce strand count or scatter');
       for(let j=0;j<p.count;j++){
         if(mesh){
-          // Strand Create reserves five seeds per mesh point and one for
-          // direction. Use the third slot for triangle selection. Reusing
-          // the first barycentric value biases the density on this runner.
-          const seed=p.seed+j*6,t=raster.random1D(seed),i=Math.min(3,Math.floor(raster.random1D(seed+2)*4));
-          const u=Math.sqrt(t),v=raster.random1D(seed+1),rng=raster.artRandom(seed+5);
+          // __mesh selects a triangle, then reseeds for each barycentric
+          // coordinate. Strand Create reserves five seeds before rotation.
+          const seed=p.seed+j*6,t=raster.random1D(seed,r.sequence);
+          const i=r.sequence===raster.DESKTOP?raster.artRandom(seed,r.sequence).index(4):
+            Math.min(3,Math.floor(raster.random1D(seed+2)*4));
+          const u=Math.sqrt(t),v=raster.random1D(seed+1,r.sequence),rng=raster.artRandom(seed+5,r.sequence);
           const coord=a=>u*((1-v)*a[i]+v*a[i+1]);
           const angle=rng.range(r.meshAngle[0],r.meshAngle[1])*tau/360;
           blades.push({x:w*(p.x+p.rx*coord(dx))/100,y:h*(p.y+p.ry*coord(dy))/100,
             length:p.length*rng.range(min,1),wind:Math.cos(angle)+Math.sin(p.phase*tau/100)*.22,
-            rise:Math.sin(angle),color:raster.random1D(r.paintSeed+j)});
+            rise:Math.sin(angle),paintSeed:r.paintSeed+j*stepsPerBlade,
+            color:fract(raster.random1D(r.paintSeed+j*stepsPerBlade,r.sequence)+(r.tintShift||0))});
           continue;
         }
         const a=2*rand()-1,b=2*rand()-1;
@@ -505,13 +514,22 @@ const Fidelity=(()=>{
           // Interpolate in the rasterizer. Sampling the gradient at each
           // texel instead introduces stops that are absent in the mesh.
           const count=Math.max(1,Math.min(32,r.segments|0));
-          const paint=t=>colors[Math.round(fract(t)*255)].map((v,k)=>v*(tint?.[k]??255)/255);
-          let start=paint(0);
+          const paint=t=>colors[Math.round(fract(t+(r.lengthShift||0))*255)].map((v,k)=>v*(tint?.[k]??255)/255);
+          const widthAt=j=>{
+            const base=varying?r.width[0]+raster.random1D(b.paintSeed+j+1,r.sequence)*(r.width[1]-r.width[0]):r.width?.[0]??1;
+            return Math.min(4,base*(r.thickness?raster.curve(r.thickness,j/count):1)/2);
+          };
+          let start=paint(0),startWidth=widthAt(0);
+          const scatter=seed=>{const rng=raster.artRandom(seed,r.sequence);rng.next();return rng;};
+          let offset=children&&scatter(b.paintSeed);
           for(let j=0;j<count;j++){
             const a=j/count,c=(j+1)/count,end=paint(c),z=b.length*a,Z=b.length*c;
-            const width=Math.min(4,(r.width?.[0]||1)*(r.thickness?raster.curve(r.thickness,c):1)/2);
-            segment(out,w,h,b.x+b.wind*z,b.y-z*b.rise,b.x+b.wind*Z,b.y-Z*b.rise,width,start,end);
-            start=end;
+            const width=widthAt(j+1);
+            const draw=(x,y)=>segment(out,w,h,x+b.wind*z,y-z*b.rise,x+b.wind*Z,y-Z*b.rise,startWidth,start,end,width);
+            draw(b.x,b.y);
+            if(children&&varying)offset=scatter(b.paintSeed+j+2);
+            for(let k=0;k<children;k++)draw(b.x+offset.range(-r.spread,r.spread),b.y+offset.range(-r.spread,r.spread));
+            start=end;startWidth=width;
           }
           continue;
         }
@@ -923,13 +941,13 @@ const Fidelity=(()=>{
       const fill=hex(p.color);
       for(let i=0;i<p.count;i++){
         let lo=0,hi=weights.length-1;
-        const t=(r.mapSeeded?raster.random1D(p.seed+i):rand())*sum;
+        const t=(r.mapSeeded?raster.random1D(p.seed+i,r.sequence):rand())*sum;
         while(lo<hi){const mid=(lo+hi)>>1;if(weights[mid]<=t)lo=mid+1;else hi=mid;}
         if(r.mapSeeded&&Array.isArray(r.diameter)){
           const seed=p.seed+i+i*100*Math.PI,[a,b]=r.diameter;
-          const radius=Math.min(8,scatterScale(a,b,seed)/2);
+          const radius=Math.min(8,scatterScale(a,b,seed,r.sequence)/2);
           const colorSeed=seed+(a===b?0:2)+6;
-          const ink=colors?.[Math.round(255*raster.random1D(colorSeed))]||fill;
+          const ink=colors?.[Math.round(255*raster.random1D(colorSeed,r.sequence))]||fill;
           stampCircle(out,w,h,lo%w+.5,Math.floor(lo/w)+.5,radius,ink,r.mode,true);
           continue;
         }
@@ -987,12 +1005,13 @@ const Fidelity=(()=>{
     let state=seed|0;
     return ()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296;
   }
-  function segment(out,w,h,x,y,X,Y,radius,color,end){
-    const dx=X-x,dy=Y-y,len=dx*dx+dy*dy||1,R=Math.max(.5,radius);
+  function segment(out,w,h,x,y,X,Y,radius,color,end,finish=radius){
+    const dx=X-x,dy=Y-y,len=dx*dx+dy*dy||1,R=Math.max(.5,radius,finish);
     for(let v=Math.max(0,Math.floor(Math.min(y,Y)-R));v<Math.min(h,Math.max(y,Y)+R);v++)
       for(let u=Math.max(0,Math.floor(Math.min(x,X)-R));u<Math.min(w,Math.max(x,X)+R);u++){
         const s=clamp(((u+.5-x)*dx+(v+.5-y)*dy)/len);
-        if((u+.5-x-s*dx)**2+(v+.5-y-s*dy)**2<=R*R){
+        const width=finish===radius?R:Math.max(.5,radius+(finish-radius)*s);
+        if((u+.5-x-s*dx)**2+(v+.5-y-s*dy)**2<=width*width){
           const i=(v*w+u)*4;
           if(end)for(let k=0;k<4;k++)out[i+k]=color[k]+(end[k]-color[k])*s;
           else out.set(color,i);
@@ -1004,9 +1023,9 @@ const Fidelity=(()=>{
     return v(0)?.type==='dynaDraw_circle_fill'&&v(8)&&Array.isArray(scale)&&scale.length===4&&
       scale.every(Number.isFinite)&&scale[0]===scale[2]&&scale[1]===scale[3];
   }
-  function scatterScale(a,b,seed){
+  function scatterScale(a,b,seed,sequence){
     if(a===b)return a;
-    const x=a+(b-a)*raster.random1D(seed),y=a+(b-a)*raster.random1D(seed+1);
+    const x=a+(b-a)*raster.random1D(seed,sequence),y=a+(b-a)*raster.random1D(seed+1,sequence);
     return Math.max(x,y);
   }
   // dynaDraw_circle_fill uses point stamps below four pixels. In
@@ -1027,7 +1046,9 @@ const Fidelity=(()=>{
     p.seed=integer(v(10),0,999999);p.count=integer(v(2),1,256);p.size=integer(v(3)?.[1],1,64);
     r.mode=v(18);r.wiggle=v(33);r.scatter=v(9)===1;
     if(v(6)===4&&r.scatter&&uniformCircle(v)){
-      r.pathSeeded=true;r.distance=Number(v(22))||0;r.shift=Number(v(21))||0;r.hueShift=Number(v(58))||0;
+      Object.assign(r,{pathSeeded:true,sequence:raster.DESKTOP,window:v(45),alpha:v(12),offset:v(50),
+        radial:v(39),snap:!!v(37),step:v(36),scaleOffset:v(54),scaleRange:v(57),anchor:v(40),area:v(5)});
+      r.distance=Number(v(22))||0;r.shift=Number(v(21))||0;r.hueShift=Number(v(58))||0;
     }
     r.min=integer(v(3)?.[0],1,64);r.keys=gradient(v(11));
     if(r.keys.length)p.color='#'+rgb(r.keys[0][1]).slice(0,3).map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -1116,7 +1137,8 @@ const Fidelity=(()=>{
         for(let m=j*p.count+(r.pathSeeded&&j?1:0);m<end;m++){
           const seed=p.seed+2*m;
           let local=seed+m*100*Math.PI;
-          const progress=r.pathSeeded?fract(raster.random1D(seed)+r.shift):r.scatter?rand():(m-j*p.count)/p.count;
+          const progress=r.pathSeeded?fract(raster.random1D(seed,r.sequence)+r.shift):r.scatter?rand():(m-j*p.count)/p.count;
+          if(r.window&&(progress<r.window[0]||progress>r.window[1]))continue;
           let pos=length*progress,i=0;
           while(i<spans.length-1&&pos>spans[i])pos-=spans[i++];
           const t=pos/(spans[i]||1);
@@ -1125,17 +1147,41 @@ const Fidelity=(()=>{
           if(r.pathSeeded){
             // Only variable axes consume scale seeds. Uniform scale uses
             // the larger draw. Distance always reserves two seed slots.
-            radius=scatterScale(min,p.size,local)*.5;
+            radius=scatterScale(min,p.size,local,r.sequence)*.5;
             if(min!==p.size)local+=2;
             if(r.distance){
-              x+=(2*raster.random1D(local)-1)*r.distance;
-              y+=(2*raster.random1D(local+1)-1)*r.distance;
+              x+=(2*raster.random1D(local,r.sequence)-1)*r.distance;
+              y+=(2*raster.random1D(local+1,r.sequence)-1)*r.distance;
             }
             local+=2;
-            if(wig[0]||wig[1])x+=wig[0]+raster.random1D(local++)*(wig[1]-wig[0]);
-            if(wig[2]||wig[3])y+=wig[2]+raster.random1D(local++)*(wig[3]-wig[2]);
+            if(wig[0]||wig[1])x+=wig[0]+raster.random1D(local++,r.sequence)*(wig[1]-wig[0]);
+            if(wig[2]||wig[3])y+=wig[2]+raster.random1D(local++,r.sequence)*(wig[3]-wig[2]);
             // Position, rotation and scale offsets each reserve two slots.
-            sample=colors?fract(raster.random1D(local+6)+r.hueShift):0;
+            // Circular stamps are rotation-invariant. Still reserve both
+            // rotation seeds before sampling scale and gradient.
+            x+=m*(r.step?.[0]||0);y+=m*(r.step?.[1]||0);
+            if(r.offset?.some(Boolean)){
+              const t=raster.random1D(local,r.sequence);
+              x+=r.offset[0]+t*(r.offset[1]-r.offset[0]);y+=r.offset[2]+t*(r.offset[3]-r.offset[2]);
+            }
+            if(r.radial?.some(Boolean)){
+              const shift=r.radial[0]+(r.radial[1]-r.radial[0])*raster.random1D(local+1,r.sequence);
+              const dx=x-w*(r.area?.[0]??.5),dy=y-h*(r.area?.[1]??.5),d=Math.hypot(dx,dy)||1;
+              x+=shift*dx/d;y+=shift*dy/d;
+            }
+            if(r.scaleOffset?.some(Boolean)){
+              const t=raster.random1D(local+4,r.sequence),a=r.scaleOffset;
+              radius+=Math.max(a[0]+t*(a[1]-a[0]),a[2]+t*(a[3]-a[2]))/2;
+            }
+            if(r.scaleRange){
+              const [a,b]=r.scaleRange;
+              radius*=a===b?a:a+(b-a)*raster.random1D(local+5,r.sequence);
+            }
+            radius=Math.min(128,Math.max(0,radius));
+            if(!radius)continue;
+            x+=radius*(1-2*(r.anchor?.[0]??.5));y+=radius*(1-2*(r.anchor?.[1]??.5));
+            if(r.snap){x=Math.round(x);y=Math.round(y);}
+            sample=colors?fract(raster.random1D(local+6,r.sequence)+r.hueShift):0;
           }else{
             radius=(min+rand()*(p.size-min))*.5;
             if(r.wiggle){
@@ -1144,7 +1190,13 @@ const Fidelity=(()=>{
             }
             sample=colors?rand():0;
           }
-          const ink=colors?.[Math.round(sample*255)]||color;
+          let ink=colors?.[Math.round(sample*255)]||color;
+          if(r.alpha&&(r.alpha[0]!==1||r.alpha[1]!==1)){
+            const [a,b]=r.alpha;
+            const opacity=a===b?a:a+(b-a)*raster.random1D(local+6+Number(r.keys?.length!==1),r.sequence);
+            ink=ink.slice();ink[3]*=clamp(opacity);
+            if(!ink[3])continue;
+          }
           stampCircle(out,w,h,x,y,radius,ink,r.mode,r.pathSeeded);
         }
       }
@@ -1192,14 +1244,14 @@ const Fidelity=(()=>{
   // first draw of the next seed consumed, which is also the next angle.
   // Advance this stream even for particles that have expired when seeking.
   function borderStream(r,seed){
-    let theta=raster.random1D(seed)*tau,rng;
+    let theta=raster.random1D(seed,r.sequence)*tau,rng;
     function range(a,def=0,k=0){
       const x=Number(a?.[k]??def);
       return rng.range(x,Number(a?.[k+1]??x));
     }
     return ()=>{
       const x=Math.cos(theta),y=-Math.sin(theta);
-      rng=raster.artRandom(++seed);
+      rng=raster.artRandom(++seed,r.sequence);
       theta=rng.next()*tau;
       const life=rng.integer(r.life?.[0]??20,r.life?.[1]??20);
       rng.next(); // per-particle seed

@@ -90,3 +90,70 @@ test('animated desktop stripe offsets and gradient shifts keep moving',()=>{
   assert.equal(M.sample(doc,9).nodes[0].p.dy,3);assert.notDeepEqual(image(doc),image(doc,9));
   doc.output=2;assert.notDeepEqual(image(doc),image(doc,9));
 });
+
+test('separate vector and angle surfaces use luminance, respect masks and retain channels',()=>{
+  const n=E.node(1,'displace',[],{dx:0,dy:0,edge:'Clamp'});
+  const s=new Uint8ClampedArray([10,20,30,255,40,50,60,255,70,80,90,255,100,110,120,255]);
+  const zero=s.map((v,i)=>i%4===3?255:0),one=s.map(()=>255);
+  const r=n.renderParams={mapMode:1,maps:['axis'],separate:true,strength:.5,middle:0,angle:0,channels:15};
+  const pixel=(...maps)=>Array.from(E.process(n,2,2,s,zero,null,maps).slice(0,4));
+  assert.deepEqual(pixel(one),[70,80,90,255]);
+  r.mapMode=2;assert.deepEqual(pixel(one),[40,50,60,255]);
+  r.channels=1;assert.deepEqual(pixel(one),[40,20,30,255]);
+  r.maps.push('mask');assert.deepEqual(pixel(one,zero),[10,20,30,255]);
+  r.invertMask=true;assert.deepEqual(pixel(one,zero),[40,20,30,255]);
+  r.maps.push('strength');r.strength=[0,.5];assert.deepEqual(pixel(one,zero,zero),[10,20,30,255]);
+  assert.deepEqual(pixel(one,zero,one),[40,20,30,255]);
+});
+test('animated Perlin controls and live UV maps survive worker rendering and desktop write-back',()=>{
+  const inputs=Array.from({length:23},()=>({r:{d:0}}));
+  for(const [i,v] of [[0,[20,20]],[1,[0,0]],[2,[3,3]],[3,2],[4,true],[5,123],[14,2],[15,.5],[17,1],[21,[0,1]],[22,[0,1]]])
+    inputs[i].r.d=v;
+  inputs[2]={anim:true,r:[[[0,0],[3,3]],[[0,20],[9,5]]]};
+  inputs[16]={from_node:'uv',from_index:0,r:{d:-4},opaque:7};
+  const data={previewNode:'noise',attributes:{surface_dimension:[20,20]},nodes:[
+    {type:'Node_Solid',id:'uv',inputs:[{}, {r:{d:0xff802020}}]},{type:'Node_Perlin',id:'noise',inputs}]};
+  const {doc}=D.convert(data),n=doc.nodes.at(-1);
+  assert.deepEqual(E.inputLabels(n),['UV']);
+  assert.deepEqual(M.sample(doc,5).nodes.at(-1).renderParams.lattice,[4.5,3.5]);
+  assert.deepEqual(D.patch(doc).data,data);
+  const before=image(doc);
+  assert.equal(new Set(before.filter((v,i)=>i%4===0)).size,1);
+  assert.throws(()=>E.setMap(doc,n,'uv',n.id),/ycle|loop/i);
+  assert.deepEqual(image(doc),before);
+  E.setMap(doc,n,'uv',null);
+  assert.equal(D.patch(doc).data.nodes[1].inputs[16].from_node,undefined);
+  assert.notDeepEqual(image(doc),before);assert.notDeepEqual(image(doc,5),image(doc));
+  E.setMap(doc,n,'uv',1);n.renderParams.uvMix=.3;
+  const back=D.patch(doc).data.nodes[1].inputs;
+  assert.equal(back[16].opaque,7);assert.equal(back[17].r.d,.3);assert.deepEqual(back[2],inputs[2]);
+  const runner=new (require('../assets/execution'))();
+  for(const frame of [5,0,5])runner.visit(doc,frame,[doc.output],E.limits,(_,v,read)=>assert.deepEqual(read(),image(doc,frame)));
+});
+test('random shape UV alpha and recursive phase are effective before compositing',()=>{
+  const n=E.node(1,'random_shape',[],{count:1,size:16,seed:23});
+  n.renderParams={maps:['uv'],sequence:2,uvMix:0,range:[1,1],amount:[1],offset:[.5,.5],forms:'r',cut:0};
+  const m=new Uint8ClampedArray(16*16*4).fill(255);
+  assert.ok(count(E.process(n,16,16,m))>0);
+  m.fill(0);assert.equal(count(E.process(n,16,16,m)),0);
+  const inputs=[156600,[32,32],0,2,0,[4294967295],[0,255],[0,255],[0,255],530469,true,4278190080,1,[.3,.7],[]].map(d=>({r:{d}}));
+  inputs[2]={r:[[[0,0],0],[[0,20],180]],anim:true};
+  const {doc}=D.convert({attributes:{surface_dimension:[32,32]},nodes:[{id:1,type:'Node_Recursive_Subdiv',inputs}]});
+  assert.notDeepEqual(image(doc,0),image(doc,10));assert.equal(doc.nodes[0].renderParams.sequence,2);
+  doc.nodes[0].p.width=0;doc.nodes[0].renderParams.curved=true;
+  const result=D.patch(doc).data.nodes[0].inputs;
+  assert.equal(result[10].r.d,false);assert.ok(result[12].attri.curved);assert.deepEqual(result[2],inputs[2]);
+});
+test('structured desktop settings reject invalid values and keep nested fields',()=>{
+  const v=[[[0,30],.01,[0,1],true,{x:'opaque'}]];
+  assert.deepEqual(D.setting(JSON.stringify(v),[]),v);
+  for(const s of ['[1e309]','[{"__proto__":1}]','{}','not json'])assert.throws(()=>D.setting(s,[]));
+});
+test('deterministic random nodes fold into downstream inputs without evaluating shuffled generators',()=>{
+  const V=require('../assets/values');
+  const inputs=[755153,3,10,false].map(d=>({r:{d}}));
+  const evaluate=()=>V.resolver({nodes:[{type:'Node_Random',id:123,inputs}]}).read({from_node:123});
+  assert.equal(evaluate(),3+7*1112911994/2**32);
+  inputs[9]={r:{d:3}};inputs[13]={r:{d:1}};inputs[14]={r:{d:8}};
+  assert.equal(evaluate(),8);inputs[3].r.d=true;assert.equal(evaluate(),undefined);
+});

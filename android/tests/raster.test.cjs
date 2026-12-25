@@ -316,3 +316,50 @@ test('seeded bridge scatter is repeatable after edits and buffer reuse',()=>{
   n.p.seed--;
   assert.deepEqual(E.process(E.copyNode(n),32,32,null,null,changed),initial);
 });
+
+test('desktop WELL512 agrees with an independent unsigned BigInt model over 1024 seeds',()=>{
+  // Use a rotating array rather than the renderer's circular indices.
+  function reference(seed){
+    const u=x=>BigInt.asUintN(32,x);
+    let x=BigInt(seed);
+    const words=Array.from({length:16},()=>x=u(214013n*x+2531011n)>>16n);
+    return ()=>{
+      const b=u(words[0]^(words[0]<<16n)^words[13]^(words[13]<<15n));
+      const c=words[9]^(words[9]>>11n);
+      const a=words[0]=b^c,d=a^((a<<5n)&0xda442d24n);
+      const last=words.pop();
+      words.unshift(u(last^(last<<2n)^b^(b<<18n)^(c<<28n)^d));
+      return words[0];
+    };
+  }
+  for(let k=0;k<1024;k++){
+    const seed=[0,1,-1,755153,156600,667682,157890,4294967295][k]??Math.imul(k,2654435761);
+    const next=reference(seed),r=R.artRandom(seed,R.DESKTOP);
+    const index=n=>Number((next()|((next()&0x7fffffffn)<<32n))%BigInt(n));
+    assert.equal(R.random1D(seed,2),r.next());next();
+    for(let j=0;j<32;j++)assert.equal(r.next()*2**32,Number(next()));
+    assert.equal(r.range(-2,-2),-2);next();
+    assert.equal(r.choose(3),Number(next()%3n));
+    for(const n of [1,5,7,256,999999,67108864,4294967295])assert.equal(r.index(n),index(n));
+    assert.equal(r.integer(19,-11),index(31)-11);
+    assert.equal(r.next()*2**32,Number(next()));
+  }
+});
+test('desktop mixed draw sequence and optional runner capture',()=>{
+  // Regression vectors. A native capture is checked separately when present.
+  const rows=[[0,3473694700,-2,1,6,2,0,3360220770],[1,2919988226,-2,5,-1,1,0,2169849609],
+    [755153,1112911994,-2,2,-9,1,0,2278426897],[156600,3823522122,-2,4,2,0,0,383956941],
+    [667682,427334992,-2,2,17,0,0,2621320244],[157890,2777397487,-2,1,16,2,0,2103145546]];
+  const capture=process.env.GML_RANDOM_TRACE;
+  if(capture){
+    const native=JSON.parse(require('node:fs').readFileSync(capture,'utf8'));
+    assert.deepEqual(native.map(a=>a[0]),rows.map(a=>a[0]));
+    rows.push(...native);
+  }
+  for(const [seed,...expected] of rows){
+    const r=R.artRandom(seed,2);
+    const values=[r.next()*2**32,r.range(-2,-2),r.index(7),r.integer(-11,19),r.choose(3),r.index(1),r.next()*2**32];
+    assert.equal(expected.length,values.length);
+    values.forEach((v,i)=>assert.equal(v,expected[i],'seed '+seed+' operation '+(i+1)));
+  }
+});

@@ -18,8 +18,12 @@ function volume(out,w,h,p,ink,hash,settings){
       const j=y*w+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
       if(z>=depth[j])continue;
       depth[j]=z;
-      for(let k=0;k<3;k++)out[4*j+k]=face?face[k]:ink[k]*gain;
-      out[4*j+3]=alpha;
+      const mode=face&&!settings.normals?settings.emitter?.blend:0,t=alpha/255;
+      for(let k=0;k<3;k++){
+        const v=face?face[k]:ink[k]*gain,prev=out[4*j+k];
+        out[4*j+k]=mode===1?prev+(v-prev)*t:mode===2?prev+v*t:mode===3?Math.max(prev,v*t):v;
+      }
+      out[4*j+3]=mode?alpha+out[4*j+3]*(1-t):alpha;
     }
   }
   // Orthographic particle cameras use a reproducible frame-local replay.
@@ -47,14 +51,14 @@ function volume(out,w,h,p,ink,hash,settings){
       const f=t<0?t+frames:t;
       if(!t)index=0;
       if(r.mode===1?f<delay||f>=delay+r.duration:r.mode===2?!r.trigger:f%Math.max(1,delay))continue;
-      const amount=Math.max(0,Math.min(100,R.artRandom(p.seed+f).integer(...r.amount)));
+      const amount=Math.max(0,Math.min(100,R.artRandom(p.seed+f,settings.sequence).integer(...r.amount)));
       if(frame-t<Math.max(...r.life))commands.push([index,amount,frame-t]);
       index+=amount;
     }
     let count=0;
     for(const [first,amount,age] of commands.reverse()){
       for(let j=0;j<amount&&count<p.count;j++){
-        const id=first+j,seed=p.seed+id*78,rng=R.artRandom(seed),physics=R.artRandom(seed);
+        const id=first+j,seed=p.seed+id*78,rng=R.artRandom(seed,settings.sequence),physics=R.artRandom(seed,settings.sequence);
         const velocity=vector(rng,r.speed),radial=rng.range(...r.radialSpeed);
         let delta;
         if(r.shape===0)delta=r.span.map(v=>v*rng.range(-1,1));
@@ -97,7 +101,8 @@ function volume(out,w,h,p,ink,hash,settings){
         const [vx,vy,vz]=velocity,align=r.align&&age>0;
         const angle=align?Math.atan2(vy,vx):0,tilt=align?Math.atan2(Math.hypot(vx,vy),vz):0;
         const a=Math.cos(angle),b=Math.sin(angle),c=Math.cos(tilt),s=Math.sin(tilt);
-        const axes=[[a*c,b*c,-s],[-b,a,0],[a*s,b*s,c]];
+        const axes=r.billboard?[[-cy,sy,0],[-sp*sy,-sp*cy,cp],[cp*sy,cp*cy,sp]]:
+          [[a*c,b*c,-s],[-b,a,0],[a*s,b*s,c]];
         for(let k=0;k<3;k++){
           if(!rotation[k])continue;
           const u=(k+1)%3,v=(k+2)%3,co=Math.cos(rotation[k]*rad),si=Math.sin(rotation[k]*rad);

@@ -227,8 +227,24 @@ function displayNode(parent,n,action) {
   if (state.doc.output===n.id) el(line,'span','end','OUTPUT');
   return line;
 }
+function mapPanel(n){
+  const spec=Engine.types[n.type],r=n.renderParams;
+  panel('Surface maps');
+  for(const [key,[,label]] of Object.entries(spec.maps)){
+    const index=r.maps?.indexOf(key)??-1;
+    const source=index<0?null:n.inputs[spec.inputs.length+index];
+    button(sheet,label+' · '+(source==null?'Connect':caption(get(source))),()=>{
+      panel(label+' map');
+      const set=id=>edit(()=>Engine.setMap(state.doc,n,key,id));
+      if(source!=null)button(sheet,'Disconnect',()=>set(null));
+      const blocked=new Set([n.id]);
+      for(const m of Engine.order(state.doc))if(m.inputs.some(id=>blocked.has(id)))blocked.add(m.id);
+      for(const m of layers())if(!blocked.has(m.id))displayNode(sheet,m,()=>set(m.id));
+    });
+  }
+}
 function pickInput(n,port) {
-  panel(Engine.types[n.type].inputs[port]+' input');
+  panel(Engine.inputLabels(n)[port]+' input');
   el(sheet,'p','','Choose a source. Nodes that would create a loop are hidden.');
   for (const src of layers()) {
     if (!Engine.canConnect(state.doc,n.id,port,src.id)) continue;
@@ -309,6 +325,15 @@ function detailedInputs(n){
     });
   }
   el(sheet,'small','','Enter vectors as comma-separated numbers. Use one #RRGGBBAA color per line. Gradient colors start with a position from 0 to 1.');
+  if(['random_shape','recursive_subdiv'].includes(n.type)||r.pathSeeded||r.mapSeeded||r.borderStream||
+      n.type==='strands'&&r.meshAngle||n.type==='3d_particle'&&r.emitter){
+    r.sequence??=r.signed?1:0;
+    const modes=['Legacy mobile',null,'GameMaker desktop'];
+    if(['random_shape','recursive_subdiv'].includes(n.type))modes[1]='GameMaker HTML5';
+    pick(r,'sequence','Random sequence',modes);
+  }
+  if(r.tracks)el(sheet,'p','','Animated fields use the keyframes in Original inputs.');
+  if(r.maps?.includes('uv'))value(r,'uvMix','UV mix',0,1);
   if(n.type==='outline'||n.type==='edge_detect'){
     const outline=n.type==='outline',key=outline?'filter':'sides';
     group('Directions');
@@ -339,7 +364,6 @@ function detailedInputs(n){
     value(r,'colorSeed','Color seed',0,999999,true);palette(r,'palette','Palette');
     for(const k of ['hue','saturation','value'])value(r,k,k,0,255,true);
     check(r,'curved','Vary gap by depth');value(r,'gapCurve','Gap curve');
-    check(r,'signed','GameMaker HTML5 random sequence');
   }else if(n.type==='random_shape'){
     check(r,'weighted','Use weighted count at imported count');
     value(r,'amount','Count choices',1,40,true,true);value(r,'range','Size range',0,4);
@@ -348,7 +372,13 @@ function detailedInputs(n){
     value(r,'corners','Corner modes',0,3,true,true);value(r,'cut','Cut probability',0,1);
     value(r,'cutSize','Cut size',0,1);value(r,'cutOffset','Cut offset');
     value(r,'polar','Radial probability',0,1);pool('cutMirror','Cut mirror',/^[nhvb]+$/);
-    pick(r,'aa','Sampling',['1×','2×','4×','8×']);check(r,'signed','GameMaker HTML5 random sequence');
+    pick(r,'aa','Sampling',['1×','2×','4×','8×']);
+  }else if(n.type==='path_cloud'){
+    value(r,'window','Path range',0,1);value(r,'shift','Path shift');value(r,'distance','Distance');
+    value(r,'step','Position step');value(r,'wiggle','Position wiggle');value(r,'offset','Offset ranges');
+    value(r,'radial','Radial offset');value(r,'anchor','Anchor');check(r,'snap','Snap to pixels');
+    value(r,'scaleRange','Random scale',0,16);value(r,'scaleOffset','Scale offsets');
+    value(r,'alpha','Opacity',0,1);value(r,'hueShift','Gradient shift');palette(r,'keys','Colors');
   }else if(n.type==='path_stroke'){
     value(r,'start','Path start',0,1);value(r,'shift','Shift');
     check(r,'limit','Clamp shift');check(r,'invert','Invert range');
@@ -356,17 +386,25 @@ function detailedInputs(n){
     check(r,'dash','Dash');value(r,'pattern','Dash distances',0,512,false,true);
     value(r,'dashShift','Dash shift');palette(r,'keys','Line gradient');
   }else if(n.type==='displace'){
-    pick(r,'mapMode','Mode',[null,'Vector','Angle','Gradient',null,'Radial','Zoom']);
+    pick(r,'mapMode','Mode',[r.position?'Linear':null,'Vector','Angle','Gradient',null,'Radial','Zoom']);
+    if(r.maps?.includes('axis'))check(r,'separate','Separate axis maps');
+    if(r.maskMix!=null)value(r,'maskMix','Mask mix',0,1);
+    if(r.maps?.includes('mask')){check(r,'invertMask','Invert mask');check(r,'alphaOnly','Mask alpha only');}
+    if(r.channels!=null)value(r,'channels','RGBA bit mask',0,15,true);
+    if(r.position)value(r,'position','Linear offset (px)');
+    if(r.strengthCurve){check(r,'curved','Use strength curve');value(r,'strengthCurve','Strength curve');}
     value(r,'strength','Strength');value(r,'middle','Midpoint');value(r,'angle','Gradient angle °');value(r,'center','Center');
     check(r,'iterate','Iterate');value(r,'iterations','Iterations',1,64,true);value(r,'repeat','Passes',1,8,true);
     pick(r,'blendMode','Blend',['Replace','Darker','Lighter','Mix']);value(r,'mix','Mix',0,1);
     check(r,'reposition','Reposition');check(r,'fade','Fade distance');check(r,'stopEmpty','Stop at empty pixels');
   }else if(n.type==='perlin'){
     value(r,'lattice','Scale X, Y',.001,1024);value(r,'origin','Position');check(r,'tile','Tile');
-    value(r,'rotation','Rotation °');value(r,'frequency','Octave frequency',.01,16);value(r,'decay','Amplitude',0,4);
+    value(r,'rotation','Rotation °');value(r,'frequency','Octave frequency',0,16);value(r,'decay','Amplitude',0,4);
     pick(r,'mode','Blend',['Average','Max','Min','Multiply']);value(r,'input','Input levels');value(r,'output','Output levels');
     pick(r,'colored','Color',['Grayscale','RGB','HSV']);r.ranges.forEach((_,i)=>value(r.ranges,i,'Channel '+(i+1),0,1));
   }else if(n.type==='strands'){
+    value(r,'tintShift','Tint shift');value(r,'lengthShift','Length gradient shift');
+    if(r.scatter!=null){check(r,'scatter','Scatter children');value(r,'children','Child strands',0,16,true);value(r,'spread','Scatter distance',0,128);}
     value(r,'segments','Segments',1,32,true);value(r,'meshAngle','Angle range');value(r,'paintSeed','Color seed',0,999999,true);
     value(r,'width','Width range',0,8);palette(r,'colors','Along strand');palette(r,'tints','Random tint');
   }else if(n.type==='3d_particle'){
@@ -375,6 +413,7 @@ function detailedInputs(n){
     group('Camera');value(v,'focus','Focus XYZ');value(v,'zoom','Zoom',.001,100);
     value(v,'yaw','Horizontal °');value(v,'pitch','Elevation °');
     if(r.lights){value(r.lights,'ambient','Ambient RGB');r.lights.sources.forEach((_,j)=>value(r.lights.sources,j,'Light '+(j+1)+' XYZ, RGB'));}
+    check(e,'billboard','Face camera');pick(e,'blend','Blend',['Normal','Alpha','Add','Maximum']);
     group('Emission');check(e,'enabled','Spawn');pick(e,'mode','Schedule',['Interval','Burst','Trigger']);
     check(e,'trigger','Trigger active');value(e,'delay','Delay',0,240,true);value(e,'duration','Duration',0,240,true);
     value(e,'amount','Birth range',0,100,true);check(e,'loop','Loop');value(e,'warm','Pre-roll (−1 for loop)',-1,240,true);
@@ -413,11 +452,13 @@ function inspect() {
   output.disabled=pinned;
   const more=button(top,'',()=>actions(n),'','more');
   more.setAttribute('aria-label','Node options');
-  spec.inputs.forEach((label,i)=>{
+  Engine.inputLabels(n).forEach((label,i)=>{
     const row=el(inspector,'div','field',label);
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
   const details=n.renderParams||{};
+  if(spec.maps&&(details.lattice||details.amount||details.mapMode!=null))
+    button(inspector,'Surface maps',()=>mapPanel(n));
   if(n.type==='3d_particle'&&details.normals&&get(details.sourceId)){
     button(inspector,'Edit particle source',()=>choose(details.sourceId));
     return;
@@ -431,8 +472,9 @@ function inspect() {
   }
   if(n.type==='outline'||n.type==='edge_detect'&&details.sides||
      n.type==='3d_particle'&&details.emitter||n.type==='perlin'&&details.lattice||
+     details.pathSeeded||details.mapSeeded||details.borderStream||
      n.type==='random_shape'&&details.amount||n.type==='recursive_subdiv'&&details.splits||
-     n.type==='displace'&&details.mapMode||n.type==='path_stroke'&&details.paths||n.type==='strands'&&details.segments)
+     n.type==='displace'&&details.mapMode!=null||n.type==='path_stroke'&&details.paths||n.type==='strands'&&details.segments)
     button(inspector,n.type==='outline'||n.type==='edge_detect'?'Directions and settings':'Desktop settings',()=>detailedInputs(n));
   if (n.type==='image') {
     button(inspector,'Draw on image',()=>paintEditor(n));
@@ -512,7 +554,7 @@ function actions(n) {
   panel(caption(n));
   if(n.inputs.length===2)button(sheet,'Swap inputs',()=>edit(()=>n.inputs.reverse()));
   for(const [port,src] of n.inputs.entries()){
-    button(sheet,'Insert before '+Engine.types[n.type].inputs[port],()=>library({source:src,target:n.id,port,insert:true}),'tile','plus');
+    button(sheet,'Insert before '+Engine.inputLabels(n)[port],()=>library({source:src,target:n.id,port,insert:true}),'tile','plus');
   }
   const label=field('Node label','text',n.label||'');
   button(sheet,'Rename node',()=>edit(()=>{n.label=label.value.trim();}));
@@ -565,7 +607,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.16.0');
+  panel('Pixel Composer  ·  0.17.0');
   el(sheet,'h3','','Project settings');
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);

@@ -58,6 +58,17 @@ const Motion=(()=>{
     const integer=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
     if (!integer(d.frames??24,1,120)||!integer(d.fps??12,1,30)) throw Error('Invalid timeline');
     for(const n of d.nodes) {
+      const tracks=n.renderParams?.tracks;
+      if(tracks!==undefined){
+        const spec=types[n.type].tracks;
+        if(!spec||!tracks||typeof tracks!=='object')throw Error('Invalid desktop tracks');
+        for(const [key,points] of Object.entries(tracks)){
+          const width=Array.isArray(n.renderParams[key])?2:1;
+          if(!Object.hasOwn(spec,key)||!Array.isArray(points)||!points.length||points.length>256||
+            points.some((a,i)=>!Array.isArray(a)||a.length!==width+1||!a.every(Number.isFinite)||
+              i&&a[0]<=points[i-1][0]))throw Error('Invalid desktop track');
+        }
+      }
       if(n.keys===undefined)continue;
       if(!Array.isArray(n.keys)||n.keys.length>1000) throw Error('Invalid keyframes');
       for(const k of n.keys) {
@@ -67,8 +78,22 @@ const Motion=(()=>{
       }
     }
   }
+  function sampleSettings(settings,f){
+    const r={...settings};
+    delete r.tracks;
+    for(const [key,points] of Object.entries(settings.tracks)){
+      let j=0;
+      while(j<points.length-1&&points[j][0]<f)j++;
+      const b=points[j],a=points[Math.max(0,j-1)];
+      const t=a===b?0:Math.min(1,Math.max(0,(f-a[0])/(b[0]-a[0])));
+      const at=i=>a[i]+t*(b[i]-a[i]);
+      r[key]=b.length===3?[at(1),at(2)]:at(1);
+    }
+    return r;
+  }
   function sample(d,f) {
     return {...d,nodes:d.nodes.map(n=>{
+      if(n.renderParams?.tracks)n={...n,renderParams:sampleSettings(n.renderParams,f)};
       if(!n.keys?.length&&!n.expressions)return n;
       const p={...n.p};
       for(const key of new Set((n.keys||[]).map(k=>k.key))) {

@@ -7,6 +7,26 @@ const Values=(()=>{
   const vec=v=>Array.isArray(v)?v:[v];
   const safe=v=>typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'&&v.length<=limit;
   const types={
+    // Only time-independent, deterministic Node_Random outputs can be
+    // folded. A shuffled or smoothed value requires a simulation history.
+    random:a=>{
+      if(!Number.isFinite(a[0])||a[3]||a[15]||a[22]===false)return;
+      const R=typeof module==='undefined'?Raster:require('./raster.js');
+      const rnd=R.artRandom(a[0],R.DESKTOP);
+      let v;
+      switch(a[9]??0){
+        case 0:v=rnd.range(a[1]??0,a[2]??1);break;
+        case 1:v=(a[11]??0)+Math.sqrt(-2*Math.log(rnd.next()))*Math.cos(2*Math.PI*rnd.next())*(a[12]??1);break;
+        case 2:v=rnd.next()<=(a[13]??.5);break;
+        case 3:{
+          const count=bounded(Math.round(a[14]??1));
+          v=0;for(let i=0;i<count;i++)v+=rnd.next()<=(a[13]??.5);
+          break;
+        }
+        default:return;
+      }
+      return a[23]?Math.round(v):v;
+    },
     number:([a,b])=>b?Math.round(a):a,number_simple:([a])=>a,boolean:([a])=>!!a,color:([a])=>a,string:([a])=>a,
     vector2:([x,y,i])=>i?[Math.round(x),Math.round(y)]:[x,y],
     vector3:([x,y,z,i])=>i?[x,y,z].map(Math.round):[x,y,z],
@@ -59,7 +79,7 @@ const Values=(()=>{
     string_split:([s,t,mode,n,trim])=>{if(mode)return;const a=s.split(t);return trim?a.map(x=>x.trim()):a;},
     string_trim:([s])=>s.trim()
   };
-  function resolver(data){
+  function resolver(data,queried){
     const nodes=new Map(data.nodes.filter(n=>n.id!=null).map(n=>[n.id,n]));
     const cache=new Map(),seen=new Set(),used=new Set(),tunnels=new Map();
     const kind=n=>String(n?.type).toLowerCase().replace(/^node_/,'');
@@ -86,6 +106,7 @@ const Values=(()=>{
     }
     let budget=100000;
     function read(port){
+      if(queried&&port&&typeof port==='object')queried.add(port);
       const p=follow(port);
       if(p?.from_node==null)return p?.r?.d??p?.raw_value?.d??p?.def_val;
       const n=nodes.get(p.from_node),type=kind(n),index=p.from_index||0;

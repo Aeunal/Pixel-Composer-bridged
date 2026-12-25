@@ -3,21 +3,43 @@
 // consult an example's name or thumbnail, including when an input is missing.
 const Raster=(()=>{
   const tau=2*Math.PI,clamp=t=>Math.max(0,Math.min(1,t)),fract=x=>x-Math.floor(x);
-  // Use unsigned WELL512 shifts with GameMaker-style seeding. Its range
-  // and integer helpers consume a second draw, unlike irandom_range.
-  function artRandom(seed,signed=false){
+  // Saved mobile projects omit the mode or carry a boolean HTML5 flag.
+  // The desktop stream uses unsigned state, full words and different call
+  // counts. See random_function.gml and the RERand / gamemaker-rand notes.
+  const DESKTOP=2;
+  function initWord(seed,desktop){
+    const v=Math.imul(seed,214013)+2531011;
+    return desktop?v>>>16:(v>>16)&0x7fffffff;
+  }
+  function artRandom(seed,mode=0){
+    const desktop=mode===DESKTOP,signed=mode===true||mode===1;
     const words=new Uint32Array(16);
-    for(let i=0;i<16;i++)words[i]=seed=((Math.imul(seed,214013)+2531011)>>16)&0x7fffffff;
+    for(let i=0;i<16;i++)words[i]=seed=initWord(seed,desktop);
     let j=0;
-    function next(){
+    function word(){
       const first=words[j],tap=words[(j+13)&15],other=words[(j+9)&15];
       const u=first^(first<<16)^tap^(tap<<15),v=other^(signed?other>>11:other>>>11);
       const mix=words[j]=u^v;
       j=(j+15)&15;
       const back=words[j];
       words[j]=back^(back<<2)^u^(u<<18)^(v<<28)^mix^((mix<<5)&0xda442d24);
-      return (words[j]&0x7fffffff)/2147483647;
+      return words[j];
     }
+    if(desktop){
+      const next=()=>word()/4294967296;
+      // irandom and irandom_range concatenate two draws, least significant
+      // first. Reduce before multiplying so all 63 bits survive JS doubles.
+      function index(n){
+        const lo=word(),hi=word()&0x7fffffff;
+        if(n<=1)return 0;
+        if(n<=67108864)return ((hi%n)*(4294967296%n)+lo)%n;
+        return Number(((BigInt(hi)<<32n)|BigInt(lo))%BigInt(n));
+      }
+      return {next,index,choose:n=>word()%n,letter:s=>s[index(s.length)],
+        range:(a,b)=>Math.min(a,b)+Math.abs(a-b)*next(),
+        integer:(a,b)=>Math.min(Math.trunc(a),Math.trunc(b))+index(Math.abs(Math.trunc(b)-Math.trunc(a))+1)};
+    }
+    function next(){return (word()&0x7fffffff)/2147483647;}
     function pair(){const x=next();next();return x;}
     return {next,integer:(a,b)=>Math.min(Math.max(a,b),Math.min(a,b)+Math.floor(next()*(Math.abs(b-a)+1))),
       range:(a,b)=>a===b?a:Math.min(a,b)+Math.abs(a-b)*pair(),
@@ -26,23 +48,33 @@ const Raster=(()=>{
   // Pixel Composer random_function.gml reseeds on every random1D call.
   // Only four of the sixteen WELL512 words affect the first draw. Keep
   // these in registers so scatter can sample thousands of independent seeds.
-  function firstDraw(seed){
+  function firstDraw(seed,desktop){
     let a,b,c;
     for(let i=0;i<16;i++){
-      seed=((Math.imul(seed,214013)+2531011)>>16)&0x7fffffff;
+      seed=initWord(seed,desktop);
       if(i===0)a=seed;
       if(i===9)b=seed;
       if(i===13)c=seed;
     }
     const u=a^(a<<16)^c^(c<<15),v=b^(b>>>11),mix=u^v;
     const z=seed^(seed<<2)^u^(u<<18)^(v<<28)^mix^((mix<<5)&0xda442d24);
-    return (z&0x7fffffff)/2147483647;
+    return desktop?(z>>>0)/4294967296:(z&0x7fffffff)/2147483647;
   }
-  function random1D(seed){
-    const i=Math.floor(seed),t=seed-i,a=firstDraw(i);
-    return t===0?a:a+(firstDraw(i+1)-a)*t;
+  function random1D(seed,mode=0){
+    const desktop=mode===DESKTOP,i=Math.floor(seed),t=seed-i,a=firstDraw(i,desktop);
+    return t===0?a:a+(firstDraw(i+1,desktop)-a)*t;
   }
-  function silhouette(out,w,h,p,r,ink){
+  function silhouette(out,w,h,p,r,ink,uv){
+    if(uv){
+      const pixels=silhouette(new Uint8ClampedArray(out.length),w,h,p,r,ink),mix=r.uvMix??1;
+      for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const X=Math.min(w-1,Math.floor((x+.5)*(1-mix)+mix*w*uv[i]/255));
+        const Y=Math.min(h-1,Math.floor((y+.5)*(1-mix)+mix*h*(1-uv[i+1]/255)));
+        const a=pixels[(Y*w+X)*4+3]*uv[i+3]/255;
+        if(a){out.set(ink,i);out[i+3]=a;}
+      }
+      return out;
+    }
     // Oversampling operates on a temporary mask. Cap it independently of
     // the requested factor so a large project cannot allocate a 4K tile.
     let aa=1<<Math.min(3,Math.max(0,r.aa|0));
@@ -57,7 +89,7 @@ const Raster=(()=>{
       }
       return out;
     }
-    const rng=artRandom(p.seed,r.signed),limit=Math.min(w,h),samples=r.samples||1;
+    const rng=artRandom(p.seed,r.sequence??r.signed),limit=Math.min(w,h),samples=r.samples||1;
     const count=()=>{
       const weights=Array.isArray(r.amount)?r.amount.slice(0,128):[];
       const n=weights[rng.index(weights.length||1)];
@@ -371,11 +403,15 @@ const Raster=(()=>{
     }
     return Boolean(q&4)!==(x<0)?-y:y;
   }
-  // iq_noise in sh_simplex uses three lattice corners per octave. In
-  // particular, the sine hash is very sensitive to precision before sin().
+  // shader_set_m uses the RGB mean for scalar maps. UV coordinates are
+  // red and inverted green. Alpha masks output only for getUVA shaders.
+  function mapped(range,surface,i){
+    if(!Array.isArray(range))return range;
+    return surface?range[0]+(range[1]-range[0])*(surface[i]+surface[i+1]+surface[i+2])/765:range[0];
+  }
   // sh_perlin_tiled hashes integer lattice coordinates once per render.
   // Rotating the gradients animates the field without sliding the grid.
-  function perlin(out,w,h,p,r,a,b){
+  function perlin(out,w,h,p,r,a,b,maps={}){
     const f=Math.fround,cache=new Map(),phase=f(p.phase/360),seed=f(f(43758.545)+p.seed%100000);
     const ratio=p.scale===r.initialScale?1:r.initialScale/p.scale;
     const cells=r.lattice.map(x=>r.tile?Math.max(1,Math.floor(x*ratio)):x*ratio);
@@ -394,8 +430,8 @@ const Raster=(()=>{
       return g[0]*x+g[1]*y;
     }
     const wrap=(x,n)=>x-n*Math.floor(x/n);
-    function sample(x,y){
-      let [u,v]=cells,amp=1,weight=0,val=r.mode>=2?1:0;
+    function sample(x,y,sx,sy,frequency,decay){
+      let u=sx,v=sy,amp=1,weight=0,val=r.mode>=2?1:0;
       for(let j=0;j<p.octaves;j++){
         let x0=Math.floor(x),y0=Math.floor(y),x1=x0+1,y1=y0+1;
         const dx=x-x0,dy=y-y0,tx=dx*dx*(3-2*dx),ty=dy*dy*(3-2*dy);
@@ -404,31 +440,40 @@ const Raster=(()=>{
         const l1=dot(x0,y1,dx,dy-1)*(1-tx)+dot(x1,y1,dx-1,dy-1)*tx;
         const n=(.5+l0*(1-ty)+l1*ty)*amp;
         val=r.mode===1?Math.max(val,n):r.mode===2?Math.min(val,n):r.mode===3?val*n:val+n;
-        weight+=amp;amp*=r.decay;u*=r.frequency;v*=r.frequency;x*=r.frequency;y*=r.frequency;
+        weight+=amp;amp*=decay;u*=frequency;v*=frequency;x*=frequency;y*=frequency;
       }
       if(!r.mode)val/=weight||1;
       return r.output[0]+(val-r.input[0])/(r.input[1]-r.input[0]||1)*(r.output[1]-r.output[0]);
     }
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
-      const u=(x+.5)/w-r.origin[0],v=(y+.5)/h-r.origin[1];
-      const X=(r.tile?fract(u):u*c-v*s)*cells[0],Y=(r.tile?fract(v):v*c+u*s)*cells[1];
-      const t=sample(X,Y);
+      let u=(x+.5)/w,v=(y+.5)/h,sx=cells[0],sy=cells[1];
+      if(maps.uv){
+        u+=(maps.uv[i]/255-u)*r.uvMix;v+=(1-maps.uv[i+1]/255-v)*r.uvMix;
+      }
+      if(maps.scale){
+        const scale=mapped(r.lattice,maps.scale,i)*ratio;
+        sx=sy=r.tile?Math.max(1,Math.floor(scale)):scale;
+      }
+      u-=r.origin[0];v-=r.origin[1];
+      const X=(r.tile?fract(u):u*c-v*s)*sx,Y=(r.tile?fract(v):v*c+u*s)*sy;
+      const frequency=mapped(r.frequency,maps.frequency,i),decay=mapped(r.decay,maps.decay,i);
+      const t=sample(X,Y,sx,sy,frequency,decay);
       if(!r.colored)for(let k=0;k<3;k++)out[i+k]=a[k]+(b[k]-a[k])*t;
       else{
-        const channels=[t,sample(X+1.7227,Y+4.55529),sample(X+6.995,Y+6.82063)].map((t,j)=>{
+        const channels=[t,sample(X+1.7227,Y+4.55529,sx,sy,frequency,decay),sample(X+6.995,Y+6.82063,sx,sy,frequency,decay)].map((t,j)=>{
           const [min,max]=r.ranges[j]||[0,1];return min+(max-min)*t;
         });
         const [hue,sat,val]=channels;
         for(let k=0;k<3;k++)out[i+k]=255*(r.colored===1?channels[k]:
           val*(1-sat+sat*clamp(Math.abs(fract(hue-k/3)*6-3)-1)));
       }
-      out[i+3]=255;
+      out[i+3]=(maps.uv?maps.uv[i+3]:255)*(maps.mask?maps.mask[i+3]/255:1);
     }
     return out;
   }
   // Nonlinear maps work in normalized texture coordinates, including
   // subpixel strength. Apply the boundary policy only to the final lookup.
-  function displace(out,w,h,src,map,p,r){
+  function displace(out,w,h,src,map,p,r,maps={}){
     const iterations=r.iterate?Math.max(1,Math.min(64,r.iterations|0)):1;
     const repeat=Math.max(1,Math.min(8,r.repeat|0));
     if(w*h*iterations*repeat>32000000)throw Error('Reduce displacement iterations or canvas size');
@@ -436,26 +481,39 @@ const Raster=(()=>{
     const index=(x,y)=>4*(Math.max(0,Math.min(w-1,x))+w*Math.max(0,Math.min(h-1,y)));
     const gray=i=>(map[i]+map[i+1]+map[i+2])/765;
     const brightness=(a,i)=>(a[i]*.2126+a[i+1]*.7152+a[i+2]*.0722)*a[i+3]/65025;
+    const second=r.separate&&maps.axis,original=src;
+    const transfer=x=>r.curved?curve(r.strengthCurve,x):x;
     const temp=repeat>1?new Uint8ClampedArray(out.length):null;
     for(let pass=0;pass<repeat;pass++){
       const dst=(repeat-pass)%2?out:temp;
       for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         const u=(x+.5)/w,v=(y+.5)/h;
+        const strength=mapped(r.strength,maps.strength,i),mid=mapped(r.middle,maps.middle,i);
         let X=u,Y=v;
         for(let k=0;k<4;k++)dst[i+k]=src[i+k];
         if(r.iterate&&r.stopEmpty&&!src[i+3])continue;
         for(let n=1;n<=iterations;n++){
           if(!r.reposition){X=u;Y=v;}
-          const x0=Math.floor(X*w),y0=Math.floor(Y*h),j=index(x0,y0),t=r.strength*n/iterations;
-          if(r.mapMode===1){X+=(map[j]/255-r.middle)*t;Y+=(map[j+1]/255-r.middle)*t;}
-          else if(r.mapMode===2){
-            const angle=map[j]*tau/255,d=(map[j+1]/255-r.middle)*t;
+          if(maps.uv){
+            const q=index(Math.floor(X*w),Math.floor(Y*h));
+            X+=(maps.uv[q]/255-X)*r.uvMix;Y+=(1-maps.uv[q+1]/255-Y)*r.uvMix;
+          }
+          const x0=Math.floor(X*w),y0=Math.floor(Y*h),j=index(x0,y0),t=strength*n/iterations;
+          if(r.mapMode===0){
+            const d=transfer(brightness(map,j)-mid)*t;
+            X+=r.position[0]*d/w;Y+=r.position[1]*d/h;
+          }else if(r.mapMode===1){
+            X+=(second?transfer(brightness(map,j)-mid):map[j]/255-mid)*t;
+            Y+=(second?transfer(brightness(second,j)-mid):map[j+1]/255-mid)*t;
+          }else if(r.mapMode===2){
+            const angle=(second?brightness(map,j):map[j]/255)*tau;
+            const d=transfer((second?brightness(second,j):map[j+1]/255)-mid)*t;
             X+=Math.cos(angle)*d;Y+=Math.sin(angle)*d;
           }else if(r.mapMode===3){
             const dx=gray(index(x0+1,y0))-gray(index(x0-1,y0)),dy=gray(index(x0,y0+1))-gray(index(x0,y0-1));
-            X+=(dx*cos-dy*sin-r.middle)*t;Y+=(dx*sin+dy*cos-r.middle)*t;
+            X+=(dx*cos-dy*sin-mid)*t;Y+=(dx*sin+dy*cos-mid)*t;
           }else{
-            const d=(brightness(map,j)-r.middle)*t,cx=r.center[0],cy=r.center[1],dx=X-cx,dy=Y-cy;
+            const d=transfer(brightness(map,j)-mid)*t,cx=r.center[0],cy=r.center[1],dx=X-cx,dy=Y-cy;
             const a=r.mapMode===5?Math.cos(Math.PI*d):d,b=r.mapMode===5?Math.sin(Math.PI*d):0;
             X=cx+dx*a-dy*b;Y=cy+dy*a+dx*b;
           }
@@ -473,6 +531,14 @@ const Raster=(()=>{
         }
       }
       src=dst;
+    }
+    if(maps.mask||r.channels!==undefined&&r.channels!==15||r.maskMix<1){
+      const mask=maps.mask;
+      for(let i=0;i<out.length;i+=4)for(let k=0;k<4;k++){
+        const alpha=mask?mask[i+3]/255*(r.alphaOnly?1:mask[i+k%3]/255):1;
+        const factor=((r.channels??15)&(1<<k))?(r.maskMix??1)*(mask&&r.invertMask?1-alpha:alpha):0;
+        out[i+k]=original[i+k]+(out[i+k]-original[i+k])*factor;
+      }
     }
     return out;
   }
@@ -987,6 +1053,6 @@ const Raster=(()=>{
     }
     return out;
   }
-  return {perlin,displace,random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
+  return {DESKTOP,perlin,displace,random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

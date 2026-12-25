@@ -136,15 +136,15 @@ const Graph=(()=>{
       b.setAttribute('aria-label',caption(n));
       const c=el(b,'canvas');watchCard(c,id);
       el(b,'strong','',caption(n));
-      el(b,'small','',n.bypass?'BYPASS':state.doc.output===id?'OUTPUT':n.group||(n.inputs.length?Engine.types[n.type].inputs.join(' · '):'Source'));
+      el(b,'small','',n.bypass?'BYPASS':state.doc.output===id?'OUTPUT':n.group||(n.inputs.length?Engine.inputLabels(n).join(' · '):'Source'));
       const socket=button(box,'',()=>{wire=wire===id?null:id;hint();},'socket out');
       socket.dataset.src=id;socket.setAttribute('aria-label','Connect from '+numberOf(id));
       n.inputs.forEach((src,i)=>{
-        const pin=button(box,Engine.types[n.type].inputs[i].slice(0,1),()=>{
+        const pin=button(box,Engine.inputLabels(n)[i].slice(0,1),()=>{
           if(wire)finish(wire,id,i);else pickInput(n,i);
         },'socket in'+i);
         pin.dataset.to=id;pin.dataset.port=i;pin.style.left=((i+1)*100/(n.inputs.length+1))+'%';
-        pin.setAttribute('aria-label',Engine.types[n.type].inputs[i]+' of '+numberOf(id));
+        pin.setAttribute('aria-label',Engine.inputLabels(n)[i]+' of '+numberOf(id));
         const add=button(world,'+',()=>{
           const a=output(src),b=input(id,i);
           library({source:src,target:id,port:i,point:[(a[0]+b[0]-W)/2,(a[1]+b[1]-H)/2],insert:true});

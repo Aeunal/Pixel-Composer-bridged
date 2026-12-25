@@ -23,14 +23,32 @@ const inventory=nodes.map(descriptor);
 write('desktop-coverage.csv',[['Desktop type','Category','Support','Mobile type','Static write-back candidates'],...inventory]);
 for(const label of new Set(inventory.map(r=>r[2])))console.log(label,inventory.filter(r=>r[2]===label).length);
 (async()=>{
-  const rows=[];
+  const rows=[],sockets=[];
+  const specs=new Map(nodes.map(n=>[n.key.toLowerCase(),n.ports]));
+  const report=process.env.PXC_INPUT_REPORT;
   for(const item of examples){
     const data=await D.read(Buffer.from(item.body,'base64'));
-    const {count,folded,outputMapped,slots,doc,skipped}=D.convert(data);
+    const queried=report?new WeakSet():undefined;
+    const {count,folded,outputMapped,slots,doc,skipped}=D.convert(data,queried);
+    if(report){
+      const ids=new Map(data.nodes.map((n,i)=>[n.id,i+1]));
+      data.nodes.forEach((node,index)=>{
+        const spec=specs.get(node.type.toLowerCase());
+        for(const [i,p] of (node.inputs||[]).entries()){
+          if(!p)continue;
+          const [label,kind]=spec?.[i]||['',''];
+          sockets.push([item.section||'Collection',item.title,index+1,node.type,i,label,kind,
+            p.from_node!=null?'Connected':p.anim?'Animated':p.global_use?'Global':'Literal',
+            ids.get(p.from_node)||'',p.from_index??'',queried.has(p)?'Yes':'No']);
+        }
+      });
+    }
     rows.push([item.collection?'Collection':item.section,item.title,data.nodes.length,count,folded,
       outputMapped?'Mapped':'Partial',slots.length,doc.nodes.filter(n=>n.keys?.length).length,
       [...new Set(skipped)].filter(k=>descriptor({key:k})[2]==='Graph only').sort().join(' ')]);
   }
+  if(report)fs.writeFileSync(report,[['Section','Project','Node','Type','Input','Label','Kind','Binding','From node','Output','Queried during import'],...sockets]
+    .map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\n')+'\n');
   write('example-coverage.csv',[['Library','Title','Desktop nodes','Approximated surface nodes','Values evaluated','Output','Demo inputs','Animated layers','Graph only types'],...rows]);
   for(const label of new Set(rows.map(r=>r[0]))){
     const section=rows.filter(r=>r[0]===label);

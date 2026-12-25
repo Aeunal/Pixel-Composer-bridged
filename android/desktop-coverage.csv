@@ -775,7 +775,7 @@
 "Node_Point_In_Area","Values","Graph only","",""
 "Node_Point_SDF","Values","Graph only","",""
 "Node_Points_Remap","Values","Graph only","",""
-"Node_Random","Values","Graph only","",""
+"Node_Random","Values","Static value","",""
 "Node_Rotation_Random_Data","Values","Graph only","",""
 "Node_Rotation_Range_Data","Values","Graph only","",""
 "Node_Scatter_Point_Fibonacci","Values","Graph only","",""

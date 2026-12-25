@@ -133,19 +133,53 @@ const Archive=(()=>{
       const {nodes}=await open();
       const index=new Map(nodes.map(n=>[n.key.toLowerCase(),n]));
       const data=JSON.parse(JSON.stringify(original));
+      const queried=new WeakSet();
+      let imported;
+      try{imported=Desktop.convert(data,queried).doc;}catch{/* Graph-only files can still be edited. */}
+      const rendered=new Set(imported?.nodes.map(n=>n.desktopIndex));
       const refs=new Map(data.nodes.map((n,i)=>[n.id,i+1]));
       const rows=data.nodes.map((n,i)=>({n,text:(i+1)+' · '+n.type+' '+(n.name||'')}));
       if(rows[focus])rows.unshift(...rows.splice(focus,1));
       panel('Original graph');
       button(sheet,'Back without changes',back);
-      el(sheet,'p','','Edit static inputs in a copy. Opening it regenerates mobile nodes from the desktop graph. Mobile-only edits stay in the current project.');
+      el(sheet,'p','','Opening a copy rebuilds mobile layers from the desktop graph. Mobile-only edits stay in this project.');
+      el(sheet,'small','','Read on import means the importer queried the socket. A renderer may use only part of its data. Other settings are kept for desktop export.');
+      const invalid=new Set();
+      const ready=()=>{
+        for(const group of invalid)if(!group.isConnected)invalid.delete(group);
+        if(!invalid.size)return true;
+        toast('Correct the invalid setting before continuing');return false;
+      };
+      function structured(parent,label,value,apply){
+        const group=el(parent,'details','archiveField');
+        el(group,'summary','',label);
+        group.ontoggle=()=>{
+          if(!group.open||group.children.length>1)return;
+          const initial=JSON.stringify(value,null,2);
+          const input=el(group,'textarea');
+          input.rows=7;input.spellcheck=false;input.setAttribute('aria-label',label);
+          input.style.cssText='width:100%;min-width:0;box-sizing:border-box;font:13px monospace';
+          input.value=initial;
+          const status=el(group,'small');
+          input.oninput=()=>{
+            try{
+              apply(Desktop.setting(input.value,value));
+              invalid.delete(group);status.textContent='';input.setAttribute('aria-invalid','false');
+            }catch(err){
+              invalid.add(group);status.textContent=err.message;input.setAttribute('aria-invalid','true');
+            }
+          };
+          button(group,'Restore this field',()=>{input.value=initial;input.oninput();});
+        };
+      }
       button(sheet,'Open edited copy',async()=>{
         try{
+          if(!ready())return;
           const d=Desktop.convert(data).doc;d.title=title.slice(0,40);
           await loadProject(d);
         }catch(err){toast(err.message);}
       },'tile primary');
-      if(data.attributes)button(sheet,'Export desktop copy',()=>deliver('pxc',new TextEncoder().encode(JSON.stringify(data))));
+      if(data.attributes)button(sheet,'Export desktop copy',()=>ready()&&deliver('pxc',new TextEncoder().encode(JSON.stringify(data))));
       search(rows,'Find node or number',(list,{n,text})=>{
         const row=el(list,'details','archiveRow');
         el(row,'summary','',text+(n.id!=null&&n.id===data.previewNode?' · Output':''));
@@ -154,29 +188,52 @@ const Archive=(()=>{
         row.ontoggle=()=>{
           if(!row.open||row.children.length>1)return;
           el(row,'p','',spec?.desc||String(n.type));
+          if(rendered.has(refs.get(n.id)-1))el(row,'small','','Mapped mobile layer');
+          if(n.attri)structured(row,'Node attributes',n.attri,x=>n.attri=x);
           if(!Array.isArray(n.inputs))return;
           n.inputs.forEach((port,i)=>{
             if(!port)return;
-            const [label,kind]=spec?.ports[i]||['Input',''];
+            const [label,kind]=spec?.ports?.[i]||['Input',''];
             const caption=i+' · '+label;
-            if(port.from_node!=null){
-              el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));return;
-            }
             const raw=port.r??port.raw_value,v=raw?.d;
-            if(v==null||kind==='Surface'){
-              el(row,'small','',caption+(port.anim?' · animated':' · unset')+'\n');return;
+            const linked=port.from_node!=null;
+            const status=queried.has(port)?'Read on import':'Retained';
+            el(row,'small','',status+(kind?' · '+kind:''));
+            if(linked)el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));
+            const simple=!linked&&kind!=='Surface'&&!port.anim&&!port.global_use&&
+              (Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<2000&&!/^[{[]/.test(v)||
+              Array.isArray(v)&&v.length>0&&v.length<=6&&v.every(Number.isFinite));
+            if(!simple){
+              if(!linked&&!port.anim&&!port.global_use&&typeof v==='string'&&v.startsWith('{')){
+                try{
+                  const parsed=JSON.parse(v);
+                  if(parsed&&typeof parsed==='object'){
+                    structured(row,caption+' · value',parsed,x=>raw.d=JSON.stringify(x));
+                    if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+                    return;
+                  }
+                }catch{/* Non-JSON strings remain editable through the port. */}
+              }
+              const tag=linked?'connection':port.anim?'keyframes':port.global_use?'global binding':'value and options';
+              structured(row,caption+' · '+tag,port,x=>{
+                if(x.from_node!=null&&!refs.has(x.from_node))throw Error('Unknown source node');
+                if(x.from_index!=null&&(!Number.isInteger(x.from_index)||x.from_index<0))throw Error('Invalid source output');
+                n.inputs[i]=x;
+              });
+              return;
             }
-            const simple=Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<2000||
-              Array.isArray(v)&&v.length>0&&v.length<=6&&v.every(Number.isFinite);
-            if(!simple||port.anim||port.global_use){
-              el(row,'small','',caption+' · retained\n');return;
+            if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+            const group=el(row,'div','archiveField',caption);
+            if('unit' in port&&['Vec2','Vec3','Vec4','Position','Dimension'].includes(kind)){
+              const unit=el(group,'label','','Relative units');
+              const toggle=el(unit,'input');toggle.type='checkbox';toggle.checked=!!port.unit;
+              toggle.onchange=()=>port.unit=typeof port.unit==='boolean'?toggle.checked:Number(toggle.checked);
             }
-            const group=el(row,'label','archiveField',caption);
             const values=Array.isArray(v)?v:[v];
             values.forEach((value,k)=>{
               const input=el(group,'input');
               input.type=typeof value==='boolean'?'checkbox':'text';
-              input.checked=!!value;input.value=String(value);
+              input.checked=!!value;input.value=String(value);input.setAttribute('aria-label',caption+' · '+(k+1));
               input.onchange=()=>{
                 let next=input.value;
                 if(typeof value==='boolean')next=input.checked;
