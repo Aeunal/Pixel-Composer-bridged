@@ -21,13 +21,14 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.14.0 | Local texture sizes, seeded noise, wide outlines, palette modes, radial color shifts, line width and sprite timing | Check 55 exact OpenGL cases, compare unrounded errors against 0.13.0 and upgrade on Android 15 |
 | 0.15.0 | Six-digit emitter seeds, bridge and map scatter, mesh strands, palette subdivisions, ellipse border spawns and sprite origins | Check 82 tests, 55 OpenGL cases, all sample covers and the 0.14.0 upgrade |
 | 0.16.0 | Direction filters, animated noise and displacement, subdivision and path controls, optional particle camera, bounded loop playback | Test individual layers, run 86 tests, compare fixed frames and verify the 0.15.0 upgrade |
+| 0.17.0 | Desktop sequence for shapes, subdivision, path scatter and strands. Live maps, fractional keyframes and structured inputs | Compare independent arithmetic models, restore seeds, test map routing and validate the 0.16.0 upgrade |
 
-## Remaining work after 0.16.0
+## Remaining work after 0.17.0
 
 - Compare the projected particle positions, birth order, color selection and preroll against a native camera trace. Skip inactive mask work when only the fast output is requested. Check that the debugger can still display the normal layer.
-- Expand typed ports and animated inputs. Raw desktop controls and renderer behavior need separate coverage checks. Add UV map connections to procedural sources and compare strand forces and shadow softness with native layers.
+- Expand typed ports and animated inputs. Raw desktop controls and renderer behavior need separate coverage checks. Use the socket report to prioritize untouched controls. Compare strand forces, shadows and mapped texture sampling with native layers.
 
-- Record native desktop draws and intermediate layers at fixed seeds. Start with seed 755153 and capture the second shape choice, the raw mask and the final cutout. Collect emitter birth positions, velocities and sizes before changing rectangle placement or the 3D projection.
+- Run the README trace probe on a native desktop runner and capture intermediate layers at fixed seeds. Start with seed 755153 and capture the second shape choice, the raw mask and the final cutout. Collect emitter birth positions, velocities and sizes before changing rectangle placement or the 3D projection.
 
 - Export reference RGBA frames from the desktop runtime at known frame numbers and resolutions. Use `android/tests/check-export.py` to compare native frames and isolate the first layer that diverges. Test alpha, edges, color and timing independently. Keep the saved cover checks as a smoke test.
 - Profile continuous dragging, playback, memory and the native document picker on physical phones. Verify large projects on low-memory phones before expanding the current device tiers.

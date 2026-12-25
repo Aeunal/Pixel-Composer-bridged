@@ -2,9 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.16.0
+## Updating to 0.17.0
 
-If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0 or 0.15.0 APK, install the signed 0.16.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0 or 0.16.0 APK, install the signed 0.17.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,7 +12,66 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.16.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.17.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+
+## Testing the renderer in 0.17.0
+
+Existing mobile projects retain their stored renderer settings. Reopen the original desktop graph or a bundled example to use the new defaults. Saving a separate mobile copy keeps the old project available.
+
+- **Random Shape Processor** uses the desktop random sequence for both Draw Random Shape and Recursive Subdivision. In Desktop settings, switch the sequence to test another runner. The two layers have independent seeds. With seed 755153 at 64 × 64, Android draws one rounded rectangle and two triangles before mirroring and cutting. Seed 156600 controls the split positions in the other branch.
+- **Tree** uses the desktop sequence for seeded path scatter. Edit path range, scale, scatter distance, offsets and opacity in Desktop settings. Inspect the foliage at node 23 before the trunk and falling leaves are composited.
+- **Grass Block** selects a mesh triangle using an integer draw and reseeds the barycentric coordinates. Strand controls include variable width, both gradient shifts and optional child strands. The mesh geometry and simulated forces remain approximations.
+- **Box Explode 3D** keeps fast preview as its default. Camera simulation supports billboard orientation and approximate blending. It generates the normals used by the highlight mask. The projection, transparency, particle placement and lighting still differ from desktop. The camera, image scatter and ellipse emitters retain their legacy sequence by default until their full spawn order is verified.
+
+### Connections and original settings
+
+In the inspector, **Surface maps** can connect or disconnect compatible layers. Draw Random Shape accepts UV coordinates. Perlin accepts UV, mask, scale, frequency and amplitude maps. Displace accepts UV, mask, strength, midpoint and a separate second axis map. In vector mode the second map controls Y. In angle mode it controls distance. The renderer includes these dependencies in cycle checks, preview invalidation and memory limits. UV sampling uses red for U and inverted green for V. The CPU implementation uses nearest sampling, including when a shape has already been supersampled.
+
+**Original inputs** opens the desktop node in a detached copy. Small values have direct controls. Expand other entries to edit structured JSON, such as gradients, curves, node attributes, keyframes and connections. Use the original project IDs in connection records. **Open edited copy** rebuilds the mobile graph. Keep a mobile save to retain mobile-only changes. Export preserves unknown desktop fields. Supported writes now include map links between imported layers, gap controls, selected gradients, scatter and strand controls, and selected particle and camera values. New mobile-only layers have no desktop source ID.
+
+Some continuous controls preserve floating-point animation tracks, including subdivision phase, shape size range, UV mix, displacement strength and Perlin scale. These use linear interpolation. Easing, live expressions, all global bindings and nonuniform paths are still incomplete. Shuffled or time-dependent Random values are excluded from constant folding.
+
+To inspect the importer across the whole bundled library, run the following after generating the archive.
+
+```sh
+PXC_INPUT_REPORT=/tmp/inputs.csv node android/tests/coverage.cjs
+```
+
+Each row identifies one serialized socket by project, node number and input index. **Queried during import** tracks calls to value and connection resolvers. It cannot confirm visual behavior. A queried socket can be used in a conditional check and an unmarked socket may be read directly for metadata or animation. Use layer renders to confirm a specific result.
+
+### Reproducing random draws
+
+The implementation follows the single-argument seed convention from the original [Random Shape](https://github.com/Ttanasart-pt/Pixel-Composer/blob/d6dfb0b993acaaa38000ea2c175d3f60c2b0c5f1/scripts/node_random_shape/node_random_shape.gml) and [Recursive Subdivision](https://github.com/Ttanasart-pt/Pixel-Composer/blob/d6dfb0b993acaaa38000ea2c175d3f60c2b0c5f1/scripts/node_recursive_subdiv/node_recursive_subdiv.gml) scripts. Arithmetic references include [RERand](https://gist.github.com/nkrapivin/ea4db4abb8a1994c0c1ba88f54196fa6) and [gamemaker-rand](https://docs.rs/gamemaker-rand/0.1.0/src/gamemaker_rand/lib.rs.html). The unit tests compare the mobile implementation to an independent BigInt model across 1,024 seeds. The mixed-operation vectors are regression fixtures. Direct verification against a native Pixel Composer runner is still pending.
+
+The following optional probe generates an independent trace on a native runner. Use an isolated project because reseeding changes global state. Record the runner version and target with the trace.
+
+```gml
+// Run once in an isolated native GameMaker project, in a Create event.
+// Each draw has its own statement to avoid argument evaluation differences.
+var _seeds = [0, 1, 755153, 156600, 667682, 157890];
+var _rows = [];
+for (var _i = 0; _i < array_length(_seeds); _i++) {
+    var _s = _seeds[_i];
+    random_set_seed(_s);
+    var _first = round(random(1) * 4294967296.0);
+    var _fixed = random_range(-2, -2);
+    var _index = irandom(6);
+    var _signed = irandom_range(-11, 19);
+    var _choice = choose(0, 1, 2);
+    var _only = irandom(0);
+    var _last = round(random(1) * 4294967296.0);
+    array_push(_rows, [_s, _first, _fixed, _index, _signed, _choice, _only, _last]);
+}
+var _file = file_text_open_write("pc-random-trace.json");
+file_text_write_string(_file, json_stringify(_rows));
+file_text_close(_file);
+```
+
+```sh
+GML_RANDOM_TRACE=/path/to/pc-random-trace.json node --test android/tests/raster.test.cjs
+```
+
+The test names the first mismatching seed and operation. Even when the draws agree, the call order in individual nodes and the rasterization of each shape still need layer comparisons.
 
 ## Testing the renderer in 0.16.0
 
@@ -71,7 +130,7 @@ The renderer also supports independently connected top, wall and height surfaces
 - Timing adapters target compositions of at most 16,384 pixels. History replay is bounded to three nested evaluations and three million node-pixels per replay. When the budget runs out, loop and hold use the current input and trails stop accumulating older frames.
 - Some imported shader settings and curves remain fixed. A mobile save retains the graph. Exporting a desktop copy only writes the static fields supported by the adapter.
 
-## Desktop examples and node coverage in 0.16.0
+## Desktop examples and node coverage in 0.17.0
 
 Open **Assets → Desktop examples and collections**. Swipe the category bar to reach Collections or All. Search by title. **Wood Floor** is a useful graph to start with. **Swing** demonstrates applying a collection to your selected layer.
 
@@ -87,11 +146,11 @@ The counts above use the 48-node profile. All 115 contain at least one convertib
 
 - **Open mobile graph** creates a new editable project. A partial graph opens on a mapped branch. The details screen flags an unavailable original output.
 - **Edit preview as pixels** starts from the saved thumbnail at its stored resolution. The preview may be a cover image. This is a single Image layer.
-- **Explore original graph** lets you search all serialized nodes, follow input references by number, and change simple unlinked values. **Open edited copy** regenerates a mobile approximation from the detached desktop data. This can omit mobile-only edits. Keep the original project.
+- **Explore original graph** lets you search all serialized nodes, follow input references by number, and edit simple and structured values. **Open edited copy** regenerates a mobile approximation from the detached desktop data. This can omit mobile-only edits. Keep the original project.
 - 54 collections offer demo inputs and **Apply to a copy of my project**. This copies the selected branch and, for two-input collections, the current output branch. The original stays in Assets. The result must fit the phone's graph and memory limits.
 - **+ → Desktop catalog** is the searchable index of 982 active desktop definitions. Tap an adapter to add the equivalent mobile node. **+** also lists all 166 native mobile types directly.
 
-The [per-node report](desktop-coverage.csv) distinguishes 145 approximate surface adapters, 40 static value evaluators, eight routing types, 25 types with limited support and 764 graph-only definitions. The importer also accepts the legacy Grid Noise name. The limited cases include specific path, 3D scene, simulation and time-based input combinations. Some settings are resolved during import and cannot be edited individually. Image references only resolve against a small set of included sprites. All other file paths are inert.
+The [per-node report](desktop-coverage.csv) distinguishes 145 approximate surface adapters, 41 static value evaluators, eight routing types, 25 types with limited support and 763 graph-only definitions. The importer also accepts the legacy Grid Noise name. The limited cases include specific path, 3D scene, simulation and time-based input combinations. Some settings are resolved during import and cannot be edited individually. Image references only resolve against a small set of included sprites. All other file paths are inert.
 
 Values are sampled on import. Numeric tracks use linear interpolation and may lose easing, precision and per-axis detail. The FLIP solver and cube emitter are bounded mobile approximations. Both replay deterministically when seeking. Desktop scripts, plugins, external resources and general scene or simulation execution remain unavailable. Coverage counts are compatibility measurements. Visual fidelity requires desktop reference renders.
 
@@ -134,7 +193,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.15.0.apk Pixel-Composer-Mobile-0.16.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.16.0.apk Pixel-Composer-Mobile-0.17.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -204,6 +263,46 @@ The benchmark uses frame 0 except for Magic Circle (52), Sci-fi Hex Hole (24), S
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
 The eight browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Renderer measurements for 0.17.0
+
+[Build 48](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/51764442679) tested [edf8799](https://github.com/Aeunal/Pixel-Composer-bridged/commit/edf8799ce73220adf0245b72856f9eee279b9b60). These scores use the CPU renderer from the signed package, the saved desktop covers and the fixed frames below. The underlying animation times may differ. Smoke Explosion has a sheet as its cover and stays outside the mean. The Android 15 upgrade test used the test-signed pair. The offline release checks the production certificate separately.
+
+| Project | Frame | Mean absolute RGB error |
+| --- | ---: | ---: |
+| Box Explode 3D | 0 | 15.15 |
+| Castle | 0 | 15.89 |
+| Cogwheels | 0 | 7.43 |
+| Cyber Frame | 0 | 17.26 |
+| Grass Block | 0 | 11.16 |
+| Magic Circle | 52 | 6.16 |
+| Ornate circle | 0 | 5.28 |
+| Random Shape Processor | 0 | 19.42 |
+| Sci-fi Hex Hole | 24 | 36.72 |
+| Smoke Explosion | 10 | Partial |
+| Spiral | 0 | 5.54 |
+| Star Collapse | 0 | 8.28 |
+| Tree | 0 | 10.93 |
+| Wavy Spiral | 12 | 7.06 |
+| Wood Floor | 0 | 9.80 |
+
+The mean was **12.58** over 14 scored graphs. All passed the per-project unrounded regression check. Relative to 0.16.0, the three improvements came from Random Shape Processor, Tree and Grass Block. Other fixed-frame scores held steady. The optional Box Explode 3D camera scored 21.17.
+
+### Interpreting the remaining differences
+
+- **Random Shape Processor** now has the horizontal arms. Interior cuts, grooves and corner silhouettes differ. Changing the subdivision seed by one changed 722 pixels in that layer and 140 in the composite. Changing the shape seed by one changed 812 in the raw mask and 1,978 in the composite. These observations measure sensitivity to inputs. Identifying the first difference against native output requires matching layer exports.
+- **Tree** changed 367 leaf-layer pixels between frames 0 and 7. Cluster spacing and trunk shading are still approximate. **Grass Block** has darker blades and a weaker shadow. Neither scene includes a reference for the individual force or displacement layers.
+- **Box Explode 3D** needs native birth, depth and camera traces before switching the default preview. **Sci-fi Hex Hole** needs a matched frame for the cylinder, material and lighting passes.
+- **Castle** and **Cyber Frame** retain differences in scatter and emission. A different generator alone made the map-scatter case worse in a trial. The current defaults keep the existing results while the relevant draw order remains incomplete.
+
+### Validation and cost
+
+The suite ran 95 tests. All 115 bundled graphs retained their original data through an unedited round trip. The independent seed model and the mixed-operation regression vectors run in the suite. Separate checks covered 75 frame visits and nine seed edit/restore cases. The optional importer report contains 35,704 serialized sockets. The count of queried sockets is not an estimate of desktop rendering parity.
+
+The simple linear displacement path copies one RGBA word per destination pixel. Radial masks reject unreachable radii and evaluate one half or quadrant when the shape and cutout have matching symmetry. Compared with the general paths in the first 0.17 build, 1,024 generated mask cases and 1,024 displacements gave the same bytes. An isolated host run measured median layer time at 6.70 ms on a 512 × 512 displacement and 1.56 ms for a 64 × 64 random shape. Timings vary with the host. In an alternating host test of the 15 graphs, the sum of per-project median cold CPU times rose by 2.8% relative to 0.16.0. Each median used 11 measured passes after three warm-ups. Some seeded operations still cost more. Physical device performance remains unmeasured.
+
+A 30-frame cache test for each of Tree, Random Shape Processor and the simulated Box Explode 3D camera required no additional render jobs on the second loop. The cache held 480 KiB for each of the two 64 × 64 examples and 1,920 KiB for the 128 × 128 camera example.
+
 
 ## Renderer measurements for 0.16.0
 
