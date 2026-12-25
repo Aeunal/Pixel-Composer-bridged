@@ -118,11 +118,18 @@ const Raster=(()=>{
         return false;
       }
       const mx=mirror==='h'||mirror==='b',my=mirror==='v'||mirror==='b';
-      return (u,v)=>hit(u,v)||mx&&hit(-u,v)||my&&hit(u,-v)||mx&&my&&hit(-u,-v);
+      const mask=(u,v)=>hit(u,v)||mx&&hit(-u,v)||my&&hit(u,-v)||mx&&my&&hit(-u,-v);
+      // Reflection preserves distance from the origin. Beyond the farthest
+      // bounding corner even snapping to a texel center cannot yield ink.
+      mask.bound=0;
+      for(const {x,y,size} of list)mask.bound=Math.max(mask.bound,1+Math.hypot(
+        Math.max(Math.abs(x),Math.abs(size-x)),Math.max(Math.abs(y),Math.abs(size-y))));
+      mask.mx=mx;mask.my=my;
+      return mask;
     }
     const selected=count(),base=make(r.initialSize&&p.size===r.initialSize*samples?limit:p.size/(r.range?.[1]||1),
       p.count===r.initialCount&&r.weighted!==false?selected:p.count);
-    let erase,radial=false;
+    let erase,radial=false,reflectX=base.mx,reflectY=base.my;
     if(rng.next()<r.cut){
       const scale=clamp(r.cutSize),negative=make(scale*limit,count()),side=rng.index(3);
       const shift=len=>Math.round(len/2-scale*len*rng.range(r.cutOffset?.[0]||0,r.cutOffset?.[1]??1));
@@ -130,6 +137,7 @@ const Raster=(()=>{
       radial=rng.next()<r.polar;
       const dir=rng.letter(typeof r.cutMirror==='string'?r.cutMirror:'');
       const mx=dir==='h'||dir==='b',my=dir==='v'||dir==='b';
+      reflectX=mx&&(radial||reflectX);reflectY=my&&(radial||reflectY);
       const cut=(x,y)=>Math.abs(x-cx)<=scale*w/2&&Math.abs(y-cy)<=scale*h/2&&negative(x-cx,y-cy);
       erase=(x,y)=>cut(x,y)||mx&&cut(-x,y)||my&&cut(x,-y)||mx&&my&&cut(-x,-y);
     }
@@ -141,7 +149,7 @@ const Raster=(()=>{
       if(!disk.has(square)){
         const radius=1.5*Math.sqrt(square),steps=Math.ceil(tau*radius);
         let hit=false;
-        if(radius<=limit*.71)for(let j=0;j<steps;j++){
+        if(radius<=limit*.71&&radius<=base.bound)for(let j=0;j<steps;j++){
           const angle=j/radius;
           if(base(Math.floor(Math.cos(angle)*radius)+.5,Math.floor(Math.sin(angle)*radius)+.5)){hit=true;break;}
         }
@@ -149,9 +157,16 @@ const Raster=(()=>{
       }
       return disk.get(square);
     }
-    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+    const nx=reflectX?Math.ceil(w/2):w,ny=reflectY?Math.ceil(h/2):h;
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
       const u=x+.5-w/2,v=y+.5-h/2;
-      if((radial?circular(u,v):base(u,v))&&!erase?.(u,v))out.set(ink,i);
+      if(!(radial?circular(u,v):base(u,v))||erase?.(u,v))continue;
+      out.set(ink,4*(y*w+x));
+      if(reflectX)out.set(ink,4*(y*w+w-1-x));
+      if(reflectY){
+        out.set(ink,4*((h-1-y)*w+x));
+        if(reflectX)out.set(ink,4*((h-y)*w-1-x));
+      }
     }
     if(!style)return out;
     // sh_rsh_corner uses the eight neighbors of the unmodified mask.
@@ -477,6 +492,24 @@ const Raster=(()=>{
     const iterations=r.iterate?Math.max(1,Math.min(64,r.iterations|0)):1;
     const repeat=Math.max(1,Math.min(8,r.repeat|0));
     if(w*h*iterations*repeat>32000000)throw Error('Reduce displacement iterations or canvas size');
+    // Single unmodulated linear passes need one nearest lookup. Skip
+    // the nested iteration, curve, mask and blend work in that case.
+    if(r.mapMode===0&&!r.iterate&&repeat===1&&!r.blendMode&&!r.curved&&
+      (r.channels??15)===15&&(r.maskMix??1)===1&&!Object.keys(maps).length&&
+      Number.isFinite(r.strength)&&Number.isFinite(r.middle)&&!(out.byteOffset%4||src.byteOffset%4)){
+      const dst=new Uint32Array(out.buffer,out.byteOffset,w*h),pixels=new Uint32Array(src.buffer,src.byteOffset,w*h);
+      const [dx,dy]=r.position,wrap=p.edge==='Wrap',clear=p.edge==='Clear';
+      const xoff=p.dx/w,yoff=p.dy/h;
+      for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j++){
+        const i=j*4;
+        const d=((map[i]*.2126+map[i+1]*.7152+map[i+2]*.0722)*map[i+3]/65025-r.middle)*r.strength;
+        let u=(x+.5)/w+dx*d/w+xoff,v=(y+.5)/h+dy*d/h+yoff;
+        if(clear&&(u<0||v<0||u>1||v>1)){dst[j]=0;continue;}
+        if(wrap){u=fract(u);v=fract(v);}
+        dst[j]=pixels[Math.max(0,Math.min(w-1,Math.floor(u*w)))+w*Math.max(0,Math.min(h-1,Math.floor(v*h)))];
+      }
+      return out;
+    }
     const cos=Math.cos(r.angle*tau/360),sin=Math.sin(r.angle*tau/360);
     const index=(x,y)=>4*(Math.max(0,Math.min(w-1,x))+w*Math.max(0,Math.min(h-1,y)));
     const gray=i=>(map[i]+map[i+1]+map[i+2])/765;

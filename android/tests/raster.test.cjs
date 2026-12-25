@@ -363,3 +363,23 @@ test('desktop mixed draw sequence and optional runner capture',()=>{
     values.forEach((v,i)=>assert.equal(v,expected[i],'seed '+seed+' operation '+(i+1)));
   }
 });
+
+test('linear fast path agrees with the general sampler including border and transparent texels',()=>{
+  for(const [w,h] of [[1,1],[19,13],[8,24]])for(const edge of ['Clear','Clamp','Wrap']){
+    const buffer=()=>new Uint8ClampedArray(w*h*4);
+    const src=buffer().map((v,i)=>i*37%256),map=buffer().map((v,i)=>i*17%256);
+    const p={edge,dx:-2,dy:1},r={mapMode:0,position:[5.74,-1.22],strength:1.02,middle:.34,angle:0};
+    const fast=R.displace(buffer().fill(255),w,h,src,map,p,r);
+    assert.deepEqual(fast,R.displace(buffer(),w,h,src,map,p,{...r,iterate:true,iterations:1}));
+  }
+});
+test('mirrored radial masks stay symmetric across odd and even canvas dimensions',()=>{
+  for(const w of [31,32,35]){
+    const h=29,out=new Uint8ClampedArray(w*h*4);
+    const r={forms:'ret',amount:[3],range:[.25,.5],offset:[0,1],mirror:'b',cut:1,cutSize:.6,
+      cutOffset:[0,1],polar:1,sequence:2,cutMirror:'b',corners:[0]};
+    R.silhouette(out,w,h,{size:16,count:3,seed:755153},r,[255,128,0,255]);
+    assert.ok(out.some(Boolean));
+    for(let i=0;i<w*h;i++)assert.equal(out[4*i+3],out[out.length-1-4*i]);
+  }
+});
