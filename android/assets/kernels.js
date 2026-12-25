@@ -94,7 +94,8 @@ const Kernels=(()=>{
       while(a*a+b*b<4&&k<p.steps){const z=a*a-b*b+p.real/100;b=2*a*b+p.imag/100;a=z;k++;}
       return k/p.steps;
     });
-    gen('Gradient_Stops',{shift:num('Shift %',0,-200,200),direction:choice('Type',['Linear','Circular','Angular','Diamond']),angle,x,y,
+    gen('Gradient_Stops',{shift:num('Shift %',0,-200,200),direction:choice('Type',['Linear','Circular','Angular','Diamond']),angle,
+      x:num('Center X',50,-200,300),y:num('Center Y',50,-200,300),
       count:num('Stops',2,1,6),...Object.fromEntries(Array.from({length:6},(_,i)=>[
         ['at'+i,num('Position '+(i+1),i?100:0)],['stop'+i,color('Color '+(i+1),i?'#ffbf78':'#20203e')],
         ['opacity'+i,num('Alpha '+(i+1),100)]

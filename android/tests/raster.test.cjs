@@ -46,6 +46,7 @@ test('animated camera import retains separate floor and wall tracks, profile, of
   assert.equal(at(2,0).p.height,0);assert.equal(at(2,9).p.height,30);
   assert.equal(at(2,48).p.floorScale,52);assert.equal(at(2,49).p.floorScale,0);
   assert.equal(at(2,9).renderParams.segments,6);
+  assert.equal(at(10,67).p.y,-50);assert.equal(at(10,57).p.y,18);
   assert.equal(at(7,69).p.dy,128);
   assert.equal(at(41,48).p.exposure,125);
   assert.equal(at(19,48).p.strength,200);

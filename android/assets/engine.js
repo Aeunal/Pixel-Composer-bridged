@@ -64,9 +64,10 @@ const Engine = (() => {
       done.add(id);
       // A camera exposes two outputs of the same particle simulation.
       // Resolve the live sampled values here for both worker and CPU renders.
-      const idRef=n.type==='3d_particle'&&n.renderParams?.normals&&n.renderParams.sourceId;
+      const idRef=n.type==='3d_particle'&&n.renderParams?.sourceId;
       const source=idRef&&doc.nodes.find(v=>v.id===idRef&&v.type===n.type&&!v.renderParams?.normals);
-      sorted.push(source?{...n,p:source.p,renderParams:{...source.renderParams,normals:true,sourceId:idRef}}:n);
+      const view=n.renderParams?.alternate?{alternate:true,view:n.renderParams.view,lights:n.renderParams.lights}:{};
+      sorted.push(source?{...n,p:source.p,renderParams:{...source.renderParams,...view,normals:!!n.renderParams.normals,sourceId:idRef}}:n);
     }
     if(targets)targets.forEach(visit);
     else {visit(doc.output);doc.nodes.forEach(n=>visit(n.id));}
@@ -407,7 +408,10 @@ const Engine = (() => {
   // Small temporal branches replay the requested samples from the animation
   // keys, including after arbitrary seeks. A shared budget prevents nested
   // loops from expanding without bound in untrusted documents.
-  function history(doc,n,current,reuse,budget={pixels:3000000,depth:0}){
+  function temporal(n){
+    return n.type==='frame_history'||n.type==='sprite_emitter'&&!!n.renderParams?.animation;
+  }
+  function history(doc,n,current,reuse,budget={pixels:3000000,depth:0,frames:new Map()}){
     const {p}=n,id=n.inputs[0],nodes=order(doc,[id]),cost=doc.width*doc.height*nodes.length;
     const motion=typeof module==='undefined'?Motion:require('./motion.js');
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(current.length);
@@ -420,6 +424,19 @@ const Engine = (() => {
       try{return render(sub,new Map(),[id],budget).get(id);}
       finally{budget.depth--;}
     };
+    if(n.type==='sprite_emitter'){
+      budget.frames??=new Map();
+      // One seek-local cache shared by the particles and the feedback replay.
+      // Store only the sampled input, never retain a graph or worker surface.
+      const sample=t=>{
+        const key=id+':'+t;
+        if(budget.frames.has(key))return budget.frames.get(key);
+        const a=replay(t);
+        if(a&&budget.frames.size<64&&a.length<=65536)budget.frames.set(key,a);
+        return a;
+      };
+      return process({...n,sample},doc.width,doc.height,current,null,out);
+    }
     if(p.mode==='Loop'||p.mode==='Hold'){
       const t=p.mode==='Hold'?p.start:p.frame<p.start?p.frame:p.start+(p.frame-p.start)%p.count;
       out.set(replay(t)||current);
@@ -446,14 +463,14 @@ const Engine = (() => {
     const results = new Map(),versions=new Map();
     for (const n of order(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
-      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.renderParams,n.keys,n.expressions,n.type==='frame_history'?doc.variables:null,!!n.bypass]);
+      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
       // Keep dependency identities, never retain old upstream pixel arrays
       // via a downstream cache entry that is currently out of view.
       const deps=n.inputs.map(id=>versions.get(id));
       const prev=cache.get(n.id);
       const hit=prev && prev.key===key && prev.image===n.rgba && deps.length===prev.deps.length && deps.every((v,i)=>prev.deps[i]===v);
       const surface=n.bypass&&inputs.length?inputs[0]:hit?prev.surface:
-        n.type==='frame_history'?history(doc,n,inputs[0],null,budget):process(n,doc.width,doc.height,inputs[0],inputs[1],null,inputs.slice(2));
+        temporal(n)?history(doc,n,inputs[0],null,budget):process(n,doc.width,doc.height,inputs[0],inputs[1],null,inputs.slice(2));
       results.set(n.id,surface);
       const version=hit?prev.version:Symbol();
       versions.set(n.id,version);
@@ -462,6 +479,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {inputLabels,setMap,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

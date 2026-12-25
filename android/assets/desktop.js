@@ -283,7 +283,7 @@ const Desktop=(()=>{
       return id;
     };
     const collection=!data.attributes;
-    const edges=new Map(),normals=new Map(),cameras=new Map();
+    const edges=new Map(),normals=new Map(),cameras=new Map(),views=new Map(),primary=new Set();
     for(const cam of data.nodes){
       if(cam.type!=='Node_3D_Camera_Set')continue;
       const particle=originals.get(source(cam.inputs[8]));
@@ -291,6 +291,10 @@ const Desktop=(()=>{
       const v=i=>read(particle.inputs[i]),c=i=>read(cam.inputs[i]);
       if(v(8)!==0||v(34)||c(7)!==1||c(13)!==2||!(c(12)>0)||!Array.isArray(c(14)))continue;
       if(![7,9,12,13,14,16,17,18,21,22,26,27,38,45,55,57].every(i=>Array.isArray(v(i))&&v(i).every(Number.isFinite)))continue;
+      // A second camera (often an overhead shadow) shares the emitter,
+      // but must not overwrite the color view or drive its normal layer.
+      const first=primary.has(particle);
+      if(first)views.set(cam.id,Symbol());else primary.add(particle);
       cameras.set(cam.id,particle);
     }
     for(const node of data.nodes)for(const port of node.inputs||[]){
@@ -338,6 +342,7 @@ const Desktop=(()=>{
       const p=follow(port);
       if(p?.from_index===1&&edges.has(p.from_node))return edges.get(p.from_node);
       if(p?.from_index===1&&normals.has(p.from_node))return normals.get(p.from_node);
+      if(p?.from_index===0&&views.has(p.from_node))return views.get(p.from_node);
       if(p?.from_index===1000&&originals.get(p.from_node)?.type==='Node_HSV_Channel')
         return source(originals.get(p.from_node).inputs[0]);
       if(!collection)return source(port);
@@ -359,7 +364,7 @@ const Desktop=(()=>{
       const normal=E.copyNode(n);normal.id=++generated;delete normal.desktopIndex;
       normal.label='World normals';
       normal.renderParams={...n.renderParams,normals:true};
-      if(n.type==='3d_particle')normal.renderParams.sourceId=n.id;
+      if(n.type==='3d_particle')normal.renderParams.sourceId=n.renderParams.sourceId??n.id;
       pending.push({n:normal,src:{id:normals.get(cam.id),type:cam.type},deps,helper:true});
     }
     function lights(cam){
@@ -407,6 +412,7 @@ const Desktop=(()=>{
           const angle=read(create.inputs[18]);
           if(read(create.inputs[0])===2&&read(area.inputs[4])===1&&Array.isArray(angle)&&angle[0]===0){
             n.renderParams.sequence=2;
+            n.renderParams.endpoint=src.inputs.length<=13;
             n.renderParams.tintShift=read(src.inputs[11])||0;n.renderParams.lengthShift=read(src.inputs[12])||0;
             n.renderParams.scatter=!!read(src.inputs[9]);n.renderParams.children=clamp(read(src.inputs[7])||0,0,16);
             n.renderParams.spread=read(src.inputs[10])||0;
@@ -443,7 +449,24 @@ const Desktop=(()=>{
       if(key==='node_smoke_render'&&inputNode(src,0)?.type==='Node_Smoke_Add'){
         const add=inputNode(src,0),n=E.node(idx+1,'smoke_density');
         const point=read(add.inputs[2]),spread=read(add.inputs[9]),velocity=read(add.inputs[7]);
-        n.p.x=clamp(point?.[0]*100||50,0,100);n.p.y=clamp(point?.[1]*100||50,0,100);
+        n.p.x=clamp((point?.[0]??.5)*100,0,100);n.p.y=clamp((point?.[1]??.5)*100,0,100);
+        const domain=inputNode(add,0),v=i=>read(domain.inputs[i]),port=add.inputs[5];
+        if(domain?.type==='Node_Smoke_Domain'&&read(add.inputs[8])===0&&!inputNode(domain,1)){
+          const density=port?.anim&&Array.isArray(port.r)?port.r.slice(0,120)
+            .filter(k=>Number.isFinite(k?.[0]?.[1])&&Number.isFinite(k[1])).map(k=>[k[0][1],k[1]]):[[0,read(port)??1]];
+          // Older Smoke Render wrote white with density in alpha. Converted
+          // files can contain newly added, untouched grayscale settings while
+          // the consuming alpha threshold still expects the old output.
+          const colors=renderer.gradient(read(src.inputs[6]));
+          const legacyMask=!read(src.inputs[8])&&!read(src.inputs[9])&&colors.length===2&&
+            colors[0][1]===0xff000000&&colors[1][1]===0xffffffff&&
+            data.nodes.some(t=>t.type==='Node_Threshold'&&inputNode(t,0)===src&&read(t.inputs[7])&&!read(t.inputs[1]));
+          n.renderParams={legacyMask,frames:d.frames,grid:dimension(domain,dims,read),density,enabled:read(add.inputs[3]),
+            mask:read(add.inputs[6]),vx:velocity?.[0]||0,aspect:spread?.[1]/spread?.[0]||1,ring:!!read(add.inputs[11]),
+            level:read(add.inputs[12]),dt:v(12),boundary:v(11),pressure:v(8),accel:v(6),inertia:v(7),
+            material:[v(2),v(3),v(9)],velocity:[v(4),v(5),v(10)],steps:read(src.inputs[4])?read(src.inputs[5]):0,
+            colors,remap:read(src.inputs[7]),transparent:!!read(src.inputs[8]),shift:read(src.inputs[9])||0};
+        }
         n.p.radius=clamp(spread?.[0]*100||10,1,100);n.p.rise=clamp(-velocity?.[1]*100||0,-100,100);
         n.keys=[{key:'phase',frame:0,value:0},{key:'phase',frame:d.frames-1,value:100}];
         pending.push({n,src,deps:[]});continue;
@@ -472,7 +495,8 @@ const Desktop=(()=>{
           const pitch=read(src.inputs[17])||30;
           n.renderParams={fraction:pitch-Math.round(pitch),pos:triplet(cylinder,0),floor:triplet(plane,0),focus:triplet(src,14),
             tile:triplet(material,9,[1,1]),shift:triplet(material,10,[0,0]),
-            cull:read(src.inputs[11]),floorBoth:!!read(plane.inputs[6]),floorRotation:read(plane.inputs[1]),
+            alphaCut:read(src.inputs[38])||0,planeAxis:read(plane.inputs[5])??2,
+            cull:read(src.inputs[11]),meshWinding:read(plane.inputs[1])?.length===4,floorBoth:!!read(plane.inputs[6]),floorRotation:read(plane.inputs[1]),
             rotation:read(cylinder.inputs[1]),
             profile:read(cylinder.inputs[11])||[],segments:clamp(read(cylinder.inputs[10])||1,1,32)};
           function scaleKeys(node,key,component,min){
@@ -638,6 +662,18 @@ const Desktop=(()=>{
         if(sprite?.type==='Node_Grey_Alpha')sprite=inputNode(sprite,0);
         if(sprite?.type==='Node_Threshold')sprite=inputNode(sprite,0);
         renderer.emitter(n,i=>read(src.inputs[i]),dims,d.frames,dimension(sprite,dims,read),src.inputs[27]);
+        const cache=inputNode(src,0);
+        if(n.renderParams&&cache?.type==='Node_Cache_Array'&&read(src.inputs[22])===2&&d.width*d.height<=16384){
+          const start=Math.max(0,(read(cache.inputs[1])||1)-1),end=read(cache.inputs[2]),step=Math.max(1,read(cache.inputs[3])||1);
+          const last=end>0?Math.min(end,d.frames):d.frames;
+          if(start<last){
+            const r=n.renderParams;
+            if(sprite?.type==='Node_Smoke_Render')r.sprite=dimension(inputNode(inputNode(sprite,0),0),dims,read);
+            r.sequence=2;
+            r.animation={start,step,length:1+Math.floor((last-1-start)/step),stretch:!!read(src.inputs[49]),
+              end:read(src.inputs[26]),uniform:read(src.inputs[24])===0,period:read(src.inputs[52]),duration:read(src.inputs[51])};
+          }
+        }
         if(n.renderParams?.source===3&&read(src.inputs[24])===1){
           const path=pathOf(inputNode(src,55));
           if(path)n.renderParams.spawnPath=path;
@@ -729,12 +765,20 @@ const Desktop=(()=>{
         selection:src.inputs[26].attri?.array_select||0,alpha:v(55),alphaCurve:v(53),
         physics:!!v(37),gravity:v(38),floor:!!v(43),ground:v(45),bounce:v(46),friction:v(47),
         frames:d.frames,loop:!!v(31),warm:v(58)};
-      n.renderParams={...n.renderParams,emitter,simulate:false,cameraIndex:data.nodes.indexOf(cam),view:{focus:c(14),zoom:c(12),pitch:c(17),yaw:c(16)},lights:lights(cam)};
-      // Fast preview keeps the existing unlit look. A real normal layer
-      // is available in both modes. The user can also mix it manually.
+      const params={...n.renderParams,emitter,simulate:false,projectScale:true,cameraIndex:data.nodes.indexOf(cam),
+        view:{focus:c(14),zoom:c(12),pitch:c(17),yaw:c(16)},lights:lights(cam)};
+      if(views.has(id)){
+        const alt=E.copyNode(n);alt.id=++generated;delete alt.desktopIndex;
+        alt.label='Particle view';alt.renderParams={...params,sourceId:n.id,alternate:true};
+        pending.push({n:alt,src:{id:views.get(id),type:cam.type},deps:[],helper:true});
+        normalOutput(cam,alt,[]);
+        continue;
+      }
+      n.renderParams=params;
+      // Both projections generate co-registered normals. Respect the imported mask on first open.
       for(const item of pending)if(item.n.type==='mask_mix'&&item.deps[0]===src.id){
         item.n.renderParams.cameraSource=n.id;
-        item.n.label='Camera highlights';item.n.p.mix=0;
+        item.n.label='Camera highlights';
       }
       normalOutput(cam,n,[]);
     }
@@ -807,7 +851,7 @@ const Desktop=(()=>{
   // Patch only static inputs of original nodes. Preserve every other desktop field.
   function particleCamera(doc,n,enabled){
     const r=n.renderParams;
-    if(!r?.emitter||r.normals||enabled===r.simulate)return;
+    if(!r?.emitter||r.normals||r.sourceId||enabled===r.simulate)return;
     if(enabled)r.fastCount=n.p.count;
     else r.cameraCount=n.p.count;
     r.simulate=enabled;
@@ -819,7 +863,7 @@ const Desktop=(()=>{
     }
     for(const m of doc.nodes)if(m.type==='mask_mix'&&m.renderParams?.cameraSource===n.id){
       if(enabled)m.renderParams.fastMix=m.p.mix;else m.renderParams.cameraMix=m.p.mix;
-      m.p.mix=enabled?m.renderParams.cameraMix??100:m.renderParams.fastMix??0;
+      m.p.mix=enabled?m.renderParams.cameraMix??100:m.renderParams.fastMix??100;
     }
   }
   function patch(d) {

@@ -125,7 +125,8 @@ const Fidelity=(()=>{
       case 'level':if(Array.isArray(v(12)))set({range:v(12),channels:[2,3,4,5].map(k=>[v(k),v(k+11)])});break;
       case 'mirror':if(Array.isArray(v(1)))set({origin:point(1),rotation:number(2,0)+(v(5)?180:0),both:v(4)});break;
       case 'region_fill':if(Array.isArray(v(2)))set({palette:v(2).slice(0,256),
-        match:v(11)&&v(8)===0?number(5,0xffffffff):null,tolerance:number(13,.1)});break;
+        // The old Expand toggle predates numeric expansion and uses seed / 100.
+        legacySeed:typeof v(14)==='boolean',match:v(11)&&v(8)===0?number(5,0xffffffff):null,tolerance:number(13,.1)});break;
       case 'sdf':if((v(2)===0||v(2)===1)&&v(3)>0&&!v(6)&&!v(13)){
         p.size=integer(v(3)*dims[0],1,128);p.mode='Brightness';p.cut=integer(100*number(15,.5),0,100);
         set({distance:v(3),side:v(2),alpha:!!v(4),invert:!!v(5),initial:p.size});
@@ -466,6 +467,11 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='smoke_density'){
+      if(Array.isArray(r.grid)&&r.grid.length===2&&Array.isArray(r.density)){
+        const smoke=(typeof module==='undefined'?fluid:require('./fluid.js')).smoke;
+        const ramp=lut(r.colors);
+        if(ramp)return smoke(buf(),w,h,p,r,ramp,raster.curve);
+      }
       // Expanding density packets advected by the emitter velocity. This does
       // not simulate the desktop pressure solve or its frame array.
       const out=buf(),t=p.phase/100;
@@ -514,7 +520,7 @@ const Fidelity=(()=>{
           // Interpolate in the rasterizer. Sampling the gradient at each
           // texel instead introduces stops that are absent in the mesh.
           const count=Math.max(1,Math.min(32,r.segments|0));
-          const paint=t=>colors[Math.round(fract(t+(r.lengthShift||0))*255)].map((v,k)=>v*(tint?.[k]??255)/255);
+          const paint=t=>colors[Math.round((r.endpoint&&t===1&&!r.lengthShift?1:fract(t+(r.lengthShift||0)))*255)].map((v,k)=>v*(tint?.[k]??255)/255);
           const widthAt=j=>{
             const base=varying?r.width[0]+raster.random1D(b.paintSeed+j+1,r.sequence)*(r.width[1]-r.width[0]):r.width?.[0]??1;
             return Math.min(4,base*(r.thickness?raster.curve(r.thickness,j/count):1)/2);
@@ -663,7 +669,7 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='region_fill'&&Array.isArray(r.palette)&&r.palette.length){
-      if(Number.isFinite(r.match))return raster.regions(buf(),w,h,src,p.seed,r.palette.slice(0,256).map(rgb),rgb(r.match),r.tolerance);
+      if(Number.isFinite(r.match))return raster.regions(buf(),w,h,src,p.seed,r.palette.slice(0,256).map(rgb),rgb(r.match),r.tolerance,r.legacySeed);
       const out=native(type,src,fg,{...p,a:'#000000',b:'#ffffff'}),colors=r.palette.slice(0,256).map(rgb);
       for(let i=0;i<out.length;i+=4)if(src[i+3])out.set(colors[Math.floor(out[i]*colors.length/256)],i);
       return out;
@@ -1243,26 +1249,39 @@ const Fidelity=(()=>{
   // Random ellipse borders reseed for the angle. random_seed leaves the
   // first draw of the next seed consumed, which is also the next angle.
   // Advance this stream even for particles that have expired when seeking.
-  function borderStream(r,seed){
-    let theta=raster.random1D(seed,r.sequence)*tau,rng;
+  function borderStream(r,seed,period=0){
+    let theta=0,rng,index=0;
+    if(period){
+      // Uniform borders take one sequential stream starting with the
+      // spawn amount. They never reseed for the point on the ellipse.
+      rng=raster.artRandom(seed,r.sequence);
+      rng.index(1);
+    }else theta=raster.random1D(seed,r.sequence)*tau;
     function range(a,def=0,k=0){
       const x=Number(a?.[k]??def);
       return rng.range(x,Number(a?.[k+1]??x));
     }
     return ()=>{
+      if(period)theta=tau*(index++%period)/period;
       const x=Math.cos(theta),y=-Math.sin(theta);
-      rng=raster.artRandom(++seed,r.sequence);
-      theta=rng.next()*tau;
+      if(!period){
+        rng=raster.artRandom(++seed,r.sequence);
+        theta=rng.next()*tau;
+      }
       const life=rng.integer(r.life?.[0]??20,r.life?.[1]??20);
-      rng.next(); // per-particle seed
-      range(r.animSpeed,1);
+      if(period)rng.index(900000);else rng.next(); // per-particle seed
+      const playback=range(r.animSpeed,1);
       const rotation=range(r.rotation,0,1);
       range(r.rotationSpeed,0,1);
       const size=range(r.size,1),scaleX=range(r.scale,1),scaleY=range(r.scale,1,2);
       const alpha=range(r.alpha,1),tint=rng.next();
+      if(period){rng.next();rng.next();rng.next();} // path shift and both endpoints
       if(r.pathIndex===0)rng.index(1);
       const direction=range(r.direction,0,1),speed=range(r.speed),acc=range(r.accel);
-      return {x,y,life,rotation,size,scaleX,scaleY,alpha,tint,direction,speed,acc,gravity:range(r.gravity),turn:range(r.turn)};
+      if(period)rng.next(); // friction
+      const gravity=range(r.gravity),turn=range(r.turn);
+      if(period)rng.next(); // ground offset
+      return {x,y,life,rotation,size,scaleX,scaleY,alpha,tint,direction,speed,acc,gravity,turn,playback};
     };
   }
   function particles(n,w,h,src,out){
@@ -1279,7 +1298,7 @@ const Fidelity=(()=>{
       }
       return out;
     }
-    const delay=integer(r.delay,1,512),time=Math.round(p.phase/100*(integer(r.frames,1,120)-1));
+    const delay=integer(r.delay,r.burst&&r.animation?0:1,512),time=Math.round(p.phase/100*(integer(r.frames,1,120)-1));
     const lifeMax=integer(Math.max(r.life?.[0]||1,r.life?.[1]||1),1,240);
     const frames=integer(r.frames,1,120);
     const periodic=!r.burst&&Number.isFinite(r.preroll);
@@ -1311,13 +1330,24 @@ const Fidelity=(()=>{
         if(r.burst)break;
       }
     }
+    const anim=n.sample&&r.animation;
+    if(anim&&r.burst){
+      births.length=0;
+      let ordinal=0;
+      for(let j=0;j<integer(anim.duration,1,120)&&delay+j<=time;j++){
+        const enabled=switches.filter(k=>k[0]<=delay+j).at(-1)?.[1]??true;
+        if(enabled)births.push([delay+j,ordinal++*1000]);
+      }
+    }
     const path=r.source===3&&r.spawnPath?flattenPaths([r.spawnPath],w,h)[0]:null;
     const lifeRange=periodic&&(!src||r.tickOnSpawn)&&Number.isFinite(r.life?.[1])?[r.life[0],r.life[1]+1]:null;
     let remaining=2048,budget=16000000;
     for(let index=births.length-1;index>=0&&remaining>0;index--){
       const [born,offset]=births[index];
       const streamSeed=(!r.fullSeed&&p.seed===r.seed%1000?r.seed:p.seed)+offset;
-      const spawn=r.borderStream?borderStream(r,streamSeed):null;
+      const uniform=anim?.uniform&&r.source===1&&r.area?.[4]===1;
+      const spawn=uniform?borderStream(r,streamSeed,anim.period>0?anim.period:p.count):
+        r.borderStream?borderStream(r,streamSeed):null;
       const randomAtBirth=spawn?null:random(streamSeed);
       for(let m=0;m<p.count&&remaining-->0;m++){
         // Re-seed at birth so seeking and playing use identical trajectories.
@@ -1328,6 +1358,18 @@ const Fidelity=(()=>{
         const age=time-born+(r.tickOnSpawn?1:0),life=bornAt?.life??(lifeRange?Math.floor(pick(lifeRange,20)):pick(r.life,20));
         const t=age/Math.max(1,life);
         if(t>1||t===1&&!r.tickOnSpawn)continue;
+        let sprite=src;
+        if(anim){
+          const len=integer(anim.length,1,120),speed=bornAt?.playback??pick(r.animSpeed,1);
+          let frame=Math.abs(Math.round((anim.stretch?t*(len-1):age)*speed));
+          if(anim.end===2&&frame>=len)continue;
+          if(anim.end===1){
+            frame%=2*len-1;
+            if(frame>=len)frame=2*len-2-frame;
+          }else frame%=len;
+          sprite=n.sample(anim.start+frame*anim.step);
+          if(!sprite)continue;
+        }
         let x,y,a;
         if(bornAt){
           x=cx+rx*bornAt.x;y=cy+ry*bornAt.y;
@@ -1377,10 +1419,10 @@ const Fidelity=(()=>{
             const U=.5+((u+.5-x)*co-(v+.5-y)*si)/W,V=.5+((u+.5-x)*si+(v+.5-y)*co)/H;
             if(!(U>=0&&U<1&&V>=0&&V<1))continue;
             const i=4*(v*w+u),k=4*(Math.floor(V*h)*w+Math.floor(U*w));
-            const alpha=opacity*(src?src[k+3]/255:1),rest=(1-alpha)*out[i+3]/255;
+            const alpha=opacity*(sprite?sprite[k+3]/255:1),rest=(1-alpha)*out[i+3]/255;
             if(!alpha)continue;
             for(let c=0;c<3;c++){
-              const value=(src?src[k+c]:255)*tint[c];
+              const value=(sprite?sprite[k+c]:255)*tint[c];
               out[i+c]=r.mode===2?out[i+c]+value*alpha:
                 r.mode===3?Math.max(out[i+c],value*alpha):
                 r.mode===4&&out[i+3]?Math.min(out[i+c],value):(value*alpha+out[i+c]*rest)/(alpha+rest);

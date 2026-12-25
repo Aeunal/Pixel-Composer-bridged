@@ -60,4 +60,116 @@ function fluid(out,w,h,p,ink,hash){
   }
   return out;
 }
+
+// Replay a shape source on the desktop smoke grid. Keep one bounded set of
+// density snapshots per worker. The key excludes the requested frame only.
+fluid.smoke=function(out,w,h,p,r,ramp,curve){
+  const count=Math.min(120,Math.max(1,r.frames|0)),frame=Math.round(p.phase*(count-1)/100);
+  const steps=Math.min(4,Math.max(0,r.steps|0));
+  const W=Math.max(1,Math.min(w,r.grid[0]|0)),H=Math.max(1,Math.min(h,r.grid[1]|0));
+  const scale=Math.min(1,Math.sqrt(262144/(W*H*count*Math.max(1,steps))));
+  const nx=Math.max(1,Math.floor(W*scale)),ny=Math.max(1,Math.floor(H*scale)),len=nx*ny;
+  const key=JSON.stringify([w,h,{...p,phase:0},r]);
+  let state=fluid.smoke.cache;
+  if(state?.key!==key){
+    const field=()=>new Float32Array(len);
+    state=fluid.smoke.cache={key,frames:[],x:field(),y:field(),d:field(),u:field(),v:field(),tmp:field(),
+      pressure:field(),next:field(),div:field()};
+  }
+  const {x,y,d,u,v,tmp,div,frames}=state;
+  const unit=a=>Math.max(0,Math.min(1,a)),force=a=>Math.max(-10,Math.min(10,a));
+  const ix=(a,n)=>r.boundary===2?(a%n+n)%n:Math.max(0,Math.min(n-1,a));
+  const at=(i,j)=>ix(i,nx)+nx*ix(j,ny),dt=r.dt??1;
+  const mat=r.material,vel=r.velocity;
+  function sample(a,i,j){
+    const l=Math.floor(i),t=Math.floor(j),s=i-l,b=j-t;
+    return (a[at(l,t)]*(1-s)+a[at(l+1,t)]*s)*(1-b)+(a[at(l,t+1)]*(1-s)+a[at(l+1,t+1)]*s)*b;
+  }
+  function limit(a,i,j,value){
+    const l=Math.floor(i),t=Math.floor(j);
+    const A=a[at(l,t)],B=a[at(l+1,t)],C=a[at(l,t+1)],D=a[at(l+1,t+1)];
+    return Math.max(Math.min(A,B,C,D),Math.min(Math.max(A,B,C,D),value));
+  }
+  function damp(a){
+    return vel[0]?Math.sign(a)*Math.max(0,Math.abs(a)-vel[1]):a*vel[1];
+  }
+  function advance(){
+    for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){
+      const a=i-force(x[k])*dt,b=j-force(y[k])*dt;
+      let X=sample(x,a,b),Y=sample(y,a,b);
+      if(vel[2]){
+        const m=i+X*dt,n=j+Y*dt;
+        X=limit(x,a,b,X+(X-sample(x,m,n))*vel[2]*.5);
+        Y=limit(y,a,b,Y+(Y-sample(y,m,n))*vel[2]*.5);
+      }
+      const [A,B]=r.inertia,weight=A||B?d[k]*(A*d[k]+B):1;
+      const wall=r.boundary===1&&(!i||!j||i===nx-1||j===ny-1);
+      u[k]=wall?0:force(damp(X)+r.accel[0]*weight);
+      v[k]=wall?0:force(damp(Y)+r.accel[1]*weight);
+    }
+    let {pressure,next}=state;
+    pressure.fill(r.pressure);
+    for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++)
+      div[k]=(u[at(i+1,j)]-u[at(i-1,j)]+v[at(i,j+1)]-v[at(i,j-1)])/10;
+    // Scheduled relaxation setPressure(-3) and sh_fd_subtract_pressure_gradient.
+    for(let pass=0;pass<64;pass++){
+      const t=pass ? .9532 : 190.2;
+      for(let j=0,k=0;j<ny;j++){
+        const above=nx*ix(j-1,ny),below=nx*ix(j+1,ny);
+        for(let i=0;i<nx;i++,k++){
+          const l=i?k-1:at(-1,j),b=i<nx-1?k+1:at(nx,j);
+          next[k]=pressure[k]*(1-t)+(pressure[l]+pressure[b]+pressure[above+i]+pressure[below+i]-div[k])*t*.25;
+        }
+      }
+      const swap=next;next=pressure;pressure=swap;
+    }
+    for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){
+      x[k]=force(u[k]-.5*(pressure[at(i+1,j)]-pressure[at(i-1,j)]));
+      y[k]=force(v[k]-.5*(pressure[at(i,j+1)]-pressure[at(i,j-1)]));
+    }
+    for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){
+      const a=i-x[k]*dt,b=j-y[k]*dt;
+      let z=sample(d,a,b);
+      if(mat[2])z+=(d[k]-sample(d,i+dt*sample(x,a,b),j+dt*sample(y,a,b)))*mat[2]*.5;
+      z=unit(limit(d,a,b,z));
+      tmp[k]=mat[0]?z-mat[1]:z*mat[1];
+    }
+    d.set(tmp);
+  }
+  while(frames.length<=frame){
+    const f=frames.length,keys=r.density;
+    let amount=keys[0]?.[1]??0;
+    for(let j=1;j<keys.length;j++){
+      const [t,z]=keys[j];
+      if(f<t){amount+=(z-amount)*unit((f-keys[j-1][0])/(t-keys[j-1][0]));break;}
+      amount=z;
+    }
+    if(r.enabled){
+      // Density is animated independently of the expanded velocity brush.
+      const rx=nx*p.radius/100,ry=ny*p.radius*r.aspect/100,m=r.mask*scale;
+      for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){
+        const a=i+.5-nx*p.x/100,b=j+.5-ny*p.y/100;
+        const dist=Math.hypot(a/rx,b/ry);
+        if(dist<=1){
+          const s=unit(((r.ring?dist:1)-r.level[0])/(r.level[1]-r.level[0]||1e-6));
+          d[k]+=s*s*(3-2*s)*amount;
+        }
+        if(Math.hypot(a/(rx+m),b/(ry+m))<=1){x[k]+=scale*r.vx;y[k]-=scale*p.rise/100;}
+      }
+    }
+    for(let j=0;j<steps;j++)advance();
+    frames.push(d.slice());
+  }
+  const field=frames[frame];
+  for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k+=4){
+    const a=unit(field[Math.floor((j+.5)*ny/h)*nx+Math.floor((i+.5)*nx/w)]);
+    if(r.legacyMask){
+      out[k]=out[k+1]=out[k+2]=255;out[k+3]=a*255;continue;
+    }
+    const t=curve(r.remap,a),c=t+r.shift;
+    out.set(ramp[Math.round((c-Math.floor(c))*255)],k);
+    if(r.transparent)out[k+3]*=t;
+  }
+  return out;
+};
 if(typeof module!=='undefined')module.exports=fluid;

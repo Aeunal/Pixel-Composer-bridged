@@ -744,18 +744,26 @@ const Raster=(()=>{
         if(z<depth[i])continue;
         const u=fract(a[3]*l+b[3]*m+c[3]*n),v=fract(a[4]*l+b[4]*m+c[4]*n);
         const j=4*(Math.floor(v*h)*w+Math.floor(u*w));
-        if(!tex[j+3])continue;
+        if(tex[j+3]<=(r.alphaCut||0)*255)continue;
         depth[i]=z;
         for(let k=0;k<4;k++)out[4*i+k]=tex[j+k];
       }
     }
     if(p.floorScale){
       const base=(u,v)=>{
-        const [x,y,z]=rotateFloor((u-.5)*p.floorScale/100,(v-.5)*p.floorScale/100,0);
-        return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,v,u);
+        const X=(u-.5)*p.floorScale/100,Y=(v-.5)*p.floorScale/100;
+        const [x,y,z]=r.planeAxis===0?rotateFloor(0,X,Y):r.planeAxis===1?rotateFloor(Y,0,X):rotateFloor(X,Y,0);
+        const U=r.planeAxis===0?u:r.planeAxis===1?1-v:v,V=r.planeAxis===0?1-v:r.planeAxis===1?1-u:u;
+        return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,U,V);
       };
       const a=base(0,0),b=base(1,0),c=base(1,1),d=base(0,1);
-      triangle(a,b,c,floor,r.floorBoth);triangle(a,c,d,floor,r.floorBoth);
+      // d3d_plane_mesh uses the opposite winding to our original
+      // mobile quad. Preserve the old convention for migrated Euler files.
+      if(r.meshWinding){
+        triangle(a,c,b,floor,r.floorBoth);triangle(a,d,c,floor,r.floorBoth);
+      }else{
+        triangle(a,b,c,floor,r.floorBoth);triangle(a,c,d,floor,r.floorBoth);
+      }
     }
     const segments=Math.min(32,Math.max(1,r.segments|0));
     let prev;
@@ -988,8 +996,8 @@ const Raster=(()=>{
   }
   // The desktop region shader hashes the top-left of each connected
   // component's bounds. Labelling once avoids repeated full-surface passes.
-  function regions(out,w,h,src,seed,palette,target,tolerance){
-    const f=Math.fround,limit=(255*tolerance)**2,shift=f(seed%100000/10);
+  function regions(out,w,h,src,seed,palette,target,tolerance,legacy=false){
+    const f=Math.fround,limit=(255*tolerance)**2,shift=f(legacy?seed/100:seed%100000/10);
     const queue=new Int32Array(w*h),pending=new Uint8Array(w*h);
     for(let i=0;i<src.length;i+=4){
       const a=src[i+3]/255;
@@ -1010,7 +1018,11 @@ const Raster=(()=>{
         if(x)enqueue(n-1);if(x<w-1)enqueue(n+1);
         if(n>=w)enqueue(n-w);if(n<w*(h-1))enqueue(n+w);
       }
-      const x=f(shift+f((left+.5)/w)),y=f(shift+f((Math.floor(j/w)+.5)/h));
+      // Legacy sh_region_fill_coordinate_init writes normalized bytes
+      // before color selection. Preserve that rounding on high-res sources.
+      const X=(left+.5)/w,Y=(Math.floor(j/w)+.5)/h;
+      const x=f(shift+(legacy?unit[Math.round(X*255)]:f(X)));
+      const y=f(shift+(legacy?unit[Math.round(Y*255)]:f(Y)));
       const angle=f(f(x*f(12.9898))+f(y*f(78.233)));
       const t=fract(f(textureSin(angle)*f(43758.5453123)));
       const color=palette[Math.floor(t*palette.length)];

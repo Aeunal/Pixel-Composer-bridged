@@ -98,6 +98,12 @@ test('Box camera has a linked normal pass, active mask, stable seeks and reversi
   const fast=draw(0).get(d.output);
   assert.equal(normal.renderParams.sourceId,p.id);
   assert.equal(d.nodes.find(n=>n.id===4).inputs[0],normal.id);
+  assert.equal(mix.p.mix,100);
+  assert.notDeepEqual(draw(0).get(mix.id),draw(0).get(p.id));
+  assert.equal(p.renderParams.view.pitch,35.2);
+  const shadow=d.nodes.find(n=>n.renderParams?.alternate);
+  assert.equal(shadow.renderParams.view.pitch,90);
+  assert.equal(d.nodes.find(n=>n.id===13).inputs[0],shadow.id);
   D.particleCamera(d,p,true);E.validate(d);
   assert.equal(mix.p.mix,100);assert.ok(!mix.bypass);
   const camera=draw(0);
@@ -111,4 +117,30 @@ test('Box camera has a linked normal pass, active mask, stable seeks and reversi
   assert.deepEqual(camera.get(d.output),draw(0).get(d.output));
   D.particleCamera(d,p,false);
   assert.deepEqual(fast,draw(0).get(d.output));
+});
+
+test('Smoke uses cached density by particle age and supports seeking',archived,()=>{
+  const d=sampleDoc('Smoke Explosion'),emitter=d.nodes.find(n=>n.id===6);
+  const draw=f=>E.render(M.sample(d,f),new Map(),[d.output]);
+  const alpha=a=>a.reduce((s,c,i)=>s+(i%4===3?c:0),0);
+  const burst=draw(7);
+  assert.ok(alpha(burst.get(d.output))>0);
+  assert.ok(alpha(draw(20).get(3))<alpha(draw(1).get(3)));
+  assert.deepEqual(burst.get(d.output),draw(7).get(d.output));
+  emitter.renderParams.animSpeed=[0,0];
+  assert.notDeepEqual(burst.get(6),draw(7).get(6));
+});
+test('Legacy strand tips retain the final gradient stop',archived,()=>{
+  const n=sampleDoc('Grass Block').nodes.find(n=>n.id===3);
+  const green=()=>Math.max(...E.process(n,64,64).filter((_,i)=>i%4===1));
+  const peak=green();n.renderParams.endpoint=false;
+  assert.ok(peak>green());
+});
+test('Legacy region seeds select a stable palette entry',archived,()=>{
+  const n=sampleDoc('Ornate circle').nodes.find(n=>n.id===26);
+  const mask=new Uint8ClampedArray(64*64*4).fill(255);
+  const draw=()=>E.process(n,64,64,mask);
+  const old=draw();assert.deepEqual(draw(),old);
+  n.renderParams.legacySeed=false;
+  assert.notDeepEqual(draw(),old);
 });

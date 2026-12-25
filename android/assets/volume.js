@@ -125,16 +125,20 @@ function volume(out,w,h,p,ink,hash,settings){
     }
     return out;
   }
+  // The fast cloud still projects each mesh at the imported orthographic scale.
+  const zoom=settings?.projectScale?settings.view?.zoom:0;
+  const elevation=settings?.alternate?Math.sin(settings.view.pitch*tau/360):0;
   for(let j=0;j<p.count;j++){
     const rand=k=>hash(j,k,p.seed),angle=tau*rand(1),speed=(.15+.85*rand(2))*p.radius/100*time;
     const age=palette.length?(rand(9)+time)%1:time;
     if(palette.length)ink=palette[Math.floor(rand(10)*palette.length)];
     const radius=palette.length?p.radius/100*age*(.25+.55*rand(2)):speed;
-    const x0=Math.cos(angle)*radius,y0=Math.sin(angle)*radius*.54+.5*p.gravity/100*age*age;
+    const x0=Math.cos(angle)*radius,y0=settings?.alternate?
+      Math.sin(angle)*radius*elevation:Math.sin(angle)*radius*.54+.5*p.gravity/100*age*age;
     const z0=(rand(3)-.5)*speed;
     const a=tau*(rand(4)+time*rand(5)),b=tau*(rand(6)+time*rand(7));
     const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
-    const r=(.45+rand(8)*.55)*p.size/200*(palette.length ? .55*(1-age*.75):1);
+    const r=(.45+rand(8)*.55)*p.size/200*(palette.length ? (zoom||.55)*(1-age*.75):1);
     const verts=[];
     for(let i=0;i<8;i++){
       const x=i&1?r:-r,y=i&2?r:-r,z=(i&4?r:-r)*p.stretch/100;

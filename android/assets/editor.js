@@ -402,7 +402,27 @@ function detailedInputs(n){
     value(r,'rotation','Rotation °');value(r,'frequency','Octave frequency',0,16);value(r,'decay','Amplitude',0,4);
     pick(r,'mode','Blend',['Average','Max','Min','Multiply']);value(r,'input','Input levels');value(r,'output','Output levels');
     pick(r,'colored','Color',['Grayscale','RGB','HSV']);r.ranges.forEach((_,i)=>value(r.ranges,i,'Channel '+(i+1),0,1));
+  }else if(n.type==='region_fill'){
+    check(r,'legacySeed','Legacy region colors');
+  }else if(n.type==='smoke_density'){
+    check(r,'legacyMask','Use density as alpha');check(r,'transparent','Transparent gradient');
+    value(r,'grid','Grid width, height',1,1024,true);value(r,'dt','Timestep',0,8);
+    value(r,'mask','Velocity expansion',0,32);value(r,'steps','Updates per frame',0,4,true);
+    pick(r,'boundary','Boundary',['Free','Wall','Wrap']);value(r,'accel','Acceleration');
+    value(r,'inertia','Material inertia');value(r,'pressure','Initial pressure');
+    for(const key of ['material','velocity']){
+      group(key==='material'?'Material':'Velocity');
+      pick(r[key],0,'Dissipation',['Multiply','Subtract']);
+      value(r[key],1,'Amount',0,1);value(r[key],2,'Advection correction',0,1);
+    }
+  }else if(n.type==='sprite_emitter'){
+    value(r,'animSpeed','Playback speed range');check(r.animation,'stretch','Stretch to life');
+    pick(r.animation,'end','At end',['Loop','Ping pong','Destroy']);
+  }else if(n.type==='polygon_wall'){
+    check(r,'meshWinding','Desktop plane winding');check(r,'floorBoth','Two-sided floor');
+    pick(r,'planeAxis','Plane normal',['X','Y','Z']);value(r,'alphaCut','Alpha threshold',0,1);
   }else if(n.type==='strands'){
+    check(r,'endpoint','Keep final strand color');
     value(r,'tintShift','Tint shift');value(r,'lengthShift','Length gradient shift');
     if(r.scatter!=null){check(r,'scatter','Scatter children');value(r,'children','Child strands',0,16,true);value(r,'spread','Scatter distance',0,128);}
     value(r,'segments','Segments',1,32,true);value(r,'meshAngle','Angle range');value(r,'paintSeed','Color seed',0,999999,true);
@@ -459,7 +479,7 @@ function inspect() {
   const details=n.renderParams||{};
   if(spec.maps&&(details.lattice||details.amount||details.mapMode!=null))
     button(inspector,'Surface maps',()=>mapPanel(n));
-  if(n.type==='3d_particle'&&details.normals&&get(details.sourceId)){
+  if(n.type==='3d_particle'&&details.sourceId&&get(details.sourceId)){
     button(inspector,'Edit particle source',()=>choose(details.sourceId));
     return;
   }
@@ -468,9 +488,11 @@ function inspect() {
       Desktop.particleCamera(state.doc,n,!details.simulate);
     }),'tile primary');
     el(inspector,'small','',details.simulate?'Simulated camera with normals. Particle placement is approximate.':
-      'Fast preview. Switch to camera simulation for physics and edge highlights.');
+      'Fast preview with linked highlights. Switch to the camera for physics and lighting.');
   }
   if(n.type==='outline'||n.type==='edge_detect'&&details.sides||
+     n.type==='region_fill'&&details.palette||n.type==='polygon_wall'&&details.profile||
+     n.type==='smoke_density'&&details.grid||n.type==='sprite_emitter'&&details.animation||
      n.type==='3d_particle'&&details.emitter||n.type==='perlin'&&details.lattice||
      details.pathSeeded||details.mapSeeded||details.borderStream||
      n.type==='random_shape'&&details.amount||n.type==='recursive_subdiv'&&details.splits||
@@ -607,7 +629,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.17.0');
+  panel('Pixel Composer  ·  0.18.0');
   el(sheet,'h3','','Project settings');
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);
