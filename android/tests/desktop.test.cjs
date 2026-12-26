@@ -144,3 +144,49 @@ test('Legacy region seeds select a stable palette entry',archived,()=>{
   n.renderParams.legacySeed=false;
   assert.notDeepEqual(draw(),old);
 });
+
+test('Inline Strand Force survives seeking and affects the animated strands',archived,()=>{
+  const d=sampleDoc('Grass Block'),n=d.nodes.find(v=>v.id===3);
+  const draw=t=>E.process(M.sample(d,t).nodes.find(v=>v.id===3),64,64);
+  assert.deepEqual(n.renderParams.force.path.map(k=>k[0]),[0,19]);
+  const x=draw(12);draw(18);
+  assert.deepEqual(draw(12),x);
+  n.renderParams.force.strength=0;
+  assert.notDeepEqual(draw(12),x);
+});
+test('Gradient sampling retains fractional animated center coordinates',archived,()=>{
+  const n=M.sample(sampleDoc('Sci-fi Hex Hole'),57).nodes.find(v=>v.id===10);
+  assert.ok(Math.abs(n.renderParams.centerY-(80-130*9/19))<1e-8);
+});
+test('Alpha threshold retains RGB outside coverage and honors the channel mask',archived,()=>{
+  const d=sampleDoc('Smoke Explosion'),n=d.nodes.find(v=>v.id===5);
+  const src=Uint8ClampedArray.of(14,26,12,53,40,57,12,174);
+  assert.deepEqual([...E.process(n,2,1,src)],[14,26,12,0,40,57,12,255]);
+  n.renderParams.channels=7;
+  assert.deepEqual(E.process(n,2,1,src),src);
+  const smoke=d.nodes.find(v=>v.id===3);
+  assert.ok(smoke.renderParams.sourceBuffer&&smoke.renderParams.axialMask);
+});
+test('FXAA uses fractional corners and channel selection with independent difference output',()=>{
+  const n=E.node(1,'fxaa',[2]),src=new Uint8ClampedArray(5*5*4);
+  for(let i=0;i<25;i++)src.set(i%5<=Math.floor(i/5)?[20,240,120,255]:[255,0,0,255],4*i);
+  const r=n.renderParams={corner:.5,maskMix:1,channels:1};
+  const draw=()=>E.process(n,5,5,src);
+  const x=draw();
+  assert.notDeepEqual(x,src);
+  assert.ok(x.every((v,i)=>i%4===0||v===src[i]));
+  r.corner=0;assert.deepEqual(draw(),src);
+  r.corner=.5;r.difference=true;
+  assert.ok(draw().every((v,i)=>i%4!==3||v===255));
+});
+test('Particle position and normal transforms can be replayed independently',archived,()=>{
+  const d=sampleDoc('Box Explode 3D'),p=d.nodes.find(n=>n.id===1);
+  D.particleCamera(d,p,true);
+  const id=d.nodes.find(n=>n.renderParams?.normals).id;
+  const draw=()=>E.render(M.sample(d,0),new Map(),[d.output]).get(id);
+  const start=draw();
+  p.renderParams.vertexTransform=true;
+  const alternate=draw();
+  assert.notDeepEqual(start,alternate);
+  assert.deepEqual(draw(),alternate);
+});

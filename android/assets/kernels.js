@@ -571,7 +571,8 @@ const Kernels=(()=>{
   function render(n,w,h,src,fg,reuse,process){
     const {p,type}=n,op=table[type];
     const rad=(p.angle||0)*pi/180,co=Math.cos(rad),si=Math.sin(rad);
-    const ox=w*(p.x??50)/100,oy=h*(p.y??50)/100,low=rgb(p.a),high=rgb(p.b);
+    const center=type==='gradient_stops'?n.renderParams:null;
+    const ox=w*(center?.centerX??p.x??50)/100,oy=h*(center?.centerY??p.y??50)/100,low=rgb(p.a),high=rgb(p.b);
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     if(type==='flip_group_inline'||type==='3d_particle')return op(out,w,h,p,rgb(p.color),hash,n.renderParams);
     const c={p,w,h,src,fg,out,rad,co,si,color:rgb(p.color),target:rgb(p.target),

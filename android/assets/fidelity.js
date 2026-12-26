@@ -104,9 +104,19 @@ const Fidelity=(()=>{
         break;
       case 'override_channel':set({sameChannel:v(5)===1});break;
       case 'gradient_stops':set({ratio:v(17),radius:number(4,.5),loop:v(7),aspect:v(14),shift:src.inputs[5]?.anim?0:number(5,0),scale:number(9,1)});break;
+      case 'fxaa':
+        p.strength=integer(100*number(3,1),0,100);
+        set({corner:mapped(2,.5),channels:number(4,15),maskMix:number(6,1),invertMask:!!v(7),
+          alphaMask:!!src.inputs[5]?.attri?.mask_alpha_only});
+        break;
       case 'threshold':
-        if(!v(1)&&v(7))set({alpha:true});
-        else if(v(1)&&v(19))set({clip:true});break;
+        if(src.inputs.length>=10){
+          p.a='#000000';p.b='#ffffff';
+          set({brightOn:!!v(1),bright:mapped(2,.5),brightSoft:number(3,0),brightCurve:v(21),useBright:!!src.inputs[3]?.attri?.curved,
+            alphaOn:!!v(7),alpha:mapped(8,.5),alphaSoft:number(9,0),alphaCurve:v(22),useAlpha:!!src.inputs[9]?.attri?.curved,
+            initial:p.cut,channels:number(10,15),maskMix:number(5,1),invertMask:!!v(11),alphaMask:!!src.inputs[4]?.attri?.mask_alpha_only,
+            adaptive:number(15,0),radius:number(16,4),brightInvert:!!v(17),alphaInvert:!!v(18),applyAlpha:Number(v(19)||0),multiply:!!v(20)});
+        }break;
       case 'adjust':if([0,3,11].includes(v(14))&&v(7)>0)set({tint:v(6),amount:v(7),replace:v(14)!==3});break;
       case 'vignette':set({exposure:number(2,16),smooth:number(5,0),light:!!v(6),tint:rgb(number(16,0xffffffff))});break;
       case '3d_transform_image':if(v(5)===1)set({orthographic:true});break;
@@ -126,7 +136,8 @@ const Fidelity=(()=>{
       case 'mirror':if(Array.isArray(v(1)))set({origin:point(1),rotation:number(2,0)+(v(5)?180:0),both:v(4)});break;
       case 'region_fill':if(Array.isArray(v(2)))set({palette:v(2).slice(0,256),
         // The old Expand toggle predates numeric expansion and uses seed / 100.
-        legacySeed:typeof v(14)==='boolean',match:v(11)&&v(8)===0?number(5,0xffffffff):null,tolerance:number(13,.1)});break;
+        legacySeed:typeof v(14)==='boolean',legacyExpand:typeof v(14)==='boolean'&&v(14),expand:number(14,0),
+        inner:!!v(6),original:number(7,0),match:v(11)&&v(8)===0?number(5,0xffffffff):null,tolerance:number(13,.1)});break;
       case 'sdf':if((v(2)===0||v(2)===1)&&v(3)>0&&!v(6)&&!v(13)){
         p.size=integer(v(3)*dims[0],1,128);p.mode='Brightness';p.cut=integer(100*number(15,.5),0,100);
         set({distance:v(3),side:v(2),alpha:!!v(4),invert:!!v(5),initial:p.size});
@@ -204,6 +215,118 @@ const Fidelity=(()=>{
         mode:v(18),mapSeeded:v(6)===2&&uniformCircle(v)});break;
     }
   }
+  // Replay the anchored Strand Force and Strand Render chain in source
+  // pixels. Hold one set of points per worker. A seek backwards resets it.
+  function strandPoints(blades,r,p,w,h){
+    const f=r.force,steps=integer(f.quality,0,8),count=integer(r.segments,1,32),stride=count+1;
+    const [W,H]=f.canvas,scaleX=w/W,scaleY=h/H;
+    const frame=integer(Math.round(p.phase*(f.frames-1)/100),0,119);
+    const key=JSON.stringify([w,h,{...p,phase:0},f,count,r.meshAngle,r.sequence,r.length]);
+    let state=strandPoints.cache;
+    if(state?.key!==key||frame<state.frame){
+      const points=new Float64Array(blades.length*stride*4);
+      const theta=f.rotation*tau/360,co=Math.cos(theta),si=Math.sin(theta);
+      for(const [i,b] of blades.entries()){
+        const dx=b.x/scaleX-W*p.x/100,dy=b.y/scaleY-H*p.y/100;
+        let x=W*p.x/100+dx*co+dy*si+f.offset[0]*(f.relativeOffset?W:1);
+        let y=H*p.y/100+dy*co-dx*si+f.offset[1]*(f.relativeOffset?H:1);
+        for(let j=0;j<=count;j++){
+          const k=4*(i*stride+j);
+          points[k]=points[k+2]=x;points[k+1]=points[k+3]=y;
+          x+=b.wind*b.length/count;y-=b.rise*b.length/count;
+        }
+      }
+      state=strandPoints.cache={key,points,frame:-1};
+    }
+    const delta=new Float64Array(2*count);
+    const pt=state.points,theta=f.angle*tau/360,ux=Math.cos(theta),uy=-Math.sin(theta);
+    const diff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+    const soft=f.range*f.falloff,elastic=(1-f.spring)**2;
+    if((frame-state.frame)*count*blades.length*Math.max(1,steps)*4>12000000)
+      throw Error('Reduce strand simulation workload');
+    while(state.frame<frame){
+      const t=++state.frame;
+      let j=1;
+      while(j<f.path.length&&f.path[j][0]<t)j++;
+      const A=f.path[j-1],B=f.path[j]||A,q=clamp((t-A[0])/(B[0]-A[0]||1));
+      const x0=(A[1]+(B[1]-A[1])*q)*(f.relative?W:1),y0=(A[2]+(B[2]-A[2])*q)*(f.relative?H:1);
+      let force=f.strength;
+      if(f.noise){
+        let a=1,total=0,s=0;
+        for(let l=0;l<Math.min(12,f.detail);l++){
+          const x=f.seed+t*f.frequency*2**l,rng=raster.artRandom(Math.floor(x),r.sequence),z=fract(x);
+          const lo=rng.next(),hi=rng.next();
+          s+=a*(lo+(hi-lo)*z*z*(3-2*z));total+=a;a*=.5;
+        }
+        force+=f.noise*(2*s/(total||1)-1);
+      }
+      for(let i=0;i<blades.length;i++){
+        const b=blades[i],root=4*i*stride,end=root+4*count,len=b.length/count;
+        for(let k=root+4;k<=end;k+=4){
+          const dx=pt[k]-x0,dy=pt[k+1]-y0;
+          const d=f.shape?Math.abs(dx*uy-dy*ux):Math.hypot(dx,dy);
+          if(d>f.range+soft)continue;
+          // The desktop macro ramps up within the feather interval.
+          const a=force*(d<f.range-soft||!soft?1:(d-f.range+soft)/(2*soft));
+          pt[k]+=ux*a;pt[k+1]+=uy*a;
+        }
+        if(!steps)continue;
+        delta.fill(0);
+        for(let k=root+4;k<=end;k+=4){
+          const x=pt[k]-pt[k+2],y=pt[k+1]-pt[k+3],m=(k-root)/2-2;
+          if(Math.min(Math.abs(x),Math.abs(y))>=f.rest/steps){delta[m]=x/steps;delta[m+1]=y/steps;}
+          pt[k+2]=pt[k];pt[k+3]=pt[k+1];
+        }
+        for(let step=0;step<steps;step++){
+          for(let k=root+4;k<=end;k+=4){
+            const m=(k-root)/2-2;pt[k]+=delta[m];pt[k+1]+=delta[m+1];
+          }
+          for(let iteration=0;iteration<4;iteration++){
+            for(let k=root+4;k<=end;k+=4){
+              const dx=pt[k]-pt[k-4],dy=pt[k+1]-pt[k-3],d=Math.hypot(dx,dy);
+              if(d<1)continue;
+              const a=(1-f.stretch)*(len/d-1);
+              pt[k]+=dx*a;pt[k+1]+=dy*a;
+            }
+            let target=Math.atan2(-b.rise,b.wind);
+            for(let k=root+4;k<=end;k+=4){
+              const dx=pt[k]-pt[k-4],dy=pt[k+1]-pt[k-3],d=Math.hypot(dx,dy);
+              if(d<1)continue;
+              const prior=Math.atan2(pt[k+3]-pt[k-1],pt[k+2]-pt[k-2]);
+              let angle=Math.atan2(dy,dx);
+              angle+=diff(target,angle)*(f.structure*(1-(k-root)/(4*stride)))**2;
+              angle+=diff(prior,angle)*elastic;
+              pt[k]=pt[k-4]+Math.cos(angle)*d;pt[k+1]=pt[k-3]+Math.sin(angle)*d;
+              target=angle;
+            }
+          }
+        }
+      }
+    }
+    return {pt,stride,scaleX,scaleY};
+  }
+  function adaptiveMean(src,w,h,radius,luma){
+    // The desktop shader's 2D Gaussian separates into two 1D passes.
+    const sigma=.3*((radius-1)*.5-1)+.8,weights=[];
+    let scale=0;
+    for(let j=0;j<=radius;j++){
+      const a=Math.exp(-j*j/(8*sigma*sigma));weights.push(a);scale+=j?2*a:a;
+    }
+    const row=new Float32Array(w*h),out=new Float32Array(w*h);
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+      let sum=0;
+      for(let j=Math.max(-x,-radius);j<=Math.min(radius,w-1-x);j++)
+        sum+=weights[Math.abs(j)]*luma(src,4*(i+j));
+      row[i]=sum/(255*scale);
+    }
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+      let sum=0;
+      for(let j=Math.max(-y,-radius);j<=Math.min(radius,h-1-y);j++)
+        sum+=weights[Math.abs(j)]*row[i+j*w];
+      out[i]=sum/scale;
+    }
+    return out;
+  }
   function render(n,w,h,src,fg,extra,reuse,process){
     const {p,type,renderParams:r={}}=n;
     const native=(t=type,a=src,b=fg,params=p)=>process({...n,type:t,renderParams:null,p:params},w,h,a,b,reuse);
@@ -236,9 +359,10 @@ const Fidelity=(()=>{
     }
     function maps(){
       if(!r.maps)return {};
-      const list=type==='displace'?extra:[src,fg,...extra];
+      const list=[src,fg,...extra].slice(type==='displace'?2:type==='fxaa'||type==='threshold'?1:0);
       return Object.fromEntries(r.maps.map((key,i)=>[key,list[i]]));
     }
+    if(type==='fxaa'&&r.corner!=null&&(!r.fast||r.maps?.length||r.corner!==.5||r.maskMix!==1||r.channels!==15||p.strength!==100))return raster.fxaa(buf(),w,h,src,p,r,maps());
     if(type==='perlin'&&Array.isArray(r.lattice))return raster.perlin(buf(),w,h,p,r,hex(p.a),hex(p.b),maps());
     if(type==='displace'&&r.mapMode!=null)return raster.displace(buf(),w,h,src,fg,p,r,maps());
     if(type==='displace'&&Array.isArray(r.pos)&&Array.isArray(r.initial)){
@@ -503,7 +627,7 @@ const Fidelity=(()=>{
           const coord=a=>u*((1-v)*a[i]+v*a[i+1]);
           const angle=rng.range(r.meshAngle[0],r.meshAngle[1])*tau/360;
           blades.push({x:w*(p.x+p.rx*coord(dx))/100,y:h*(p.y+p.ry*coord(dy))/100,
-            length:p.length*rng.range(min,1),wind:Math.cos(angle)+Math.sin(p.phase*tau/100)*.22,
+            length:p.length*rng.range(min,1),wind:Math.cos(angle)+(r.force?0:Math.sin(p.phase*tau/100)*.22),
             rise:Math.sin(angle),paintSeed:r.paintSeed+j*stepsPerBlade,
             color:fract(raster.random1D(r.paintSeed+j*stepsPerBlade,r.sequence)+(r.tintShift||0))});
           continue;
@@ -512,6 +636,8 @@ const Fidelity=(()=>{
         blades.push({x:w*(p.x+(a-b)*p.rx/2)/100,y:h*(p.y+(a+b)*p.ry/2)/100,
           length:p.length*(min+(1-min)*rand()),wind:Math.sin(p.phase*tau/100+rand()*tau)*.22,color:rand()});
       }
+      const sim=mesh&&r.force?strandPoints(blades,r,p,w,h):null;
+      let base=0;
       if(!mesh)blades.sort((a,b)=>a.y-b.y);
       for(const b of blades){
         const tint=tints?.[Math.round(255*b.color)],steps=Math.ceil(b.length);
@@ -531,12 +657,17 @@ const Fidelity=(()=>{
           for(let j=0;j<count;j++){
             const a=j/count,c=(j+1)/count,end=paint(c),z=b.length*a,Z=b.length*c;
             const width=widthAt(j+1);
-            const draw=(x,y)=>segment(out,w,h,x+b.wind*z,y-z*b.rise,x+b.wind*Z,y-Z*b.rise,startWidth,start,end,width);
+            const k=base+4*j;
+            const draw=(x,y)=>sim?segment(out,w,h,
+              x-b.x+sim.pt[k]*sim.scaleX,y-b.y+sim.pt[k+1]*sim.scaleY,
+              x-b.x+sim.pt[k+4]*sim.scaleX,y-b.y+sim.pt[k+5]*sim.scaleY,startWidth,start,end,width):
+              segment(out,w,h,x+b.wind*z,y-z*b.rise,x+b.wind*Z,y-Z*b.rise,startWidth,start,end,width);
             draw(b.x,b.y);
             if(children&&varying)offset=scatter(b.paintSeed+j+2);
             for(let k=0;k<children;k++)draw(b.x+offset.range(-r.spread,r.spread),b.y+offset.range(-r.spread,r.spread));
             start=end;startWidth=width;
           }
+          base+=4*(count+1);
           continue;
         }
         for(let j=1;j<=steps;j++){
@@ -656,6 +787,42 @@ const Fidelity=(()=>{
       }
       return out;
     }
+    if(type==='threshold'&&r.brightOn!=null){
+      const out=buf(),fields=maps(),mask=fields.mask;
+      const {brightOn,alphaOn}=r,lo=hex(p.a),hi=hex(p.b);
+      const level=(v,active)=>active&&(n.keys?.some(k=>k.key==='cut')||p.cut!==r.initial)?p.cut/100:v;
+      const bright=level(r.bright,brightOn),alpha=level(r.alpha,!brightOn);
+      const cutoff=(v,map,i)=>Array.isArray(v)?v[0]+(v[1]-v[0])*(map?mean(map,i)/255:0):v;
+      function test(v,t,smooth,curve,invert){
+        let y=v>=t?1:0;
+        if(smooth>0){
+          const x=clamp(.5+(v-t)/(2*smooth));y=x*x*(3-2*x);
+        }
+        if(curve&&!r.adaptive)y=raster.curve(curve,y);
+        return invert?1-y:y;
+      }
+      const local=brightOn&&r.adaptive?adaptiveMean(src,w,h,integer(r.radius,0,32),luma):null;
+      for(let i=0;i<out.length;i+=4){
+        let a=src[i+3]/255,white=null;
+        if(brightOn){
+          const t=cutoff(bright,fields.bright,i);
+          const b=test(luma(src,i)/255,local?local[i>>2]-t:t,r.brightSoft,r.useBright&&r.brightCurve,r.brightInvert);
+          if(r.applyAlpha!==1)white=b;
+          if(r.applyAlpha)a=b;
+          if(r.multiply)a*=src[i+3]/255;
+        }
+        if(alphaOn)a=test(a,cutoff(alpha,fields.alpha,i),r.alphaSoft,r.useAlpha&&r.alphaCurve,r.alphaInvert);
+        const m=mask?mask[i+3]/255*(r.alphaMask?1:mean(mask,i)/255):1;
+        const mix=r.maskMix*(mask&&r.invertMask?1-m:m);
+        for(let c=0;c<4;c++){
+          const source=src[i+c];
+          let value=c===3?a*255:white==null?source:lo[c]+white*(hi[c]-lo[c]);
+          if(c!==3&&brightOn&&r.multiply)value*=source/255;
+          out[i+c]=source+((r.channels>>c)&1?mix*(value-source):0);
+        }
+      }
+      return out;
+    }
     if(type==='threshold'&&r.clip){
       const out=buf();
       for(let i=0;i<out.length;i+=4)if(mean(src,i)>=255*p.cut/100)copy(out,i,src,i);
@@ -669,7 +836,7 @@ const Fidelity=(()=>{
       return out;
     }
     if(type==='region_fill'&&Array.isArray(r.palette)&&r.palette.length){
-      if(Number.isFinite(r.match))return raster.regions(buf(),w,h,src,p.seed,r.palette.slice(0,256).map(rgb),rgb(r.match),r.tolerance,r.legacySeed);
+      if(Number.isFinite(r.match))return raster.regions(buf(),w,h,src,p.seed,r.palette.slice(0,256).map(rgb),rgb(r.match),r.tolerance,r.legacySeed,r);
       const out=native(type,src,fg,{...p,a:'#000000',b:'#ffffff'}),colors=r.palette.slice(0,256).map(rgb);
       for(let i=0;i<out.length;i+=4)if(src[i+3])out.set(colors[Math.floor(out[i]*colors.length/256)],i);
       return out;

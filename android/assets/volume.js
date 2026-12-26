@@ -78,7 +78,9 @@ function volume(out,w,h,p,ink,hash,settings){
         const accel=vector(physics,r.accel),gravity=r.physics?physics.range(...r.gravity):0;
         const ground=r.floor?physics.range(...r.ground):null,spin=vector(physics,r.spin);
         const ratio=age/life,factor=physics.range(...r.scale)*ramp(r.curve,ratio);
-        const sizes=vector(physics,r.axes).map((v,i)=>v*p.size/200*factor*(i===2?p.stretch/100:i===1?r.aspect:1));
+        const axesScale=vector(physics,r.axes).map(v=>v*factor);
+        const objectScale=[1,r.aspect,p.stretch/100].map(v=>v*p.size/200);
+        const sizes=axesScale.map((v,i)=>v*objectScale[i]);
         for(let s=0;s<=age;s++){
           const speed=ramp(r.speedCurve,s/life),turn=ramp(r.spinCurve,s/life);
           for(let i=0;i<3;i++){
@@ -101,13 +103,37 @@ function volume(out,w,h,p,ink,hash,settings){
         const [vx,vy,vz]=velocity,align=r.align&&age>0;
         const angle=align?Math.atan2(vy,vx):0,tilt=align?Math.atan2(Math.hypot(vx,vy),vz):0;
         const a=Math.cos(angle),b=Math.sin(angle),c=Math.cos(tilt),s=Math.sin(tilt);
-        const axes=r.billboard?[[-cy,sy,0],[-sp*sy,-sp*cy,cp],[cp*sy,cp*cy,sp]]:
+        let axes=r.billboard?[[-cy,sy,0],[-sp*sy,-sp*cy,cp],[cp*sy,cp*cy,sp]]:
           [[a*c,b*c,-s],[-b,a,0],[a*s,b*s,c]];
         for(let k=0;k<3;k++){
           if(!rotation[k])continue;
           const u=(k+1)%3,v=(k+2)%3,co=Math.cos(rotation[k]*rad),si=Math.sin(rotation[k]*rad);
           const U=axes[u],V=axes[v];
           axes[u]=U.map((x,i)=>x*co+V[i]*si);axes[v]=V.map((x,i)=>x*co-U[i]*si);
+        }
+        let normals=axes;
+        if(settings.vertexTransform){
+          // CommonInstanceVS and 3dParticleVS use column vectors. Follow
+          // velocity rotates the positions only. Billboard affects both.
+          const identity=[[1,0,0],[0,1,0],[0,0,1]];
+          const look=([x,y,z])=>{
+            const length=Math.hypot(x,y,z),flat=Math.hypot(x,y);
+            if(!length||flat<.0001*length)return identity;
+            const X=x/flat,Y=y/flat,Z=z/length;
+            return [[-Y,X,0],[-X*Z,-Y*Z,flat/length],[x/length,y/length,Z]];
+          };
+          const apply=(m,v)=>[0,1,2].map(k=>m[0][k]*v[0]+m[1][k]*v[1]+m[2][k]*v[2]);
+          const [x,y,z]=rotation.map(v=>v*rad);
+          const cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
+          const euler=[[cy*cz,cy*sz,-sy],
+            [-cx*sz+sx*sy*cz,cx*cz+sx*sy*sz,sx*cy],
+            [sx*sz+cx*sy*cz,-sx*cz+cx*sy*sz,cx*cy]];
+          const camera=r.billboard?look([cp*Math.sin(yaw),cp*Math.cos(yaw),sp].map((v,k)=>focus[k]+v*(view.distance??4))):identity;
+          normals=camera.map(axis=>apply(euler,axis));
+          const follow=align?look(velocity):identity;
+
+          axes=camera.map(axis=>apply(follow,apply(euler,axis.map((v,k)=>v*objectScale[k]))).map((v,k)=>v*axesScale[k]));
+          sizes.fill(1);
         }
         const verts=[];
         for(let i=0;i<8;i++){
@@ -116,7 +142,7 @@ function volume(out,w,h,p,ink,hash,settings){
           verts.push([w*.5+(Y*sy-X*cy)*scale,h*.5+(sp*d-cp*Z)*scale,-cp*d-sp*Z]);
         }
         for(const [i,k,l,m,axis,sign] of [[0,1,3,2,2,-1],[4,5,7,6,2,1],[0,4,6,2,0,-1],[1,5,7,3,0,1],[0,1,5,4,1,-1],[2,3,7,6,1,1]]){
-          const normal=axes[axis].map(v=>v*sign);
+          const normal=normals[axis].map(v=>v*sign);
           const light=R.lighting(settings.lights,normal);
           const rgb=settings.normals?normal.map(v=>(v+1)*127.5):color.map((v,c)=>v*light[c]);
           triangle(verts[i],verts[k],verts[l],1,rgb,alpha);triangle(verts[i],verts[l],verts[m],1,rgb,alpha);

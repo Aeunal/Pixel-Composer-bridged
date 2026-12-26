@@ -99,14 +99,14 @@ jobs:
           persist-credentials: false
       - name: Compare all v0.6 node outputs, preview transfers and retained undo steps
         run: node android/tests/compatibility.cjs
-      - name: Check out the v0.17.0 upgrade fixture
+      - name: Check out the v0.18.0 upgrade fixture
         uses: actions/checkout@v4
         with:
-          ref: edf8799ce73220adf0245b72856f9eee279b9b60
+          ref: c945ea27b80641eb6a039a16a76b52208ed4e1c9
           path: upgrade
           sparse-checkout: android
           persist-credentials: false
-      - name: Reject unrounded regressions against the 0.17.0 renderer
+      - name: Reject unrounded regressions against the 0.18.0 renderer
         run: |
           cp android/assets/archive.js upgrade/android/assets/
           node android/tests/render-samples.cjs "$RUNNER_TEMP/baseline" upgrade/android/assets
@@ -122,9 +122,9 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/datasrc" upgrade/datasrc
           ln -s "$GITHUB_WORKSPACE/scripts" upgrade/scripts
-          PYTHON=/usr/bin/python3 BUILD_CODE=17048 bash upgrade/android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=18049 bash upgrade/android/build.sh
           mv upgrade/android/build/*.apk "$RUNNER_TEMP/previous.apk"
-          PYTHON=/usr/bin/python3 BUILD_CODE=$((18000 + BUILD_CODE)) bash android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=$((19000 + BUILD_CODE)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Pixel-Composer-Mobile-${{ github.run_number }}

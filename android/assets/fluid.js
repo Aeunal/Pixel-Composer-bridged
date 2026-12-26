@@ -147,18 +147,35 @@ fluid.smoke=function(out,w,h,p,r,ramp,curve){
     if(r.enabled){
       // Density is animated independently of the expanded velocity brush.
       const rx=nx*p.radius/100,ry=ny*p.radius*r.aspect/100,m=r.mask*scale;
+      // sh_mask_expand checks the original alpha and axial samples at
+      // integer distances strictly less than amount. A value of 1 binarizes.
+      const reach=Math.max(0,Math.ceil(Math.abs(m))-1);
+      function brush(a,b){
+        const dist=Math.hypot(a/rx,b/ry);
+        if(dist>1)return 0;
+        const s=unit(((r.ring?dist:1)-r.level[0])/(r.level[1]-r.level[0]||1e-6));
+        return s*s*(3-2*s);
+      }
       for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){
         const a=i+.5-nx*p.x/100,b=j+.5-ny*p.y/100;
-        const dist=Math.hypot(a/rx,b/ry);
-        if(dist<=1){
-          const s=unit(((r.ring?dist:1)-r.level[0])/(r.level[1]-r.level[0]||1e-6));
-          d[k]+=s*s*(3-2*s)*amount;
+        const alpha=brush(a,b);
+        d[k]+=alpha*amount;
+        let hit=alpha>0;
+        if(!r.axialMask)hit=Math.hypot(a/(rx+m),b/(ry+m))<=1;
+        else if(m>0&&!hit){
+          hit=brush(Math.max(0,Math.abs(a)-reach),b)>0||brush(a,Math.max(0,Math.abs(b)-reach))>0;
+        }else if(m<0&&hit){
+          hit=brush(Math.abs(a)+reach,b)>0&&brush(a,Math.abs(b)+reach)>0;
         }
-        if(Math.hypot(a/(rx+m),b/(ry+m))<=1){x[k]+=scale*r.vx;y[k]-=scale*p.rise/100;}
+        if(hit){x[k]+=scale*r.vx;y[k]-=scale*p.rise/100;}
       }
     }
-    for(let j=0;j<steps;j++)advance();
+    // Smoke Render binds fSurf before updateMaterial swaps the two
+    // targets. With an odd number of updates it reads the penultimate state.
+    const oldTarget=r.sourceBuffer&&(steps&1);
+    for(let j=0;j<steps-oldTarget;j++)advance();
     frames.push(d.slice());
+    if(oldTarget)advance();
   }
   const field=frames[frame];
   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k+=4){

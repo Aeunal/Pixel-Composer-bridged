@@ -402,9 +402,33 @@ function detailedInputs(n){
     value(r,'rotation','Rotation °');value(r,'frequency','Octave frequency',0,16);value(r,'decay','Amplitude',0,4);
     pick(r,'mode','Blend',['Average','Max','Min','Multiply']);value(r,'input','Input levels');value(r,'output','Output levels');
     pick(r,'colored','Color',['Grayscale','RGB','HSV']);r.ranges.forEach((_,i)=>value(r.ranges,i,'Channel '+(i+1),0,1));
+  }else if(n.type==='fxaa'||n.type==='threshold'){
+    if(n.type==='fxaa'){
+      check(r,'fast','Fast filter at default settings');value(r,'corner','Corner distance',0,8);
+    }else{
+      pick(r,'adaptive','Algorithm',['Simple','Adaptive mean']);value(r,'radius','Adaptive radius',0,32,true);
+      for(const k of ['bright','alpha']){
+        group(k==='bright'?'Brightness':'Alpha');
+        check(r,k+'On','Enable');check(r,k+'Invert','Invert');
+        value(r,k+'Soft','Smoothness',0,1);
+        if(k==='alpha'&&r.brightOn||Array.isArray(r[k]))value(r,k,'Threshold or map range',0,1);
+        if(r[k+'Curve']){
+          check(r,k==='bright'?'useBright':'useAlpha','Remap smoothness');value(r,k+'Curve','Smoothness curve');
+        }
+      }
+      pick(r,'applyAlpha','Brightness output',['RGB','Alpha','RGBA']);check(r,'multiply','Multiply by input');
+    }
+    group('Output');
+    value(r,'channels','Channel bits (R 1, G 2, B 4, A 8)',0,15,true);
+    value(r,'maskMix','Mix',0,1);check(r,'invertMask','Invert mask');check(r,'alphaMask','Use mask alpha only');
   }else if(n.type==='region_fill'){
     check(r,'legacySeed','Legacy region colors');
+    check(r,'inner','Inner regions only');value(r,'tolerance','Color threshold',0,1);
+    value(r,'expand','Expand by pixels',0,32,true);pick(r,'original','Draw original',['None','Above','Behind']);
+    if(r.legacyExpand)el(sheet,'small','','The source requests a one-pixel expansion. Set Expand to 1 to use it.');
+    palette(r,'palette','Region palette');
   }else if(n.type==='smoke_density'){
+    check(r,'sourceBuffer','Use desktop buffer order');check(r,'axialMask','Use axial velocity mask');
     check(r,'legacyMask','Use density as alpha');check(r,'transparent','Transparent gradient');
     value(r,'grid','Grid width, height',1,1024,true);value(r,'dt','Timestep',0,8);
     value(r,'mask','Velocity expansion',0,32);value(r,'steps','Updates per frame',0,4,true);
@@ -422,6 +446,17 @@ function detailedInputs(n){
     check(r,'meshWinding','Desktop plane winding');check(r,'floorBoth','Two-sided floor');
     pick(r,'planeAxis','Plane normal',['X','Y','Z']);value(r,'alphaCut','Alpha threshold',0,1);
   }else if(n.type==='strands'){
+    if(r.force){
+      const f=r.force;
+      group('Force field');pick(f,'shape','Field shape',['Circle','Line']);
+      value(f,'range','Range',0,4096);value(f,'angle','Direction °');value(f,'strength','Strength');
+      value(f,'falloff','Falloff',0,1);value(f,'noise','Turbulence');value(f,'frequency','Frequency');
+      value(f,'detail','Octaves',1,12,true);value(f,'seed','Turbulence seed',0,999999,true);
+      group('Strand motion');value(f,'rotation','Mesh rotation °');value(f,'offset','Root offset');
+      value(f,'quality','Substeps',0,8,true);value(f,'stretch','Stretch',0,1);value(f,'spring','Spring',0,1);
+      value(f,'structure','Angular tension',0,1);value(f,'rest','Restitution',0,1);
+      group('Paint');
+    }
     check(r,'endpoint','Keep final strand color');
     value(r,'tintShift','Tint shift');value(r,'lengthShift','Length gradient shift');
     if(r.scatter!=null){check(r,'scatter','Scatter children');value(r,'children','Child strands',0,16,true);value(r,'spread','Scatter distance',0,128);}
@@ -433,6 +468,7 @@ function detailedInputs(n){
     group('Camera');value(v,'focus','Focus XYZ');value(v,'zoom','Zoom',.001,100);
     value(v,'yaw','Horizontal °');value(v,'pitch','Elevation °');
     if(r.lights){value(r.lights,'ambient','Ambient RGB');r.lights.sources.forEach((_,j)=>value(r.lights.sources,j,'Light '+(j+1)+' XYZ, RGB'));}
+    check(r,'vertexTransform','Desktop particle transforms');value(v,'distance','Camera distance',0,1000);
     check(e,'billboard','Face camera');pick(e,'blend','Blend',['Normal','Alpha','Add','Maximum']);
     group('Emission');check(e,'enabled','Spawn');pick(e,'mode','Schedule',['Interval','Burst','Trigger']);
     check(e,'trigger','Trigger active');value(e,'delay','Delay',0,240,true);value(e,'duration','Duration',0,240,true);
@@ -477,7 +513,7 @@ function inspect() {
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
   const details=n.renderParams||{};
-  if(spec.maps&&(details.lattice||details.amount||details.mapMode!=null))
+  if(spec.maps&&(details.brightOn!=null||details.corner!=null||details.lattice||details.amount||details.mapMode!=null))
     button(inspector,'Surface maps',()=>mapPanel(n));
   if(n.type==='3d_particle'&&details.sourceId&&get(details.sourceId)){
     button(inspector,'Edit particle source',()=>choose(details.sourceId));
@@ -491,6 +527,7 @@ function inspect() {
       'Fast preview with linked highlights. Switch to the camera for physics and lighting.');
   }
   if(n.type==='outline'||n.type==='edge_detect'&&details.sides||
+     n.type==='fxaa'&&details.corner!=null||n.type==='threshold'&&details.brightOn!=null||
      n.type==='region_fill'&&details.palette||n.type==='polygon_wall'&&details.profile||
      n.type==='smoke_density'&&details.grid||n.type==='sprite_emitter'&&details.animation||
      n.type==='3d_particle'&&details.emitter||n.type==='perlin'&&details.lattice||
@@ -629,7 +666,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.18.0');
+  panel('Pixel Composer  ·  0.19.0');
   el(sheet,'h3','','Project settings');
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);

@@ -34,6 +34,8 @@ const Desktop=(()=>{
     if(type==='path_cloud'||type==='pixel_cloud')return {count:[2],seed:[10]};
     if(type==='strands'||type==='path_stroke')return {};
     if(type==='radial_repeat')return {count:[2]};
+    if(type==='fxaa')return {strength:[3,'unit']};
+    if(type==='threshold'&&src.inputs[7]?.r?.d&&!src.inputs[1]?.r?.d)return {cut:[8,'unit']};
     if(type==='lookup')return {mix:[4,'unit']};
     if(type==='gear')return {color:[10,'color'],angle:[27],sides:[25],inner:[13,'unit'],taper:[43,'unit']};
     if(type==='iso_material')return {angle:[7],...(!src.inputs[1]?.unit?{depth:[1]}:{})};
@@ -206,7 +208,6 @@ const Desktop=(()=>{
         if(end)end.value=clamp(last[1]-(last[1]-prev[1])/(frames-prev[0][1]),-3600,3600);
       }
     }
-    if(n.type==='threshold'&&src.inputs[7]?.r?.d)track(8,'cut',null,100);
     if(n.type==='stripes'){
       track(4,'dx',0,src.inputs[4]?.unit?dims[0]:1);
       track(4,'dy',1,src.inputs[4]?.unit?dims[1]:1);
@@ -255,7 +256,7 @@ const Desktop=(()=>{
   const activePorts={
     node_blend:8,node_bloom:7,node_blur:7,node_chromatic_aberration:3,node_color_adjust:11,
     node_color_replace:9,node_colorize:5,node_crop:2,node_curve:7,node_displace:10,node_edge_detect:5,
-    node_flood_fill:3,node_glow:7,node_grey_alpha:3,node_invert:3,node_kuwahara:1,node_level:8,
+    node_fxaa:1,node_flood_fill:3,node_glow:7,node_grey_alpha:3,node_invert:3,node_kuwahara:1,node_level:8,
     node_offset:3,node_outline:11,node_pixel_math:1,node_posterize:5,node_sdf:1,node_smear:5,
     node_threshold:6,node_transform:11,node_vignette:1
   };
@@ -283,7 +284,7 @@ const Desktop=(()=>{
       return id;
     };
     const collection=!data.attributes;
-    const edges=new Map(),normals=new Map(),cameras=new Map(),views=new Map(),primary=new Set();
+    const fxDifferences=new Map(),edges=new Map(),normals=new Map(),cameras=new Map(),views=new Map(),primary=new Set();
     for(const cam of data.nodes){
       if(cam.type!=='Node_3D_Camera_Set')continue;
       const particle=originals.get(source(cam.inputs[8]));
@@ -298,6 +299,8 @@ const Desktop=(()=>{
       cameras.set(cam.id,particle);
     }
     for(const node of data.nodes)for(const port of node.inputs||[]){
+      if(port?.from_index===1&&originals.get(port.from_node)?.type==='Node_FXAA')
+        fxDifferences.set(port.from_node,Symbol());
       if(port?.from_index===1&&originals.get(port.from_node)?.type==='Node_Outline')
         edges.set(port.from_node,Symbol());
       if(port?.from_index===1&&originals.get(port.from_node)?.type==='Node_3D_Camera_Set'&&
@@ -340,6 +343,7 @@ const Desktop=(()=>{
     function surface(port){
       if(queried&&port)queried.add(port);
       const p=follow(port);
+      if(p?.from_index===1&&fxDifferences.has(p.from_node))return fxDifferences.get(p.from_node);
       if(p?.from_index===1&&edges.has(p.from_node))return edges.get(p.from_node);
       if(p?.from_index===1&&normals.has(p.from_node))return normals.get(p.from_node);
       if(p?.from_index===0&&views.has(p.from_node))return views.get(p.from_node);
@@ -419,6 +423,20 @@ const Desktop=(()=>{
             n.renderParams.meshAngle=angle.slice(1,3);
             n.renderParams.segments=clamp(read(create.inputs[3])||1,1,32);
             n.renderParams.paintSeed=read(src.inputs[6])||0;
+            // The inline force has no surface output. Retain its inputs on
+            // the render node so seeks can replay the point constraints.
+            if(force?.type==='Node_Strand_Force_Apply'){
+              const a=i=>read(force.inputs[i]),c=i=>read(create.inputs[i]),port=force.inputs[2];
+              const pairs=port?.anim&&Array.isArray(port.r)?port.r:[[[0,0],a(2)]];
+              const path=pairs.slice(0,256).filter(k=>Array.isArray(k?.[1])&&k[1].length===2)
+                .map(k=>[k[0]?.[1],...k[1]]).filter(k=>k.every(Number.isFinite));
+              if(path.length&&[0,1].includes(a(1)))n.renderParams.force={
+                frames:d.frames,canvas:dims,shape:a(1),path,relative:!!port.unit,range:a(3),angle:a(4),
+                falloff:a(5),strength:a(6),noise:a(7),seed:a(8),frequency:a(9),detail:a(10),
+                stretch:c(4),spring:c(8),structure:c(9),rest:c(19),quality:read(src.inputs[8]),
+                offset:c(6),relativeOffset:!!create.inputs[6].unit,rotation:read(area.inputs[6])||0
+              };
+            }
             if(!src.inputs[2]?.attri?.curved)delete n.renderParams.thickness;
           }
           n.keys=[{frame:0,key:'phase',value:0},{frame:d.frames-1,key:'phase',value:100}];
@@ -461,7 +479,7 @@ const Desktop=(()=>{
           const legacyMask=!read(src.inputs[8])&&!read(src.inputs[9])&&colors.length===2&&
             colors[0][1]===0xff000000&&colors[1][1]===0xffffffff&&
             data.nodes.some(t=>t.type==='Node_Threshold'&&inputNode(t,0)===src&&read(t.inputs[7])&&!read(t.inputs[1]));
-          n.renderParams={legacyMask,frames:d.frames,grid:dimension(domain,dims,read),density,enabled:read(add.inputs[3]),
+          n.renderParams={legacyMask,sourceBuffer:true,axialMask:true,frames:d.frames,grid:dimension(domain,dims,read),density,enabled:read(add.inputs[3]),
             mask:read(add.inputs[6]),vx:velocity?.[0]||0,aspect:spread?.[1]/spread?.[0]||1,ring:!!read(add.inputs[11]),
             level:read(add.inputs[12]),dt:v(12),boundary:v(11),pressure:v(8),accel:v(6),inertia:v(7),
             material:[v(2),v(3),v(9)],velocity:[v(4),v(5),v(10)],steps:read(src.inputs[4])?read(src.inputs[5]):0,
@@ -712,7 +730,7 @@ const Desktop=(()=>{
       if(key==='node_override_channel')n.p.channel=['Red','Green','Blue','Alpha'][ports[1]-1]||'Red';
       const deps=E.types[n.type].inputs.map((_,i)=>surface(src.inputs[ports[i]]));
       const r=n.renderParams;
-      if(r&&(r.lattice||r.amount&&type==='random_shape'||r.mapMode!=null)){
+      if(r&&(r.brightOn!=null||r.corner!=null||r.lattice||r.amount&&type==='random_shape'||r.mapMode!=null)){
         for(const [name,[i]] of Object.entries(E.types[type].maps||{})){
           const port=src.inputs[i];
           if(port?.from_node==null)continue;
@@ -732,6 +750,17 @@ const Desktop=(()=>{
           mix.renderParams={invert:!!read(src.inputs[16]),alpha:!!src.inputs[8].attri?.mask_alpha_only};
           pending.push({n,src:{id,type:src.type},deps,helper:true});
           pending.push({n:mix,src,deps:[deps[0],id,mask]});continue;
+        }
+      }
+      if(type==='fxaa'){
+        // Preserve the inexpensive final preview on older graphs at default
+        // settings. Intermediate color and difference passes need the full filter.
+        if(!consumers.has(src.id)&&!r.maps&&!r.tracks&&r.corner===.5&&r.channels===15&&r.maskMix===1&&n.p.strength===100)
+          r.fast=true;
+        if(fxDifferences.has(src.id)){
+          const diff=E.copyNode(n);diff.id=++generated;delete diff.desktopIndex;
+          diff.label='FXAA difference';diff.renderParams.difference=true;
+          pending.push({n:diff,src:{id:fxDifferences.get(src.id),type:src.type},deps,helper:true});
         }
       }
       if(edges.has(src.id)){
@@ -765,8 +794,8 @@ const Desktop=(()=>{
         selection:src.inputs[26].attri?.array_select||0,alpha:v(55),alphaCurve:v(53),
         physics:!!v(37),gravity:v(38),floor:!!v(43),ground:v(45),bounce:v(46),friction:v(47),
         frames:d.frames,loop:!!v(31),warm:v(58)};
-      const params={...n.renderParams,emitter,simulate:false,projectScale:true,cameraIndex:data.nodes.indexOf(cam),
-        view:{focus:c(14),zoom:c(12),pitch:c(17),yaw:c(16)},lights:lights(cam)};
+      const params={...n.renderParams,sequence:2,vertexTransform:false,emitter,simulate:false,projectScale:true,cameraIndex:data.nodes.indexOf(cam),
+        view:{focus:c(14),zoom:c(12),pitch:c(17),yaw:c(16),distance:c(18)},lights:lights(cam)};
       if(views.has(id)){
         const alt=E.copyNode(n);alt.id=++generated;delete alt.desktopIndex;
         alt.label='Particle view';alt.renderParams={...params,sourceId:n.id,alternate:true};
@@ -880,7 +909,9 @@ const Desktop=(()=>{
       if(filter?.length===9&&JSON.stringify(filter)!==JSON.stringify(initial.filter||initial.sides)){
         src.attri={...src.attri,filter:filter.map(Number)};changes++;
       }
-      const literal={recursive_subdiv:{phase:2,source:4,palette:5,hue:6,saturation:7,value:8,colorSeed:9,splits:13,gapCurve:14},
+      const literal={threshold:{brightOn:1,brightSoft:3,maskMix:5,alphaOn:7,alphaSoft:9,channels:10,invertMask:11,adaptive:15,radius:16,
+          brightInvert:17,alphaInvert:18,applyAlpha:19,multiply:20,brightCurve:21,alphaCurve:22},fxaa:{corner:2,channels:4,maskMix:6,invertMask:7},region_fill:{inner:6,original:7,tolerance:13},
+        recursive_subdiv:{phase:2,source:4,palette:5,hue:6,saturation:7,value:8,colorSeed:9,splits:13,gapCurve:14},
         random_shape:{aa:2,uvMix:4,amount:5,range:6,forms:7,offset:8,mirror:9,corners:10,cut:11,cutSize:12,cutOffset:13,polar:14,cutMirror:15},
         outline:{antialias:6,border:7,start:8,crop:12,profile:18,threshold:19,highRes:20},
         displace:{channels:12,invertMask:13,maskMix:9,separate:16,uvMix:23,strengthCurve:25,strength:3,middle:4,mapMode:5,iterate:6,blendMode:11,iterations:18,fade:19,reposition:20,repeat:21,mix:27,angle:28,stopEmpty:29},
@@ -900,6 +931,28 @@ const Desktop=(()=>{
         if(!Array.isArray(original)||!Array.isArray(val)||eq(val,initial[key]))return;
         const dims=data.attributes?.surface_dimension||[32,32];
         write(i,val.map((x,j)=>linear?x/(port.unit&&Math.abs(original[j])<=1?dims[j]:1):x*(port.unit?1:dims[j])));
+      }
+      if(n.type==='region_fill'&&!eq(r.palette,initial.palette))write(2,r.palette);
+      if(n.type==='threshold'){
+        for(const [k,i] of [['useBright',3],['useAlpha',9]])if(r[k]!=null&&r[k]!==initial[k]){
+          const port=src.inputs[i];port.attri={...port.attri,curved:r[k]};changes++;
+        }
+        if(!eq(r.alpha,initial.alpha))write(8,r.alpha);
+        if(!eq(r.bright,initial.bright))write(2,r.bright);
+      }
+      if(n.type==='region_fill'&&r.expand!==initial.expand)
+        write(14,r.legacySeed&&r.expand<=1?!!r.expand:r.expand);
+      if(n.type==='strands'&&r.force&&initial.force){
+        const input=(node,i)=>data.nodes.find(t=>t.id===node?.inputs[i]?.from_node);
+        const field=input(src,1),create=input(field,0),area=input(create,13);
+        if(field?.type==='Node_Strand_Force_Apply'&&create?.type==='Node_Strand_Create'){
+          for(const [key,index] of Object.entries({shape:1,range:3,angle:4,falloff:5,strength:6,noise:7,seed:8,frequency:9,detail:10}))
+            if(!eq(r.force[key],initial.force[key]))write(index,r.force[key],field);
+          for(const [key,index] of Object.entries({stretch:4,spring:8,structure:9,rest:19,offset:6}))
+            if(!eq(r.force[key],initial.force[key]))write(index,r.force[key],create);
+          if(r.force.quality!==initial.force.quality)write(8,r.force.quality);
+          if(area&&r.force.rotation!==initial.force.rotation)write(6,r.force.rotation,area);
+        }
       }
       const spec=E.types[n.type];
       for(const [name,[i]] of Object.entries(spec.maps||{})){
@@ -924,7 +977,7 @@ const Desktop=(()=>{
         for(const [k,i] of Object.entries(fields))if(!eq(r.emitter[k],initial.emitter[k]))write(i,r.emitter[k]);
         const cam=data.nodes[initial.cameraIndex];
         if(cam?.type==='Node_3D_Camera_Set'&&r.view)
-          for(const [k,i] of Object.entries({zoom:12,focus:14,yaw:16,pitch:17}))
+          for(const [k,i] of Object.entries({zoom:12,focus:14,yaw:16,pitch:17,distance:18}))
             if(!eq(r.view[k],initial.view[k]))write(i,r.view[k],cam);
         if(r.emitter.selection!==initial.emitter.selection){
           const p=src.inputs[26];p.attri={...p.attri,array_select:r.emitter.selection};changes++;

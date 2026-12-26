@@ -120,6 +120,10 @@ const Registry=(()=>{
   types.perlin.params.phase=num('Phase °',0,-3600,3600);
   // Keep required arity stable for PCM projects. Optional connected maps
   // travel with the ordinary dependency list, including worker/cache keys.
+  types.threshold.maps={mask:[4,'Mask'],bright:[13,'Brightness'],alpha:[14,'Alpha']};
+  types.threshold.tracks={brightSoft:3,maskMix:5,alphaSoft:9};
+  types.fxaa.maps={mask:[5,'Mask'],corner:[9,'Corner distance']};
+  types.fxaa.tracks={corner:2,maskMix:6};
   types.random_shape.maps={uv:[3,'UV']};
   types.perlin.maps={scale:[10,'Scale'],mask:[12,'Mask'],uv:[16,'UV'],frequency:[18,'Octave scaling'],decay:[19,'Amplitude']};
   types.displace.maps={mask:[8,'Mask'],strength:[15,'Strength'],axis:[17,'Second axis'],uv:[22,'UV'],middle:[24,'Midpoint']};

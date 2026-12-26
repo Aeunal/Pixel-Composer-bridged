@@ -996,28 +996,88 @@ const Raster=(()=>{
   }
   // The desktop region shader hashes the top-left of each connected
   // component's bounds. Labelling once avoids repeated full-surface passes.
-  function regions(out,w,h,src,seed,palette,target,tolerance,legacy=false){
+  // sh_FXAA samples at fractional texel positions with linear filtering.
+  // Compute both candidate colors before the luma range test, including alpha.
+  function fxaa(out,w,h,src,p,r,maps){
+    const A=new Float64Array(4),B=new Float64Array(4);
+    const light=i=>.299*src[i]+.587*src[i+1]+.114*src[i+2];
+    const limit=(v,n)=>Math.min(n-1,Math.max(0,v));
+    // RGBA8 linear sampling rounds at each interpolation stage.
+    function sample(x,y,k){
+      x=limit(x,w);y=limit(y,h);
+      const ix=Math.floor(x),iy=Math.floor(y),u=Math.round((x-ix)*256),v=Math.round((y-iy)*256);
+      const a=4*(iy*w+ix)+k,b=ix+1<w?a+4:a,d=iy+1<h?w*4:0;
+      const top=(src[a]*(256-u)+src[b]*u+128)>>8;
+      const bottom=(src[a+d]*(256-u)+src[b+d]*u+128)>>8;
+      return (top*(256-v)+bottom*v+128)>>8;
+    }
+    function luma(x,y){
+      return .299*sample(x,y,0)+.587*sample(x,y,1)+.114*sample(x,y,2);
+    }
+    // Reuse half-texel taps between rows and columns without a second image.
+    const corners=r.corner===.5?new Float64Array(w+1):null;
+    if(corners)for(let x=0;x<=w;x++)corners[x]=luma(x-.5,0);
+    let left;
+    const range=Array.isArray(r.corner)?r.corner:[r.corner,r.corner],map=maps.corner,mask=maps.mask;
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const d=map?range[0]+(range[1]-range[0])*(map[i]+map[i+1]+map[i+2])/765:range[0];
+      const center=light(i);
+      let a,b,c,e;
+      if(corners){
+        a=corners[x];b=corners[x+1];
+        c=x?left:luma(0,y+.5);e=luma(x+.5,y+.5);
+        corners[x]=c;left=e;
+        if(x===w-1)corners[w]=e;
+      }else{
+        a=luma(x-d,y-d);b=luma(x+d,y-d);c=luma(x-d,y+d);e=luma(x+d,y+d);
+      }
+      let dx=c+e-a-b,dy=a+c-b-e;
+      const reduce=Math.min(Math.abs(dx),Math.abs(dy))+Math.max((a+b+c+e)/32,255/128);
+      dx=Math.max(-8,Math.min(8,dx/reduce));dy=Math.max(-8,Math.min(8,dy/reduce));
+      if(dx===0&&dy===0){
+        if(r.difference)out[i+3]=255;
+        else for(let k=0;k<4;k++)out[i+k]=src[i+k];
+        continue;
+      }
+      for(let k=0;k<4;k++){
+        A[k]=(sample(x-dx/6,y-dy/6,k)+sample(x+dx/6,y+dy/6,k))*.5;
+        B[k]=A[k]*.5+(sample(x-dx*.5,y-dy*.5,k)+sample(x+dx*.5,y+dy*.5,k))*.25;
+      }
+      const t=.299*B[0]+.587*B[1]+.114*B[2];
+      const result=t<Math.min(center,a,b,c,e)||t>Math.max(center,a,b,c,e)?A:B;
+      const m=mask?mask[i+3]/255*(r.alphaMask?1:(mask[i]+mask[i+1]+mask[i+2])/765):1;
+      const amount=r.maskMix*(mask&&r.invertMask?1-m:m);
+      for(let k=0;k<4;k++){
+        const delta=(result[k]-src[i+k])*p.strength/100;
+        out[i+k]=r.difference?(k===3?255:Math.abs(delta)):src[i+k]+((r.channels&(1<<k))?delta*amount:0);
+      }
+    }
+    return out;
+  }
+  function regions(out,w,h,src,seed,palette,target,tolerance,legacy=false,options={}){
     const f=Math.fround,limit=(255*tolerance)**2,shift=f(legacy?seed/100:seed%100000/10);
     const queue=new Int32Array(w*h),pending=new Uint8Array(w*h);
     for(let i=0;i<src.length;i+=4){
       const a=src[i+3]/255;
-      const d=(src[i]*a-target[0])**2+(src[i+1]*a-target[1])**2+(src[i+2]*a-target[2])**2;
+      const d=(src[i]*a-target[0]*target[3]/255)**2+(src[i+1]*a-target[1]*target[3]/255)**2+(src[i+2]*a-target[2]*target[3]/255)**2;
       if(target[3]?d<=limit:!a)pending[i>>2]=1;
     }
     let tail=0;
     function enqueue(j){
-      if(pending[j]){pending[j]=0;queue[tail++]=j;}
+      if(pending[j]===1){pending[j]=0;queue[tail++]=j;}
     }
     for(let j=0;j<w*h;j++){
-      if(!pending[j])continue;
-      let left=j%w;
+      if(pending[j]!==1)continue;
+      let left=j%w,border=false;
       tail=0;enqueue(j);
       for(let k=0;k<tail;k++){
         const n=queue[k],x=n%w;
         if(x<left)left=x;
+        if(!x||x===w-1||n<w||n>=w*(h-1))border=true;
         if(x)enqueue(n-1);if(x<w-1)enqueue(n+1);
         if(n>=w)enqueue(n-w);if(n<w*(h-1))enqueue(n+w);
       }
+      if(options.inner&&border)continue;
       // Legacy sh_region_fill_coordinate_init writes normalized bytes
       // before color selection. Preserve that rounding on high-res sources.
       const X=(left+.5)/w,Y=(Math.floor(j/w)+.5)/h;
@@ -1026,7 +1086,32 @@ const Raster=(()=>{
       const angle=f(f(x*f(12.9898))+f(y*f(78.233)));
       const t=fract(f(textureSin(angle)*f(43758.5453123)));
       const color=palette[Math.floor(t*palette.length)];
-      for(let k=0;k<tail;k++)out.set(color,queue[k]*4);
+      for(let k=0;k<tail;k++){out.set(color,queue[k]*4);pending[queue[k]]=2;}
+    }
+    // sh_region_fill_border reads the previous pass. Queue destinations
+    // separately so a newly filled pixel cannot propagate twice in one step.
+    const passes=Math.min(32,options.expand|0);
+    for(let step=0;step<passes;step++){
+      tail=0;
+      for(let j=0;j<w*h;j++){
+        if(pending[j])continue;
+        const x=j%w;
+        const from=x+1<w&&pending[j+1]?j+1:x&&pending[j-1]?j-1:
+          pending[j+w]?j+w:pending[j-w]?j-w:-1;
+        if(from<0)continue;
+        queue[tail++]=j;
+        for(let k=0;k<4;k++)out[4*j+k]=out[4*from+k];
+      }
+      if(!tail)break;
+      for(let j=0;j<tail;j++)pending[queue[j]]=2;
+    }
+    if(options.original===1||options.original===2){
+      const top=options.original===1?src:out,base=top===src?out:src;
+      for(let i=0;i<out.length;i+=4){
+        const a=top[i+3]/255,b=base[i+3]/255*(1-a);
+        for(let k=0;k<3;k++)out[i+k]=(a*top[i+k]+b*base[i+k])/(a+b||1);
+        out[i+3]=255*(a+b);
+      }
     }
     return out;
   }
@@ -1098,6 +1183,6 @@ const Raster=(()=>{
     }
     return out;
   }
-  return {DESKTOP,perlin,displace,random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
+  return {DESKTOP,fxaa,perlin,displace,random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

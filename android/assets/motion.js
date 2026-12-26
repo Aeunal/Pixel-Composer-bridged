@@ -101,7 +101,13 @@ const Motion=(()=>{
         const b=keys.find(k=>k.frame>=f)||keys[keys.length-1];
         const a=keys.filter(k=>k.frame<=f).pop()||keys[0];
         const t=a.frame===b.frame||a.hold?0:(f-a.frame)/(b.frame-a.frame);
-        p[key]=Math.round(a.value+(b.value-a.value)*t);
+        const sampled=a.value+(b.value-a.value)*t;
+        p[key]=Math.round(sampled);
+        // Keep inspector values integral while rendering moving gradient
+        // centers at the original subpixel coordinates.
+        if(n.type==='gradient_stops'&&n.renderParams&&['x','y'].includes(key)&&!n.expressions?.[key]){
+          n={...n,renderParams:{...n.renderParams,[key==='x'?'centerX':'centerY']:sampled}};
+        }
       }
       for(const [key,expr] of Object.entries(n.expressions||{})) {
         const spec=(typeof module==='undefined'?Engine:require('./engine.js')).types[n.type].params[key];
