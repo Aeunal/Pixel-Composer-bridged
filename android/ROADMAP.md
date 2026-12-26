@@ -23,8 +23,11 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.16.0 | Direction filters, animated noise and displacement, subdivision and path controls, optional particle camera, bounded loop playback | Test individual layers, run 86 tests, compare fixed frames and verify the 0.15.0 upgrade |
 | 0.17.0 | Desktop sequence for shapes, subdivision, path scatter and strands. Live maps, fractional keyframes and structured inputs | Compare independent arithmetic models, restore seeds, test map routing and validate the 0.16.0 upgrade |
 | 0.18.0 | Smoke density and cached particles, legacy color and strand sampling, off-canvas gradients and linked camera views | Check layer outputs, replay seeks, regression scores and the Android 15 upgrade |
+| 0.19.0 | Directional FXAA, threshold controls, strand dynamics, smoke buffer ordering and optional particle transforms | Replay the desktop shaders, probe one setting at a time and verify upgrade from 0.18.0 |
 
-## Remaining work after 0.18.0
+## Remaining work after 0.19.0
+
+- Capture native smoke feedback, region boundaries before distance mapping, wall depth and strand tips at matching frames. Retain the original seeds and projection for the comparisons.
 
 - Compare the projected particle positions, birth order, color selection and preroll against a native camera trace. Profile the normal and shadow passes during fast playback. Check that the debugger can still display the normal layer.
 - Expand typed ports and animated inputs. Raw desktop controls and renderer behavior need separate coverage checks. Use the socket report to prioritize untouched controls. Compare strand forces, shadows and mapped texture sampling with native layers.

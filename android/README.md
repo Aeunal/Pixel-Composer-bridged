@@ -2,9 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.18.0
+## Updating to 0.19.0
 
-If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0 or 0.17.0 APK, install the signed 0.18.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0 or 0.18.0 APK, install the signed 0.19.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,7 +12,17 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.18.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.19.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+
+## Testing the renderer in 0.19.0
+
+Reopen a bundled example to import the new settings. Existing mobile projects retain their saved settings. Inspect the inputs at the nodes below before adjusting the final composite.
+
+- **Smoke Explosion** now uses the axial velocity mask and the buffer bound before the smoke update. Check density 3, the two thresholds and the cached sprite at 6. The brightness and alpha thresholds have independent smoothing, inversion, map and channel controls. The last four requested sheet slots are still blank.
+- **Ornate circle** uses directional FXAA with rounded linear sampling at 27. At Region Fill 26 the legacy expansion flag is available as **Expand by pixels**. Set it to 1 to reproduce the source flag. It stays at zero by default because the extra border raises cover error to 5.34. The change is amplified by lookup 29 and blend 31. The palette path is implemented. Full map-based fill modes remain open.
+- **Sci-fi Hex Hole** preserves fractional animated gradient centers. Inspect gradient 10 at frame 57, then compare the wall projection at 2 and bloom at 19. The dark opening at frame 24 remains unresolved.
+- **Grass Block** replays the animated force through anchored strand points at 3. The effect of the force peaks at frame 13 in this example. Curl, grooming and detached forces are incomplete.
+- **Box Explode 3D** retains its default preview and highlight mask. To inspect the alternate vertex and normal transforms, enable **Use particle camera** and **Desktop particle transforms**. The camera uses the desktop random sequence on new imports. The additional transform remains optional because it increases error against the cover.
 
 ## Testing the renderer in 0.18.0
 
@@ -203,7 +213,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.17.0.apk Pixel-Composer-Mobile-0.18.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.18.0.apk Pixel-Composer-Mobile-0.19.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -273,6 +283,32 @@ The benchmark uses frame 0 except for Magic Circle (52), Sci-fi Hex Hole (24), S
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
 The eight browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Renderer measurements for 0.19.0
+
+[Build 50](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/51868865069) tested [4e4ffcf](https://github.com/Aeunal/Pixel-Composer-bridged/commit/4e4ffcf357a4cec6648433ac32ac829026758036). The 103 tests passed. Replaying 75 visits across the 15 examples agreed with cold evaluation, including 28 repeated visits. The Android 15 emulator tested installation over 0.18.0.
+
+The signed assets averaged 12.4508 over 14 comparable covers with no increase in any individual score. The desktop frame of each saved preview is unknown. The extra frame 57 check for Sci-fi Hex Hole scored 16.04 and is excluded from the mean. Smoke Explosion is a partial output.
+
+| Project | Frame | RGB error |
+| --- | ---: | ---: |
+| Box Explode 3D | 0 | 15.15 |
+| Castle | 0 | 15.89 |
+| Cogwheels | 0 | 7.43 |
+| Cyber Frame | 0 | 17.26 |
+| Grass Block | 0 | 10.00 |
+| Magic Circle | 52 | 6.16 |
+| Ornate circle | 0 | 4.68 |
+| Random Shape Processor | 0 | 19.42 |
+| Sci-fi Hex Hole | 24 | 36.72 |
+| Smoke Explosion | 10 | Unscored |
+| Spiral | 0 | 5.54 |
+| Star Collapse | 0 | 8.28 |
+| Tree | 0 | 10.93 |
+| Wavy Spiral | 12 | 7.06 |
+| Wood Floor | 0 | 9.80 |
+
+Layer diagnostics captured 408 full-resolution surfaces. Replaying the original desktop FXAA on identical inputs at Ornate circle 27 gave a mean absolute RGB difference of 0.0395 and a maximum channel difference of one. Tests that switch a single setting measure sensitivity only. For example, disabling the strand force changes 422 pixels at node 3 of Grass Block at frame 13 and 330 pixels at the output. Native same-frame intermediate surfaces remain necessary for full validation.
 
 ## Renderer measurements for 0.18.0
 
