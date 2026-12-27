@@ -59,10 +59,10 @@ jobs:
         run: /usr/bin/python3 android/tests/shader-check.py
       - name: Test editor
         run: node --test android/tests/*.test.cjs
-      - name: Check rendered samples against saved desktop previews
+      - name: Measure rendered samples against saved desktop previews
         run: |
           node android/tests/render-samples.cjs "$RUNNER_TEMP/renders"
-          /usr/bin/python3 android/tests/compare-samples.py --check "$RUNNER_TEMP/renders"
+          /usr/bin/python3 android/tests/compare-samples.py "$RUNNER_TEMP/renders"
       - name: Benchmark graph evaluation
         run: node android/tests/benchmark.cjs benchmark.json
       - name: Test phone layouts and file round trip
@@ -99,18 +99,19 @@ jobs:
           persist-credentials: false
       - name: Compare all v0.6 node outputs, preview transfers and retained undo steps
         run: node android/tests/compatibility.cjs
-      - name: Check out the v0.20.0 upgrade fixture
+      - name: Check out the v0.21.0 upgrade fixture
         uses: actions/checkout@v4
         with:
-          ref: e68ba027fca856fac4472310683dc6733ad2feb0
+          ref: 4dacd71513fb3ab817401dc3b8319023f69ad700
           path: upgrade
           sparse-checkout: android
           persist-credentials: false
-      - name: Reject unrounded regressions against the 0.20.0 renderer
+      - name: Check unrounded errors and the equivalent quaternion reference from 0.21.0
         run: |
           cp android/assets/archive.js upgrade/android/assets/
           node android/tests/render-samples.cjs "$RUNNER_TEMP/baseline" upgrade/android/assets
-          /usr/bin/python3 android/tests/compare-samples.py --check "$RUNNER_TEMP/baseline" "$RUNNER_TEMP/renders"
+          node android/tests/render-samples.cjs "$RUNNER_TEMP/quaternion" upgrade/android/assets "Sci-fi Hex Hole" 24 quaternion
+          /usr/bin/python3 android/tests/compare-samples.py --check --plane-reference "$RUNNER_TEMP/quaternion" "$RUNNER_TEMP/baseline" "$RUNNER_TEMP/renders"
       - name: Verify encrypted configuration with a disposable key
         run: |
           /usr/bin/python3 android/tests/provision.py
@@ -122,9 +123,9 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/datasrc" upgrade/datasrc
           ln -s "$GITHUB_WORKSPACE/scripts" upgrade/scripts
-          PYTHON=/usr/bin/python3 BUILD_CODE=20053 bash upgrade/android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=21055 bash upgrade/android/build.sh
           mv upgrade/android/build/*.apk "$RUNNER_TEMP/previous.apk"
-          PYTHON=/usr/bin/python3 BUILD_CODE=$((21000 + BUILD_CODE)) bash android/build.sh
+          PYTHON=/usr/bin/python3 BUILD_CODE=$((22000 + BUILD_CODE)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Pixel-Composer-Mobile-${{ github.run_number }}

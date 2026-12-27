@@ -46,8 +46,59 @@ def project(path, root):
                 body=b64(zlib.compress(json.dumps(data, separators=(',', ':'), allow_nan=False).encode())))
 
 
+# Read static port declarations, never evaluate desktop code. Slot numbers
+# can be inherited offsets, so the 3D constructors require their base ports.
+def descriptors(script, scripts):
+    ports = {}
+    source = script.read_text('utf-8-sig', errors='replace')
+    is_mesh = re.search(r':\s*Node_3D_Mesh\s*\(', source, re.I)
+    camera = script.stem.lower() in ('node_3d_camera', 'node_3d_camera_set')
+    if is_mesh or camera:
+        ports.update({'0':['Position','Vec3'], '1':['Rotation','Quaternion'],
+                      '2':['Scale','Vec3'], '3':['Origin','Vec3']})
+    if script.stem.lower() == 'node_3d_camera_set' and 'node_3d_camera' in scripts:
+        ports.update(descriptors(scripts['node_3d_camera'], scripts))
+    offsets = {}
+    if is_mesh:
+        offsets['in_mesh'] = 4
+    if camera:
+        offsets.update(in_d3d=4, in_cam=len(ports))
+    for name, key in re.findall(r'\bvar\s+(\w+)\s*=\s*(in_\w+)\s*;', source):
+        if key in offsets:
+            offsets[name] = offsets[key]
+    # Capture the constructor arguments across lines, including icon menus.
+    start = re.compile(r'^\s*newInput\(\s*(?:(\w+)\s*\+\s*)?(\d+)\s*,\s*nodeValue_(\w+)\(\s*(?:"([^"\n]*)")?', re.I|re.M)
+    for match in start.finditer(source):
+        offset, idx, kind, label = match.groups()
+        if offset and offset not in offsets:
+            continue
+        index = str(int(idx) + offsets.get(offset, 0))
+        field = [label or kind, kind]
+        rest = source[match.end():match.end()+4096].split(';',1)[0]
+        if kind.lower() in ('escroll','ebutton','enum','toggle'):
+            menu = re.search(r',\s*\[([^\]]+)\]',rest)
+            if menu:
+                values = menu[1]
+                options = re.findall(r'scrollItem\(\s*"([^"\n]+)"',values,re.I)
+                if not options and re.fullmatch(r'(?:\s*"[^"]*"\s*,?\s*)+', values):
+                    options = re.findall(r'"([^"\n]*)"',values)
+                if 1 < len(options) <= 128:
+                    field.append(dict(options=options))
+        if kind.lower() in ('slider','islider','range','irange'):
+            bounds = re.search(r',\s*\[\s*([-+.\d]+)\s*,\s*([-+.\d]+)\s*,\s*([-+.\d]+)\s*\]',rest)
+            if bounds:
+                try:
+                    low, high, step = map(float,bounds.groups())
+                    if all(map(math.isfinite,(low,high,step))) and low<high and step>0:
+                        field.append(dict(bounds=[low,high,step]))
+                except ValueError:
+                    pass
+        ports[index] = field
+    return ports
+
+
 def catalog(root):
-    # Extract labels only. No scripts, shaders or executable plugin code.
+    # Extract labels, options and numeric limits only. No scripts, shaders or executable plugin code.
     scripts = {p.stem.lower(): p for p in (root/'scripts').glob('*/*.gml')}
     base = root/'datasrc/Nodes/Internal'
     for f in sorted(base.rglob('info.json')):
@@ -60,13 +111,7 @@ def catalog(root):
             info = dict(re.findall(r'"(name|baseNode|tooltip)"\s*:\s*"([^"]+)"', text))
         key = f.parent.name
         script = scripts.get(key.lower()) or scripts.get(str(info.get('baseNode')).lower())
-        ports = {}
-        if script:
-            for line in script.read_text('utf-8-sig', errors='replace').splitlines():
-                match = re.match(r'\s*newInput\(\s*(\d+),\s*nodeValue_(\w+)\(\s*(?:"([^"]*)")?', line, re.I)
-                if match:
-                    index, kind, label = match.groups()
-                    ports[index] = [label or kind, kind]
+        ports = descriptors(script,scripts) if script else {}
         yield dict(key=key, title=info.get('name') or key, desc=info.get('tooltip') or '',
                    category=f.relative_to(base).parts[0], ports=ports)
 

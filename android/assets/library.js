@@ -172,6 +172,67 @@ const Archive=(()=>{
           button(group,'Restore this field',()=>{input.value=initial;input.oninput();});
         };
       }
+      function control(parent,caption,kind,meta,v,apply){
+        const group=el(parent,'div','archiveField');
+        el(group,'strong','',caption);
+        const field=(type,label,value)=>{
+          const at=el(group,'label','socketValue',label);
+          const input=el(at,'input');input.type=type;input.value=value;
+          input.setAttribute('aria-label',caption+' · '+label);
+          return input;
+        };
+        if(meta?.options?.length&&Number.isInteger(v)&&kind!=='Toggle'){
+          const select=el(group,'select','trackTarget');
+          select.setAttribute('aria-label',caption);
+          meta.options.forEach((s,i)=>el(select,'option','',s).value=i);
+          if(!Object.hasOwn(meta.options,v))el(select,'option','','Saved index '+v).value=v;
+          select.value=v;select.onchange=()=>apply(Number(select.value));return group;
+        }
+        if(kind==='Color'&&Number.isInteger(v)){
+          const hex=[0,8,16].map(k=>((v>>>k)&255).toString(16).padStart(2,'0')).join('');
+          const swatch=field('color','Color','#'+hex);
+          const alpha=field('number','Alpha',v>>>24);
+          alpha.min=0;alpha.max=255;alpha.step=1;
+          const set=()=>{
+            if(!alpha.value||!alpha.checkValidity()){invalid.add(group);return;}
+            invalid.delete(group);
+            const [r,g,b]=swatch.value.slice(1).match(/../g).map(x=>parseInt(x,16));
+            apply((r|g<<8|b<<16|Number(alpha.value)<<24)>>>0);
+          };
+          swatch.oninput=alpha.oninput=set;return group;
+        }
+        const parts=Array.isArray(v)?v:[v];
+        const names=kind==='Dimension'?['Width','Height']:kind==='Range'||kind==='IRange'?['Minimum','Maximum']:
+          kind==='Quaternion'&&parts.length===3?['X °','Y °','Z °']:['X','Y','Z','W'];
+        const bad=new Set();
+        parts.forEach((value,k)=>{
+          const num=typeof value==='number',bool=typeof value==='boolean';
+          const input=field(bool?'checkbox':num?'number':'text',parts.length===1?'Value':names[k]||String(k+1),value);
+          input.checked=!!value;
+          const put=next=>{
+            if(Array.isArray(v)){parts[k]=next;apply(parts);}else apply(next);
+          };
+          if(bool){input.onchange=()=>put(input.checked);return;}
+          if(!num){input.oninput=()=>put(input.value);return;}
+          input.step=/^(Int|ISlider|IVec[234]|IRange)$/i.test(kind)?'1':'any';
+          let slider;
+          if(meta?.bounds&&parts.length===1){
+            const [lo,hi,step]=meta.bounds;
+            slider=field('range','Slider',value);
+            slider.min=lo;slider.max=hi;slider.step=step;slider.value=value;
+            slider.oninput=()=>{input.value=slider.value;input.oninput();};
+          }
+          input.oninput=()=>{
+            const x=input.valueAsNumber;
+            if(Number.isFinite(x)&&input.validity.valid){
+              bad.delete(k);put(x);if(slider)slider.value=x;
+            }else bad.add(k);
+            if(bad.size)invalid.add(group);else invalid.delete(group);
+            input.setAttribute('aria-invalid',String(bad.has(k)));
+          };
+        });
+        return group;
+      }
       if(inPlace)button(sheet,'Apply to this project',()=>{
         if(!ready())return;
         edit(()=>{
@@ -203,7 +264,7 @@ const Archive=(()=>{
           if(!Array.isArray(n.inputs))return;
           n.inputs.forEach((port,i)=>{
             if(!port)return;
-            const [label,kind]=spec?.ports?.[i]||[port.name||'Input',''];
+            const [label,kind,meta]=spec?.ports?.[i]||[port.name||'Input',''];
             const caption=i+' · '+label;
             const raw=port.r??port.raw_value,v=raw?.d;
             const linked=port.from_node!=null;
@@ -225,6 +286,20 @@ const Archive=(()=>{
               (Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<2000&&!/^[{[]/.test(v)||
               Array.isArray(v)&&v.length>0&&v.length<=6&&v.every(Number.isFinite));
             if(!simple){
+              if(!linked&&port.anim&&Array.isArray(port.r)&&port.r.length<=120){
+                const entries=port.r;
+                if(entries.length&&entries.every(k=>Number.isFinite(k?.[0]?.[1])&&
+                  (Number.isFinite(k[1])||typeof k[1]==='boolean'||Array.isArray(k[1])&&k[1].length<=4&&k[1].every(Number.isFinite)))){
+                  const fold=el(row,'details','archiveField');
+                  el(fold,'summary','',caption+' · '+entries.length+' keyframes');
+                  fold.ontoggle=()=>{
+                    if(!fold.open||fold.children.length>1)return;
+                    for(const key of entries)control(fold,'Frame '+(key[0][1]+1),kind,meta,key[1],v=>key[1]=v);
+                  };
+                  if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+                  return;
+                }
+              }
               if(!linked&&!port.anim&&!port.global_use&&typeof v==='string'&&v.startsWith('{')){
                 try{
                   const parsed=JSON.parse(v);
@@ -244,29 +319,13 @@ const Archive=(()=>{
               return;
             }
             if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
-            const group=el(row,'div','archiveField',caption);
+            const group=control(row,caption,kind,meta,v,x=>raw.d=x);
             if('unit' in port&&['Vec2','Vec3','Vec4','Position','Dimension'].includes(kind)){
               const unit=el(group,'label','','Relative units');
               const toggle=el(unit,'input');toggle.type='checkbox';toggle.checked=!!port.unit;
               toggle.onchange=()=>port.unit=typeof port.unit==='boolean'?toggle.checked:Number(toggle.checked);
             }
-            const values=Array.isArray(v)?v:[v];
-            values.forEach((value,k)=>{
-              const input=el(group,'input');
-              input.type=typeof value==='boolean'?'checkbox':'text';
-              input.checked=!!value;input.value=String(value);input.setAttribute('aria-label',caption+' · '+(k+1));
-              input.onchange=()=>{
-                let next=input.value;
-                if(typeof value==='boolean')next=input.checked;
-                if(typeof value==='number'){
-                  if(!next.trim()||!Number.isFinite(Number(next))){
-                    input.value=String(Array.isArray(v)?v[k]:raw.d);toast('Enter a finite number');return;
-                  }
-                  next=Number(next);
-                }
-                if(Array.isArray(v))v[k]=next;else raw.d=next;
-              };
-            });
+
           });
         };
       });

@@ -141,12 +141,39 @@ let settling,interactive=false,measuredEdge;
 const visibility=new IntersectionObserver(entries=>{
   let changed=false;
   for(const {target,isIntersecting} of entries){
+    if(target.closest("#nodes"))continue;
     if(isIntersecting&&target.isConnected){
       if(!visibleCards.has(target)){visibleCards.add(target);changed=true;}
     }else if(visibleCards.delete(target))changed=true;
   }
-  if(changed&&!playing&&!interactive)draw();
+  if(changed&&!interactive&&!playing)draw();
 });
+// The Android WebView may delay intersection notifications while a
+// horizontal strip is scrolling or being unhidden. Read the actual clip
+// on layout/scroll, including one adjacent card for swipe prefetch.
+let stripRequest=0;
+function scanStrip(){
+  const strip=$('nodes'),bounds=strip.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
+  let missing=false;
+  for(const c of strip.querySelectorAll('canvas[data-id]')){
+    const b=c.getBoundingClientRect();
+    if(b.right>=bounds.left-b.width&&b.left<=bounds.right+b.width){
+      if(!c.tile||!visibleCards.has(c))missing=true;
+      visibleCards.add(c);
+    }else visibleCards.delete(c);
+  }
+  return missing;
+}
+function scheduleStrip(){
+  if(stripRequest||document.body.dataset.space!=='canvas')return;
+  stripRequest=requestAnimationFrame(()=>{
+    stripRequest=0;
+    if(space==='canvas'&&scanStrip()&&!interactive&&!playing)draw();
+  });
+}
+$('nodes').addEventListener('scroll',scheduleStrip,{passive:true});
+new ResizeObserver(scheduleStrip).observe($('nodes'));
 function watchCard(canvas,id){
   canvas.dataset.id=id;visibility.observe(canvas);
 }
@@ -181,7 +208,7 @@ function draw(changing=false) {
   state.frame=Math.min(state.frame,(state.doc.frames||24)-1);
   preview.setAttribute('aria-busy','true');
   const profile=Engine.limits;
-  const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected).map(c=>+c.dataset.id);
+  const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected&&(!playing||!c.tile)).map(c=>+c.dataset.id);
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
   const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
   const live=Parts.preview();
@@ -219,6 +246,7 @@ function rebuild() {
     if (n.id===state.doc.output) el(card,'span','pin','OUT');
   }
   if(active)$('nodes').scrollLeft=active.offsetLeft-$('nodes').clientWidth/2+active.offsetWidth/2-$('nodes').getBoundingClientRect().left;
+  if(space==='canvas')scanStrip();
   draw();
   inspect();
   if(space==='graph')Graph.show();
@@ -294,6 +322,24 @@ function detailedInputs(n){
     const old=obj[k];
     if(old==null)return;
     const many=Array.isArray(old);
+    if(many&&!variable&&old.length>=2&&old.length<=6&&old.every(Number.isFinite)){
+      const section=el(sheet,'div','archiveField');
+      el(section,'strong','',label);
+      const components=k==='clip'?['Near','Far']:old.length===6?['X min','X max','Y min','Y max','Z min','Z max']:
+        /range|lifetime/i.test(label)&&old.length===2?['Min','Max']:['X','Y','Z','W'];
+      const inputs=old.map((v,i)=>{
+        const item=el(section,'label','socketValue',components[i]||String(i+1));
+        const input=el(item,'input');input.type='number';input.step=integer?1:'any';
+        input.min=min;input.max=max;input.value=v;
+        input.setAttribute('aria-label',label+' · '+(components[i]||String(i+1)));
+        return input;
+      });
+      readers.push(()=>{
+        if(inputs.some(x=>!x.value||!x.checkValidity()))throw Error('Check '+label);
+        obj[k]=inputs.map(x=>x.valueAsNumber);
+      });
+      return;
+    }
     const input=el(row(label),'input');
     input.type='text';input.value=many?old.join(', '):String(old);
     input.maxLength=8192;
@@ -339,7 +385,20 @@ function detailedInputs(n){
   }
   if(r.tracks)el(sheet,'p','','Animated fields use the keyframes in Original inputs.');
   if(r.maps?.includes('uv'))value(r,'uvMix','UV mix',0,1);
-  if(n.type==='outline'||n.type==='edge_detect'){
+  if(n.type==='camera3d'){
+    group('Camera transform');
+    r.placement??=2;r.eye??=[0,0,0];r.orientation??=[0,0,0,1];r.clip??=[.01,50];
+    pick(r,'placement','Positioning mode',['Position + rotation','Position + look at','Look at + rotation']);
+    value(r,'eye','Position');value(r,'orientation','Camera rotation');
+    el(sheet,'small','','Position + rotation uses a quaternion in X, Y, Z, W order. Look at uses the focus controls on Canvas.');
+    group('Projection');
+    value(r,'clip','Clipping distance',0,100000);
+    check(r,'flipNormalX','Swap normal X');
+    readers.push(()=>{
+      if(r.clip[0]>=r.clip[1])throw Error('Far clip must exceed near clip');
+      if(r.placement===0&&(!Math.hypot(...r.orientation)||r.orientation.length!==4))throw Error('Provide a nonzero quaternion');
+    });
+  }else if(n.type==='outline'||n.type==='edge_detect'){
     const outline=n.type==='outline',key=outline?'filter':'sides';
     group('Directions');
     const grid=el(sheet,'div','');grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px';
@@ -450,7 +509,7 @@ function detailedInputs(n){
     value(r,'animSpeed','Playback speed range');check(r.animation,'stretch','Stretch to life');
     pick(r.animation,'end','At end',['Loop','Ping pong','Destroy']);
   }else if(n.type==='polygon_wall'){
-    check(r,'meshWinding','Desktop plane winding');check(r,'floorBoth','Two-sided floor');
+    check(r,'floorBoth','Two-sided floor');
     pick(r,'planeAxis','Plane normal',['X','Y','Z']);value(r,'alphaCut','Alpha threshold',0,1);
   }else if(n.type==='strands'){
     if(r.force){
@@ -539,6 +598,8 @@ function inspect() {
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
   if(space==='graph')Parts.settings(inspector,n);
+  if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
+    button(inspector,'Original inputs · #'+(n.desktopIndex+1),()=>Archive.inspect(Desktop.patch(state.doc).data,state.doc.title,closePanel,n.desktopIndex,true));
   if(n.type==='outline'&&!n.outputOf){
     const edge=state.doc.nodes.find(v=>v.outputOf===n.id);
     if(edge)button(inspector,'Solo outline output',()=>{state.solo=true;choose(edge.id);});
@@ -568,7 +629,7 @@ function inspect() {
     el(inspector,'small','',details.simulate?'Simulated camera with normals. Particle placement is approximate.':
       'Fast preview. Switch to the particle camera for full motion, paths and lighting.');
   }
-  if(n.type==='outline'||n.type==='edge_detect'&&details.sides||
+  if(n.type==='camera3d'||n.type==='outline'||n.type==='edge_detect'&&details.sides||
      n.type==='fxaa'&&details.corner!=null||n.type==='threshold'&&details.brightOn!=null||
      n.type==='region_fill'&&details.palette||n.type==='polygon_wall'&&details.profile||
      n.type==='smoke_density'&&details.grid||n.type==='sprite_emitter'&&details.animation||
@@ -616,8 +677,7 @@ function inspect() {
       el(b,'span','swatch').style.background=n.p[key];
     }
   }
-  if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
-    button(inspector,'Original inputs · #'+(n.desktopIndex+1),()=>Archive.inspect(Desktop.patch(state.doc).data,state.doc.title,closePanel,n.desktopIndex));
+
   inspector.scrollTop=scroll;
 }
 function palette(n,key,label) {

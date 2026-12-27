@@ -75,6 +75,40 @@ const assert=require('node:assert/strict');
         await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
       }
     }
+    // Exercise the actual strip after project load, horizontal scrolling
+    // and a tab change while an animation is already playing.
+    await page.evaluate(async()=>{
+      const e=PCArchive.examples.find(n=>n.title==='Sci-fi Hex Hole');
+      const data=await Desktop.read(Uint8Array.from(atob(e.body),c=>c.charCodeAt(0)));
+      await loadProject(Desktop.convert(data).doc);
+    });
+    const visiblePainted=()=>page.waitForFunction(()=>{
+      const bounds=$('nodes').getBoundingClientRect();
+      const cards=[...document.querySelectorAll('#nodes canvas')].filter(c=>{
+        const r=c.getBoundingClientRect();return r.left<bounds.right&&r.right>bounds.left;
+      });
+      return cards.length>=2&&cards.every(c=>c.tile?.pixels.length>0);
+    });
+    await visiblePainted();
+    const selected=await page.evaluate(()=>state.selected);
+    await page.evaluate(()=>{$('nodes').scrollLeft=0;});
+    await visiblePainted();
+    assert.equal(await page.evaluate(()=>state.selected),selected);
+    await page.tap('#time');
+    await page.getByText('Play',{exact:true}).first().tap();
+    await page.tap('#canvasTab');
+    await visiblePainted();
+    assert.ok(await page.evaluate(()=>!!playing));
+    await page.evaluate(()=>{stopPlayback();choose(2);});
+    await tap('Original inputs · #2');
+    const cull=page.getByLabel('11 · Backface Culling',{exact:true});
+    assert.equal(await cull.inputValue(),'1');
+    await cull.selectOption('2');
+    await tap('Apply to this project');
+    await page.waitForFunction(()=>current().p.cull==='CCW');
+    await page.tap('#undo');
+    assert.equal(await page.evaluate(()=>current().p.cull),'CW');
+    console.log('Canvas card loading, playback and typed 3D input editing passed');
     assert.deepEqual(errors,[]);
     console.log('Offline gallery, original graphs, preview editing and catalog passed');
   }finally{await browser.close();}

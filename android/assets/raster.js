@@ -745,7 +745,11 @@ const Raster=(()=>{
     function project(x,y,z,u,v){
       x-=r.focus[0];y-=r.focus[1];z-=r.focus[2];
       const d=x*toward+y*right;
-      const X=y*toward-x*right,Y=sn*d-cs*z,Z=cs*d+sn*z;
+      let X=y*toward-x*right,Y=sn*d-cs*z,Z=cs*d+sn*z;
+      if(r.basis){
+        const dot=v=>v[0]*x+v[1]*y+v[2]*z;
+        X=dot(r.basis[0]);Y=dot(r.basis[1]);Z=-dot(r.basis[2]);
+      }
       const dist=(r.distance??4)-Z;
       const S=r.perspective?h/(2*Math.tan(r.fov*tau/720)*Math.max(.0001,dist)):scale;
       return [w/2+(X*cr-Y*sr)*S,h/2+(Y*cr+X*sr)*S,Z,u,v,x,y,z,dist];
@@ -758,7 +762,9 @@ const Raster=(()=>{
       if(r.pass==='Normals'){
         const [x,y,z]=[5,6,7].map(k=>b[k]-a[k]),[u,v,w]=[5,6,7].map(k=>c[k]-a[k]);
         const N=[y*w-z*v,z*u-x*w,x*v-y*u],len=Math.hypot(...N)||1;
-        normal=N.map(k=>(1+k/len)*127.5);
+        // The plane mesh has authored normals opposite its triangle cross product.
+        const sign=tex===floor&&(r.kind==='plane3d'||p.floorScale&&floor!==texture)?(both&&det>0?1:-1):1;
+        normal=N.map((k,j)=>(1+sign*k/len*(j===0&&r.flipNormalX?-1:1))*127.5);
       }
       if(r.perspective&&Math.min(a[8],b[8],c[8])<=0)return;
       const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w,Math.ceil(Math.max(a[0],b[0],c[0])));
@@ -785,21 +791,20 @@ const Raster=(()=>{
         out.set(sample,4*i);
       }
     }
-    if(p.floorScale){
+    if(p.floorScale||r.kind==='plane3d'){
+      // Match d3d_plane_mesh. The vertex order is independent of the
+      // rotation encoding. Winding is tested after projection, including
+      // negative scale and rotation, never inferred from the file version.
+      const [sx,sy,sz]=r.planeScale||[p.floorScale,p.floorScale,p.floorScale];
       const base=(u,v)=>{
-        const X=(u-.5)*p.floorScale/100,Y=(v-.5)*(r.sy??p.floorScale)/100;
-        const [x,y,z]=r.planeAxis===0?rotateFloor(0,X,Y):r.planeAxis===1?rotateFloor(Y,0,X):rotateFloor(X,Y,0);
+        const ax=u-.5,ay=v-.5;
+        const [x,y,z]=r.planeAxis===0?rotateFloor(0,ax*sy/100,ay*sz/100):
+          r.planeAxis===1?rotateFloor(ay*sx/100,0,ax*sz/100):rotateFloor(ax*sx/100,ay*sy/100,0);
         const U=r.planeAxis===0?u:r.planeAxis===1?1-v:v,V=r.planeAxis===0?1-v:r.planeAxis===1?1-u:u;
         return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,U*r.tile[0]+r.shift[0],V*r.tile[1]+r.shift[1]);
       };
       const a=base(0,0),b=base(1,0),c=base(1,1),d=base(0,1);
-      // d3d_plane_mesh uses the opposite winding to our original
-      // mobile quad. Preserve the old convention for migrated Euler files.
-      if(r.meshWinding){
-        triangle(a,c,b,floor,r.floorBoth);triangle(a,d,c,floor,r.floorBoth);
-      }else{
-        triangle(a,b,c,floor,r.floorBoth);triangle(a,c,d,floor,r.floorBoth);
-      }
+      triangle(a,c,b,floor,r.floorBoth);triangle(a,d,c,floor,r.floorBoth);
     }
     if(r.kind==='plane3d')return out;
     if(r.kind==='box3d'){

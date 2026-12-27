@@ -489,12 +489,28 @@ const Desktop=(()=>{
         for(const [key,i] of Object.entries({pitch:17,yaw:16,zoom:12,distance:18,cut:38}))assign(key,v(i)*100);
         assign('roll',v(15));assign('fov',v(4));
         r.view={focus:v(14),zoom:v(12),yaw:v(16),pitch:v(17),distance:v(18)};
-        r.initial={...p};r.clip=v(5);r.lights=lights(src);
+        r.clip=v(5);r.lights=lights(src);
+        r.placement=v(13)??2;r.eye=v(0);r.orientation=v(1);
+        r.flipNormalX=!!v(34);
         p.cull=['None','CW','CCW'][v(11)]||'None';
         if(v(7)===0)p.projection='Perspective';
+        r.initial={...p};
       }else{
         vector(0,['px','py','pz']);vector(2,['sx','sy','sz']);
-        r.rotation=v(1);r.meshWinding=v(1)?.length===4;
+        r.rotation=v(1);
+        // The inspector displays Euler angles. Preserve the exact source
+        // representation (including quaternions) until an angle is edited.
+        if(Array.isArray(r.rotation)){
+          let angles=r.rotation;
+          if(angles.length===4){
+            const [x,y,z,w]=angles;
+            angles=[Math.atan2(2*(w*x+y*z),1-2*(x*x+y*y)),
+              Math.asin(Math.max(-1,Math.min(1,2*(w*y-z*x)))),
+              Math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))].map(t=>t*180/Math.PI);
+          }
+          ['rx','ry','rz'].forEach((k,j)=>assign(k,angles[j]));
+          r.initialRotation=[p.rx,p.ry,p.rz];
+        }
         if(type==='cylinder3d'){
           assign('sides',v(4));assign('segments',v(10));p.caps=v(9)?'On':'Off';r.profile=v(11);
         }else if(type==='plane3d'){
@@ -700,7 +716,7 @@ const Desktop=(()=>{
           n.renderParams={fraction:pitch-Math.round(pitch),pos:triplet(cylinder,0),floor:triplet(plane,0),focus:triplet(src,14),
             tile:triplet(material,9,[1,1]),shift:triplet(material,10,[0,0]),
             alphaCut:read(src.inputs[38])||0,planeAxis:read(plane.inputs[5])??2,
-            cull:read(src.inputs[11]),meshWinding:read(plane.inputs[1])?.length===4,floorBoth:!!read(plane.inputs[6]),floorRotation:read(plane.inputs[1]),
+            cull:read(src.inputs[11]),floorBoth:!!read(plane.inputs[6]),floorRotation:read(plane.inputs[1]),
             rotation:read(cylinder.inputs[1]),
             profile:read(cylinder.inputs[11])||[],segments:clamp(read(cylinder.inputs[10])||1,1,32)};
           function scaleKeys(node,key,component,min){
@@ -1178,6 +1194,8 @@ const Desktop=(()=>{
       if(n.type==='camera3d'){
         updateFields({pitch:17,yaw:16,zoom:12,distance:18,cut:38},100);updateFields({roll:15,fov:4});
         vector(14,['fx','fy','fz']);
+        for(const [k,i] of Object.entries({clip:5,placement:13,eye:0,orientation:1,flipNormalX:34}))
+          if(!eq(r[k],initial[k]))write(i,r[k]);
         if(n.p.cull!==base.p.cull)write(11,['None','CW','CCW'].indexOf(n.p.cull));
         if(n.p.projection!==base.p.projection)write(7,Number(n.p.projection==='Orthographic'));
       }
@@ -1187,6 +1205,15 @@ const Desktop=(()=>{
       }
       if(['box3d','plane3d','cylinder3d'].includes(n.type)){
         vector(0,['px','py','pz']);vector(2,['sx','sy','sz']);
+        const keys=['rx','ry','rz'];
+        if(keys.some(k=>n.p[k]!==base.p[k])){
+          const e=keys.map(k=>n.p[k]);
+          if(initial.rotation?.length===4){
+            const [x,y,z]=e.map(a=>a*Math.PI/360);
+            const [sx,sy,sz]=[x,y,z].map(Math.sin),[cx,cy,cz]=[x,y,z].map(Math.cos);
+            write(1,[sx*cy*cz-cx*sy*sz,cx*sy*cz+sx*cy*sz,cx*cy*sz-sx*sy*cz,cx*cy*cz+sx*sy*sz]);
+          }else write(1,e);
+        }
         if(n.type==='cylinder3d'){
           updateFields({sides:4,segments:10});
           if(n.p.caps!==base.p.caps)write(9,n.p.caps==='On');

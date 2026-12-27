@@ -395,3 +395,47 @@ test('Live smoke stays close to every native frame without reading Cache Array',
   assert.deepEqual(patched[2].r.d,[8,22.4]);
   assert.deepEqual(patched[9].r.d,[8,8]);
 });
+test('CW keeps the rotated floor in front of the open cylinder for either rotation encoding',archived,()=>{
+  const d=sampleDoc('Sci-fi Hex Hole'),at=id=>d.nodes.find(n=>n.id===id);
+  const cam=at(2),plane=at(16),scene=at(18);
+  assert.equal(cam.p.cull,'CW');
+  assert.equal(plane.p.ry,180);
+  assert.equal(plane.p.both,'Off');
+  const draw=(doc=d,id=2,frame=24)=>E.render(M.sample(doc,frame),new Map(),[id]).get(id);
+  const original=draw(),px=(32+46*d.width)*4;
+  scene.p.visible='A';
+  const wall=draw();
+  assert.ok(wall[px+3]===0&&original[px+3]===255);
+  assert.ok(original.filter((v,i)=>i%4===3&&v!==wall[i]).length>150);
+  scene.p.visible='B';
+  const floor=draw();
+  cam.p.cull='CCW';assert.ok(!draw().some(Boolean));
+  plane.p.both='On';assert.deepEqual(draw(),floor);
+  plane.p.both='Off';cam.p.cull='CW';scene.p.visible='Both';
+  const data=D.patch(d).data;
+  assert.deepEqual(data.nodes[15].inputs[1].r.d,[0,180,0]);
+  data.nodes[15].inputs[1].r.d=[0,1,0,0];
+  const quaternion=D.convert(data).doc;
+  assert.deepEqual(draw(quaternion),original);
+  for(const f of [24,57])assert.deepEqual(draw(quaternion,d.output,f),draw(d,d.output,f));
+  plane.p.ry=0;assert.deepEqual(draw(),wall);
+  assert.deepEqual(D.patch(d).data.nodes[15].inputs[1].r.d,[0,0,0]);
+  plane.p.ry=180;
+  // Saved 0.21.0 documents stored the rotation only in the descriptor.
+  delete plane.renderParams.initialRotation;plane.renderParams.meshWinding=false;plane.p.ry=0;
+  assert.deepEqual(draw(),original);
+});
+test('Camera clip planes, positioning and normal direction survive PXC edits',archived,()=>{
+  const d=sampleDoc('Sci-fi Hex Hole'),cam=d.nodes.find(n=>n.id===2);
+  const draw=()=>E.render(M.sample(d,24),new Map(),[2]).get(2);
+  const original=draw();
+  cam.renderParams.clip=[.01,1];assert.ok(!draw().some(Boolean));
+  cam.renderParams.clip=[.1,20];cam.renderParams.placement=1;cam.renderParams.eye=[0,3,2];
+  assert.notDeepEqual(draw(),original);
+  const out=D.patch(d).data.nodes[1].inputs;
+  assert.deepEqual(out[5].r.d,[.1,20]);assert.equal(out[13].r.d,1);
+  assert.deepEqual(out[0].r.d,[0,3,2]);
+  cam.p.pass='Normals';const normals=draw();
+  cam.renderParams.flipNormalX=true;
+  assert.notDeepEqual(draw(),normals);
+});

@@ -106,3 +106,22 @@ test('repeat playback uses immutable preview tiles and invalidates on edits, sol
   assert.notDeepEqual(visit(0,true,true),changed);
   q.clear();assert.equal(q.loop,null);
 });
+
+test('cached playback fetches new visible cards without selecting them or losing loop reuse',()=>{
+  let screen,jobs=0;
+  const f=new Pipeline.Frames();
+  const q=new Queue(data=>screen=data,assert.fail,()=>({
+    postMessage(job){this.job=job;jobs++;},
+    finish(){this.onmessage({data:f.render(this.job)});},terminate(){}
+  }));
+  const d=E.example();d.width=d.height=32;
+  d.nodes.push(E.node(11,'gray',[3]));
+  const play=visible=>{
+    q.submit(d,0,d.output,true,{visible,profile:E.limits,edge:32});
+    if(q.active)q.worker.finish();
+  };
+  play([]);assert.ok(!screen.has(11));
+  play([11]);assert.deepEqual(screen.get(11).pixels,E.render(d,new Map(),[11]).get(11));
+  play([11]);assert.equal(jobs,2);assert.ok(screen.has(11));assert.ok(q.stats.playbackHit);
+  q.clear();
+});

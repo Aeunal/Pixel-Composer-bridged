@@ -18,13 +18,23 @@ const [title,index,target]=process.argv.slice(4);
 for(const e of PCArchive.examples.filter(e=>e.section==='Sample Projects')){
   if(title&&title!==e.title)continue;
   const data=JSON.parse(z.inflateSync(Buffer.from(e.body,'base64')));
+  // Independent regression fixture. The previous renderer used correct
+  // winding only when rotation was encoded as a quaternion. Encode the
+  // same 180-degree Y rotation without altering any other project input.
+  const quaternion=target==='quaternion';
+  if(quaternion){
+    const plane=data.nodes.find(n=>n.type==='Node_3D_Mesh_Plane');
+    const rotation=plane.inputs[1].r;
+    require('node:assert/strict').deepEqual(rotation.d,[0,180,0]);
+    rotation.d=[0,1,0,0];
+  }
   const {doc,outputMapped}=D.convert(data),frame=title?Number(index):frames[e.title]||0;
   if(!Number.isInteger(frame)||frame<0||frame>=(doc.frames??24))throw Error('Frame outside project timeline');
   if(process.env.PARTICLE_CAMERA==='1'){
     for(const n of doc.nodes)if(n.renderParams?.emitter&&!n.renderParams.normals)D.particleCamera(doc,n,true);
   }
   const layers=target==='layers';
-  const output=target===undefined||layers?doc.output:Number(target);
+  const output=target===undefined||layers||quaternion?doc.output:Number(target);
   if(!doc.nodes.some(n=>n.id===output))throw Error('No such mobile node');
   if(title&&!target&&!outputMapped)throw Error('No mapped output. Specify a mobile node ID.');
   const id=rows.length,run=new Execution();

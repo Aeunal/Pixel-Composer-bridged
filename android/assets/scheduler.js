@@ -42,7 +42,8 @@ class PreviewQueue {
       loop=this.loop={signature,images,id,cap,bytes:0,hits:0,frames:new Map()};
     }
     const stored=loop.frames.get(frame);
-    if(!stored){
+    // A cached output alone cannot populate newly mounted layer cards.
+    if(!stored||request.visible?.some(key=>!this.tiles.has(key))){
       // Take the playback allowance out of the normal surface budget.
       request.profile={...profile,cache:profile.cache-cap};
       return false;
@@ -51,7 +52,9 @@ class PreviewQueue {
     loop.hits++;
     this.stats={...this.stats,width:stored.width,height:stored.height,ms:0,elapsed:performance.now()-this.started,
       bytes:this.stats?.bytes||0,cpu:0,gpu:0,reads:0,transferred:0,updates:0,playbackHit:true};
-    this.present(new Map([[id,stored]]),this.stats);
+    const shown=new Map(this.tiles);
+    shown.set(id,stored);
+    this.present(shown,this.stats);
     return true;
   }
   submit(doc,frame,selected,playing,options={}){

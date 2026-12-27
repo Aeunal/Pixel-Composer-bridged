@@ -21,11 +21,30 @@ const Spatial=(()=>{
     if(n?.type!=='camera3d')return {pitch:30,yaw:45,zoom:.7,focus:[0,0,0],distance:4,pass:'Color',cull:0};
     const p=n.p,r=n.renderParams||{},v=r.view||{};
     const read=(k,x)=>p[k]===r.initial?.[k]&&Number.isFinite(v[k])?v[k]:x;
-    return {pitch:read('pitch',p.pitch/100),yaw:read('yaw',p.yaw/100),roll:p.roll,
+    const camera={pitch:read('pitch',p.pitch/100),yaw:read('yaw',p.yaw/100),roll:p.roll,
       focus:['fx','fy','fz'].map((k,i)=>p[k]===r.initial?.[k]&&v.focus?v.focus[i]:p[k]/100),
       zoom:read('zoom',p.zoom/100),distance:read('distance',p.distance/100),
       cull:['None','CW','CCW'].indexOf(p.cull),alphaCut:p.cut/100,
-      pass:p.pass,perspective:p.projection==='Perspective',fov:p.fov,clip:r.clip};
+      pass:p.pass,perspective:p.projection==='Perspective',fov:p.fov,clip:r.clip,flipNormalX:r.flipNormalX};
+    if(r.placement===1&&r.eye?.length===3){
+      const [x,y,z]=r.eye.map((k,i)=>k-camera.focus[i]);
+      const distance=Math.hypot(x,y,z);
+      if(distance>1e-8){
+        camera.distance=distance;
+        camera.yaw=Math.atan2(x,y)*180/Math.PI;
+        camera.pitch=Math.atan2(z,Math.hypot(x,y))*180/Math.PI;
+      }
+    }else if(r.placement===0&&r.eye?.length===3&&r.orientation?.length===4){
+      // d3d_camera uses local +X for forward and -Z for up.
+      const q=r.orientation,l=Math.hypot(...q)||1;
+      const [x,y,z,w]=q.map(v=>v/l);
+      const forward=[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)];
+      const down=[-2*(x*z+w*y),-2*(y*z-w*x),2*(x*x+y*y)-1];
+      const right=[2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)];
+      camera.basis=[right,down,forward];
+      camera.focus=r.eye;camera.distance=0;
+    }
+    return camera;
   }
   function compile(list,targets){
     if(!list.some(n=>isStage(n.type)))return list;
@@ -90,13 +109,13 @@ const Spatial=(()=>{
       const {kind,p,attributes:r={},texture,material:m}=cmd,tex=images[texture];
       if(!tex&&kind!=='box3d')continue;
       const rot=[p.rx,p.ry,p.rz],pos=[p.px/100,p.py/100,p.pz/100];
-      const rotation=rot.every(x=>x===0)&&r.rotation?r.rotation:rot;
+      const rotation=r.rotation&&rot.every((x,i)=>x===(r.initialRotation?.[i]??0))?r.rotation:rot;
       const props={pitch:v.pitch,yaw:v.yaw,zoom:v.zoom*100,sides:p.sides,scale:p.sx,height:p.sz,
         floorScale:kind==='plane3d'?p.sx:0};
       const settings={...v,kind,depth,material:m,rotation,floorRotation:rotation,pos,floor:pos,
         profile:r.profile,segments:p.segments,sy:p.sy,caps:p.caps==='On',color:p.color,
         tile:m?[m.u/100,m.v/100]:[1,1],shift:m?[m.du/100,m.dv/100]:[0,0],
-        planeAxis:['X','Y','Z'].indexOf(p.axis),meshWinding:r.meshWinding??true,floorBoth:p.both==='On'};
+        planeAxis:['X','Y','Z'].indexOf(p.axis),planeScale:[p.sx,p.sy,p.sz],floorBoth:p.both==='On'};
       R.wall(out,w,h,props,settings,tex,tex);
     }
     return out;

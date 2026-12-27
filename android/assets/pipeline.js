@@ -90,7 +90,10 @@ const Pipeline=(()=>{
       const original=doc;
       if(edge)doc=reduced(doc,frame,edge,this.small);
       const ids=doc.nodes.map(n=>n.id);
-      const targets=playing?[doc.output,selected]:[...new Set([doc.output,selected,...(visible||ids)])].filter(id=>ids.includes(id));
+      // During playback the UI requests only newly visible cards. Avoid
+      // rendering all intermediate stages on every animation tick.
+      const cards=visible??(playing?[]:ids);
+      const targets=[...new Set([doc.output,selected,...cards])].filter(id=>ids.includes(id));
       const updates=[];
       const retain=playing||edge?ids:targets;
       this.runner.visit(doc,frame,targets,profile,(id,version,read)=>{

@@ -307,3 +307,9 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .partCard .downstream {color:var(--accent);border-left-color:var(--accent)}
 .partCard .wireless {border-left-style:dashed}
 .edgeOut {color:#fff}
+
+.socketValue{display:grid;grid-template-columns:minmax(55px,auto) minmax(0,1fr);align-items:center;gap:10px;color:var(--muted)}
+.socketValue input[type=color]{height:48px;padding:4px}
+.socketValue input[type=checkbox]{width:24px;justify-self:end}
+.socketValue input[aria-invalid=true]{border-color:#ff947b}
+.archiveField select{min-width:0;width:100%}
