@@ -274,3 +274,21 @@ test('Android WebView serves every editor startup script',()=>{
     assert.ok(fs.existsSync(__dirname+'/../assets/'+script),script);
   }
 });
+
+test('Region Fill quantizes bounds before both desktop seed formulas',archived,()=>{
+  // Isolated white components with bounds from the 1024px Ornate source.
+  // Expected indices come from the two upstream sh_region_fill_color shaders
+  // replayed with the same RGBA8 coordinate texture.
+  const n=sampleDoc('Ornate circle').nodes.find(n=>n.id===26);
+  const samples=[[84,39,3,3],[492,113,1,3],[395,169,5,6],[637,142,6,3],[224,224,1,6]];
+  const mask=new Uint8ClampedArray(1024*1024*4);
+  for(const [x,y] of samples)mask.fill(255,(y*1024+x)*4,(y*1024+x+1)*4);
+  for(const legacy of [true,false]){
+    n.renderParams.legacySeed=legacy;
+    const out=E.process(n,1024,1024,mask);
+    for(const [x,y,old,modern] of samples){
+      const color=n.renderParams.palette[legacy?old:modern],i=(y*1024+x)*4;
+      assert.deepEqual(Array.from(out.slice(i,i+4)),[0,8,16,24].map(k=>color>>>k&255));
+    }
+  }
+});

@@ -1079,11 +1079,11 @@ const Raster=(()=>{
         if(n>=w)enqueue(n-w);if(n<w*(h-1))enqueue(n+w);
       }
       if(options.inner&&border)continue;
-      // Legacy sh_region_fill_coordinate_init writes normalized bytes
-      // before color selection. Preserve that rounding on high-res sources.
+      // The coordinate pass writes to RGBA8 before either hash runs.
+      // Switching seed formulas must not change the region coordinates.
       const X=(left+.5)/w,Y=(Math.floor(j/w)+.5)/h;
-      const x=f(shift+(legacy?unit[Math.round(X*255)]:f(X)));
-      const y=f(shift+(legacy?unit[Math.round(Y*255)]:f(Y)));
+      const x=f(shift+unit[Math.round(X*255)]);
+      const y=f(shift+unit[Math.round(Y*255)]);
       const angle=f(f(x*f(12.9898))+f(y*f(78.233)));
       const t=fract(f(textureSin(angle)*f(43758.5453123)));
       const color=palette[Math.floor(t*palette.length)];
