@@ -125,7 +125,13 @@ test('Smoke uses cached density by particle age and supports seeking',archived,(
   const alpha=a=>a.reduce((s,c,i)=>s+(i%4===3?c:0),0);
   const burst=draw(7);
   assert.ok(alpha(burst.get(d.output))>0);
+  const intensity=a=>a.reduce((s,c,i)=>s+(i%4===0?c:0),0);
+  assert.ok(intensity(draw(20).get(3))<intensity(burst.get(3)));
+  assert.equal(alpha(burst.get(3)),255*d.width*d.height);
+  assert.deepEqual(burst.get(3),burst.get(5));
+  d.nodes.find(n=>n.id===3).renderParams.legacyMask=true;
   assert.ok(alpha(draw(20).get(3))<alpha(draw(1).get(3)));
+  d.nodes.find(n=>n.id===3).renderParams.legacyMask=false;
   assert.deepEqual(burst.get(d.output),draw(7).get(d.output));
   emitter.renderParams.animSpeed=[0,0];
   assert.notDeepEqual(burst.get(6),draw(7).get(6));
@@ -356,4 +362,36 @@ test('Feedback reads the preceding adjusted surface even on random seeks',archiv
   assert.deepEqual(previous,draw(6,9));
   assert.notDeepEqual(previous,draw(3,17));
   assert.deepEqual(previous,draw(7,17));
+});
+
+test('Live smoke stays close to every native frame without reading Cache Array',archived,()=>{
+  const d=sampleDoc('Smoke Explosion'),data=D.patch(d).data;
+  const frames=JSON.parse(data.nodes[6].cache).filter(f=>f.buffer);
+  assert.equal(frames.length,24);
+  const live=E.order(d,[5]).map(n=>n.id);
+  assert.deepEqual(live,[2,4,3,5]);
+  for(const [f,entry] of frames.entries()){
+    const native=require('node:zlib').inflateSync(Buffer.from(entry.buffer,'base64'));
+    const pixels=E.render(M.sample(d,f),new Map(),[5]).get(5);
+    let error=0;
+    for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+      const i=4*(y*2*64+x*2),j=4*(y*32+x);
+      for(let c=0;c<3;c++)error+=Math.abs(pixels[i+c]-native[j+c]);
+      assert.equal(pixels[i+3],native[j+3]);
+    }
+    assert.ok(error/(32*32*3)<.6,'Live frame '+f);
+  }
+  for(const i of [2,9]){
+    const port=data.nodes[3].inputs[i];
+    port.unit=false;port.r.d=port.r.d.map(x=>x*32);
+  }
+  const absolute=D.convert(data).doc;
+  const draw=doc=>E.render(M.sample(doc,7),new Map(),[5]).get(5);
+  assert.deepEqual(draw(absolute),draw(d));
+  const add=absolute.nodes.find(n=>n.id===4);
+  add.p.x=25;add.p.radius=25;
+  assert.notDeepEqual(draw(absolute),draw(d));
+  const patched=D.patch(absolute).data.nodes[3].inputs;
+  assert.deepEqual(patched[2].r.d,[8,22.4]);
+  assert.deepEqual(patched[9].r.d,[8,8]);
 });

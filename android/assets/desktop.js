@@ -632,21 +632,21 @@ const Desktop=(()=>{
         (inputNode(node,0)===src||inputNode(inputNode(node,0),0)===src)))continue;
       if(key==='node_smoke_render'&&inputNode(src,0)?.type==='Node_Smoke_Add'){
         const add=inputNode(src,0),n=E.node(idx+1,'smoke_density');
-        const point=read(add.inputs[2]),spread=read(add.inputs[9]),velocity=read(add.inputs[7]);
-        n.p.x=clamp((point?.[0]??.5)*100,0,100);n.p.y=clamp((point?.[1]??.5)*100,0,100);
         const domain=inputNode(add,0),v=i=>read(domain.inputs[i]),port=add.inputs[5];
+        const grid=domain?dimension(domain,dims,read):dims;
+        const pair=i=>read(add.inputs[i])?.map?.((x,j)=>add.inputs[i].unit===false||add.inputs[i].unit===0?x/grid[j]:x);
+        const point=pair(2),spread=pair(9),velocity=read(add.inputs[7]);
+        n.p.x=clamp((point?.[0]??.5)*100,0,100);n.p.y=clamp((point?.[1]??.5)*100,0,100);
         if(domain?.type==='Node_Smoke_Domain'&&read(add.inputs[8])===0&&!inputNode(domain,1)){
           const density=port?.anim&&Array.isArray(port.r)?port.r.slice(0,120)
             .filter(k=>Number.isFinite(k?.[0]?.[1])&&Number.isFinite(k[1])).map(k=>[k[0][1],k[1]]):[[0,read(port)??1]];
-          // Older Smoke Render wrote white with density in alpha. Converted
-          // files can contain newly added, untouched grayscale settings while
-          // the consuming alpha threshold still expects the old output.
+          // sh_fd_visualize writes the gradient, multiplying alpha by density
+          // only when Transparent is set. An alpha-only consumer is not
+          // evidence that the producer emitted a legacy alpha mask.
           const colors=renderer.gradient(read(src.inputs[6]));
-          const legacyMask=!read(src.inputs[8])&&!read(src.inputs[9])&&colors.length===2&&
-            colors[0][1]===0xff000000&&colors[1][1]===0xffffffff&&
-            data.nodes.some(t=>t.type==='Node_Threshold'&&inputNode(t,0)===src&&read(t.inputs[7])&&!read(t.inputs[1]));
+          const legacyMask=!src.inputs[6];
           n.desktopIndex=idx;n.label='Smoke Render';
-          n.renderParams={legacyMask,sourceBuffer:true,axialMask:true,frames:d.frames,grid:dimension(domain,dims,read),density,enabled:read(add.inputs[3]),
+          n.renderParams={legacyMask,sourceBuffer:true,axialMask:true,frames:d.frames,grid,density,enabled:read(add.inputs[3]),
             mask:read(add.inputs[6]),vx:velocity?.[0]||0,aspect:spread?.[1]/spread?.[0]||1,ring:!!read(add.inputs[11]),
             level:read(add.inputs[12]),dt:v(12),boundary:v(11),pressure:v(8),accel:v(6),inertia:v(7),
             material:[v(2),v(3),v(9)],velocity:[v(4),v(5),v(10)],steps:read(src.inputs[4])?read(src.inputs[5]):0,
@@ -667,7 +667,7 @@ const Desktop=(()=>{
           if(!domainIds.has(add.id)){
             const m=E.node(data.nodes.indexOf(add)+1,'smoke_add',[],{...n.p,drift:clamp(100*r.vx,-100,100)});
             m.desktopIndex=m.id-1;m.desktopPorts=[0];m.keys=n.keys.slice();
-            m.renderParams={density:r.density,enabled:r.enabled,mask:r.mask,ring:r.ring,level:r.level,aspect:r.aspect};
+            m.renderParams={pixelBrush:true,grid,point,spread,initial:{x:n.p.x,y:n.p.y,radius:n.p.radius},density:r.density,enabled:r.enabled,mask:r.mask,ring:r.ring,level:r.level,aspect:r.aspect};
             pending.push({n:m,src:add,deps:[domain.id]});domainIds.add(add.id);
           }
           r.linkedDomain=true;n.desktopPorts=[0];
@@ -1219,9 +1219,11 @@ const Desktop=(()=>{
         }
       }
       if(n.type==='smoke_add'){
-        vector(2,['x','y']);
+        const units=(i,j)=>[false,0].includes(src.inputs[i]?.unit)?r.grid[j]:1;
+        if(n.p.x!==base.p.x||n.p.y!==base.p.y)write(2,['x','y'].map((k,j)=>
+          n.p[k]===base.p[k]?src.inputs[2].r.d[j]:units(2,j)*n.p[k]/100));
         if(n.p.rise!==base.p.rise||n.p.drift!==base.p.drift)write(7,[n.p.drift/100,-n.p.rise/100]);
-        if(n.p.radius!==base.p.radius)write(9,[n.p.radius/100,n.p.radius*r.aspect/100]);
+        if(n.p.radius!==base.p.radius)write(9,[units(9,0)*n.p.radius/100,units(9,1)*n.p.radius*r.aspect/100]);
         if(n.p.amount!==base.p.amount)write(5,n.p.amount*(r.density?.[0]?.[1]??1)/100);
       }
       if(n.type==='smoke_density'){

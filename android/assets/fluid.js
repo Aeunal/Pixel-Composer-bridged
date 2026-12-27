@@ -136,6 +136,15 @@ fluid.smoke=function(out,w,h,p,r,ramp,curve){
     }
     d.set(tmp);
   }
+  // node_smoke_add draws an ellipse on a separate pixel surface with
+  // inclusive endpoints (0 to size - 1), then stamps it on the domain.
+  // Approximate the observed whole-pixel placement before advection.
+  function brushAxis(n,key,j){
+    const center=r.pixelBrush&&r.initial?.[key]===p[key]&&r.point?r.point[j]:p[key]/100;
+    const radius=r.pixelBrush&&r.initial?.radius===p.radius&&r.spread?r.spread[j]:p.radius*(j?r.aspect:1)/100;
+    return r.pixelBrush?[Math.floor(n*center)+1,Math.max(.75,Math.floor(n*radius))]:[n*center,n*radius];
+  }
+  const [cx,rx]=brushAxis(nx,'x',0),[cy,ry]=brushAxis(ny,'y',1);
   while(frames.length<=frame){
     const f=frames.length,keys=r.density;
     let amount=keys[0]?.[1]??0;
@@ -146,7 +155,7 @@ fluid.smoke=function(out,w,h,p,r,ramp,curve){
     }
     if(r.enabled){
       // Density is animated independently of the expanded velocity brush.
-      const rx=nx*p.radius/100,ry=ny*p.radius*r.aspect/100,m=r.mask*scale;
+      const m=r.mask*scale;
       // sh_mask_expand checks the original alpha and axial samples at
       // integer distances strictly less than amount. A value of 1 binarizes.
       const reach=Math.max(0,Math.ceil(Math.abs(m))-1);
@@ -157,7 +166,7 @@ fluid.smoke=function(out,w,h,p,r,ramp,curve){
         return s*s*(3-2*s);
       }
       for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){
-        const a=i+.5-nx*p.x/100,b=j+.5-ny*p.y/100;
+        const a=i+.5-cx,b=j+.5-cy;
         const alpha=brush(a,b);
         d[k]+=alpha*amount;
         let hit=alpha>0;
