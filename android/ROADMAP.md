@@ -24,8 +24,12 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.17.0 | Desktop sequence for shapes, subdivision, path scatter and strands. Live maps, fractional keyframes and structured inputs | Compare independent arithmetic models, restore seeds, test map routing and validate the 0.16.0 upgrade |
 | 0.18.0 | Smoke density and cached particles, legacy color and strand sampling, off-canvas gradients and linked camera views | Check layer outputs, replay seeks, regression scores and the Android 15 upgrade |
 | 0.19.0 | Directional FXAA, threshold controls, strand dynamics, smoke buffer ordering and optional particle transforms | Replay the desktop shaders, probe one setting at a time and verify upgrade from 0.18.0 |
+| 0.20.0 | PXC wiring and settings, linked Outline socket, particle rebound, junctions, temporary compiled subproject outputs and playback across tabs | Check source round trips, master connections, frame reuse, mobile layouts and Android 15 update |
 
-## Remaining work after 0.19.0
+## Remaining work after 0.20.0
+
+- Compare edited files in native desktop builds. Extend typed 3D inputs and particle path objects. Check palette region coordinates and Perlin phase on devices. Profile subproject boundaries and extend port reuse to history without invalidating temporal results.
+
 
 - Capture native smoke feedback, region boundaries before distance mapping, wall depth and strand tips at matching frames. Retain the original seeds and projection for the comparisons.
 
