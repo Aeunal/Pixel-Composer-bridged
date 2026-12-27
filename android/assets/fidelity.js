@@ -1411,7 +1411,8 @@ const Fidelity=(()=>{
       borderStream:stamp&&v(16)===0&&v(24)===1&&v(4)===1&&area[4]===1&&v(6)?.[0]===0&&v(8)?.[0]===0,
       animSpeed:v(23),rotationSpeed:v(9),pathIndex:v(84),scaleCurve:v(11),initialArea:stamp?[p.x,p.y,p.radius]:undefined,alphaCurve:v(14),snap:!!v(72),snapOrigin:stamp&&!!v(72),
       speed:v(18),life:Number.isFinite(v(5))?[v(5),v(5)]:v(5),direction:v(6),radial:v(29),rotation:v(8),align:v(15),scale:v(10),size:v(17),turn:v(34),
-      keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),physics:v(57),mode:v(73)};
+      keys:gradient(v(12)),spawn:gradient(v(28)),alpha:v(13),gravity:v(19),accel:v(7),physics:v(57),
+      mode:v(73)};
   }
   // Random ellipse borders reseed for the angle. random_seed leaves the
   // first draw of the next seed consumed, which is also the next angle.

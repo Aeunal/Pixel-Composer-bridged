@@ -94,7 +94,7 @@ test('Subdivision controls and silhouette choices affect independent seeded laye
 test('Box camera has a linked normal pass, active mask, stable seeks and reversible fast mode',archived,()=>{
   const d=sampleDoc('Box Explode 3D'),p=d.nodes.find(n=>n.id===1);
   const normal=d.nodes.find(n=>n.renderParams?.normals),mix=d.nodes.find(n=>n.type==='mask_mix');
-  const draw=f=>E.render(M.sample(d,f),new Map(),[d.output]);
+  const draw=f=>E.render(M.sample(d,f),new Map(),[d.output,p.id]);
   const fast=draw(0).get(d.output);
   assert.equal(normal.renderParams.sourceId,p.id);
   assert.equal(d.nodes.find(n=>n.id===4).inputs[0],normal.id);
@@ -291,4 +291,69 @@ test('Region Fill quantizes bounds before both desktop seed formulas',archived,(
       assert.deepEqual(Array.from(out.slice(i,i+4)),[0,8,16,24].map(k=>color>>>k&255));
     }
   }
+});
+
+test('Hex material, meshes and scene remain editable before camera projection',archived,()=>{
+  const d=sampleDoc('Sci-fi Hex Hole'),at=id=>d.nodes.find(n=>n.id===id);
+  for(const [id,type,inputs] of [[4,'material3d',[11]],[1,'cylinder3d',[4]],[16,'plane3d',[17]],
+    [18,'scene3d',[1,16]],[2,'camera3d',[18]]]){
+    assert.equal(at(id).type,type);
+    assert.deepEqual(at(id).inputs,inputs);
+  }
+  const draw=()=>E.render(M.sample(d,24),new Map(),[2]).get(2);
+  const original=draw();
+  at(4).p.u=200;
+  assert.notDeepEqual(draw(),original);
+  assert.equal(D.convert(D.patch(d).data).doc.nodes.find(n=>n.id===4).p.u,200);
+  const changed=draw();
+  at(2).p.pass='Normals';
+  assert.notDeepEqual(draw(),changed);
+  at(2).p.pass='Depth';
+  assert.notDeepEqual(draw(),changed);
+  at(18).inputs=[11];
+  assert.throws(()=>E.validate(d),/Scene inputs/);
+});
+
+test('Box particles use one cube and drive separate camera passes',archived,()=>{
+  const d=sampleDoc('Box Explode 3D'),at=id=>d.nodes.find(n=>n.id===id);
+  assert.equal(at(2).type,'box3d');
+  assert.deepEqual(at(1).inputs,[2]);
+  assert.deepEqual(at(3).inputs,[1]);
+  const draw=()=>E.render(M.sample(d,5),new Map(),[3]).get(3);
+  const before=draw();
+  at(2).p.sx+=15;
+  assert.notDeepEqual(draw(),before);
+  const after=draw();
+  at(3).p.yaw+=3500;
+  assert.notDeepEqual(draw(),after);
+  assert.deepEqual(draw(),draw());
+});
+
+test('Smoke replays native RGBA, retains the raw blend enum and permits live simulation',archived,async()=>{
+  require(samples);
+  const item=PCArchive.examples.find(e=>e.title==='Smoke Explosion'&&e.section==='Sample Projects');
+  const data=await D.read(Buffer.from(item.body,'base64'));
+  const d=D.convert(data).doc,at=id=>d.nodes.find(n=>n.id===id);
+  assert.deepEqual([2,4,3,5,7].map(i=>at(i).type),['smoke_domain','smoke_add','smoke_density','threshold','cache_frames']);
+  assert.equal(at(6).renderParams.mode,3);
+  assert.equal(D.patch(d).data.nodes[5].inputs[73].r.d,4);
+  const frame=JSON.parse(data.nodes[6].cache)[7];
+  const native=require('node:zlib').inflateSync(Buffer.from(frame.buffer,'base64'));
+  const draw=()=>E.render(M.sample(d,7),new Map(),[7]).get(7);
+  const pixels=draw();
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const i=4*(y*64+x),j=4*((y>>1)*32+(x>>1));
+    for(let c=0;c<4;c++)assert.equal(pixels[i+c],native[j+c]);
+  }
+  at(7).p.source='Live';
+  assert.notDeepEqual(draw(),pixels);
+});
+
+test('Feedback reads the preceding adjusted surface even on random seeks',archived,()=>{
+  const d=sampleDoc('Smoke Explosion');
+  const draw=(f,id)=>E.render(M.sample(d,f),new Map(),[id]).get(id);
+  const previous=draw(7,17);
+  assert.deepEqual(previous,draw(6,9));
+  assert.notDeepEqual(previous,draw(3,17));
+  assert.deepEqual(previous,draw(7,17));
 });

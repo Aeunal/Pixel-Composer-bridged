@@ -88,6 +88,22 @@ const Session = (() => {
       const source=options.source??this.selected;
       const inputs=spec.inputs.length===2?[d.output,source]:spec.inputs.length?[source]:[];
       const node=E.node(id,type,inputs);
+      if(type==='scene3d'){
+        const objects=d.nodes.filter(n=>['scene3d','box3d','cylinder3d','plane3d'].includes(n.type));
+        if(!objects.length)throw Error('Add a 3D mesh first');
+        const first=objects.find(n=>n.id===source)||objects.at(-1);
+        node.inputs=[first.id,(objects.filter(n=>n!==first).at(-1)||first).id];
+      }
+      if(type==='3d_particle'&&d.nodes.some(n=>n.id===source&&n.type==='box3d')){
+        node.inputs=[source];node.renderParams={mesh:true};
+      }
+      if(type==='smoke_add'||type==='smoke_density'&&d.nodes.find(n=>n.id===source)?.type==='smoke_add'){
+        node.keys=[{frame:0,key:'phase',value:0},{frame:(d.frames||24)-1,key:'phase',value:100}];
+        if(type==='smoke_density'){
+          node.renderParams={linkedDomain:true,legacyMask:true,steps:1,frames:d.frames||24};
+          node.inputs=[source];node.label='Smoke Render';
+        }
+      }
       if(type==='perlin'){
         Object.assign(node.p,{a:'#000000',b:'#ffffff',octaves:4,scale:4});
         node.renderParams={lattice:[4,4],origin:[0,0],initialScale:4,directScale:true,tile:true,rotation:0,

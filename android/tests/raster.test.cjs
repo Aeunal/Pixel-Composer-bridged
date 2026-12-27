@@ -43,17 +43,17 @@ test('animated camera import retains separate floor and wall tracks, profile, of
   const data=JSON.parse(require('node:zlib').inflateSync(Buffer.from(e.body,'base64')));
   const {doc}=require('../assets/desktop').convert(data);
   const at=(id,frame)=>M.sample(doc,frame).nodes.find(n=>n.id===id);
-  assert.equal(at(2,0).p.height,0);assert.equal(at(2,9).p.height,30);
-  assert.equal(at(2,48).p.floorScale,52);assert.equal(at(2,49).p.floorScale,0);
-  assert.equal(at(2,9).renderParams.segments,6);
+  assert.equal(at(1,0).p.sz,0);assert.equal(at(1,9).p.sz,30);
+  assert.equal(at(16,48).p.sx,52);assert.equal(at(16,49).p.sx,0);
+  assert.equal(at(1,9).p.segments,6);
   assert.equal(at(10,67).p.y,-50);assert.equal(at(10,57).p.y,18);
   assert.equal(at(7,69).p.dy,128);
   assert.equal(at(41,48).p.exposure,125);
   assert.equal(at(19,48).p.strength,200);
-  const wall=at(2,24),tex=new Uint8ClampedArray(64*64*4).fill(255);
-  const before=E.process(wall,64,64,tex,tex);
-  wall.p.yaw+=20;
-  assert.notDeepEqual(before,E.process(wall,64,64,tex,tex));
+  const draw=()=>E.render(M.sample(doc,24),new Map(),[2]).get(2);
+  const before=draw();
+  doc.nodes.find(n=>n.id===2).p.yaw+=2000;
+  assert.notDeepEqual(before,draw());
 });
 test('distance field matches brute force on rectangular masks, both sides and empty masks',()=>{
   const w=13,h=7,src=new Uint8ClampedArray(4*w*h);

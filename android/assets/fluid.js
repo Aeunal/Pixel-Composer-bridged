@@ -190,3 +190,29 @@ fluid.smoke=function(out,w,h,p,r,ramp,curve){
   return out;
 };
 if(typeof module!=='undefined')module.exports=fluid;
+
+// Descriptors can be inspected individually. Only the requested surface
+// crosses the solver boundary. Reuse one simulation for all matching seeks.
+fluid.compile=function(list,targets,frames=24){
+  const by=new Map(list.map(n=>[n.id,n])),wanted=new Set(targets||by.keys());
+  const result=[];
+  for(const n of list){
+    if(n.type!=='smoke_domain'&&n.type!=='smoke_add'&&!n.renderParams?.linkedDomain){
+      result.push(n);for(const id of n.inputs)wanted.add(id);
+    }else{
+      const add=n.type==='smoke_add'?n:by.get(n.inputs[0]),domain=add?by.get(add.inputs[0]):n;
+      if(!domain||domain.type!=='smoke_domain')throw Error('Missing smoke domain');
+      const grid=domain.p,em=add?.p,s=add?.renderParams||{},r=n.renderParams||{};
+      const params={colors:[[0,4278190080],[1,4294967295]],legacyMask:true,frames,
+        sourceBuffer:true,axialMask:true,steps:1,mask:1,aspect:1,level:[0,1],shift:0,
+        material:[1,.05,1],velocity:[1,0,0],accel:[0,0],inertia:[1,-.2],
+        ...domain.renderParams,...s,...r,grid:[grid.width,grid.height],dt:grid.step/100,
+        pressure:grid.pressure/100,boundary:['Free','Wall','Wrap'].indexOf(grid.boundary),
+        enabled:!!em&&!add.bypass&&s.enabled!==false,vx:(em?.drift||0)/100,
+        density:(s.density||[[0,1]]).map(([t,d])=>[t,d*(em?.amount??100)/100])};
+      const p={x:50,y:50,radius:20,rise:50,...em,phase:n.p.phase||0};
+      result.push({...n,type:'smoke_density',p,inputs:[],renderParams:params});
+    }
+  }
+  return result.filter(n=>wanted.has(n.id));
+};

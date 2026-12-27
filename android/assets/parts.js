@@ -14,11 +14,13 @@ const Parts=(()=>{
     }
     for(const n of d.nodes){
       const g=groups.get(key(n));
-      for(const id of [n.outputOf,n.renderParams?.sourceId])if(id&&byId.has(id)&&key(byId.get(id))!==g.id)
+      for(const id of [n.outputOf,n.renderParams?.sourceId,n.renderParams?.cameraId,n.renderParams?.feedback])if(id&&byId.has(id)&&key(byId.get(id))!==g.id)
         throw Error('Keep all outputs of one node together');
       n.inputs.forEach((id,i)=>{
         const parent=groups.get(key(byId.get(id)));
         if(g===parent)return;
+        if(['scene3d','box3d','cylinder3d','plane3d','material3d','3d_particle','smoke_domain','smoke_add'].includes(byId.get(id).type))
+          throw Error('Split on an RGBA cable after the camera or before the material.');
         parent.outputs.add(id);
         g.inputs.push({from:parent.id,source:id,target:n.id,port:i});
       });

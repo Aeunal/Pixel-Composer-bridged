@@ -706,8 +706,21 @@ const Raster=(()=>{
     }
     return gain;
   }
+  function texel(out,i,src,w,h,u,v,m){
+    const x=fract(u)*w,y=fract(v)*h,gain=(m?.diffuse??100)/100;
+    if(m?.sampling!=='Bilinear'){
+      const j=(Math.floor(y)*w+Math.floor(x))*4;
+      for(let k=0;k<3;k++)out[i+k]=src[j+k]*gain;
+      out[i+3]=src[j+3];return;
+    }
+    const left=Math.floor(x-.5),top=Math.floor(y-.5),dx=x-.5-left,dy=y-.5-top;
+    const a=(left+w)%w,b=(a+1)%w,c=((top+h)%h)*w,d=(c+w)%(w*h);
+    for(let k=0;k<4;k++)out[i+k]=(k===3?1:gain)*(
+      (src[4*(a+c)+k]*(1-dx)+src[4*(b+c)+k]*dx)*(1-dy)+
+      (src[4*(a+d)+k]*(1-dx)+src[4*(b+d)+k]*dx)*dy);
+  }
   function wall(out,w,h,p,r,texture,floor){
-    const depth=new Float32Array(w*h).fill(-Infinity);
+    const depth=r.depth||new Float32Array(w*h).fill(-Infinity);
     const pitch=(p.pitch+(r.fraction||0))*tau/360,yaw=p.yaw*tau/360;
     const sn=Math.sin(pitch),cs=Math.cos(pitch),right=Math.cos(yaw),toward=Math.sin(yaw);
     const scale=w*p.zoom/100;
@@ -726,36 +739,58 @@ const Raster=(()=>{
       };
     }
     const rotate=rotation(r.rotation),rotateFloor=rotation(r.floorRotation);
+    const roll=(r.roll||0)*tau/360,cr=Math.cos(roll),sr=Math.sin(roll);
+    const tint=r.color?[1,3,5].map(i=>parseInt(r.color.slice(i,i+2),16)):null;
+    const sample=new Uint8ClampedArray(4);
     function project(x,y,z,u,v){
       x-=r.focus[0];y-=r.focus[1];z-=r.focus[2];
       const d=x*toward+y*right;
-      return [w/2+(y*toward-x*right)*scale,h/2+(sn*d-cs*z)*scale,cs*d+sn*z,u,v];
+      const X=y*toward-x*right,Y=sn*d-cs*z,Z=cs*d+sn*z;
+      const dist=(r.distance??4)-Z;
+      const S=r.perspective?h/(2*Math.tan(r.fov*tau/720)*Math.max(.0001,dist)):scale;
+      return [w/2+(X*cr-Y*sr)*S,h/2+(Y*cr+X*sr)*S,Z,u,v,x,y,z,dist];
     }
     function triangle(a,b,c,tex,both=false){
       const bx=b[0]-a[0],by=b[1]-a[1],cx=c[0]-a[0],cy=c[1]-a[1],det=bx*cy-by*cx;
       if(Math.abs(det)<1e-7)return;
       if(!both&&(r.cull===1&&det>0||r.cull===2&&det<0))return;
+      let normal;
+      if(r.pass==='Normals'){
+        const [x,y,z]=[5,6,7].map(k=>b[k]-a[k]),[u,v,w]=[5,6,7].map(k=>c[k]-a[k]);
+        const N=[y*w-z*v,z*u-x*w,x*v-y*u],len=Math.hypot(...N)||1;
+        normal=N.map(k=>(1+k/len)*127.5);
+      }
+      if(r.perspective&&Math.min(a[8],b[8],c[8])<=0)return;
       const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w,Math.ceil(Math.max(a[0],b[0],c[0])));
       const y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h,Math.ceil(Math.max(a[1],b[1],c[1])));
       for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
         const dx=x+.5-a[0],dy=y+.5-a[1];
-        const m=(dx*cy-dy*cx)/det,n=(dy*bx-dx*by)/det,l=1-m-n;
+        let m=(dx*cy-dy*cx)/det,n=(dy*bx-dx*by)/det,l=1-m-n;
         if(m< -1e-7||n< -1e-7||l< -1e-7)continue;
+        if(r.perspective){
+          l/=a[8];m/=b[8];n/=c[8];const total=l+m+n;
+          l/=total;m/=total;n/=total;
+        }
         const z=a[2]*l+b[2]*m+c[2]*n,i=y*w+x;
         if(z<depth[i])continue;
         const u=fract(a[3]*l+b[3]*m+c[3]*n),v=fract(a[4]*l+b[4]*m+c[4]*n);
-        const j=4*(Math.floor(v*h)*w+Math.floor(u*w));
-        if(tex[j+3]<=(r.alphaCut||0)*255)continue;
+        const dist=(r.distance??4)-z;
+        if(r.clip&&(dist<r.clip[0]||dist>r.clip[1]))continue;
+        if(tex)texel(sample,0,tex,w,h,u,v,r.material);
+        else {sample.set(tint);sample[3]=255;}
+        if(sample[3]<=(r.alphaCut||0)*255)continue;
         depth[i]=z;
-        for(let k=0;k<4;k++)out[4*i+k]=tex[j+k];
+        if(normal)sample.set(normal);
+        if(r.pass==='Depth')sample.fill(255*clamp(1-(dist-(r.clip?.[0]||0))/((r.clip?.[1]||10)-(r.clip?.[0]||0))),0,3);
+        out.set(sample,4*i);
       }
     }
     if(p.floorScale){
       const base=(u,v)=>{
-        const X=(u-.5)*p.floorScale/100,Y=(v-.5)*p.floorScale/100;
+        const X=(u-.5)*p.floorScale/100,Y=(v-.5)*(r.sy??p.floorScale)/100;
         const [x,y,z]=r.planeAxis===0?rotateFloor(0,X,Y):r.planeAxis===1?rotateFloor(Y,0,X):rotateFloor(X,Y,0);
         const U=r.planeAxis===0?u:r.planeAxis===1?1-v:v,V=r.planeAxis===0?1-v:r.planeAxis===1?1-u:u;
-        return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,U,V);
+        return project(r.floor[0]+x,r.floor[1]+y,r.floor[2]+z,U*r.tile[0]+r.shift[0],V*r.tile[1]+r.shift[1]);
       };
       const a=base(0,0),b=base(1,0),c=base(1,1),d=base(0,1);
       // d3d_plane_mesh uses the opposite winding to our original
@@ -766,18 +801,38 @@ const Raster=(()=>{
         triangle(a,b,c,floor,r.floorBoth);triangle(a,c,d,floor,r.floorBoth);
       }
     }
-    const segments=Math.min(32,Math.max(1,r.segments|0));
+    if(r.kind==='plane3d')return out;
+    if(r.kind==='box3d'){
+      const points=Array.from({length:8},(_,i)=>{
+        const [x,y,z]=rotate((i&1?1:-1)*p.scale/200,(i&2?1:-1)*r.sy/200,(i&4?1:-1)*p.height/200);
+        return project(x+r.pos[0],y+r.pos[1],z+r.pos[2],0,0);
+      });
+      for(const face of [[0,2,3,1],[4,5,7,6],[0,4,6,2],[1,3,7,5],[0,1,5,4],[2,6,7,3]]){
+        const [a,b,c,d]=face.map(i=>points[i]);
+        triangle(a,b,c);triangle(a,c,d);
+      }
+      return out;
+    }
+    const segments=Math.min(64,Math.max(1,r.segments|0));
     let prev;
     for(let j=0;j<=segments;j++){
-      const t=j/segments,radius=curve(r.profile,t)*p.scale/200;
+      const t=j/segments,profile=r.profile?.length?curve(r.profile,t):1,radius=profile*p.scale/200;
       const row=[];
       for(let i=0;i<=p.sides;i++){
         const u=i/p.sides,angle=u*tau;
-        const [x,y,z]=rotate(Math.cos(angle)*radius,-Math.sin(angle)*radius,(t-.5)*p.height/100);
+        const [x,y,z]=rotate(Math.cos(angle)*radius,-Math.sin(angle)*(r.sy===undefined?radius:profile*r.sy/200),(t-.5)*p.height/100);
         row.push(project(r.pos[0]+x,r.pos[1]+y,r.pos[2]+z,u*r.tile[0]+r.shift[0],t*r.tile[1]+r.shift[1]));
         if(!prev||!i)continue;
         triangle(row[i-1],prev[i-1],row[i],texture);
         triangle(prev[i-1],prev[i],row[i],texture);
+      }
+      if(r.caps&&(j===0||j===segments)){
+        const [x,y,z]=rotate(0,0,(t-.5)*p.height/100);
+        const center=project(r.pos[0]+x,r.pos[1]+y,r.pos[2]+z,.5,.5);
+        const circle=row.map((point,i)=>{
+          const copy=point.slice();copy[3]=.5+.5*Math.cos(tau*i/p.sides);copy[4]=.5-.5*Math.sin(tau*i/p.sides);return copy;
+        });
+        for(let i=1;i<circle.length;i++)triangle(center,circle[j?i:i-1],circle[j?i-1:i],texture);
       }
       prev=row;
     }
@@ -1184,6 +1239,6 @@ const Raster=(()=>{
     }
     return out;
   }
-  return {DESKTOP,fxaa,perlin,displace,random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,primitive,lighting,regions,sdf,glow};
+  return {DESKTOP,fxaa,perlin,displace,random1D,grain,chroma,blobify,axisSmear,simplex,patternNoise,blend,gaussian,bloom,artRandom,silhouette,stroke,erode,curve,remap,zigzag,wall,texel,primitive,lighting,regions,sdf,glow};
 })();
 if(typeof module!=='undefined')module.exports=Raster;

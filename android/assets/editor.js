@@ -435,16 +435,18 @@ function detailedInputs(n){
   }else if(n.type==='smoke_density'){
     check(r,'sourceBuffer','Use desktop buffer order');check(r,'axialMask','Use axial velocity mask');
     check(r,'legacyMask','Use density as alpha');check(r,'transparent','Transparent gradient');
-    value(r,'grid','Grid width, height',1,1024,true);value(r,'dt','Timestep',0,8);
+    if(!r.linkedDomain){value(r,'grid','Grid width, height',1,1024,true);value(r,'dt','Timestep',0,8);}
+    else el(sheet,'small','','Grid size, pressure, boundary and timestep are on Smoke Domain.');
     value(r,'mask','Velocity expansion',0,32);value(r,'steps','Updates per frame',0,4,true);
-    pick(r,'boundary','Boundary',['Free','Wall','Wrap']);value(r,'accel','Acceleration');
-    value(r,'inertia','Material inertia');value(r,'pressure','Initial pressure');
+    if(!r.linkedDomain)pick(r,'boundary','Boundary',['Free','Wall','Wrap']);value(r,'accel','Acceleration');
+    value(r,'inertia','Material inertia');if(!r.linkedDomain)value(r,'pressure','Initial pressure');
     for(const key of ['material','velocity']){
       group(key==='material'?'Material':'Velocity');
       pick(r[key],0,'Dissipation',['Multiply','Subtract']);
       value(r[key],1,'Amount',0,1);value(r[key],2,'Advection correction',0,1);
     }
   }else if(n.type==='sprite_emitter'){
+    pick(r,'mode','Particle blend',['Normal','Alpha','Additive','Maximum']);
     value(r,'animSpeed','Playback speed range');check(r.animation,'stretch','Stretch to life');
     pick(r.animation,'end','At end',['Loop','Ping pong','Destroy']);
   }else if(n.type==='polygon_wall'){
@@ -470,10 +472,13 @@ function detailedInputs(n){
   }else if(n.type==='3d_particle'){
     const e=r.emitter,v=r.view;
     el(sheet,'p','','The camera simulates 3D motion. Fast preview can use vertical physics and ground collisions. Editing path points here changes the mobile copy.');
-    group('Camera');value(v,'focus','Focus XYZ');value(v,'zoom','Zoom',.001,100);
-    value(v,'yaw','Horizontal °');value(v,'pitch','Elevation °');
+    if(r.mesh)el(sheet,'small','','Edit the connected camera to adjust its focus, projection and zoom.');
+    else{
+      group('Camera');value(v,'focus','Focus XYZ');value(v,'zoom','Zoom',.001,100);
+      value(v,'yaw','Horizontal °');value(v,'pitch','Elevation °');value(v,'distance','Camera distance',0,1000);
+    }
     if(r.lights){value(r.lights,'ambient','Ambient RGB');r.lights.sources.forEach((_,j)=>value(r.lights.sources,j,'Light '+(j+1)+' XYZ, RGB'));}
-    check(r,'vertexTransform','Desktop particle transforms');value(v,'distance','Camera distance',0,1000);
+    check(r,'vertexTransform','Desktop particle transforms');
     check(e,'billboard','Face camera');pick(e,'blend','Blend',['Normal','Alpha','Add','Maximum']);
     group('Emission');check(e,'enabled','Spawn');pick(e,'mode','Schedule',['Interval','Burst','Trigger']);
     check(e,'trigger','Trigger active');value(e,'delay','Delay',0,240,true);value(e,'duration','Duration',0,240,true);
@@ -546,6 +551,13 @@ function inspect() {
     button(inspector,'Edit particle source',()=>choose(details.sourceId));
     return;
   }
+  if(n.type==='cache_frames')el(inspector,'small','',details.frames?
+    'Saved uses the embedded desktop frames. Live evaluates the connected graph including your edits.':'No stored frames. Using the live input.');
+  if(n.type==='feedback_in'&&details.feedback&&get(details.feedback))
+    button(inspector,'View previous-frame source',()=>choose(details.feedback));
+  if(n.type==='camera3d'&&details.cameraId&&get(details.cameraId)){
+    button(inspector,'Edit linked camera',()=>choose(details.cameraId));return;
+  }
   if(n.type==='threshold'&&details.brightOn!=null){
     el(inspector,'small','',details.brightOn?'Cutoff controls brightness.':'Cutoff controls alpha. Transparent pixels can keep their RGB values.');
   }
@@ -574,6 +586,7 @@ function inspect() {
   if(n.type==='normal')el(inspector,'p','','Uses the red channel as a height field.');
   if(n.type==='relight')el(inspector,'p','','Connect a normal map as the surface input.');
   for (const [key,param] of Object.entries(spec.params)) {
+    if(n.type==='smoke_density'&&details.linkedDomain&&key!=='phase')continue;
     if(n.type==='3d_particle'&&details.simulate&&['x','y','radius','gravity','color'].includes(key))continue;
     if (typeof param.value==='number') {
       const animated=n.keys?.some(k=>k.key===key);

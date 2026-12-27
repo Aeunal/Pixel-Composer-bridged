@@ -3,6 +3,65 @@
 const Desktop=(()=>{
   const E=typeof module==='undefined'?Engine:require('./engine.js');
   const {mappings}=typeof module==='undefined'?Registry:require('./registry.js');
+  // A saved Cache Array is a sequence of native surfaces. Decode once on
+  // file open. Bound both compressed and expanded bytes before allocation.
+  const decoded=new Map(),limit=512*1024;
+  function records(src){
+    if(!src?.attri?.serialize||typeof src.cache!=='string'||src.cache.length>limit)return;
+    let frames;
+    try{frames=JSON.parse(src.cache);}catch{return;}
+    if(!Array.isArray(frames)||!frames.length||frames.length>121)return;
+    let total=0;
+    for(const f of frames){
+      if(f===-4||f===-1)continue;
+      if(!Number.isInteger(f?.width)||!Number.isInteger(f.height)||Math.min(f.width,f.height)<1||
+          Math.max(f.width,f.height)>1024||typeof f.buffer!=='string')return;
+      if((total+=f.width*f.height*4)>limit)return;
+    }
+    return frames;
+  }
+  function store(src,frames){
+    if(decoded.size>=4)decoded.delete(decoded.keys().next().value);
+    decoded.set(src.cache,frames);return frames;
+  }
+  async function loadFrames(data){
+    let remaining=limit;
+    for(const n of data?.nodes||[]){
+      if(n.type!=='Node_Cache_Array'||decoded.has(n.cache))continue;
+      const entries=records(n);
+      if(!entries)continue;
+      const frames=[];
+      try{
+        for(const f of entries){
+          if(!f.buffer){frames.push(null);continue;}
+          const size=f.width*f.height*4;
+          if((remaining-=size)<0)return;
+          const reader=new Blob([E.bytes(f.buffer)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+          let offset=0,encoded='';
+          while(true){
+            const chunk=await reader.read();if(chunk.done)break;
+            if((offset+=chunk.value.length)>size){await reader.cancel();throw Error('Oversize frame');}
+            for(let i=0;i<chunk.value.length;i+=8192)encoded+=String.fromCharCode(...chunk.value.subarray(i,i+8192));
+          }
+          if(offset!==size)throw Error('Incomplete frame');
+          frames.push([f.width,f.height,btoa(encoded)]);
+        }
+        store(n,frames);
+      }catch{/* Invalid cache data falls back to the live graph. */}
+    }
+  }
+  function cached(src){
+    if(decoded.has(src.cache))return decoded.get(src.cache);
+    if(typeof module==='undefined')return;
+    const entries=records(src);
+    if(!entries)return;
+    try{return store(src,entries.map(f=>{
+      if(!f.buffer)return null;
+      const size=f.width*f.height*4,bytes=require('node:zlib').inflateSync(Buffer.from(f.buffer,'base64'),{maxOutputLength:size});
+      if(bytes.length!==size)throw Error('Incomplete frame');
+      return [f.width,f.height,bytes.toString('base64')];
+    }));}catch{return;}
+  }
   async function read(bytes) {
     if(bytes.length>36000000)throw Error('File exceeds 36 MB');
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -21,7 +80,9 @@ const Desktop=(()=>{
       }
       body=new Uint8Array(await new Blob(chunks).arrayBuffer());
     }
-    return JSON.parse(new TextDecoder().decode(body).replace(/\0+$/,''));
+    const data=JSON.parse(new TextDecoder().decode(body).replace(/\0+$/,''));
+    if(Array.isArray(data?.nodes))await loadFrames(data);
+    return data;
   }
   const color=v=>'#'+[0,8,16].map(shift=>((v>>>shift)&255).toString(16).padStart(2,'0')).join('');
   function dimension(src,dims,read){
@@ -380,6 +441,77 @@ const Desktop=(()=>{
         return [Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b),...rgb(c(k+2),c(k+3))];
       })};
     }
+    // Mesh and camera inputs are typed references, not sampled pixels.
+    const sceneIds=new Set();
+    function include(node){
+      if(!node||sceneIds.has(node.id))return;
+      sceneIds.add(node.id);
+      if(node.type==='Node_3D_Scene')for(const p of node.inputs.slice(1))include(originals.get(source(p)));
+      if(node.type==='Node_3D_Mesh_Cylinder'||node.type==='Node_3D_Mesh_Plane'){
+        const m=originals.get(source(node.inputs[node.type==='Node_3D_Mesh_Plane'?4:7]));
+        if(m?.type==='Node_3D_Material')include(m);
+      }
+    }
+    for(const n of data.nodes){
+      const subject=originals.get(source(n.inputs?.[8]));
+      if(['Node_3D_Camera','Node_3D_Camera_Set'].includes(n.type)&&
+          ['Node_3D_Scene','Node_3D_Mesh_Cylinder','Node_3D_Mesh_Plane'].includes(subject?.type)&&data.nodes.length<=E.maxNodes){
+        include(subject);sceneIds.add(n.id);
+      }
+    }
+    for(const particle of cameras.values())include(originals.get(source(particle.inputs[0])));
+    function stage(src,type,ports){
+      const n=E.node(data.nodes.indexOf(src)+1,type),p=n.p,r=n.renderParams={},v=i=>read(src.inputs[i]);
+      n.desktopIndex=n.id-1;n.desktopPorts=ports;n.label=E.types[type].title;
+      const assign=(key,x)=>{
+        const spec=E.types[type].params[key];
+        if(Number.isFinite(x))p[key]=clamp(x,spec.min,spec.max);
+      };
+      function vector(port,keys){
+        const raw=src.inputs[port];
+        keys.forEach((key,i)=>{
+          assign(key,v(port)?.[i]*100);
+          if(raw?.anim&&Array.isArray(raw.r))for(const entry of raw.r.slice(0,64)){
+            const f=entry?.[0]?.[1],val=entry?.[1]?.[i];
+            if(!Number.isFinite(f)||!Number.isFinite(val))continue;
+            const spec=E.types[type].params[key];
+            (n.keys??=[]).push({frame:clamp(f,0,d.frames-1),key,value:clamp(val*100,spec.min,spec.max)});
+          }
+        });
+      }
+      if(type==='material3d'){
+        vector(9,['u','v']);vector(10,['du','dv']);assign('diffuse',v(1)*100);
+        if(+v(8)===1)p.sampling='Bilinear';
+      }else if(type==='scene3d'){
+        r.ports=true;
+      }else if(type==='camera3d'){
+        vector(14,['fx','fy','fz']);
+        for(const [key,i] of Object.entries({pitch:17,yaw:16,zoom:12,distance:18,cut:38}))assign(key,v(i)*100);
+        assign('roll',v(15));assign('fov',v(4));
+        r.view={focus:v(14),zoom:v(12),yaw:v(16),pitch:v(17),distance:v(18)};
+        r.initial={...p};r.clip=v(5);r.lights=lights(src);
+        p.cull=['None','CW','CCW'][v(11)]||'None';
+        if(v(7)===0)p.projection='Perspective';
+      }else{
+        vector(0,['px','py','pz']);vector(2,['sx','sy','sz']);
+        r.rotation=v(1);r.meshWinding=v(1)?.length===4;
+        if(type==='cylinder3d'){
+          assign('sides',v(4));assign('segments',v(10));p.caps=v(9)?'On':'Off';r.profile=v(11);
+        }else if(type==='plane3d'){
+          p.axis=['X','Y','Z'][v(5)]||'Z';p.both=v(6)?'On':'Off';
+        }
+      }
+      return n;
+    }
+    const feedback=new Map();
+    for(const group of data.nodes){
+      if(group.type!=='Node_Feedback_Inline'||read(group.inputs[0])===false)continue;
+      const input=originals.get(group.attri?.node_in),out=originals.get(group.attri?.node_out);
+      const body=originals.get(source(out?.inputs?.[0]));
+      if(input&&out&&body&&d.width*d.height<=16384)feedback.set(input.id,{body,out});
+    }
+    const domainIds=new Set();
+    let frameBytes=0;
     for(const [idx,src] of data.nodes.entries()) {
       const key=String(src.type).toLowerCase();
       const inputNode=(node,i)=>originals.get(source(node?.inputs?.[i]));
@@ -388,6 +520,38 @@ const Desktop=(()=>{
         const points=node.inputs.slice(4,260).map(read).filter(a=>Array.isArray(a)&&a.length>=6&&a.slice(0,6).every(Number.isFinite));
         if(points.length<2)return;
         return {loop:!!read(node.inputs[1]),points:points.map(a=>a.slice(0,6).map((x,i)=>x/dims[i%2]))};
+      }
+      if(cameras.has(src.id))continue; // emitted together with the shared particle source
+      if(key==='node_cache_array'&&d.width*d.height<=16384&&src.attri?.serialize){
+        const frames=cached(src);
+        const n=E.node(idx+1,'cache_frames');
+        if(frames&&(frameBytes+=JSON.stringify(frames).length)<800000){
+          n.p.source='Saved';n.renderParams={frames};
+        }
+        n.desktopIndex=idx;n.desktopPorts=[0];
+        n.keys=[{key:'frame',frame:0,value:0},{key:'frame',frame:d.frames-1,value:d.frames-1}];
+        pending.push({n,src,deps:[source(src.inputs[0])]});continue;
+      }
+      if(feedback.has(src.id)){
+        const {body,out}=feedback.get(src.id);
+        const n=E.node(idx+1,'feedback_in');
+        n.desktopIndex=idx;n.desktopPorts=[0];n.renderParams={feedback:data.nodes.indexOf(out)+1};
+        n.keys=[{key:'frame',frame:0,value:0},{key:'frame',frame:d.frames-1,value:d.frames-1}];
+        pending.push({n,src,deps:[source(src.inputs[0])]});
+        const end=E.node(n.renderParams.feedback,'junction');
+        end.desktopIndex=end.id-1;end.desktopPorts=[0];end.label='Feedback output';
+        pending.push({n:end,src:out,deps:[body.id]});continue;
+      }
+      if(key==='node_feedback_inline_output'&&[...feedback.values()].some(f=>f.out===src))continue;
+      if(sceneIds.has(src.id)){
+        const def={node_3d_camera:['camera3d',8],node_3d_camera_set:['camera3d',8],
+          node_3d_mesh_plane:['plane3d',4],node_3d_material:['material3d',0],node_3d_mesh_cube:['box3d'],
+          node_3d_mesh_cylinder:['cylinder3d',7],node_3d_scene:['scene3d',...src.inputs.map((_,i)=>i).filter(i=>i&&source(src.inputs[i])!=null)]}[key];
+        if(def){
+          const [type,...ports]=def,n=stage(src,type,ports);
+          if(type!=='scene3d'||ports.length)pending.push({n,src,deps:ports.map(i=>surface(src.inputs[i]))});
+          continue;
+        }
       }
       if(key==='node_3d_camera_set'&&inputNode(src,8)?.type==='Node_3D_Mesh_Cube'){
         const cube=inputNode(src,8),top=source(cube.inputs[5]),wall=source(cube.inputs[8]);
@@ -464,6 +628,8 @@ const Desktop=(()=>{
           pending.push({n,src,deps:[source(src.inputs[0])]});continue;
         }
       }
+      if(['node_smoke_domain','node_smoke_add'].includes(key)&&data.nodes.some(node=>node.type==='Node_Smoke_Render'&&
+        (inputNode(node,0)===src||inputNode(inputNode(node,0),0)===src)))continue;
       if(key==='node_smoke_render'&&inputNode(src,0)?.type==='Node_Smoke_Add'){
         const add=inputNode(src,0),n=E.node(idx+1,'smoke_density');
         const point=read(add.inputs[2]),spread=read(add.inputs[9]),velocity=read(add.inputs[7]);
@@ -488,7 +654,25 @@ const Desktop=(()=>{
         }
         n.p.radius=clamp(spread?.[0]*100||10,1,100);n.p.rise=clamp(-velocity?.[1]*100||0,-100,100);
         n.keys=[{key:'phase',frame:0,value:0},{key:'phase',frame:d.frames-1,value:100}];
-        pending.push({n,src,deps:[]});continue;
+        if(n.renderParams){
+          const r=n.renderParams;
+          if(!domainIds.has(domain.id)){
+            const m=E.node(data.nodes.indexOf(domain)+1,'smoke_domain',[],{
+              width:clamp(r.grid[0],1,1024),height:clamp(r.grid[1],1,1024),step:clamp(100*r.dt,0,800),
+              pressure:clamp(100*r.pressure,0,100),boundary:['Free','Wall','Wrap'][r.boundary]||'Free'});
+            m.desktopIndex=m.id-1;
+            m.renderParams={material:r.material,velocity:r.velocity,accel:r.accel,inertia:r.inertia};
+            pending.push({n:m,src:domain,deps:[]});domainIds.add(domain.id);
+          }
+          if(!domainIds.has(add.id)){
+            const m=E.node(data.nodes.indexOf(add)+1,'smoke_add',[],{...n.p,drift:clamp(100*r.vx,-100,100)});
+            m.desktopIndex=m.id-1;m.desktopPorts=[0];m.keys=n.keys.slice();
+            m.renderParams={density:r.density,enabled:r.enabled,mask:r.mask,ring:r.ring,level:r.level,aspect:r.aspect};
+            pending.push({n:m,src:add,deps:[domain.id]});domainIds.add(add.id);
+          }
+          r.linkedDomain=true;n.desktopPorts=[0];
+        }
+        pending.push({n,src,deps:n.renderParams?[add.id]:[]});continue;
       }
       if(key==='node_flood_fill'&&Array.isArray(read(src.inputs[4]))){
         const n=E.node(idx+1,'flood_region'),point=read(src.inputs[4]);
@@ -689,7 +873,9 @@ const Desktop=(()=>{
           if(start<last){
             const r=n.renderParams;
             if(sprite?.type==='Node_Smoke_Render')r.sprite=dimension(inputNode(inputNode(sprite,0),0),dims,read);
-            r.sequence=2;
+            // Animated sprite arrays use node_particle's four enum choices.
+            // Preserve older static sprite operators and their blend modes.
+            r.sequence=2;r.mode=clamp(r.mode??0,0,3);
             r.animation={start,step,length:1+Math.floor((last-1-start)/step),stretch:!!read(src.inputs[49]),
               end:read(src.inputs[26]),uniform:read(src.inputs[24])===0,period:read(src.inputs[52]),duration:read(src.inputs[51])};
           }
@@ -770,7 +956,7 @@ const Desktop=(()=>{
         outline.outputOf=n.id;outline.label='Outline only';outline.renderParams={...n.renderParams,only:true,start:clamp(read(src.inputs[8])||0,0,32)};
         pending.push({n:outline,src:{id:edges.get(src.id),type:src.type},deps,helper:true});
       }
-      if(type==='sprite_emitter'&&inputNode(src,0)?.type==='Node_Cache_Array')deps[0]=source(inputNode(src,0).inputs[0]);
+      if(type==='sprite_emitter'&&inputNode(src,0)?.type==='Node_Cache_Array'&&!(inputNode(src,0).attri?.serialize&&d.width*d.height<=16384))deps[0]=source(inputNode(src,0).inputs[0]);
       if(key==='node_solid'&&src.inputs[3]?.from_node!=null){
         const matte=surface(src.inputs[3]);
         if(matte!=null){
@@ -794,7 +980,9 @@ const Desktop=(()=>{
       const path=originals.get(source(src.inputs[35]));
       const followPoints=path?.type==='Node_Path_3D'?(path.inputs||[]).slice(4,260).map(read)
         .filter(a=>Array.isArray(a)&&a.length>=3&&a.every(Number.isFinite)).map(a=>a.slice(0,9)):[];
-      const emitter={follow:!!v(34),followPoints,pathLoop:!!read(path?.inputs?.[1]),pathRange:v(56)||[0,0,1,1],pathCurve:v(36),
+      const switches=i=>src.inputs[i]?.anim&&Array.isArray(src.inputs[i].r)?src.inputs[i].r.slice(0,240)
+        .filter(k=>Number.isFinite(k?.[0]?.[1])&&typeof k[1]==='boolean').map(k=>[k[0][1],k[1]]).sort((a,b)=>a[0]-b[0]):[];
+      const emitter={enableKeys:switches(2),triggerKeys:switches(4),follow:!!v(34),followPoints,pathLoop:!!read(path?.inputs?.[1]),pathRange:v(56)||[0,0,1,1],pathCurve:v(36),
         groundMode:v(44)??1,previewPhysics:true,billboard:!!v(32),blend:v(28)||0,enabled:!!v(2),mode:v(3),trigger:!!v(4),delay:v(5),duration:v(6),amount:v(7),
         origin:v(9),shape:v(30),span:v(27),quaternion:v(57),life:v(12),speed:v(13),accel:v(14),
         speedCurve:v(15),radialSpeed:v(16),rotation:v(17),spin:v(18),spinCurve:v(19),align:!!v(54),
@@ -805,20 +993,27 @@ const Desktop=(()=>{
         frames:d.frames,loop:!!v(31),warm:v(58)};
       const params={...n.renderParams,sequence:2,vertexTransform:false,emitter,simulate:false,projectScale:true,cameraIndex:data.nodes.indexOf(cam),
         view:{focus:c(14),zoom:c(12),pitch:c(17),yaw:c(16),distance:c(18)},lights:lights(cam)};
-      if(views.has(id)){
-        const alt=E.copyNode(n);alt.id=++generated;delete alt.desktopIndex;
-        alt.label='Particle view';alt.renderParams={...params,sourceId:n.id,alternate:true};
-        pending.push({n:alt,src:{id:views.get(id),type:cam.type},deps:[],helper:true});
-        normalOutput(cam,alt,[]);
-        continue;
+      const camera=stage(cam,'camera3d',[8]),alternate=views.has(id);
+      camera.renderParams.initial={...camera.p};
+      if(alternate)camera.renderParams.alternate=true;
+      if(!alternate){
+        const mesh=source(src.inputs[0]);
+        n.renderParams={...params,mesh:true,meshSize:size.map(v=>Math.round(100*v))};
+        n.desktopPorts=[0];pending.find(a=>a.n===n).deps=[mesh];
+        for(const item of pending){
+          if(item.n.type==='mask_mix'&&item.deps[0]===src.id){
+            item.n.renderParams.cameraSource=n.id;item.n.label='Camera highlights';
+          }
+          item.deps=item.deps.map(v=>v===src.id?id:v);
+        }
       }
-      n.renderParams=params;
-      // Both projections generate co-registered normals. Respect the imported mask on first open.
-      for(const item of pending)if(item.n.type==='mask_mix'&&item.deps[0]===src.id){
-        item.n.renderParams.cameraSource=n.id;
-        item.n.label='Camera highlights';
+      pending.push({n:camera,src:alternate?{...cam,id:views.get(id)}:cam,deps:[src.id]});
+      if(normals.has(id)){
+        const normal=E.copyNode(camera);normal.id=++generated;delete normal.desktopIndex;
+        normal.label='World normals';normal.p.pass='Normals';
+        Object.assign(normal.renderParams,{normals:true,sourceId:n.id,cameraId:camera.id});
+        pending.push({n:normal,src:{id:normals.get(id),type:cam.type},deps:[src.id],helper:true});
       }
-      normalOutput(cam,n,[]);
     }
     // Prefer the requested output's ancestors when a device has a low node cap.
     const byId=new Map(pending.map(a=>[a.src.id,a]));
@@ -913,7 +1108,11 @@ const Desktop=(()=>{
         n=d.nodes.find(m=>m.id===n.inputs[0]);
       if(!n)return;
       if(n.outputOf)return {from_node:data.nodes[d.nodes.find(v=>v.id===n.outputOf)?.desktopIndex]?.id,from_index:1};
-      if(n.type==='3d_particle'&&n.renderParams?.cameraIndex!=null)
+      if(n.type==='camera3d'&&n.renderParams?.cameraId){
+        const cam=d.nodes.find(q=>q.id===n.renderParams.cameraId);
+        return {from_node:data.nodes[cam?.desktopIndex]?.id,from_index:1};
+      }
+      if(n.type==='3d_particle'&&!n.renderParams?.mesh&&n.renderParams?.cameraIndex!=null)
         return {from_node:data.nodes[n.renderParams.cameraIndex]?.id,from_index:n.renderParams.normals?1:0};
       return {from_node:data.nodes[n.desktopIndex]?.id,from_index:0};
     }
@@ -968,6 +1167,34 @@ const Desktop=(()=>{
         write(i,val.map((x,j)=>linear?x/(port.unit&&Math.abs(original[j])<=1?dims[j]:1):x*(port.unit?1:dims[j])));
       }
       const linked=(node,i)=>data.nodes.find(q=>q.id===node?.inputs[i]?.from_node);
+      const updateFields=(map,ratio=1)=>{
+        for(const [key,i] of Object.entries(map))if(n.p[key]!==base.p[key])write(i,n.p[key]/ratio);
+      };
+      function vector(i,keys){
+        if(!keys.some(k=>n.p[k]!==base.p[k]))return;
+        const old=src.inputs[i]?.r?.d;
+        write(i,keys.map((k,j)=>n.p[k]===base.p[k]&&old?.[j]!=null?old[j]:n.p[k]/100));
+      }
+      if(n.type==='camera3d'){
+        updateFields({pitch:17,yaw:16,zoom:12,distance:18,cut:38},100);updateFields({roll:15,fov:4});
+        vector(14,['fx','fy','fz']);
+        if(n.p.cull!==base.p.cull)write(11,['None','CW','CCW'].indexOf(n.p.cull));
+        if(n.p.projection!==base.p.projection)write(7,Number(n.p.projection==='Orthographic'));
+      }
+      if(n.type==='material3d'){
+        vector(9,['u','v']);vector(10,['du','dv']);updateFields({diffuse:1},100);
+        if(n.p.sampling!==base.p.sampling)write(8,Number(n.p.sampling==='Bilinear'));
+      }
+      if(['box3d','plane3d','cylinder3d'].includes(n.type)){
+        vector(0,['px','py','pz']);vector(2,['sx','sy','sz']);
+        if(n.type==='cylinder3d'){
+          updateFields({sides:4,segments:10});
+          if(n.p.caps!==base.p.caps)write(9,n.p.caps==='On');
+        }else if(n.type==='plane3d'){
+          if(n.p.axis!==base.p.axis)write(5,['X','Y','Z'].indexOf(n.p.axis));
+          if(n.p.both!==base.p.both)write(6,n.p.both==='On');
+        }
+      }
       if(n.type==='polygon_wall'){
         const scene=linked(src,8),mesh=linked(scene,1),plane=linked(scene,2),mat=linked(mesh,7);
         for(const [node,fields] of [[src,{focus:14,cull:11,alphaCut:38}],[mesh,{pos:0,rotation:1,segments:10,profile:11}],
@@ -983,6 +1210,20 @@ const Desktop=(()=>{
           if(port&&n.inputs[j]!==base.inputs[j]&&link?.from_node!=null){Object.assign(port,link,{from_tag:0});changes++;}
         }
       }
+      if(n.type==='smoke_domain'){
+        updateFields({pressure:8,step:12},100);
+        if(n.p.boundary!==base.p.boundary)write(11,['Free','Wall','Wrap'].indexOf(n.p.boundary));
+        if(n.p.width!==base.p.width||n.p.height!==base.p.height){
+          const dims=data.attributes?.surface_dimension||[32,32];
+          write(0,[n.p.width,n.p.height].map((v,i)=>src.inputs[0].attri?.use_project_dimension?v/dims[i]:v));
+        }
+      }
+      if(n.type==='smoke_add'){
+        vector(2,['x','y']);
+        if(n.p.rise!==base.p.rise||n.p.drift!==base.p.drift)write(7,[n.p.drift/100,-n.p.rise/100]);
+        if(n.p.radius!==base.p.radius)write(9,[n.p.radius/100,n.p.radius*r.aspect/100]);
+        if(n.p.amount!==base.p.amount)write(5,n.p.amount*(r.density?.[0]?.[1]??1)/100);
+      }
       if(n.type==='smoke_density'){
         const add=linked(src,0),domain=linked(add,0);
         if(domain&&add){
@@ -996,6 +1237,12 @@ const Desktop=(()=>{
           if(n.p.rise!==base.p.rise||r.vx!==initial.vx)write(7,[r.vx,-n.p.rise/100],add);
           if(n.p.radius!==base.p.radius||r.aspect!==initial.aspect)write(9,[n.p.radius/100,n.p.radius*r.aspect/100],add);
         }
+      }
+      if(n.type==='sprite_emitter'){
+        if(r.mode!==initial.mode)write(73,r.mode);
+        if(!eq(r.animSpeed,initial.animSpeed))write(23,r.animSpeed);
+        if(r.animation?.stretch!==initial.animation?.stretch)write(49,r.animation.stretch);
+        if(r.animation?.end!==initial.animation?.end)write(26,r.animation.end);
       }
       if(n.type==='region_fill'&&!eq(r.palette,initial.palette))write(2,r.palette);
       if(n.type==='threshold'){

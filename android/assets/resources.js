@@ -8,7 +8,7 @@ const Resources=(()=>{
     const tier=low||memory<160?0:memory<256?1:2;
     const budget=[24,40,64][tier]*MiB;
     return Object.freeze({heap:memory,low,tier,budget,cache:budget/2,
-      edge:[512,768,1024][tier],nodes:[32,48,64][tier],
+      edge:[512,768,1024][tier],nodes:[32,56,64][tier],
       history:[6,10,16][tier]*MiB,assets:[6,10,16][tier]*MiB,
       sheetPixels:[3000000,5000000,8000000][tier],gifPixels:[32,64,120][tier]*MiB,
       previewEdge:[192,288,384][tier]});

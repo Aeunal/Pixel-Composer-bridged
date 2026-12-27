@@ -12,7 +12,26 @@ const Registry=(()=>{
   const angle=num('Angle',30,-180,180),ambient=num('Ambient',35);
   const lightColor=color('Light','#ffdb9c');
   const solid={angle,ambient,radius:num('Radius',35,1,70),x,y};
+  const xyz={px:num('X × 100',0,-1000,1000),py:num('Y × 100',0,-1000,1000),pz:num('Z × 100',0,-1000,1000),
+    rx:num('Rotation X °',0,-360,360),ry:num('Rotation Y °',0,-360,360),rz:num('Rotation Z °',0,-360,360),
+    sx:num('Width %',100,0,800),sy:num('Length %',100,0,800),sz:num('Height %',100,0,800)};
   const types = {
+    material3d:effect('3D Material',{u:num('Tile U %',100,-6400,6400),v:num('Tile V %',100,-6400,6400),
+      du:num('Shift U %',0,-3200,3200),dv:num('Shift V %',0,-3200,3200),diffuse:num('Diffuse %',100,0,200),
+      sampling:choice('Interpolation',['Pixel','Bilinear'])}),
+    cylinder3d:{title:'3D Cylinder',inputs:['Side material'],params:{...xyz,sides:num('Sides',8,3,128),
+      segments:num('Segments',1,1,64),caps:choice('End caps',['Off','On'])}},
+    plane3d:{title:'3D Plane',inputs:['Material'],params:{...xyz,axis:choice('Normal',['Z','X','Y']),both:choice('Double sided',['Off','On'])}},
+    box3d:source('3D Cube',{...xyz,color:color('Color','#ffffff')}),
+    scene3d:{title:'3D Scene',inputs:['Object A','Object B'],params:{visible:choice('Include',['Both','A','B'])}},
+    camera3d:{title:'3D Camera',inputs:['Scene or object'],params:{
+      pitch:num('Elevation × 100',3000,-9000,9000),yaw:num('Azimuth × 100',4500,-36000,36000),
+      roll:num('Roll °',0,-360,360),zoom:num('Zoom %',75,1,400),
+      fx:num('Focus X × 100',0,-1000,1000),fy:num('Focus Y × 100',0,-1000,1000),fz:num('Focus Z × 100',0,-1000,1000),
+      cull:choice('Cull',['None','CW','CCW']),cut:num('Alpha threshold %',0),
+      projection:choice('Projection',['Orthographic','Perspective']),distance:num('Distance × 100',400,1,10000),
+      fov:num('Field of view',60,10,120),pass:choice('Output',['Color','Normals','Depth'])}},
+
     iso_material:{title:'Textured isometric extrusion',inputs:['Footprint','Top','Height map','Wall'],params:{
       depth:num('Depth (px)',16,1,128),angle:num('Texture rotation',0,-180,180),base:num('Depth reference',0,0,128)}},
     textured_cube:{title:'Textured cube',inputs:['Top','Wall'],params:{pitch:num('Elevation',30,1,89),
@@ -20,6 +39,12 @@ const Registry=(()=>{
     polygon_wall:{title:'Polygon wall',inputs:['Wall','Floor'],params:{pitch:num('Elevation',30,1,89),
       zoom:num('Zoom %',80,1,150),scale:num('Scale %',100,1,200),sides:num('Sides',6,3,32),
       height:num('Height %',30,0,200),floorScale:num('Floor %',100,0,200),yaw:num('Azimuth',0,-180,180)}},
+    smoke_domain:source('Smoke Domain',{width:num('Grid width',32,1,1024),height:num('Grid height',32,1,1024),
+      step:num('Time step × 100',100,0,800),pressure:num('Pressure %',75),boundary:choice('Boundary',['Free','Wall','Wrap'])}),
+    smoke_add:{title:'Add emitter',inputs:['Domain'],params:{x,y,radius:num('Radius %',20,1,100),
+      rise:num('Rise',50,-100,100),drift:num('Horizontal speed',0,-100,100),amount:num('Density %',100,0,400),phase:num('Time',0)}},
+    cache_frames:effect('Cache Array',{frame:num('Frame',0,0,119),source:choice('Input',['Live','Saved'])}),
+    feedback_in:effect('Feedback input',{frame:num('Frame',0,0,119),mode:choice('Feedback',['On','Off'])}),
     frame_history:effect('Frame history',{mode:choice('Operation',['Loop','Hold','Maximum','Feedback']),
       frame:num('Frame',0,0,119),start:num('First frame',0,0,119),count:num('Samples',4,1,120),
       step:num('Frame spacing',1,1,120),decay:num('Feedback %',75)}),
@@ -93,8 +118,8 @@ const Registry=(()=>{
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
-    '3D & light':['textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
-    'Simulation':['life','smoke_density','frame_history']
+    '3D & light':['material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
+    'Simulation':['smoke_domain','smoke_add','cache_frames','feedback_in','life','smoke_density','frame_history']
   };
   const mappings={
     node_solid:['flat',{color:[1,'color']}],

@@ -2,6 +2,7 @@
 // Each node produces one straight-alpha RGBA surface at the project's resolution.
 const Engine = (() => {
   const registry=typeof module==='undefined'?Registry:require('./registry.js');
+  const spatial=typeof module==='undefined'?Spatial:require('./spatial.js');
   const {types,schema}=registry;
   const resources=typeof module==='undefined'?Resources:require('./resources.js');
   const limits=resources.profile,maxNodes=limits.nodes;
@@ -45,6 +46,9 @@ const Engine = (() => {
   const int = (v,lo,hi) => Number.isInteger(v) && v >= lo && v <= hi;
   function inputLabels(n){
     const spec=types[n.type],maps=n.renderParams?.maps;
+    if(n.type==='smoke_density'&&n.renderParams?.linkedDomain)return ['Emitter'];
+    if(n.type==='3d_particle'&&n.renderParams?.mesh)return ['Cube mesh'];
+    if(n.type==='scene3d'&&n.renderParams?.ports)return n.inputs.map((_,i)=>'Object '+(i+1));
     if(maps===undefined)return spec.inputs;
     if(!Array.isArray(maps)||!spec.maps||maps.length>Object.keys(spec.maps).length||
       new Set(maps).size!==maps.length||maps.some(k=>typeof k!=='string'||!Object.hasOwn(spec.maps,k)))
@@ -62,6 +66,10 @@ const Engine = (() => {
         if(source)n={...source,id:n.id,outputOf:source.id,renderParams:{...source.renderParams,only:true}};
       }
       if (!n) throw Error('Missing input');
+      if(n.type==='camera3d'&&n.renderParams?.cameraId){
+        const owner=doc.nodes.find(v=>v.id===n.renderParams.cameraId&&v.type==='camera3d');
+        if(owner)n={...owner,id:n.id,p:{...owner.p,pass:'Normals'},renderParams:{...owner.renderParams,normals:true}};
+      }
       if (active.has(id)) throw Error('This connection would create a loop');
       active.add(id);
       n.inputs.forEach(visit);
@@ -77,6 +85,21 @@ const Engine = (() => {
     if(targets)targets.forEach(visit);
     else {visit(doc.output);doc.nodes.forEach(n=>visit(n.id));}
     return sorted;
+  }
+  function plan(doc,targets){
+    const list=order(doc,targets);
+    // The preceding frame's body is an implicit temporal dependency.
+    for(let i=0;i<list.length;i++)if(list[i].type==='feedback_in'){
+      const n=list[i],id=n.renderParams?.feedback;
+      if(id&&doc.nodes.some(m=>m.id===id)){
+        const body=order(doc,[id]).filter(m=>m.id!==n.id).map(m=>[m.id,m.inputs,m.p,m.keys,m.expressions,m.bypass,m.renderParams]);
+        list[i]={...n,renderParams:{...n.renderParams,body}};
+      }
+    }
+    const compiled=spatial.compile(list,targets);
+    if(!compiled.some(n=>n.type==='smoke_domain'))return compiled;
+    return (typeof module==='undefined'?fluid:require('./fluid.js')).compile(compiled,targets,doc.frames);
+
   }
   function validate(doc) {
     doc=registry.migrate(doc);
@@ -118,6 +141,7 @@ const Engine = (() => {
         else if(typeof n.rgba!=='string'||n.rgba.length!==4*Math.ceil(length/3)||atob(n.rgba).length!==length)fail();
       }
     }
+    spatial.validate(doc);
     if(doc.parts){
       const parts=typeof module==='undefined'?globalThis.ProjectParts:require('./parts.js');
       parts?.describe(doc);
@@ -152,7 +176,7 @@ const Engine = (() => {
     if (!n || !int(port,0,n.inputs.length-1)) throw Error('Unknown input');
     const old = n.inputs[port];
     n.inputs[port] = target;
-    try { order(doc); } catch (e) { n.inputs[port] = old; throw e; }
+    try { order(doc); spatial.validate(doc); } catch (e) { n.inputs[port] = old; throw e; }
   }
   function canConnect(doc,id,port,target) {
     const n = doc.nodes.find(n => n.id === id);
@@ -233,6 +257,15 @@ const Engine = (() => {
     return b;
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(spatial.isStage(n.type))return spatial.draw(n,w,h,[src,fg,...extra],reuse);
+    if(n.type==='cache_frames'){
+      const f=n.p.source==='Saved'&&n.renderParams?.frames?.[n.p.frame];
+      if(f&&int(f[0],1,1024)&&int(f[1],1,1024)&&typeof f[2]==='string'&&f[2].length===4*Math.ceil(f[0]*f[1]*4/3)){
+        const data=bytes(f[2]);
+        if(data.length===f[0]*f[1]*4)return localPixels(data,f[0],f[1],w,h,reuse||undefined);
+      }
+      return src.slice();
+    }
     if(n.type==='junction'){
       if(!reuse)return src.slice();
       reuse.set(src);return reuse;
@@ -424,7 +457,7 @@ const Engine = (() => {
   // keys, including after arbitrary seeks. A shared budget prevents nested
   // loops from expanding without bound in untrusted documents.
   function temporal(n){
-    return n.type==='frame_history'||n.type==='sprite_emitter'&&!!n.renderParams?.animation;
+    return n.type==='feedback_in'||n.type==='frame_history'||n.type==='sprite_emitter'&&!!n.renderParams?.animation;
   }
   function history(doc,n,current,reuse,budget={pixels:3000000,depth:0,frames:new Map()}){
     const {p}=n,id=n.inputs[0],nodes=order(doc,[id]),cost=doc.width*doc.height*nodes.length;
@@ -439,11 +472,42 @@ const Engine = (() => {
       try{return render(sub,new Map(),[id],budget).get(id);}
       finally{budget.depth--;}
     };
+    if(n.type==='feedback_in'){
+      const target=n.renderParams?.feedback;
+      if(!target||!p.frame||p.mode==='Off'||!doc.nodes.some(m=>m.id===target))return current.slice();
+      // Replace the feedback input with the preceding output, then execute
+      // the actual loop body in frame order. No dependency cycle or retained
+      // frame stack. Edits to a blend or a channel affect the next iteration.
+      const body=order(doc,[target]);
+      if(!body.some(m=>m.id===n.id)||body.some(m=>m.type==='feedback_in'&&m.id!==n.id))return current.slice();
+      const pixels=doc.width*doc.height,cost=pixels*body.length;
+      if(budget.depth>=2||cost*p.frame>budget.pixels)throw Error('Feedback replay exceeds the preview budget');
+      budget.depth++;
+      try{
+        let prior=replay(0);
+        if(!prior)return current.slice();
+        for(let t=0;t<p.frame;t++){
+          budget.pixels-=cost;
+          const state={...node(n.id,'image'),rgba:prior};
+          const sub=motion.sample({...doc,output:target,nodes:body.map(m=>m.id===n.id?state:m)},t);
+          prior=render(sub,new Map(),[target],budget).get(target);
+        }
+        return prior;
+      }finally{budget.depth--;}
+    }
     if(n.type==='sprite_emitter'){
       budget.frames??=new Map();
       // One seek-local cache shared by the particles and the feedback replay.
       // Store only the sampled input, never retain a graph or worker surface.
       const sample=t=>{
+        const cache=nodes.at(-1);
+        if(cache?.type==='cache_frames'&&cache.p.source==='Saved'&&!cache.bypass&&cache.renderParams?.frames?.[t]){
+          const key='saved:'+id+':'+t;
+          if(budget.frames.has(key))return budget.frames.get(key);
+          const frame=process({...cache,p:{...cache.p,frame:t}},doc.width,doc.height,current);
+          if(budget.frames.size<64&&frame.length<=65536)budget.frames.set(key,frame);
+          return frame;
+        }
         const key=id+':'+t;
         if(budget.frames.has(key))return budget.frames.get(key);
         const a=replay(t);
@@ -476,7 +540,7 @@ const Engine = (() => {
   }
   function render(doc,cache=new Map(),targets,budget) {
     const results = new Map(),versions=new Map();
-    for (const n of order(doc,targets)) {
+    for (const n of plan(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
       const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
       // Keep dependency identities, never retain old upstream pixel arrays
@@ -494,6 +558,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

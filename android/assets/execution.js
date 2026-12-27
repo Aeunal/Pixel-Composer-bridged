@@ -38,7 +38,7 @@ class Execution {
     if(device)device.resize(w,h);
     if(this.size!==size){this.pool=[];this.size=size;}
     const desired=new Set(targets),live=new Map(),needed=new Set(),uses=new Map();
-    const order=E.order(doc,targets);
+    const order=E.plan(doc,targets);
     // Version tokens survive eviction. A cached downstream result can be
     // reused without recomputing missing ancestors.
     const drop=id=>{

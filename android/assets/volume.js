@@ -43,7 +43,14 @@ function volume(out,w,h,p,ink,hash,settings){
       if(u<0||v<0||u+v>1)continue;
       const j=y*w+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
       if(z>=depth[j])continue;
+      const view=settings?.view,distance=(view?.distance||4)+z;
+      if(settings?.simulate&&view?.clip&&(distance<view.clip[0]||distance>view.clip[1]))continue;
+      if(settings?.simulate&&alpha<=(view.alphaCut||0)*255)continue;
       depth[j]=z;
+      if(settings?.depthPass){
+        const near=view.clip?.[0]||0,far=view.clip?.[1]||10;
+        out.fill(255*(1-(distance-near)/(far-near)),4*j,4*j+3);out[4*j+3]=alpha;continue;
+      }
       const mode=face&&!settings.normals?settings.emitter?.blend:0,t=alpha/255;
       for(let k=0;k<3;k++){
         const v=face?face[k]:ink[k]*gain,prev=out[4*j+k];
@@ -56,84 +63,17 @@ function volume(out,w,h,p,ink,hash,settings){
   // Nothing is retained between seeks, including the preroll RNG state.
   if(settings?.simulate&&settings.emitter&&settings.view){
     const R=typeof module==='undefined'?Raster:require('./raster.js');
-    const F=typeof module==='undefined'?Fidelity:require('./fidelity.js');
     const r=settings.emitter,view=settings.view;
-    if(!r.enabled)return out;
-    const path=r.follow&&motionPath(r.followPoints,r.pathLoop);
+
     const rad=tau/360,yaw=view.yaw*rad,pitch=view.pitch*rad;
     const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
     const scale=w*view.zoom,focus=view.focus;
-    const frames=Math.max(1,Math.min(240,r.frames|0)),frame=Math.round(time*(frames-1));
-    const delay=Math.max(0,r.delay|0),warm=r.loop?Math.max(0,Math.min(240,r.warm===-1?frames:r.warm|0)):0;
-    const colors=F.lut(settings.colors,null,null,r.gradient),tint=F.lut(r.tint);
-    const ramp=(curve,t)=>curve?.length>=18?R.curve(curve,t):1;
-    const vector=(rng,v)=>[rng.range(v[0],v[1]),rng.range(v[2],v[3]),rng.range(v[4],v[5])];
-    const rotate=(v,[a,b,c,d])=>{
-      const [x,y,z]=v,i=2*(b*z-c*y),j=2*(c*x-a*z),k=2*(a*y-b*x);
-      return [x+d*i+b*k-c*j,y+d*j+c*i-a*k,z+d*k+a*j-b*i];
-    };
-    const commands=[];
-    let index=0;
-    for(let t=-warm;t<=frame;t++){
-      const f=t<0?t+frames:t;
-      if(!t)index=0;
-      if(r.mode===1?f<delay||f>=delay+r.duration:r.mode===2?!r.trigger:f%Math.max(1,delay))continue;
-      const amount=Math.max(0,Math.min(100,R.artRandom(p.seed+f,settings.sequence).integer(...r.amount)));
-      if(frame-t<Math.max(...r.life))commands.push([index,amount,frame-t]);
-      index+=amount;
-    }
-    let count=0;
-    for(const [first,amount,age] of commands.reverse()){
-      for(let j=0;j<amount&&count<p.count;j++){
-        const id=first+j,seed=p.seed+id*78,rng=R.artRandom(seed,settings.sequence),physics=R.artRandom(seed,settings.sequence);
-        const velocity=vector(rng,r.speed),radial=rng.range(...r.radialSpeed);
-        let delta;
-        if(r.shape===0)delta=r.span.map(v=>v*rng.range(-1,1));
-        else{
-          const a=tau*rng.next(),b=r.shape===1?Math.PI*rng.next():Math.PI/2,l=r.shape===1?rng.next():1;
-          delta=[Math.cos(a)*Math.sin(b),Math.sin(a)*Math.sin(b),Math.cos(b)].map((v,i)=>v*r.span[i]*l);
-        }
-        delta=rotate(delta,r.quaternion);
-        const pos=delta.map((v,i)=>v+r.origin[i]),dir=r.shape===2?rotate(delta,r.quaternion):delta;
-        const len=Math.hypot(...dir)||1;
-        for(let i=0;i<3;i++)velocity[i]+=radial*dir[i]/len;
-        const rotation=vector(rng,r.rotation),life=rng.range(...r.life);
-        if(age+1>life)continue;
-        count++;
-        // The original step reseeds for every active slot each frame.
-        // Sample its time-invariant ranges once, in the original order.
-        const accel=vector(physics,r.accel);
-        const spawn=path&&pos.slice(),range=r.pathRange||[0,0,1,1];
-        const from=path&&physics.range(range[0],range[1]),to=path&&physics.range(range[2],range[3]);
-        const gravity=r.physics?physics.range(...r.gravity):0;
-        const ground=r.floor?physics.range(...r.ground)+(r.groundMode===0?r.origin[2]:0):null,spin=vector(physics,r.spin);
-        const ratio=age/life,factor=physics.range(...r.scale)*ramp(r.curve,ratio);
-        const axesScale=vector(physics,r.axes).map(v=>v*factor);
-        const objectScale=[1,r.aspect,p.stretch/100].map(v=>v*p.size/200);
-        const sizes=axesScale.map((v,i)=>v*objectScale[i]);
-        for(let s=0;s<=age;s++){
-          const speed=ramp(r.speedCurve,s/life),turn=ramp(r.spinCurve,s/life);
-          for(let i=0;i<3;i++){
-            velocity[i]+=accel[i]*s*speed;rotation[i]+=spin[i]*turn;
-          }
-          if(path){
-            const t=from+(to-from)*s/life,target=path(t),deviation=ramp(r.pathCurve,t);
-            for(let i=0;i<3;i++)velocity[i]=target[i]+spawn[i]*deviation-pos[i];
-          }
-          velocity[2]-=gravity;
-          if(ground!=null&&pos[2]+velocity[2]<ground){
-            pos[2]=ground;velocity[2]*=-r.bounce;
-            if(Math.abs(velocity[2])<.1){velocity[0]*=r.friction;velocity[1]*=r.friction;}
-          }
-          for(let i=0;i<3;i++)pos[i]+=velocity[i]*speed;
-        }
-        const random=physics.next(),swatch=colors?.[Math.round(random*255)]||ink;
-        const n=r.index.length,period=Math.max(1,2*n-2);
-        const ix=r.selection===2?physics.index(n):r.selection===1?Math.min(id%period,period-id%period):id%n;
-        const mask=r.index[ix]??0xffffffff,over=tint?.[Math.round(255*ratio)];
-        const color=swatch.slice(0,3).map((v,i)=>v*(over?.[i]??255)*(mask>>>(8*i)&255)/65025);
-        const alpha=255*physics.range(...r.alpha)*ramp(r.alphaCurve,ratio);
-        if(alpha<=0)continue;
+    const roll=(view.roll||0)*rad,cr=Math.cos(roll),sr=Math.sin(roll);
+    for(const particle of world(p,settings,ink)){
+        const {age,pos,velocity,axesScale,objectScale,alpha}=particle;
+        const sizes=particle.sizes.slice(),mesh=settings.meshParams;
+        const rotation=particle.rotation.map((v,k)=>v+(mesh?.[['rx','ry','rz'][k]]||0));
+        const color=particle.color.map((v,k)=>v*(mesh?parseInt(mesh.color.slice(1+k*2,3+k*2),16)/255:1));
         const [vx,vy,vz]=velocity,align=r.align&&age>0;
         const angle=align?Math.atan2(vy,vx):0,tilt=align?Math.atan2(Math.hypot(vx,vy),vz):0;
         const a=Math.cos(angle),b=Math.sin(angle),c=Math.cos(tilt),s=Math.sin(tilt);
@@ -171,9 +111,12 @@ function volume(out,w,h,p,ink,hash,settings){
         }
         const verts=[];
         for(let i=0;i<8;i++){
-          const [X,Y,Z]=pos.map((v,k)=>v-focus[k]+axes.reduce((sum,axis,j)=>sum+(i&(1<<j)?1:-1)*axis[k]*sizes[j],0));
-          const d=X*sy+Y*cy;
-          verts.push([w*.5+(Y*sy-X*cy)*scale,h*.5+(sp*d-cp*Z)*scale,-cp*d-sp*Z]);
+          const [X,Y,Z]=pos.map((v,k)=>v-focus[k]+(mesh?.[['px','py','pz'][k]]||0)/100+axes.reduce((sum,axis,j)=>sum+(i&(1<<j)?1:-1)*axis[k]*sizes[j],0));
+          const d=X*sy+Y*cy,horizontal=Y*sy-X*cy,vertical=sp*d-cp*Z,depth=-cp*d-sp*Z;
+          const distance=view.distance+depth;
+          const zoom=view.perspective?h/(2*Math.tan(view.fov*rad/2)*Math.max(.001,distance)):scale;
+          verts.push([w*.5+(horizontal*cr-vertical*sr)*zoom,h*.5+(vertical*cr+horizontal*sr)*zoom,depth]);
+
         }
         for(const [i,k,l,m,axis,sign] of [[0,1,3,2,2,-1],[4,5,7,6,2,1],[0,4,6,2,0,-1],[1,5,7,3,0,1],[0,1,5,4,1,-1],[2,3,7,6,1,1]]){
           const normal=normals[axis].map(v=>v*sign);
@@ -181,7 +124,6 @@ function volume(out,w,h,p,ink,hash,settings){
           const rgb=settings.normals?normal.map(v=>(v+1)*127.5):color.map((v,c)=>v*light[c]);
           triangle(verts[i],verts[k],verts[l],1,rgb,alpha);triangle(verts[i],verts[l],verts[m],1,rgb,alpha);
         }
-      }
     }
     return out;
   }
@@ -233,4 +175,109 @@ function volume(out,w,h,p,ink,hash,settings){
   }
   return out;
 }
+// Build world-space instances independently of the viewing camera.
+// The only retained entry contains at most 100 particles, never images.
+let lastWorld;
+function simulate(p,settings,ink){
+    const R=typeof module==='undefined'?Raster:require('./raster.js');
+    const F=typeof module==='undefined'?Fidelity:require('./fidelity.js');
+    const r=settings.emitter,time=p.phase/100,tau=Math.PI*2;
+    const path=r.follow&&motionPath(r.followPoints,r.pathLoop);
+    const frames=Math.max(1,Math.min(240,r.frames|0)),frame=Math.round(time*(frames-1));
+    const delay=Math.max(0,r.delay|0),warm=r.loop?Math.max(0,Math.min(240,r.warm===-1?frames:r.warm|0)):0;
+    const colors=F.lut(settings.colors,null,null,r.gradient),tint=F.lut(r.tint);
+    const ramp=(curve,t)=>curve?.length>=18?R.curve(curve,t):1;
+    const vector=(rng,v)=>[rng.range(v[0],v[1]),rng.range(v[2],v[3]),rng.range(v[4],v[5])];
+    const rotate=(v,[a,b,c,d])=>{
+      const [x,y,z]=v,i=2*(b*z-c*y),j=2*(c*x-a*z),k=2*(a*y-b*x);
+      return [x+d*i+b*k-c*j,y+d*j+c*i-a*k,z+d*k+a*j-b*i];
+    };
+    const slots=[];
+    const capacity=Math.max(1,Math.min(100,p.count|0));
+    const discrete=(track,t,initial)=>{
+      if(!Array.isArray(track))return initial;
+      for(const key of track){if(key[0]>t)break;initial=key[1];}
+      return initial;
+    };
+    // The desktop emitter fills the first free buffer slots before stepping
+    // existing particles. A slot expiring on this tick is free next tick.
+    let index=0;
+    for(let t=-warm;t<=frame;t++){
+      const f=t<0?t+frames:t;
+      if(!t)index=0;
+      if(!discrete(r.enableKeys,f,r.enabled))continue;
+      if(r.mode===1?f<delay||f>=delay+r.duration:r.mode===2?!discrete(r.triggerKeys,f,r.trigger):f%Math.max(1,delay))continue;
+      const amount=Math.max(0,Math.min(100,R.artRandom(p.seed+f,settings.sequence).integer(...r.amount)));
+      let free=0;
+      for(let j=0;j<amount;j++){
+        while(free<slots.length&&slots[free].until>=t)free++;
+        if(free===capacity)break;
+        const id=index++,seed=p.seed+id*78,rng=R.artRandom(seed,settings.sequence);
+        const velocity=vector(rng,r.speed),radial=rng.range(...r.radialSpeed);
+        let delta;
+        if(r.shape===0)delta=r.span.map(v=>v*rng.range(-1,1));
+        else{
+          const a=tau*rng.next(),b=r.shape===1?Math.PI*rng.next():Math.PI/2,l=r.shape===1?rng.next():1;
+          delta=[Math.cos(a)*Math.sin(b),Math.sin(a)*Math.sin(b),Math.cos(b)].map((v,i)=>v*r.span[i]*l);
+        }
+        delta=rotate(delta,r.quaternion);
+        const pos=delta.map((v,i)=>v+r.origin[i]),dir=r.shape===2?rotate(delta,r.quaternion):delta;
+        const len=Math.hypot(...dir)||1;
+        for(let i=0;i<3;i++)velocity[i]+=radial*dir[i]/len;
+        const rotation=vector(rng,r.rotation),life=rng.range(...r.life);
+        slots[free++]={id,seed,rotation,pos,velocity,life,birth:t,until:t+Math.floor(life)};
+      }
+    }
+    const states=[];
+    for(const slot of slots){
+        const {id,seed,rotation,pos,velocity,life,birth}=slot,age=frame-birth;
+        if(age+1>life)continue;
+        const physics=R.artRandom(seed,settings.sequence);
+        // The original step reseeds for every active slot each frame.
+        // Sample its time-invariant ranges once, in the original order.
+        const accel=vector(physics,r.accel);
+        const spawn=path&&pos.slice(),range=r.pathRange||[0,0,1,1];
+        const from=path&&physics.range(range[0],range[1]),to=path&&physics.range(range[2],range[3]);
+        const gravity=r.physics?physics.range(...r.gravity):0;
+        const ground=r.floor?physics.range(...r.ground)+(r.groundMode===0?r.origin[2]:0):null,spin=vector(physics,r.spin);
+        const ratio=age/life,factor=physics.range(...r.scale)*ramp(r.curve,ratio);
+        const axesScale=vector(physics,r.axes).map(v=>v*factor);
+        const objectScale=[1,r.aspect,p.stretch/100].map(v=>v*p.size/200);
+        const sizes=axesScale.map((v,i)=>v*objectScale[i]);
+        for(let s=0;s<=age;s++){
+          const speed=ramp(r.speedCurve,s/life),turn=ramp(r.spinCurve,s/life);
+          for(let i=0;i<3;i++){
+            velocity[i]+=accel[i]*s*speed;rotation[i]+=spin[i]*turn;
+          }
+          if(path){
+            const t=from+(to-from)*s/life,target=path(t),deviation=ramp(r.pathCurve,t);
+            for(let i=0;i<3;i++)velocity[i]=target[i]+spawn[i]*deviation-pos[i];
+          }
+          velocity[2]-=gravity;
+          if(ground!=null&&pos[2]+velocity[2]<ground){
+            pos[2]=ground;velocity[2]*=-r.bounce;
+            if(Math.abs(velocity[2])<.1){velocity[0]*=r.friction;velocity[1]*=r.friction;}
+          }
+          for(let i=0;i<3;i++){
+            pos[i]=Math.fround(pos[i]+velocity[i]*speed);
+            velocity[i]=Math.fround(velocity[i]);rotation[i]=Math.fround(rotation[i]);
+          }
+        }
+        const random=physics.next(),swatch=colors?.[Math.round(random*255)]||ink;
+        const n=r.index.length,period=Math.max(1,2*n-2);
+        const ix=r.selection===2?physics.index(n):r.selection===1?Math.min(id%period,period-id%period):id%n;
+        const mask=r.index[ix]??0xffffffff,over=tint?.[Math.round(255*ratio)];
+        const color=swatch.slice(0,3).map((v,i)=>v*(over?.[i]??255)*(mask>>>(8*i)&255)/65025);
+        const alpha=(swatch[3]??255)*(over?.[3]??255)*(mask>>>24)/65025*physics.range(...r.alpha)*ramp(r.alphaCurve,ratio);
+        if(alpha<=0)continue;
+        states.push({id,birth,age,pos,rotation,velocity,objectScale,axesScale,sizes,color,alpha});
+    }
+    return states;
+}
+function world(p,settings,ink){
+  const key=JSON.stringify([p,settings.emitter,settings.sequence,settings.colors,ink]);
+  if(lastWorld?.key!==key)lastWorld={key,instances:simulate(p,settings,ink)};
+  return lastWorld.instances;
+}
+volume.simulate=simulate;
 if(typeof module!=='undefined')module.exports=volume;
