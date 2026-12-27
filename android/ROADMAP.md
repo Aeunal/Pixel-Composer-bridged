@@ -25,8 +25,12 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 | 0.18.0 | Smoke density and cached particles, legacy color and strand sampling, off-canvas gradients and linked camera views | Check layer outputs, replay seeks, regression scores and the Android 15 upgrade |
 | 0.19.0 | Directional FXAA, threshold controls, strand dynamics, smoke buffer ordering and optional particle transforms | Replay the desktop shaders, probe one setting at a time and verify upgrade from 0.18.0 |
 | 0.20.0 | PXC wiring and settings, linked Outline socket, particle rebound, junctions, temporary compiled subproject outputs and playback across tabs | Check source round trips, master connections, frame reuse, mobile layouts and Android 15 update |
+| 0.21.0 | Editable mesh, material, scene and camera stages, particle slot replay, smoke domain, emitter, serialized frame arrays and feedback | Test 24 live frames against the embedded desktop cache, random seeks, edited scene outputs and Android upgrade |
 
-## Remaining work after 0.20.0
+## Remaining work after 0.21.0
+
+- Compare native color, normals and depth on the camera at a known frame. Extend particle instancing beyond cuboids, verify clipping, per-face materials and lighting, and measure the cost on phones. Validate a native desktop re-open of modified PXC connections.
+- Capture the smoke particle and feedback stages after the verified density array. Test general sheet assembly, frame padding and export. Recheck the first nonzero input residual at frame 2 and the peak at frame 13 on other domain sizes.
 
 - Compare edited files in native desktop builds. Extend typed 3D inputs and particle path objects. Check palette region coordinates and Perlin phase on devices. Profile subproject boundaries and extend port reuse to history without invalidating temporal results.
 

@@ -2,9 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.20.0
+## Updating to 0.21.0
 
-If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0 or 0.19.0 APK, install the signed 0.20.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
+If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0 or 0.20.0 APK, install the signed 0.21.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.
 
 Open a project and use **Project menu → Render statistics**. On a current Android WebView the panel should show **Background renderer**, evaluation time, changed previews, transfer size and cached surface memory. Older WebViews can fall back to compatibility mode. Use **Cancel export** or close the progress sheet to stop a GIF, PNG or sprite sheet export.
 
@@ -12,7 +12,17 @@ Choose **Profile this device** in Render statistics. The editor times five edits
 
 ## Moving from 0.5 or earlier
 
-Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.20.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+Install the signed APK alongside 0.5. In 0.5, export each project as an editable `.pcm.json` file. Open it in **Assets → Open file** in 0.21.0 and wait for **Saved on device**. Check the result before removing 0.5. Android keeps data separate for the earlier app IDs.
+
+## Testing the renderer in 0.21.0
+
+Open a new copy of each bundled project. Saved drafts keep their original graph. The numbers here are one-based PXC file positions, available in **Graph → PXC**.
+
+- **Sci-fi Hex Hole** connects Override Channel 11 → Material 4 → Cylinder 1 and Draw Shape 17 → Plane 16. Both meshes feed Scene 18 and Camera 2. The tunnel leads to Threshold 28, then Outline 15 and Posterize 29. Posterize reads the second socket of the same Outline. Change the material UV scale or inspect camera normals and depth. Geometry is projected into a shared depth buffer. Mesh previews do not feed the camera as flat images.
+- **Box Explode 3D** exposes Cube 2 → Particle 1 → Cameras 3 and 12. The normal pass follows the color camera. Change the cube size, inspect the highlight mask and test **Use particle camera** for slot reuse, gravity, path motion and ground response. The faster projection remains the default because the simulated view has a larger error against the saved cover. Camera edits can activate the simulated path.
+- **Smoke Explosion** exposes Domain 2 → Add 4 → Render 3 → Threshold 5 → Cache Array 7 → Particle 6. **Saved** plays the serialized textures. Select **Live** at the cache before adjusting upstream controls. The source uses an opaque gradient and an alpha-only threshold, so changing that cutoff alone has no visible effect. Try **Transparent gradient** to make density affect alpha. The feedback input reads the previous adjusted result. Particle blend choices are bounded on evaluation. The original out-of-range index survives an untouched PXC copy.
+- **Performance**. Split a graph across an RGBA output after projecting the scene. Keep all mesh and scene connections together, along with both ends of a feedback loop. The renderer bounds uncompressed frame arrays to 512 KiB per decode batch. It reuses particle instances across views. Larger, unsupported or malformed frame arrays can fall back to live evaluation.
+- **Scope**. The richer graphs still need enough node capacity. The low memory tier has 32 nodes. Materials, camera matrices, particle mesh types, fluid dynamics and desktop graph export have limits. Use a mobile backup for arbitrary rewiring. Original inputs in the source view can include controls that the mobile renderer does not evaluate yet.
 
 ## Testing the renderer in 0.20.0
 
@@ -225,7 +235,7 @@ The release path checks the certificate against `release-cert.sha256`. GitHub Ac
 For an offline release, use the matching source checkout and extract the trusted Offline-signing artifact from the run. Set `MOBILE_STORE_PATH` and `MOBILE_STORE_PASSWORD` privately or keep the PKCS12 file and password in ignored `android/.signing/mobile.p12` and `android/.signing/password` with owner-only access. Set `UNSIGNED_SHA256` to the final `build/unsigned.bin` hash in the assembly log. Run this from the repository root.
 
 ```sh
-bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.19.0.apk Pixel-Composer-Mobile-0.20.0.apk
+bash android/release.sh /private/kit "$UNSIGNED_SHA256" Pixel-Composer-Mobile-0.20.0.apk Pixel-Composer-Mobile-0.21.0.apk
 ```
 
 The repository contains the public certificate fingerprint only. Future releases require the same private key. Keep a separate secure backup. The workflow does not provision repository secrets.
@@ -295,6 +305,32 @@ The benchmark uses frame 0 except for Magic Circle (52), Sci-fi Hex Hole (24), S
 Run `node android/tests/benchmark.cjs benchmark.json` to compare cold, cached and edited Dusk ridge frames at 128, 256 and 512 pixels square. The benchmark checks cache reuse and pixel equality against a fresh render. Actions includes the results and UI screenshots in the UI-checks artifact. These CPU timings describe the runner. Device measurements require separate profiling.
 
 The eight browser suites use playwright-core and Chrome. Serve `android/assets` on localhost port 8765 so Chrome can load worker scripts. Run `node android/tests/compatibility.cjs /path/to/v06/android/assets` against the shipped 0.6 checkout to compare 35 graphs at four frames each. GitHub Actions also checks the APK signature, ZIP integrity and Android 15 launch. See [the roadmap](ROADMAP.md) for the intended scope and test gates.
+
+## Renderer measurements for 0.21.0
+
+[Build 55](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52132325804) tested [4dacd71](https://github.com/Aeunal/Pixel-Composer-bridged/commit/4dacd71513fb3ab817401dc3b8319023f69ad700). All 116 tests passed. The Android 15 emulator tested the upgrade from 0.20.0. Host tests of the renderer extracted from the signed APK reproduced all 15 outputs and checked 75 frame visits including 28 repeated visits.
+
+The 14 scored projects averaged 12.4355 mean absolute RGB error. All 14 scored frames were unchanged. Frame 57 in Hex Hole gave 16.04 as a separate timing check. The desktop preview has no reliable frame number. It stays outside the fixed-frame benchmark.
+
+Smoke Explosion contains the only serialized frame array among the 15 samples. A separate test of the **live** render at Threshold 5 compares each of 24 frames with the corresponding 32 × 32 desktop surface before particles. Mean RGB error was 0.182 on the 0–255 scale. The first difference appeared on frame 2 and the peak was 0.452 on frame 13. The final sheet is excluded from the mean. Its crop, timing and later particle stages need separate verification.
+
+| Project | Frame | RGB error |
+| --- | ---: | ---: |
+| Box Explode 3D | 0 | 14.94 |
+| Castle | 0 | 15.89 |
+| Cogwheels | 0 | 7.43 |
+| Cyber Frame | 0 | 17.26 |
+| Grass Block | 0 | 10.00 |
+| Magic Circle | 52 | 6.16 |
+| Ornate circle | 0 | 4.68 |
+| Random Shape Processor | 0 | 19.42 |
+| Sci-fi Hex Hole | 24 | 36.72 |
+| Smoke Explosion | 10 | Unscored |
+| Spiral | 0 | 5.54 |
+| Star Collapse | 0 | 8.28 |
+| Tree | 0 | 10.93 |
+| Wavy Spiral | 12 | 7.06 |
+| Wood Floor | 0 | 9.80 |
 
 ## Renderer measurements for 0.20.0
 
