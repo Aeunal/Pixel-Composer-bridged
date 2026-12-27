@@ -263,3 +263,14 @@ test('Added Perlin nodes use the same seeded lattice as desktop imports',archive
   const p=m.add('perlin');p.renderParams.lattice=[5.96,5.96];p.p.seed=868571;p.p.octaves=1;
   assert.deepEqual(E.process(n,16,16),E.process(p,16,16));
 });
+
+test('Android WebView serves every editor startup script',()=>{
+  const html=fs.readFileSync(__dirname+'/../assets/index.html','utf8');
+  const java=fs.readFileSync(__dirname+'/../src/io/github/aeunal/composer/Editor.java','utf8');
+  const scripts=Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g),m=>m[1]);
+  assert.ok(scripts.includes('parts.js'));
+  for(const script of scripts){
+    assert.ok(java.includes('case "'+script+'":'),'Missing WebView asset '+script);
+    assert.ok(fs.existsSync(__dirname+'/../assets/'+script),script);
+  }
+});
