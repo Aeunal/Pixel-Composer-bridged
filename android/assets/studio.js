@@ -69,7 +69,7 @@ function setDock(level){
 }
 function workspace(next){
   if(space!==next)$('toast').hidden=true;
-  stopPlayback();Graph.cancel();
+  Graph.cancel();
   document.body.classList.remove('large');
   space=next;document.body.dataset.space=space;
   for(const [name,id] of Object.entries(tabs))$(id).setAttribute('aria-pressed',String(name===next));
@@ -109,11 +109,13 @@ let recent=preference('recent',[]);
 function addNode(type,options,rgba){
   if(space==='assets'||space==='timeline')workspace('canvas');
   if(edit(()=>{
+    const parent=state.selected;
     state.add(type,{...options,rgba});
+    Parts.adopt(current(),parent);
     if(options.insert){
       // Respect user placement when inserting. Move only the target and
       // its downstream nodes if the new card needs another row.
-      const layout=Graph.layout();
+      const layout=Graph.layout(false,true);
       if(!state.doc.nodes.some(n=>n.id!==state.selected&&n.position)){
         delete current().position;
       } else {
@@ -123,7 +125,7 @@ function addNode(type,options,rgba){
         for(const n of Engine.order(state.doc)){
           if(n.inputs.some(id=>downstream.has(id)))downstream.add(n.id);
           if(downstream.has(n.id)){
-            const [left,top]=n.position||layout.get(n.id);
+            const [left,top]=n.position||layout.get(n.id)||layout.get(n.outputOf);
             n.position=[left,top+192];
           }
         }

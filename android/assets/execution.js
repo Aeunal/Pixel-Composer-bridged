@@ -52,6 +52,7 @@ class Execution {
     const present=new Set(doc.nodes.map(n=>n.id));
     for(const id of this.versions.keys())if(!present.has(id)){drop(id);this.versions.delete(id);}
     for(const n of order){
+      if(n.cacheOutput===false)drop(n.id);
       const key=JSON.stringify([w,h,n.type,n.p,n.renderParams,n.keys,n.expressions,E.temporal(n)?doc.variables:null,!!n.bypass]);
       const deps=n.inputs.map(id=>this.versions.get(id).version);
       const old=this.versions.get(n.id);
@@ -108,6 +109,7 @@ class Execution {
       cache.set(id,entry);
       if(uses.get(id))live.set(id,entry.surface);
       if(desired.has(id))accept(id,entry.version,()=>read(entry.surface));
+      if(n.cacheOutput===false&&!uses.get(id))drop(id);
       trim();
     }
     function readIf(input){return input?read(input):undefined;}

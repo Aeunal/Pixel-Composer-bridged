@@ -128,7 +128,7 @@ const Archive=(()=>{
     }catch(err){toast(err.message);}
   }
   // Work on a detached graph. Never interpret expressions or run embedded code.
-  async function inspect(original,title,back,focus){
+  async function inspect(original,title,back,focus,inPlace=false){
     try{
       const {nodes}=await open();
       const index=new Map(nodes.map(n=>[n.key.toLowerCase(),n]));
@@ -172,6 +172,16 @@ const Archive=(()=>{
           button(group,'Restore this field',()=>{input.value=initial;input.oninput();});
         };
       }
+      if(inPlace)button(sheet,'Apply to this project',()=>{
+        if(!ready())return;
+        edit(()=>{
+          const d=state.doc;
+          const merged=Desktop.reconcile(d,data);
+          if(d.parts)Parts.describe(merged);
+          state.doc=merged;
+          if(!get(state.selected))state.selected=merged.output;
+        });
+      },'tile primary');
       button(sheet,'Open edited copy',async()=>{
         try{
           if(!ready())return;
@@ -193,13 +203,24 @@ const Archive=(()=>{
           if(!Array.isArray(n.inputs))return;
           n.inputs.forEach((port,i)=>{
             if(!port)return;
-            const [label,kind]=spec?.ports?.[i]||['Input',''];
+            const [label,kind]=spec?.ports?.[i]||[port.name||'Input',''];
             const caption=i+' · '+label;
             const raw=port.r??port.raw_value,v=raw?.d;
             const linked=port.from_node!=null;
             const status=queried.has(port)?'Read on import':'Retained';
             el(row,'small','',status+(kind?' · '+kind:''));
-            if(linked)el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));
+            if(linked){
+              el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));
+              const original=data.nodes[refs.get(port.from_node)-1];
+              const outputs=original?.outputs;
+              if(outputs?.length>1){
+                const pick=el(row,'select','trackTarget');
+                pick.setAttribute('aria-label',caption+' source output');
+                outputs.forEach((x,index)=>el(pick,'option','',original.type==='Node_Outline'&&index===1?'Outline only':'Output '+index).value=index);
+                pick.value=port.from_index??0;
+                pick.onchange=()=>{port.from_index=+pick.value;};
+              }
+            }
             const simple=!linked&&kind!=='Surface'&&!port.anim&&!port.global_use&&
               (Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<2000&&!/^[{[]/.test(v)||
               Array.isArray(v)&&v.length>0&&v.length<=6&&v.every(Number.isFinite));

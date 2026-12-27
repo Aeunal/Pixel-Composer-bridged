@@ -55,7 +55,12 @@ const Engine = (() => {
     const sorted = [], active = new Set(), done = new Set();
     function visit(id) {
       if (done.has(id)) return;
-      const n = doc.nodes.find(a => a.id === id);
+      let n = doc.nodes.find(a => a.id === id);
+      // Outline's second socket is a second surface of the same live node.
+      if(n?.type==='outline'&&n.outputOf){
+        const source=doc.nodes.find(a=>a.id===n.outputOf&&a.type==='outline'&&!a.outputOf);
+        if(source)n={...source,id:n.id,outputOf:source.id,renderParams:{...source.renderParams,only:true}};
+      }
       if (!n) throw Error('Missing input');
       if (active.has(id)) throw Error('This connection would create a loop');
       active.add(id);
@@ -91,6 +96,8 @@ const Engine = (() => {
           !n.position.every(v=>Number.isFinite(v)&&Math.abs(v)<=50000))) fail();
       if(n.label!==undefined && (typeof n.label!=="string"||n.label.length>40))fail();
       if(n.renderParams!==undefined&&(!n.renderParams||typeof n.renderParams!=='object'||Array.isArray(n.renderParams)))fail();
+      if(n.cacheOutput!==undefined&&typeof n.cacheOutput!=='boolean')fail();
+      if(n.part!==undefined&&(!int(n.part,1,maxNodes)||typeof doc.parts?.[n.part]!=='string'||doc.parts[n.part].length>40))fail();
       if(n.bypass!==undefined&&typeof n.bypass!=='boolean')fail();
       ids.add(n.id);
       const spec = types[n.type];
@@ -110,6 +117,10 @@ const Engine = (() => {
         if(n.rgba instanceof Uint8ClampedArray){if(n.rgba.length!==length)fail();}
         else if(typeof n.rgba!=='string'||n.rgba.length!==4*Math.ceil(length/3)||atob(n.rgba).length!==length)fail();
       }
+    }
+    if(doc.parts){
+      const parts=typeof module==='undefined'?globalThis.ProjectParts:require('./parts.js');
+      parts?.describe(doc);
     }
     const peak=resources.liveCount(order(doc));
     if(peak*doc.width*doc.height*4>limits.budget)
@@ -222,6 +233,10 @@ const Engine = (() => {
     return b;
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(n.type==='junction'){
+      if(!reuse)return src.slice();
+      reuse.set(src);return reuse;
+    }
     const size=n.renderParams?.textureSize;
     if(Array.isArray(size)&&n.type!=='image'&&n.type!=='frame_history'){
       const [W,H]=size;

@@ -293,3 +293,17 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .archiveRow small{white-space:pre-line}
 .archiveField{display:grid;gap:6px;margin:10px 0;font-size:13px}
 .archiveField input{width:100%;min-width:0}
+
+#graphTools {max-width:calc(100% - 24px);overflow-x:auto}
+#graphTools button {flex:none}
+#sourceButton,#partsButton {font-size:12px;color:var(--mint);padding:0 9px}
+.nodeSettings {margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.nodeSettings summary {padding:5px 0;font-weight:600;color:var(--mint)}
+.partCard {margin:12px 0;padding:12px;background:var(--tile);border:1px solid var(--line);border-radius:14px}
+.partCard:focus {outline:2px solid var(--mint)}
+.partCard small {display:block;color:var(--mint);overflow-wrap:anywhere}
+.partCard h3 {margin:6px 0}
+.partCard .route {width:100%;justify-content:start;text-align:left;border-left:3px solid var(--mint);margin:3px 0;padding:7px;white-space:normal}
+.partCard .downstream {color:var(--accent);border-left-color:var(--accent)}
+.partCard .wireless {border-left-style:dashed}
+.edgeOut {color:#fff}

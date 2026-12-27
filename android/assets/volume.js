@@ -1,6 +1,32 @@
 'use strict';
 // Project a seeded cloud of rotating cuboids. Each face consists of two
 // triangles. A depth buffer resolves overlaps across all particles.
+// The particle simulation reads its initial path deviation from the spawn
+// point. Sample the cubic in arc length so segment count cannot change speed.
+function motionPath(points,closed){
+  if(!Array.isArray(points))return;
+  const a=points.slice(0,256).filter(v=>Array.isArray(v)&&v.length>=3&&v.every(Number.isFinite));
+  if(a.length<2)return;
+  let length=0;
+  const table=[[...a[0].slice(0,3),0]];
+  for(let j=0;j<a.length-(closed?0:1);j++){
+    const u=a[j],v=a[(j+1)%a.length];
+    for(let k=1;k<=32;k++){
+      const t=k/32,s=1-t;
+      const p=[0,1,2].map(i=>s*s*s*u[i]+3*s*s*t*(u[i]+(u[i+6]||0))+3*s*t*t*(v[i]+(v[i+3]||0))+t*t*t*v[i]);
+      const q=table[table.length-1];
+      length+=Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);
+      table.push([...p,length]);
+    }
+  }
+  return t=>{
+    const d=length*Math.max(0,Math.min(.999,t));
+    let lo=0,hi=table.length-1;
+    while(hi-lo>1){const m=(lo+hi)>>1;if(table[m][3]<d)lo=m;else hi=m;}
+    const u=table[lo],v=table[hi],q=(d-u[3])/(v[3]-u[3]||1);
+    return [0,1,2].map(i=>u[i]+q*(v[i]-u[i]));
+  };
+}
 function volume(out,w,h,p,ink,hash,settings){
   const palette=Array.isArray(settings?.colors)?settings.colors.slice(0,128).map(c=>[c?.[1]&255,c?.[1]>>>8&255,c?.[1]>>>16&255]):[];
   const depth=new Float32Array(w*h).fill(Infinity);
@@ -33,6 +59,7 @@ function volume(out,w,h,p,ink,hash,settings){
     const F=typeof module==='undefined'?Fidelity:require('./fidelity.js');
     const r=settings.emitter,view=settings.view;
     if(!r.enabled)return out;
+    const path=r.follow&&motionPath(r.followPoints,r.pathLoop);
     const rad=tau/360,yaw=view.yaw*rad,pitch=view.pitch*rad;
     const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
     const scale=w*view.zoom,focus=view.focus;
@@ -75,8 +102,11 @@ function volume(out,w,h,p,ink,hash,settings){
         count++;
         // The original step reseeds for every active slot each frame.
         // Sample its time-invariant ranges once, in the original order.
-        const accel=vector(physics,r.accel),gravity=r.physics?physics.range(...r.gravity):0;
-        const ground=r.floor?physics.range(...r.ground):null,spin=vector(physics,r.spin);
+        const accel=vector(physics,r.accel);
+        const spawn=path&&pos.slice(),range=r.pathRange||[0,0,1,1];
+        const from=path&&physics.range(range[0],range[1]),to=path&&physics.range(range[2],range[3]);
+        const gravity=r.physics?physics.range(...r.gravity):0;
+        const ground=r.floor?physics.range(...r.ground)+(r.groundMode===0?r.origin[2]:0):null,spin=vector(physics,r.spin);
         const ratio=age/life,factor=physics.range(...r.scale)*ramp(r.curve,ratio);
         const axesScale=vector(physics,r.axes).map(v=>v*factor);
         const objectScale=[1,r.aspect,p.stretch/100].map(v=>v*p.size/200);
@@ -85,6 +115,10 @@ function volume(out,w,h,p,ink,hash,settings){
           const speed=ramp(r.speedCurve,s/life),turn=ramp(r.spinCurve,s/life);
           for(let i=0;i<3;i++){
             velocity[i]+=accel[i]*s*speed;rotation[i]+=spin[i]*turn;
+          }
+          if(path){
+            const t=from+(to-from)*s/life,target=path(t),deviation=ramp(r.pathCurve,t);
+            for(let i=0;i<3;i++)velocity[i]=target[i]+spawn[i]*deviation-pos[i];
           }
           velocity[2]-=gravity;
           if(ground!=null&&pos[2]+velocity[2]<ground){
@@ -152,6 +186,7 @@ function volume(out,w,h,p,ink,hash,settings){
     return out;
   }
   // The fast cloud still projects each mesh at the imported orthographic scale.
+  const raster=typeof module==='undefined'?Raster:require('./raster.js');
   const zoom=settings?.projectScale?settings.view?.zoom:0;
   const elevation=settings?.alternate?Math.sin(settings.view.pitch*tau/360):0;
   for(let j=0;j<p.count;j++){
@@ -159,12 +194,26 @@ function volume(out,w,h,p,ink,hash,settings){
     const age=palette.length?(rand(9)+time)%1:time;
     if(palette.length)ink=palette[Math.floor(rand(10)*palette.length)];
     const radius=palette.length?p.radius/100*age*(.25+.55*rand(2)):speed;
+    const e=settings?.emitter;
+    let lift=0;
+    if(e?.previewPhysics&&e.physics&&!settings.alternate){
+      const sample=(a,k,id)=>a[k]+(a[k+1]-a[k])*rand(id);
+      let z=e.origin[2],vz=sample(e.speed,4,11);
+      const floor=sample(e.ground,0,12)+(e.groundMode===0?z:0);
+      const g=sample(e.gravity,0,13),life=Math.min(240,sample(e.life,0,14));
+      for(let s=0;s<=age*life;s++){
+        vz-=g;
+        if(e.floor&&z+vz<floor){z=floor;vz=-vz*e.bounce;}
+        z+=vz;
+      }
+      lift=(z-settings.view.focus[2])*(zoom||.55)*Math.cos(settings.view.pitch*tau/360);
+    }
     const x0=Math.cos(angle)*radius,y0=settings?.alternate?
-      Math.sin(angle)*radius*elevation:Math.sin(angle)*radius*.54+.5*p.gravity/100*age*age;
+      Math.sin(angle)*radius*elevation:Math.sin(angle)*radius*.54+(e?.previewPhysics&&e.physics?-lift:.5*p.gravity/100*age*age);
     const z0=(rand(3)-.5)*speed;
     const a=tau*(rand(4)+time*rand(5)),b=tau*(rand(6)+time*rand(7));
     const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
-    const r=(.45+rand(8)*.55)*p.size/200*(palette.length ? (zoom||.55)*(1-age*.75):1);
+    const r=(.45+rand(8)*.55)*p.size/200*(palette.length ? (zoom||.55)*(settings.emitter?.previewPhysics?raster.curve(settings.emitter.curve,age):1-age*.75):1);
     const verts=[];
     for(let i=0;i<8;i++){
       const x=i&1?r:-r,y=i&2?r:-r,z=(i&4?r:-r)*p.stretch/100;

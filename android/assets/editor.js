@@ -42,7 +42,7 @@ function button(parent,text,action,cls='tile',symbol) {
 }
 const sheet=$('sheet'), inspector=$('inspector'), view=$('view'), preview=$('preview');
 const state=new Session.Model(Engine.example(),3);
-let playing,timer,cancelTask,results=new Map();
+let syncTimeline,playing,timer,cancelTask,results=new Map();
 const runner=new PreviewQueue(present,message=>{
   preview.setAttribute('aria-busy',String(!!runner.active));
   stopPlayback();toast('Render failed. '+message);
@@ -67,6 +67,7 @@ function historyButtons() {
   $('redo').disabled=!state.future.length;
 }
 function record(before) {
+  Parts.invalidate();
   draw();
   try {
     if(state.commit(before)) {historyButtons();autosave();}
@@ -76,7 +77,9 @@ function edit(fn) {
   const before=snapshot();
   try {
     fn();
+    if(state.doc.parts)Parts.describe(state.doc);
     const changed=state.commit(before);
+    if(changed)Parts.invalidate();
     closePanel();rebuild();
     if(changed)autosave();
     return true;
@@ -85,7 +88,7 @@ function edit(fn) {
   }
 }
 function travel(redo) {
-  if(state.travel(redo)) {rebuild();autosave();}
+  if(state.travel(redo)) {Parts.reset();rebuild();autosave();}
 }
 
 function panel(text) {
@@ -157,7 +160,7 @@ function paint(canvas,id) {
 }
 function present(next,stats) {
   results=next;
-  paint(preview,state.solo?state.selected:state.doc.output);
+  paint(preview,state.solo?state.selected:Parts.output());
   document.querySelectorAll('#nodes canvas, .tile canvas[data-id]').forEach(c=>paint(c,+c.dataset.id));
   if(space==='graph')Graph.repaint();
   preview.setAttribute('aria-busy',String(!!runner.active));
@@ -181,8 +184,9 @@ function draw(changing=false) {
   const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected).map(c=>+c.dataset.id);
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
   const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
-  runner.submit(state.doc,state.frame,state.selected,!!playing,{profile,visible,edge,solo:state.solo});
-  $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+numberOf(state.selected):'Output #'+numberOf(state.doc.output));
+  const live=Parts.preview();
+  runner.submit(live,state.frame,state.selected,!!playing,{profile,visible,edge,solo:state.solo});
+  $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+numberOf(state.selected):'Output #'+numberOf(Parts.output()));
   $('mode').classList.toggle('solo',state.solo);
   $('mode').setAttribute('aria-label',state.solo?'Preview final output':'Solo selected node');
   if(!$('size').textContent)$('size').textContent=state.doc.width+'×'+state.doc.height;
@@ -192,6 +196,7 @@ $('mode').onclick=()=>{state.solo=!state.solo;draw();};
 function choose(id) {
   state.selected=id;
   closePanel();
+  if(!Parts.visible(get(id)))Parts.leave();
   if(space==='graph')setDock(1);
   rebuild();
 }
@@ -202,7 +207,7 @@ function rebuild() {
   $('count').textContent='NODES  /  '+state.doc.nodes.length;
   $('nodes').replaceChildren();
   let active;
-  if(space==='canvas')for (const n of layers()) {
+  if(space==='canvas')for (const n of layers().filter(n=>Parts.visible(n)&&!n.outputOf)) {
     const card=button($('nodes'),'',()=>choose(n.id),'card');
     card.setAttribute('aria-label',caption(n));
     card.setAttribute('aria-pressed',String(n.id===state.selected));
@@ -464,7 +469,7 @@ function detailedInputs(n){
     value(r,'width','Width range',0,8);palette(r,'colors','Along strand');palette(r,'tints','Random tint');
   }else if(n.type==='3d_particle'){
     const e=r.emitter,v=r.view;
-    el(sheet,'p','','These settings apply in camera simulation. Fast preview uses the simpler spread and gravity controls.');
+    el(sheet,'p','','The camera simulates 3D motion. Fast preview can use vertical physics and ground collisions. Editing path points here changes the mobile copy.');
     group('Camera');value(v,'focus','Focus XYZ');value(v,'zoom','Zoom',.001,100);
     value(v,'yaw','Horizontal °');value(v,'pitch','Elevation °');
     if(r.lights){value(r.lights,'ambient','Ambient RGB');r.lights.sources.forEach((_,j)=>value(r.lights.sources,j,'Light '+(j+1)+' XYZ, RGB'));}
@@ -478,7 +483,22 @@ function detailedInputs(n){
     group('Motion and scale');el(sheet,'small','','Use a minimum and maximum for each axis in X, Y, Z order.');
     for(const [k,t] of Object.entries({speed:'Velocity',accel:'Acceleration',radialSpeed:'Radial speed',speedCurve:'Speed curve',
       rotation:'Initial angles',spin:'Angular velocity',spinCurve:'Spin curve',axes:'Axis scales',scale:'Scale range',curve:'Scale curve',aspect:'Mesh Y / X'}))value(e,k,t);
-    check(e,'align','Face velocity');check(e,'physics','Use gravity');value(e,'gravity','Gravity range');
+    check(e,'align','Face velocity');
+    group('Follow path');check(e,'follow','Follow path');
+    value(e,'pathRange','Start and end ranges');value(e,'pathCurve','Path deviation');
+    check(e,'pathLoop','Close path');
+    const path=el(sheet,'textarea');
+    path.rows=4;path.placeholder='One XYZ point per line';path.value=(e.followPoints||[]).map(v=>v.join(', ')).join('\n');
+    path.setAttribute('aria-label','Path points XYZ');
+    readers.push(()=>{
+      const points=path.value.trim()?path.value.trim().split(/\n/).map(v=>v.split(',').map(s=>s.trim()?Number(s):NaN)):[];
+      if(points.length>256||points.some(p=>![3,9].includes(p.length)||!p.every(Number.isFinite))||e.follow&&points.length<2)
+        throw Error('Provide at least two XYZ points for Follow path');
+      e.followPoints=points;
+    });
+    group('Physics');check(e,'physics','Use gravity');value(e,'gravity','Gravity range');
+    group('Ground');check(e,'previewPhysics','Simulate height in fast preview');
+    pick(e,'groundMode','Offset type',['Relative','Absolute']);
     check(e,'floor','Ground');value(e,'ground','Ground height');value(e,'bounce','Bounce',0,2);value(e,'friction','Friction',0,1);
     group('Appearance');palette(r,'colors','Random gradient');palette(e,'tint','Lifetime gradient');palette(e,'index','Index palette');
     pick(e,'selection','Index mode',['Loop','Ping pong','Random']);value(e,'alpha','Opacity range',0,1);value(e,'alphaCurve','Opacity curve');
@@ -488,6 +508,7 @@ function detailedInputs(n){
     catch(err){toast(err.message);return;}
     edit(()=>{
       n.renderParams=r;
+      if(n.type==='3d_particle'&&r.emitter?.follow&&!r.simulate)Desktop.particleCamera(state.doc,n,true);
       const c=n.type==='recursive_subdiv'?r.palette?.[0]:n.type==='path_stroke'?r.keys?.[0]?.[1]:null;
       if(c!=null)n.p[n.type==='recursive_subdiv'?'a':'color']='#'+[0,8,16].map(s=>((c>>>s)&255).toString(16).padStart(2,'0')).join('');
     });
@@ -512,6 +533,12 @@ function inspect() {
     const row=el(inspector,'div','field',label);
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
+  if(space==='graph')Parts.settings(inspector,n);
+  if(n.type==='outline'&&!n.outputOf){
+    const edge=state.doc.nodes.find(v=>v.outputOf===n.id);
+    if(edge)button(inspector,'Solo outline output',()=>{state.solo=true;choose(edge.id);});
+  }
+  if(n.outputOf&&get(n.outputOf)){button(inspector,'Edit Outline',()=>choose(n.outputOf));return;}
   const details=n.renderParams||{};
   if(spec.maps&&(details.brightOn!=null||details.corner!=null||details.lattice||details.amount||details.mapMode!=null))
     button(inspector,'Surface maps',()=>mapPanel(n));
@@ -519,12 +546,15 @@ function inspect() {
     button(inspector,'Edit particle source',()=>choose(details.sourceId));
     return;
   }
+  if(n.type==='threshold'&&details.brightOn!=null){
+    el(inspector,'small','',details.brightOn?'Cutoff controls brightness.':'Cutoff controls alpha. Transparent pixels can keep their RGB values.');
+  }
   if(n.type==='3d_particle'&&details.emitter){
     button(inspector,details.simulate?'Use fast preview':'Use particle camera',()=>edit(()=>{
       Desktop.particleCamera(state.doc,n,!details.simulate);
     }),'tile primary');
     el(inspector,'small','',details.simulate?'Simulated camera with normals. Particle placement is approximate.':
-      'Fast preview with linked highlights. Switch to the camera for physics and lighting.');
+      'Fast preview. Switch to the particle camera for full motion, paths and lighting.');
   }
   if(n.type==='outline'||n.type==='edge_detect'&&details.sides||
      n.type==='fxaa'&&details.corner!=null||n.type==='threshold'&&details.brightOn!=null||
@@ -629,7 +659,7 @@ function actions(n) {
   if(preset) button(sheet,'Apply saved preset',()=>edit(()=>{n.p=JSON.parse(preset);}));
   button(sheet,'Duplicate',()=>edit(()=>{
     const copy=Engine.copyNode(n);
-    copy.id=nextId();delete copy.position;delete copy.desktopIndex;state.doc.nodes.push(copy);state.selected=copy.id;state.solo=true;
+    copy.id=nextId();delete copy.outputOf;delete copy.position;delete copy.desktopIndex;state.doc.nodes.push(copy);state.selected=copy.id;state.solo=true;
   }));
   button(sheet,'Reset parameters',()=>edit(()=>{n.p=Engine.node(n.id,n.type).p;}));
   const used=state.doc.nodes.filter(v=>v.inputs.includes(n.id));
@@ -666,7 +696,7 @@ function newProject() {
   },'tile primary');
 }
 $('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.19.0');
+  panel('Pixel Composer  ·  0.20.0');
   el(sheet,'h3','','Project settings');
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);
@@ -732,6 +762,7 @@ function deliver(kind,data) {
 $('export').onclick=()=>{
   panel('Export');
   el(sheet,'p','','PNG uses output #'+numberOf(state.doc.output)+' at '+state.doc.width+' × '+state.doc.height+' pixels, even in solo view.');
+  button(sheet,'Master graph',()=>Parts.master());
   if(state.doc.desktop)button(sheet,'Desktop compatibility report',()=>desktopReport(state.doc,false));
   button(sheet,'Animated GIF',()=>sequence('gif'));
   button(sheet,'PNG sprite sheet',()=>sequence('png'));
@@ -958,17 +989,21 @@ function timeline(key) {
   const params=Object.keys(spec.params).filter(k=>typeof spec.params[k].value==='number');
   key=key||params[0];
   const frames=state.doc.frames||24, fps=state.doc.fps||12;
-  stopPlayback();
   const target=el(sheet,'select','trackTarget');
   target.setAttribute('aria-label','Animate node');
   for(const item of layers())el(target,'option','',caption(item)+(item.keys?.length?' ◆':'')).value=item.id;
   target.value=n.id;
   target.onchange=()=>choose(+target.value);
   const row=el(sheet,'div','row');
-  const play=button(row,'Play',()=>{
+  const play=button(row,playing?'Pause':'Play',()=>{
     if(playing){stopPlayback();timeline(key);inspect();return;}
     play.textContent='Pause';
-    playing=setInterval(()=>{if(!runner.active)seek((state.frame+1)%frames);},1000/fps);
+    playing=setInterval(()=>{
+      if(runner.active)return;
+      state.frame=(state.frame+1)%(state.doc.frames||24);
+      draw();
+      if(space==='timeline')syncTimeline?.();
+    },1000/fps);
   },'primary');
   play.id='play';
   const slider=el(row,'input');slider.type='range';slider.min=0;slider.max=frames-1;
@@ -987,8 +1022,11 @@ function timeline(key) {
     },'tile primary');
   },'');
   function seek(f,scrub=false) {
-    state.frame=f;slider.value=f;counter.textContent=(f+1)+'/'+frames;
-    draw(scrub);
+    state.frame=f;draw(scrub);syncTimeline();
+  }
+  syncTimeline=()=>{
+    const f=state.frame;
+    slider.value=f;counter.textContent=(f+1)+'/'+frames;
     if(key) {
       const v=Motion.sample(state.doc,f).nodes.find(v=>v.id===state.selected).p[key];
       value.value=v;value.dataset.negative='';value.syncSign?.();
@@ -1024,7 +1062,7 @@ function timeline(key) {
     }
     el(sheet,'p','','Set a value on two different frames to interpolate. Hold keeps the first value until the next key.');
   } else el(sheet,'p','','Select a node with numeric parameters to add keys.');
-  seek(state.frame);
+  syncTimeline();
 }
 function sequence(kind) {
   const {width,height}=state.doc;
@@ -1098,6 +1136,7 @@ function desktopReport(d,opening) {
     const result=Desktop.convert(d.desktop);
     const patch=Desktop.patch(d);
     panel('Desktop compatibility');
+    button(sheet,'Desktop wiring',()=>Parts.source());
     button(sheet,'Explore original graph',()=>Archive.inspect(patch.data,d.title,()=>desktopReport(d,opening)));
     el(sheet,'h2','',result.count+' of '+d.desktop.nodes.length+' nodes approximated');
     el(sheet,'p','','Preview uses mobile defaults for unmapped parameters. Mapped keyframes use linear interpolation. External assets, expressions and scripts are not evaluated. Unsupported branches do not render.');
@@ -1107,10 +1146,10 @@ function desktopReport(d,opening) {
       el(sheet,'h3','','Unsupported or disconnected');
       el(sheet,'p','',[...new Set(result.skipped)].join(', '));
     }
-    el(sheet,'p','','The editable mobile project retains the original desktop data. A desktop copy only updates mapped static inputs. New nodes, connections, deletions and animation edits stay mobile-only. Original scripts remain in the copy. Only open trusted files on desktop.');
+    el(sheet,'p','','The editable mobile project retains the original desktop data. Desktop copies preserve the source graph and update mapped fields. Direct surface rewires between supported original nodes are exported. New mobile nodes, deleted nodes and mobile timeline edits are not converted. Original scripts remain in the copy. Only open trusted files on desktop.');
     if(opening)button(sheet,'Import a mobile copy',()=>loadProject(d),'tile primary');
     else {
-      el(sheet,'p','',patch.changes+' static input changes will be written to a new desktop file.');
+      el(sheet,'p','',patch.changes+' mapped changes will be written to a new desktop file.');
       button(sheet,'Export experimental .pxc copy',()=>deliver('pxc',new TextEncoder().encode(JSON.stringify(patch.data))),'tile primary');
     }
   } catch(error) {toast('Desktop conversion failed. '+error.message);}

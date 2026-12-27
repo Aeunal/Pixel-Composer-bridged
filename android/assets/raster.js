@@ -428,7 +428,7 @@ const Raster=(()=>{
   // Rotating the gradients animates the field without sliding the grid.
   function perlin(out,w,h,p,r,a,b,maps={}){
     const f=Math.fround,cache=new Map(),phase=f(p.phase/360),seed=f(f(43758.545)+p.seed%100000);
-    const ratio=p.scale===r.initialScale?1:r.initialScale/p.scale;
+    const ratio=r.directScale?p.scale/r.initialScale:r.initialScale/p.scale;
     const cells=r.lattice.map(x=>r.tile?Math.max(1,Math.floor(x*ratio)):x*ratio);
     const rot=r.tile?0:r.rotation*tau/360,c=Math.cos(rot),s=Math.sin(rot);
     function dot(i,j,x,y){
@@ -624,7 +624,8 @@ const Raster=(()=>{
   // premultiplied separately, including their contribution to coverage.
   function chroma(out,w,h,src,p,r){
     const steps=Math.min(16,Math.max(1,r.steps|0)),mix=r.intensity;
-    const sx=p.dx===r.initial?r.strength:p.dx,sy=p.dy===r.initial?r.strength:p.dy;
+    const sx=(p.dx===r.initial?r.strength:p.dx)*(r.previewScale?.[0]??1);
+    const sy=(p.dy===r.initial?r.strength:p.dy)*(r.previewScale?.[1]??1);
     function index(x,y){
       if(p.edge==='Wrap'){x=fract(x/w)*w;y=fract(y/h)*h;}
       else if(p.edge==='Clamp'){x=Math.max(0,Math.min(w-1,x));y=Math.max(0,Math.min(h-1,y));}

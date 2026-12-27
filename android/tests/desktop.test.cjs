@@ -190,3 +190,76 @@ test('Particle position and normal transforms can be replayed independently',arc
   assert.notDeepEqual(start,alternate);
   assert.deepEqual(draw(),alternate);
 });
+
+test('Hex Hole has one editable Outline with a linked second socket and a source camera',archived,()=>{
+  const d=sampleDoc('Sci-fi Hex Hole'),outline=d.nodes.find(n=>n.id===15);
+  const edge=d.nodes.find(n=>n.outputOf===15);
+  assert.equal(d.nodes.find(n=>n.id===29).inputs[0],edge.id);
+  assert.equal(d.nodes.find(n=>n.id===2).desktopIndex,1);
+  assert.deepEqual(outline.inputs,[28]);
+  outline.p.width=6;
+  const surface=E.order(d,[edge.id]).at(-1);
+  assert.equal(surface.p.width,6);
+  assert.ok(surface.renderParams.only);
+  const written=D.patch(d).data;
+  assert.equal(written.nodes[28].inputs[0].from_index,1);
+  assert.equal(written.nodes[28].inputs[0].from_node,written.nodes[14].id);
+  assert.deepEqual(written.nodes[17].inputs.slice(1,3).map(p=>p.from_node),[written.nodes[0].id,written.nodes[15].id]);
+});
+
+test('Source edits recompile folded smoke settings, survive undo and export the active alpha cutoff',archived,()=>{
+  const d=sampleDoc('Smoke Explosion'),m=new (require('../assets/session').Model)(d),before=m.snapshot();
+  const src=D.patch(d).data;
+  src.nodes[1].inputs[12].r.d=.75;
+  m.doc=D.reconcile(d,src);
+  const density=()=>m.doc.nodes.find(n=>n.type==='smoke_density');
+  assert.equal(density().renderParams.dt,.75);
+  assert.ok(m.commit(before));m.travel(false);
+  assert.equal(density().renderParams.dt,1);
+  assert.equal(m.doc.desktop.nodes[1].inputs[12].r.d,1);
+  m.travel(true);assert.equal(density().renderParams.dt,.75);
+  m.doc.nodes.find(n=>n.id===5).p.cut=31;
+  const updated=D.patch(m.doc).data.nodes[4];
+  assert.equal(updated.inputs[8].r.d,.31);
+  assert.equal(updated.inputs[2].r.d,.5);
+});
+
+test('A subproject consumes compiled inputs and rejects cycles at the project boundary',()=>{
+  const Parts=require('../assets/parts'),d=E.example(),out=E.render(d).get(9);
+  Parts.partition(d,[1,2,3,4],'Sky');
+  const groups=Parts.describe(E.validate(d));
+  assert.equal(groups.length,2);
+  assert.equal(groups[1].inputs[0].source,4);
+  const local=Parts.local(d,groups[1],E.render(d));
+  assert.equal(local.nodes.find(n=>n.id===4).type,'image');
+  assert.deepEqual(E.render(local).get(9),out);
+  assert.throws(()=>Parts.partition(E.example(),[2,6],'Cycle'),/cycle/);
+  assert.deepEqual(Parts.describe(JSON.parse(JSON.stringify(d))),groups);
+});
+test('Junctions preserve the surface and direct surface wires export to their source IDs',()=>{
+  const d=E.example();d.nodes.push(E.node(11,'junction',[4]));
+  const out=E.render(d).get(9);E.connect(d,6,0,11);
+  assert.deepEqual(E.render(E.validate(d)).get(9),out);
+  const data={attributes:{surface_dimension:[8,8]},nodes:[
+    {type:'Node_Solid',id:'a',inputs:[{},{r:{d:0xff202020}}]},
+    {type:'Node_Solid',id:'b',inputs:[{},{r:{d:0xff404040}}]},
+    {type:'Node_Invert',id:'out',inputs:[{from_node:'a',from_index:0}]}],previewNode:'out'};
+  const x=D.convert(data).doc;E.connect(x,3,0,2);
+  assert.equal(D.patch(x).data.nodes[2].inputs[0].from_node,'b');
+});
+test('Desktop floor changes previews, Follow Path drives the camera, and cube dimensions export',archived,()=>{
+  const d=sampleDoc('Box Explode 3D'),n=d.nodes.find(n=>n.id===1),r=n.renderParams.emitter;
+  const draw=()=>E.render(M.sample(d,7),new Map(),[1]).get(1);
+  const start=draw();r.floor=false;assert.notDeepEqual(draw(),start);
+  r.floor=true;D.particleCamera(d,n,true);const camera=draw();
+  r.follow=true;r.followPoints=[[-.75,0,.5],[.75,0,.5]];
+  assert.notDeepEqual(draw(),camera);
+  n.p.size=12;
+  assert.deepEqual(D.patch(d).data.nodes[1].inputs[2].r.d,[.12,.12,.24]);
+});
+test('Added Perlin nodes use the same seeded lattice as desktop imports',archived,()=>{
+  const d=sampleDoc('Grass Block'),n=d.nodes.find(n=>n.id===19);
+  const m=new (require('../assets/session').Model)(E.blank(16,16));
+  const p=m.add('perlin');p.renderParams.lattice=[5.96,5.96];p.p.seed=868571;p.p.octaves=1;
+  assert.deepEqual(E.process(n,16,16),E.process(p,16,16));
+});

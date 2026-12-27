@@ -18,7 +18,7 @@ const Session = (() => {
     snapshot(){
       const {desktop,nodes,...meta}=this.doc;
       const records=new Map(nodes.map(({rgba,...node})=>[node.id,{data:JSON.stringify(node),rgba}]));
-      return {records,meta:JSON.stringify(meta),order:[...records.keys()],selected:this.selected,solo:this.solo};
+      return {desktop,records,meta:JSON.stringify(meta),order:[...records.keys()],selected:this.selected,solo:this.solo};
     }
     difference(before,after){
       const records=new Map();
@@ -28,7 +28,8 @@ const Session = (() => {
       }
       const order=before.order.join()===after.order.join()?null:before.order;
       const meta=before.meta===after.meta?null:before.meta;
-      return records.size||meta||order?{records,order,meta,selected:before.selected,solo:before.solo}:null;
+      const sourceChanged=before.desktop!==after.desktop;
+      return records.size||meta||order||sourceChanged?{records,order,meta,...(sourceChanged?{desktop:before.desktop}:{}),selected:before.selected,solo:before.solo}:null;
     }
     remember(stack,patch) {
       stack.push(patch);
@@ -36,6 +37,7 @@ const Session = (() => {
       let bytes=0;
       for(let i=stack.length-1;i>=0;i--){
         const item=stack[i];
+        if(item.desktop)bytes+=2*JSON.stringify(item.desktop).length;
         bytes+=(item.meta?.length||0)*2+(item.order?.length||0)*8;
         for(const record of item.records.values()){
           if(!record)continue;
@@ -58,7 +60,8 @@ const Session = (() => {
       }
       const ids=patch.order||nodes.map(n=>n.id);
       this.doc={...(patch.meta?JSON.parse(patch.meta):meta),nodes:ids.map(id=>byId.get(id))};
-      if(desktop!==undefined)this.doc.desktop=desktop;
+      const original=Object.hasOwn(patch,'desktop')?patch.desktop:desktop;
+      if(original!==undefined)this.doc.desktop=original;
       this.selected=patch.selected;this.solo=!!patch.solo;
     }
     commit(before) {
@@ -85,6 +88,11 @@ const Session = (() => {
       const source=options.source??this.selected;
       const inputs=spec.inputs.length===2?[d.output,source]:spec.inputs.length?[source]:[];
       const node=E.node(id,type,inputs);
+      if(type==='perlin'){
+        Object.assign(node.p,{a:'#000000',b:'#ffffff',octaves:4,scale:4});
+        node.renderParams={lattice:[4,4],origin:[0,0],initialScale:4,directScale:true,tile:true,rotation:0,
+          uvMix:1,frequency:2,decay:.5,mode:0,input:[0,1],output:[0,1],colored:0,ranges:[[0,1],[0,1],[0,1]]};
+      }
       if(point)node.position=point;
       if(rgba)node.rgba=rgba;
       if(type==='particles')node.keys=[{frame:0,key:'phase',value:0},{frame:Math.max(1,(d.frames||24)-1),key:'phase',value:100}];

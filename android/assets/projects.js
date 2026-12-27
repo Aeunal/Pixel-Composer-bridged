@@ -45,7 +45,7 @@ async function loadProject(next,id=uuid(),selection) {
   // Do not discard a dirty document after a failed save.
   if(projectId&&!await lastSave&&!await autosave())return;
   closePanel();
-  projectId=id;
+  stopPlayback();Parts.reset();projectId=id;
   state.open(next,selection);
   runner.clear();results.clear();preview.width=1;preview.tile=null;
   Graph.reset();resetView();

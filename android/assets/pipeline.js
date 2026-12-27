@@ -46,6 +46,13 @@ const Pipeline=(()=>{
         const value=Math.round(n.p[key]*ratio);
         n.p[key]=Math.max(engine.types[n.type].params[key].min,value);
       }
+      // The radial offset is in source texels. A smaller playback surface
+      // needs the same relative separation, including fractional strengths.
+      if(n.type==='chromatic_aberration'&&n.renderParams?.radial){
+        n.renderParams={...n.renderParams,previewScale:[width/doc.width,height/doc.height]};
+      }else if(n.type==='chromatic_aberration'){
+        for(const k of ['dx','dy'])n.p[k]=Math.round(n.p[k]*ratio);
+      }
       if(n.type==='image'){
         const old=images.get(n.id);
         if(old?.src===n.rgba&&old.width===width&&old.height===height)n.rgba=old.small;

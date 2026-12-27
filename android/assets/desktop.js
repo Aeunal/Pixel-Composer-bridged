@@ -39,7 +39,7 @@ const Desktop=(()=>{
     if(type==='lookup')return {mix:[4,'unit']};
     if(type==='gear')return {color:[10,'color'],angle:[27],sides:[25],inner:[13,'unit'],taper:[43,'unit']};
     if(type==='iso_material')return {angle:[7],...(!src.inputs[1]?.unit?{depth:[1]}:{})};
-    return mappings[key][1];
+    return mappings[key]?.[1]||{};
   }
   // Unit-tagged coordinates are fractions of the source canvas. Reduce them
   // to integer inspector values without overwriting the original precision.
@@ -290,7 +290,7 @@ const Desktop=(()=>{
       const particle=originals.get(source(cam.inputs[8]));
       if(particle?.type!=='Node_3D_Particle'||originals.get(source(particle.inputs[0]))?.type!=='Node_3D_Mesh_Cube')continue;
       const v=i=>read(particle.inputs[i]),c=i=>read(cam.inputs[i]);
-      if(v(8)!==0||v(34)||c(7)!==1||c(13)!==2||!(c(12)>0)||!Array.isArray(c(14)))continue;
+      if(v(8)!==0||c(7)!==1||c(13)!==2||!(c(12)>0)||!Array.isArray(c(14)))continue;
       if(![7,9,12,13,14,16,17,18,21,22,26,27,38,45,55,57].every(i=>Array.isArray(v(i))&&v(i).every(Number.isFinite)))continue;
       // A second camera (often an overhead shadow) shares the emitter,
       // but must not overwrite the color view or drive its normal layer.
@@ -479,6 +479,7 @@ const Desktop=(()=>{
           const legacyMask=!read(src.inputs[8])&&!read(src.inputs[9])&&colors.length===2&&
             colors[0][1]===0xff000000&&colors[1][1]===0xffffffff&&
             data.nodes.some(t=>t.type==='Node_Threshold'&&inputNode(t,0)===src&&read(t.inputs[7])&&!read(t.inputs[1]));
+          n.desktopIndex=idx;n.label='Smoke Render';
           n.renderParams={legacyMask,sourceBuffer:true,axialMask:true,frames:d.frames,grid:dimension(domain,dims,read),density,enabled:read(add.inputs[3]),
             mask:read(add.inputs[6]),vx:velocity?.[0]||0,aspect:spread?.[1]/spread?.[0]||1,ring:!!read(add.inputs[11]),
             level:read(add.inputs[12]),dt:v(12),boundary:v(11),pressure:v(8),accel:v(6),inertia:v(7),
@@ -503,6 +504,7 @@ const Desktop=(()=>{
         const scene=inputNode(src,8),cylinder=inputNode(scene,1),plane=inputNode(scene,2),material=inputNode(cylinder,7);
         if(cylinder?.type==='Node_3D_Mesh_Cylinder'&&plane?.type==='Node_3D_Mesh_Plane'&&material?.type==='Node_3D_Material'){
           const n=E.node(idx+1,'polygon_wall');
+          n.desktopIndex=idx;n.label='3D Camera';
           n.p.sides=clamp(read(cylinder.inputs[4])||6,3,32);n.p.pitch=clamp(read(src.inputs[17])||30,1,89);
           n.p.zoom=clamp((read(src.inputs[12])||.75)*100,1,150);
           const triplet=(node,i,def=[0,0,0])=>{
@@ -765,7 +767,7 @@ const Desktop=(()=>{
       }
       if(edges.has(src.id)){
         const outline=E.copyNode(n);outline.id=++generated;delete outline.desktopIndex;
-        outline.label='Outline only';outline.renderParams={...n.renderParams,only:true,start:clamp(read(src.inputs[8])||0,0,32)};
+        outline.outputOf=n.id;outline.label='Outline only';outline.renderParams={...n.renderParams,only:true,start:clamp(read(src.inputs[8])||0,0,32)};
         pending.push({n:outline,src:{id:edges.get(src.id),type:src.type},deps,helper:true});
       }
       if(type==='sprite_emitter'&&inputNode(src,0)?.type==='Node_Cache_Array')deps[0]=source(inputNode(src,0).inputs[0]);
@@ -778,7 +780,10 @@ const Desktop=(()=>{
           pending.push({n:mask,src,deps:[id,matte]});continue;
         }
       }
-      if(key==='node_blend'&&read(src.inputs[15]))deps.reverse();
+      // Keep the source port numbers through the optimizer. In particular
+      // a flipped Blend and an alpha-only override have nontrivial order.
+      n.desktopPorts=ports.slice(0,E.types[n.type].inputs.length);
+      if(key==='node_blend'&&read(src.inputs[15])){deps.reverse();n.desktopPorts.reverse();}
       pending.push({n,src,deps});
     }
     for(const [id,src] of cameras){
@@ -786,7 +791,11 @@ const Desktop=(()=>{
       if(!n)continue;
       const v=i=>read(src.inputs[i]),c=i=>read(cam.inputs[i]);
       const size=read(originals.get(source(src.inputs[0])).inputs[2]);
-      const emitter={billboard:!!v(32),blend:v(28)||0,enabled:!!v(2),mode:v(3),trigger:!!v(4),delay:v(5),duration:v(6),amount:v(7),
+      const path=originals.get(source(src.inputs[35]));
+      const followPoints=path?.type==='Node_Path_3D'?(path.inputs||[]).slice(4,260).map(read)
+        .filter(a=>Array.isArray(a)&&a.length>=3&&a.every(Number.isFinite)).map(a=>a.slice(0,9)):[];
+      const emitter={follow:!!v(34),followPoints,pathLoop:!!read(path?.inputs?.[1]),pathRange:v(56)||[0,0,1,1],pathCurve:v(36),
+        groundMode:v(44)??1,previewPhysics:true,billboard:!!v(32),blend:v(28)||0,enabled:!!v(2),mode:v(3),trigger:!!v(4),delay:v(5),duration:v(6),amount:v(7),
         origin:v(9),shape:v(30),span:v(27),quaternion:v(57),life:v(12),speed:v(13),accel:v(14),
         speedCurve:v(15),radialSpeed:v(16),rotation:v(17),spin:v(18),spinCurve:v(19),align:!!v(54),
         axes:v(21),scale:v(22),curve:v(23),aspect:Math.abs(size?.[1]/size?.[0])||1,
@@ -898,12 +907,38 @@ const Desktop=(()=>{
   function patch(d) {
     const data=JSON.parse(JSON.stringify(d.desktop));
     const orig=convert(data).doc;
+    function socket(id){
+      let n=d.nodes.find(v=>v.id===id);
+      for(let i=0;i<d.nodes.length&&n?.type==='junction';i++)
+        n=d.nodes.find(m=>m.id===n.inputs[0]);
+      if(!n)return;
+      if(n.outputOf)return {from_node:data.nodes[d.nodes.find(v=>v.id===n.outputOf)?.desktopIndex]?.id,from_index:1};
+      if(n.type==='3d_particle'&&n.renderParams?.cameraIndex!=null)
+        return {from_node:data.nodes[n.renderParams.cameraIndex]?.id,from_index:n.renderParams.normals?1:0};
+      return {from_node:data.nodes[n.desktopIndex]?.id,from_index:0};
+    }
     let changes=0;
     for(const n of d.nodes) {
       if(!Number.isInteger(n.desktopIndex))continue;
       const src=data.nodes[n.desktopIndex];
       const base=orig.nodes.find(v=>v.desktopIndex===n.desktopIndex);
       if(!base||base.type!==n.type)continue;
+      for(const [j,i] of (base.desktopPorts||[]).entries()){
+        const port=src.inputs[i];
+        if(!port||port.from_node==null||n.inputs[j]===base.inputs[j])continue;
+        const link=socket(n.inputs[j]);
+        if(link?.from_node==null||link.from_node===src.id)continue;
+        if(port.from_node!==link.from_node||port.from_index!==link.from_index){
+          Object.assign(port,link,{from_tag:0});changes++;
+        }
+      }
+      if(n.cacheOutput!==undefined&&src.attri&&src.attri.cache!==n.cacheOutput){
+        src.attri.cache=n.cacheOutput;changes++;
+      }
+      const active=src.inputs[activePorts[String(src.type).toLowerCase()]];
+      if(!!n.bypass!==!!base.bypass&&typeof active?.r?.d==='boolean'&&!active.anim&&active.from_node==null){
+        active.r.d=!n.bypass;changes++;
+      }
       const r=n.renderParams||{},initial=base.renderParams||{};
       const filter=n.type==='outline'?r.filter:n.type==='edge_detect'?r.sides:null;
       if(filter?.length===9&&JSON.stringify(filter)!==JSON.stringify(initial.filter||initial.sides)){
@@ -931,6 +966,36 @@ const Desktop=(()=>{
         if(!Array.isArray(original)||!Array.isArray(val)||eq(val,initial[key]))return;
         const dims=data.attributes?.surface_dimension||[32,32];
         write(i,val.map((x,j)=>linear?x/(port.unit&&Math.abs(original[j])<=1?dims[j]:1):x*(port.unit?1:dims[j])));
+      }
+      const linked=(node,i)=>data.nodes.find(q=>q.id===node?.inputs[i]?.from_node);
+      if(n.type==='polygon_wall'){
+        const scene=linked(src,8),mesh=linked(scene,1),plane=linked(scene,2),mat=linked(mesh,7);
+        for(const [node,fields] of [[src,{focus:14,cull:11,alphaCut:38}],[mesh,{pos:0,rotation:1,segments:10,profile:11}],
+          [mat,{tile:9,shift:10}],[plane,{floor:0,floorBoth:6,planeAxis:5,floorRotation:1}]]){
+          if(node)for(const [k,i] of Object.entries(fields))if(!eq(r[k],initial[k]))write(i,r[k],node);
+        }
+        if(n.p.pitch!==base.p.pitch)write(17,n.p.pitch+(r.fraction||0));
+        if(n.p.yaw!==base.p.yaw)write(16,n.p.yaw);
+        if(n.p.zoom!==base.p.zoom)write(12,n.p.zoom/100);
+        if(mesh&&n.p.sides!==base.p.sides)write(4,n.p.sides,mesh);
+        for(const [node,j] of [[mat,0],[plane,1]]){
+          const port=node?.inputs[j?4:0],link=socket(n.inputs[j]);
+          if(port&&n.inputs[j]!==base.inputs[j]&&link?.from_node!=null){Object.assign(port,link,{from_tag:0});changes++;}
+        }
+      }
+      if(n.type==='smoke_density'){
+        const add=linked(src,0),domain=linked(add,0);
+        if(domain&&add){
+          for(const [node,fields] of [[src,{steps:5,remap:7,transparent:8,shift:9}],
+            [add,{enabled:3,mask:6,ring:11,level:12}],[domain,{dt:12,boundary:11,pressure:8,accel:6,inertia:7}]]){
+            for(const [k,i] of Object.entries(fields))if(!eq(r[k],initial[k]))write(i,r[k],node);
+          }
+          for(const [k,ids] of [['material',[2,3,9]],['velocity',[4,5,10]]])
+            if(!eq(r[k],initial[k]))ids.forEach((id,j)=>write(id,r[k][j],domain));
+          if(n.p.x!==base.p.x||n.p.y!==base.p.y)write(2,[n.p.x/100,n.p.y/100],add);
+          if(n.p.rise!==base.p.rise||r.vx!==initial.vx)write(7,[r.vx,-n.p.rise/100],add);
+          if(n.p.radius!==base.p.radius||r.aspect!==initial.aspect)write(9,[n.p.radius/100,n.p.radius*r.aspect/100],add);
+        }
       }
       if(n.type==='region_fill'&&!eq(r.palette,initial.palette))write(2,r.palette);
       if(n.type==='threshold'){
@@ -972,9 +1037,13 @@ const Desktop=(()=>{
       if(n.type==='3d_particle'&&r.emitter&&initial.emitter){
         const fields={enabled:2,mode:3,trigger:4,delay:5,duration:6,amount:7,origin:9,life:12,speed:13,
           accel:14,speedCurve:15,radialSpeed:16,rotation:17,spin:18,spinCurve:19,axes:21,scale:22,curve:23,
-          index:26,span:27,blend:28,shape:30,loop:31,billboard:32,physics:37,gravity:38,floor:43,ground:45,
+          index:26,span:27,blend:28,shape:30,loop:31,billboard:32,follow:34,pathRange:56,pathCurve:36,
+          physics:37,gravity:38,floor:43,groundMode:44,ground:45,
           bounce:46,friction:47,alphaCurve:53,align:54,alpha:55,quaternion:57,warm:58};
         for(const [k,i] of Object.entries(fields))if(!eq(r.emitter[k],initial.emitter[k]))write(i,r.emitter[k]);
+        const mesh=linked(src,0);
+        if(mesh?.type==='Node_3D_Mesh_Cube'&&(n.p.size!==base.p.size||n.p.stretch!==base.p.stretch||r.emitter.aspect!==initial.emitter.aspect))
+          write(2,[n.p.size/100,n.p.size*r.emitter.aspect/100,n.p.size*n.p.stretch/10000],mesh);
         const cam=data.nodes[initial.cameraIndex];
         if(cam?.type==='Node_3D_Camera_Set'&&r.view)
           for(const [k,i] of Object.entries({zoom:12,focus:14,yaw:16,pitch:17,distance:18}))
@@ -1035,6 +1104,35 @@ const Desktop=(()=>{
     }
     return {data,changes};
   }
+  // Re-import the changed source, retaining independent mobile edits and
+  // rejecting ambiguous helper-ID changes instead of silently losing work.
+  function reconcile(d,data){
+    const previous=convert(d.desktop).doc,next=convert(data).doc;
+    const before=new Map(previous.nodes.map(n=>[n.id,n])),after=new Map(next.nodes.map(n=>[n.id,n]));
+    const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    function merge(a,b,c){
+      if(same(a,b))return c;
+      if(same(a,c)||same(b,c))return b;
+      if([a,b,c].every(v=>v&&typeof v==='object'&&!Array.isArray(v))){
+        const out={};
+        for(const k of new Set([...Object.keys(a),...Object.keys(b),...Object.keys(c)])){
+          if(['__proto__','constructor','prototype'].includes(k))throw Error('Invalid setting name');
+          const v=merge(a[k],b[k],c[k]);if(v!==undefined)out[k]=v;
+        }
+        return out;
+      }
+      return c;
+    }
+    const nodes=d.nodes.map(n=>{
+      const a=before.get(n.id),b=after.get(n.id);
+      if(!a&&!b)return n;
+      if(!a||!b||a.type!==b.type||a.type!==n.type)throw Error('Changed topology. Open an edited copy instead.');
+      if(n.type==='image')return n;
+      return merge(a,n,b);
+    });
+    if(next.nodes.some(n=>!before.has(n.id)))throw Error('New render layers. Open an edited copy instead.');
+    return E.validate({...d,nodes,desktop:data});
+  }
   // Edit data only. Never invoke expressions, callbacks or object methods
   // supplied by a project. Bound structured edits independently of the file.
   function setting(text,previous){
@@ -1054,6 +1152,6 @@ const Desktop=(()=>{
       throw Error('Keep the original value type');
     return value;
   }
-  return {read,convert,apply,patch,mappings,particleCamera,setting};
+  return {read,convert,apply,patch,reconcile,mappings,particleCamera,setting};
 })();
 if(typeof module!=='undefined')module.exports=Desktop;

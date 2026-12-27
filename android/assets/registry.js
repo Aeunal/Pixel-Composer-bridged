@@ -81,6 +81,7 @@ const Registry=(()=>{
       contrast: num('Contrast',0,-100,100), saturation: num('Saturation',100,0,200)}),
     poster: effect('Posterize', {levels: num('Levels', 5,2,32), mix}),
     dither: effect('Dither', {levels: num('Levels', 6,2,32), strength: num('Strength',65)}),
+    junction: effect('Junction', {}),
     mirror: effect('Mirror', {axis: choice('Reflect', ['Left','Right','Top','Bottom','Flip X','Flip Y'])}),
     offset: effect('Offset', {dx: num('Horizontal', 8,-4096,4096), dy: num('Vertical', 0,-4096,4096),
       edge: choice('Edge', ['Wrap','Clear'])}),
@@ -89,7 +90,7 @@ const Registry=(()=>{
   };
   const categories={
     'Generate':['strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
-    'Composite':['flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
+    'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
     '3D & light':['textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
