@@ -184,6 +184,11 @@ def descriptors(script, scripts, block=False):
         if not offset or offset in offsets:
             return str(int(idx) + offsets.get(offset,0))
 
+    if block:
+        # The dynamic constructors append at array_length(inputs). Ignore
+        # unrelated controls before and after their repeated block.
+        source = re.sub(r'newInput\(\s*index\s*,', 'newInput(index+0,',source)
+        source = re.sub(r'var\s+\w+\s*=\s*newInput', 'newInput',source)
     start = re.compile(r'^\s*newInput\(\s*'+SLOT+r'\s*,\s*nodeValue_(\w+)\(', re.I|re.M)
     for match in start.finditer(source):
         offset, idx, kind = match.groups()
@@ -193,7 +198,9 @@ def descriptors(script, scripts, block=False):
         if index is None:
             continue
         args = arguments(source[match.end():match.end()+8192])
-        label = literal(args[0]) if args else None
+        label = literal(args[0].removeprefix('$').replace(' {_s}','')) if args else None
+        if kind.lower() in ('ebutton','escroll') and len(args)>1 and args[1] in ('false','true'):
+            args[1] = '1' if args[1]=='true' else '0'
         if len(args)>2 and kind.lower().startswith('e'):
             key = re.search(r'\bdata\s*:\s*([.\w]+)',args[2])
             ref = key[1] if key else args[2]
@@ -207,7 +214,13 @@ def descriptors(script, scripts, block=False):
             if target is not None:
                 suffix, widget = (' Map','Surface') if method=='Mappable' else (' Curve','Curve')
                 ports.setdefault(target,[(str(label or kind)+suffix),widget])
+                if method=='Mappable' and kind.lower()=='gradient':
+                    ports.setdefault(str(int(target)+1),[str(label or kind)+' Map Range','GradientRange',{'default':[0,0,1,0]}])
         ports[index] = [label if isinstance(label,str) and label else kind,kind] + ([meta] if meta else [])
+    if block:
+        return ports
+    for idx,label,kind in re.findall(r'newInput\(\s*(\d+)\s*,\s*nodeValue\(\s*"([^"]+)"\s*,\s*self\s*,\s*CONNECT_TYPE.input\s*,\s*VALUE_TYPE\.(\w+)',source):
+        ports.setdefault(idx,[label,kind.capitalize()])
     for off, idx in re.findall(r'^\s*newActiveInput\(\s*'+SLOT+r'\s*\)', source, re.M):
         index = slot(off,idx)
         if index is not None:
@@ -240,6 +253,10 @@ def catalog(root):
         repeat = {}
         if effects and script and key.lower().startswith('node_pb_draw_') and '0' in ports:
             repeat = dict(repeatFrom=max(map(int,ports))+1,repeat=effects)
+        elif script and key.lower() in ('node_composite','node_normal_light','node_camera','node_path','node_path_3d'):
+            items = descriptors(script,scripts,True)
+            if items and set(map(int,items))==set(range(len(items))):
+                repeat = dict(repeatFrom=max(map(int,ports))+1,repeat=items)
         yield dict(key=key, title=info.get('name') or key, desc=info.get('tooltip') or '',
                    category=f.relative_to(base).parts[0], ports=ports, **repeat)
 

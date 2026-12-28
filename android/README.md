@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Updating to 0.23.0
+## Updating to 0.23.1
+
+A startup probe renders an opaque color and blends an uploaded RGBA pattern. A failed GPU readback switches that worker to CPU rendering. The Android upgrade test checks the actual displayed sky and the thumbnail of a disconnected solid. The catalog also reads repeated Composite, Camera, Normal Light and Path fields and the second gradient map socket.
 
 Back up editable projects first. Install the release-signed APK over the previous signed release. The disposable Actions test APK uses a different key. Do not uninstall to resolve a signature conflict. Uninstalling removes local drafts.
 

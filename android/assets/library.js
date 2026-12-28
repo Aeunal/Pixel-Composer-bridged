@@ -202,6 +202,12 @@ const Archive=(()=>{
           });
           return group;
         }
+        if(typeof v==='boolean'&&kind!=='Toggle'&&meta?.options?.length===2){
+          const choice=el(group,'select','trackTarget');
+          choice.setAttribute('aria-label',caption);
+          meta.options.forEach((name,k)=>el(choice,'option','',name).value=k);
+          choice.value=Number(v);choice.onchange=()=>apply(choice.value==='1');return group;
+        }
         if(kind==='Bool'&&[0,1].includes(v)){
           const toggle=field('checkbox','Value','');
           toggle.checked=!!v;toggle.onchange=()=>apply(Number(toggle.checked));return group;

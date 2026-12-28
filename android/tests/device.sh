@@ -85,8 +85,30 @@ wait_for_control 'NODES */ *11'
 grep -q 'Add node' window.xml
 grep -q 'Export' window.xml
 wait_for_control 'Background renderer'
-adb exec-out screencap -p > android15.png
-echo 'The 11-node draft survived the 0.22.0 to 0.23.0 update and the background renderer started.'
+# A renderer status alone cannot distinguish real pixels from a silent
+# all-zero GPU readback. Check the sky and the disconnected Solid card
+# independently in the actual, composited Android screenshot.
+/usr/bin/python3 - <<'PIXELS'
+from pathlib import Path
+from PIL import Image
+import subprocess,time
+for attempt in range(6):
+    png=subprocess.check_output(['adb','exec-out','screencap','-p'])
+    Path('android15.png').write_bytes(png)
+    with Image.open('android15.png') as screen:
+        w,h=screen.size
+        def region(l,t,r,b):
+            return screen.crop((int(l*w),int(t*h),int(r*w),int(b*h))).convert('RGB').getdata()
+        sky=sum(r>130 and b>65 and r>g+35 for r,g,b in region(.15,.18,.85,.40))
+        solid=sum(r>235 and 120<g<170 and 80<b<130 for r,g,b in region(.72,.51,1,.61))
+        print('Visible artwork pixels',sky,'solid thumbnail pixels',solid)
+        if sky>w*h*.003 and solid>300:
+            break
+    time.sleep(1)
+else:
+    raise SystemExit('Missing Android preview or layer thumbnail')
+PIXELS
+echo 'The 11-node draft survived the 0.22.0 to 0.23.1 update and the background renderer started.'
 adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
 echo "Android 15 launched the editor and exposed the node and export controls."
 

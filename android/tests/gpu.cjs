@@ -8,6 +8,18 @@ const assert=require('node:assert/strict');
     await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
     const result=await page.evaluate(()=>{
       const runner=new Execution(),diff={},checks={};
+      // Silently broken integer readback must switch to CPU before the
+      // first tile is cached, including for non-selected visible layers.
+      const original=TextureGraph.prototype.read;
+      try{
+        TextureGraph.prototype.read=t=>new Uint8ClampedArray(t.byteLength);
+        const probe=new Execution(),fixture=Engine.example(),expected=Engine.render(fixture);
+        const matching=[];
+        probe.visit(fixture,0,[fixture.output,1,3],Resources.profile,(id,v,read)=>{
+          if(read().every((x,i)=>x===expected.get(id)[i]))matching.push(id);
+        });
+        checks.silent=!probe.device&&matching.length===3&&probe.metrics.fallback==='GPU pixel verification failed';
+      }finally{TextureGraph.prototype.read=original;}
       for(const type of TextureGraph.ops){
         const d=Engine.blank(37,29);
         d.nodes=[Engine.node(1,'noise',[],{mode:'RGB'}),Engine.node(2,'ridge'),Engine.node(3,type,Registry.types[type].inputs.map((_,i)=>i+1))];
@@ -59,6 +71,7 @@ const assert=require('node:assert/strict');
     assert.ok(result.metrics.gpu>=45);
     assert.equal(result.checks.reads,1);
     assert.equal(result.checks.mixed,true);
+    assert.equal(result.checks.silent,true);
     assert.equal(result.checks.restored,true);
     assert.ok(result.checks.cached<=result.checks.limit&&result.metrics.textureReuses>0);
     for(const [type,error] of Object.entries(result.diff))assert.ok(error<=1,type+' error '+error);

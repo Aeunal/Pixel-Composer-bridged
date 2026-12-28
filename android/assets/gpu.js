@@ -157,6 +157,22 @@ class TextureGraph {
     gl.uniform1i(this.u.source,0);gl.uniform1i(this.u.other,1);
     this.framebuffer=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer);
     this.resize(1,1);this.empty=this.take();
+    // A WebView can advertise WebGL 2 and silently return zeroes from
+    // integer framebuffers. Exercise a generated surface, a CPU upload
+    // and a chained blend before accepting any project textures.
+    try{this.verifyPixels();}
+    catch(error){this.dispose();throw error;}
+  }
+  verifyPixels(){
+    this.resize(8,4);
+    const flat=this.run({type:'flat',p:{color:'#5829ce'}},[]);
+    const overlay=new Uint8ClampedArray(8*4*4);
+    for(let i=0;i<overlay.length;i+=8)overlay.set([217,104,32,255],i);
+    const blend=this.run({type:'blend',p:{mode:'Normal',opacity:100}},[flat,overlay]);
+    const expected=[217,104,32,255,88,41,206,255];
+    const pixels=this.read(blend);
+    this.release(flat);this.release(blend);
+    if(!pixels.every((x,i)=>x===expected[i%8]))throw Error('GPU pixel verification failed');
   }
   resize(w,h){
     if(w===this.w&&h===this.h)return;

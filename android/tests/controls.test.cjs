@@ -28,6 +28,11 @@ test('compiled inspector follows desktop constructors and every common effect so
   assert.equal(ports('gradient')[2][2].options[2],'Radial');
   assert.equal(ports('gradient')[10][1],'Surface');
   assert.ok(ports('shape')[2][2].options.includes('Teardrop'));
+  assert.equal(ports('gradient')[16][1],'GradientRange');
+  assert.equal(all.get('node_composite').repeat[5][0],'Opacity');
+  assert.equal(all.get('node_camera').repeat[4][0],'Parallax');
+  assert.equal(all.get('node_normal_light').repeat[3][0],'Intensity');
+  assert.equal(all.get('node_path').repeat[0][1],'Path_Anchor');
   assert.equal(all.get('node_pb_draw_triangle').repeatFrom,12);
   assert.equal(all.get('node_pb_draw_triangle').repeat[0][2].options[1],'Stroke');
   for(const [key,indices] of Object.entries(R.effectPorts)){
