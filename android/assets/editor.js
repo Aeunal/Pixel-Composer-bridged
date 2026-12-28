@@ -92,6 +92,7 @@ function travel(redo) {
 }
 
 function panel(text) {
+  Archive.dispose();
   $('toast').hidden=true;
   stopPlayback();
   $('heading').textContent=text;
@@ -107,6 +108,7 @@ function panel(text) {
   $('close').focus();
 }
 function closePanel() {
+  Archive.dispose();
   if(window.closeChat)window.closeChat();
   if(window.releaseBrush)window.releaseBrush();
   if(cancelTask){cancelTask();cancelTask=null;}
@@ -199,7 +201,7 @@ function present(next,stats) {
     $('playbackCache').textContent=loop?loop.frames.size+' / '+(state.doc.frames||24)+' cached · '+
       (loop.bytes/1048576).toFixed(1)+' MiB'+(stats.playbackHit?' · Replay':''):'';
   }
-  if(!playing&&!stats.reduced&&!runner.active)refreshThumbnail();
+  if(!playing&&!stats.reduced&&!runner.active){refreshThumbnail();window.refreshChatPreview?.();}
 }
 function draw(changing=false) {
   clearTimeout(settling);
@@ -306,8 +308,9 @@ function range(parent,label,value,min,max,update,commit) {
 function detailedInputs(n){
   const r=Engine.copyNode(n).renderParams||{},readers=[];
   panel(n.label||title(n));
-  const group=t=>el(sheet,'h3','',t);
-  const row=t=>el(sheet,'label','field',t);
+  const body=el(sheet,'div','tuneBody');
+  const group=t=>el(body,'h3','',t);
+  const row=t=>el(body,'label','field',t);
   function check(obj,k,label){
     const i=el(row(label),'input');i.type='checkbox';i.checked=!!obj[k];
     readers.push(()=>obj[k]=i.checked);
@@ -323,7 +326,7 @@ function detailedInputs(n){
     if(old==null)return;
     const many=Array.isArray(old);
     if(many&&!variable&&old.length>=2&&old.length<=6&&old.every(Number.isFinite)){
-      const section=el(sheet,'div','archiveField');
+      const section=el(body,'div','archiveField');
       el(section,'strong','',label);
       const components=k==='clip'?['Near','Far']:old.length===6?['X min','X max','Y min','Y max','Z min','Z max']:
         /range|lifetime/i.test(label)&&old.length===2?['Min','Max']:['X','Y','Z','W'];
@@ -341,9 +344,18 @@ function detailedInputs(n){
       return;
     }
     const input=el(row(label),'input');
-    input.type='text';input.value=many?old.join(', '):String(old);
+    input.type=many?'text':'number';
+    if(!many){input.min=min;input.max=max;input.step=integer?'1':'any';}
+    input.value=many?old.join(', '):String(old);
     input.maxLength=8192;
     if(!many&&min>=0)input.inputMode=integer?'numeric':'decimal';
+    if(!many&&max>min&&max-min<=1000){
+      const slider=el(input.parentNode,'input');slider.type='range';slider.min=min;slider.max=max;
+      slider.step=integer?1:Math.max(.001,(max-min)/500);slider.value=old;
+      slider.setAttribute('aria-label',label+' slider');
+      slider.oninput=()=>input.value=slider.value;
+      input.oninput=()=>slider.value=input.value;
+    }
     readers.push(()=>{
       const a=input.value.split(',').map(v=>v.trim()?Number(v):NaN);
       if((!variable&&a.length!==(many?old.length:1))||a.length>390||
@@ -375,7 +387,7 @@ function detailedInputs(n){
       if(stops)obj[k].sort((a,b)=>a[0]-b[0]);
     });
   }
-  el(sheet,'small','','Enter vectors as comma-separated numbers. Use one #RRGGBBAA color per line. Gradient colors start with a position from 0 to 1.');
+
   if(['random_shape','recursive_subdiv'].includes(n.type)||r.pathSeeded||r.mapSeeded||r.borderStream||
       n.type==='strands'&&r.meshAngle||n.type==='3d_particle'&&r.emitter){
     r.sequence??=r.signed?1:0;
@@ -383,14 +395,14 @@ function detailedInputs(n){
     if(['random_shape','recursive_subdiv'].includes(n.type))modes[1]='GameMaker HTML5';
     pick(r,'sequence','Random sequence',modes);
   }
-  if(r.tracks)el(sheet,'p','','Animated fields use the keyframes in Original inputs.');
+  if(r.tracks)el(body,'p','','Animated fields use the keyframes in Original inputs.');
   if(r.maps?.includes('uv'))value(r,'uvMix','UV mix',0,1);
   if(n.type==='camera3d'){
     group('Camera transform');
     r.placement??=2;r.eye??=[0,0,0];r.orientation??=[0,0,0,1];r.clip??=[.01,50];
     pick(r,'placement','Positioning mode',['Position + rotation','Position + look at','Look at + rotation']);
     value(r,'eye','Position');value(r,'orientation','Camera rotation');
-    el(sheet,'small','','Position + rotation uses a quaternion in X, Y, Z, W order. Look at uses the focus controls on Canvas.');
+    el(body,'small','','Position + rotation uses a quaternion in X, Y, Z, W order. Look at uses the focus controls on Canvas.');
     group('Projection');
     value(r,'clip','Clipping distance',0,100000);
     check(r,'flipNormalX','Swap normal X');
@@ -401,7 +413,7 @@ function detailedInputs(n){
   }else if(n.type==='outline'||n.type==='edge_detect'){
     const outline=n.type==='outline',key=outline?'filter':'sides';
     group('Directions');
-    const grid=el(sheet,'div','');grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px';
+    const grid=el(body,'div','');grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px';
     const mask=r[key]?.map(Boolean)||Array(9).fill(true);
     const buttons=Array.from('↖↑↗←•→↙↓↘',(icon,j)=>button(grid,j===4?'All':icon,()=>{
       if(j===4)mask.fill(!mask.every((v,i)=>i===4||v));else mask[j]=!mask[j];
@@ -489,13 +501,13 @@ function detailedInputs(n){
     check(r,'legacySeed','Legacy region colors');
     check(r,'inner','Inner regions only');value(r,'tolerance','Color threshold',0,1);
     value(r,'expand','Expand by pixels',0,32,true);pick(r,'original','Draw original',['None','Above','Behind']);
-    if(r.legacyExpand)el(sheet,'small','','The source requests a one-pixel expansion. Set Expand to 1 to use it.');
+    if(r.legacyExpand)el(body,'small','','The source requests a one-pixel expansion. Set Expand to 1 to use it.');
     palette(r,'palette','Region palette');
   }else if(n.type==='smoke_density'){
     check(r,'sourceBuffer','Use desktop buffer order');check(r,'axialMask','Use axial velocity mask');
     check(r,'legacyMask','Use density as alpha');check(r,'transparent','Transparent gradient');
     if(!r.linkedDomain){value(r,'grid','Grid width, height',1,1024,true);value(r,'dt','Timestep',0,8);}
-    else el(sheet,'small','','Grid size, pressure, boundary and timestep are on Smoke Domain.');
+    else el(body,'small','','Grid size, pressure, boundary and timestep are on Smoke Domain.');
     value(r,'mask','Velocity expansion',0,32);value(r,'steps','Updates per frame',0,4,true);
     if(!r.linkedDomain)pick(r,'boundary','Boundary',['Free','Wall','Wrap']);value(r,'accel','Acceleration');
     value(r,'inertia','Material inertia');if(!r.linkedDomain)value(r,'pressure','Initial pressure');
@@ -530,8 +542,8 @@ function detailedInputs(n){
     value(r,'width','Width range',0,8);palette(r,'colors','Along strand');palette(r,'tints','Random tint');
   }else if(n.type==='3d_particle'){
     const e=r.emitter,v=r.view;
-    el(sheet,'p','','The camera simulates 3D motion. Fast preview can use vertical physics and ground collisions. Editing path points here changes the mobile copy.');
-    if(r.mesh)el(sheet,'small','','Edit the connected camera to adjust its focus, projection and zoom.');
+    el(body,'p','','The camera simulates 3D motion. Fast preview can use vertical physics and ground collisions. Editing path points here changes the mobile copy.');
+    if(r.mesh)el(body,'small','','Edit the connected camera to adjust its focus, projection and zoom.');
     else{
       group('Camera');value(v,'focus','Focus XYZ');value(v,'zoom','Zoom',.001,100);
       value(v,'yaw','Horizontal °');value(v,'pitch','Elevation °');value(v,'distance','Camera distance',0,1000);
@@ -544,14 +556,14 @@ function detailedInputs(n){
     value(e,'amount','Birth range',0,100,true);check(e,'loop','Loop');value(e,'warm','Pre-roll (−1 for loop)',-1,240,true);
     pick(e,'shape','Shape',['Box','Sphere','Ring']);value(e,'origin','Origin XYZ');value(e,'span','Extents XYZ');
     value(e,'quaternion','Rotation XYZW');value(e,'life','Lifetime',1,240);
-    group('Motion and scale');el(sheet,'small','','Use a minimum and maximum for each axis in X, Y, Z order.');
+    group('Motion and scale');el(body,'small','','Use a minimum and maximum for each axis in X, Y, Z order.');
     for(const [k,t] of Object.entries({speed:'Velocity',accel:'Acceleration',radialSpeed:'Radial speed',speedCurve:'Speed curve',
       rotation:'Initial angles',spin:'Angular velocity',spinCurve:'Spin curve',axes:'Axis scales',scale:'Scale range',curve:'Scale curve',aspect:'Mesh Y / X'}))value(e,k,t);
     check(e,'align','Face velocity');
     group('Follow path');check(e,'follow','Follow path');
     value(e,'pathRange','Start and end ranges');value(e,'pathCurve','Path deviation');
     check(e,'pathLoop','Close path');
-    const path=el(sheet,'textarea');
+    const path=el(body,'textarea');
     path.rows=4;path.placeholder='One XYZ point per line';path.value=(e.followPoints||[]).map(v=>v.join(', ')).join('\n');
     path.setAttribute('aria-label','Path points XYZ');
     readers.push(()=>{
@@ -567,7 +579,7 @@ function detailedInputs(n){
     group('Appearance');palette(r,'colors','Random gradient');palette(e,'tint','Lifetime gradient');palette(e,'index','Index palette');
     pick(e,'selection','Index mode',['Loop','Ping pong','Random']);value(e,'alpha','Opacity range',0,1);value(e,'alphaCurve','Opacity curve');
   }
-  button(sheet,'Apply',()=>{
+  const applyButton=button(sheet,'Apply',()=>{
     try{for(const read of readers)read();}
     catch(err){toast(err.message);return;}
     edit(()=>{
@@ -577,6 +589,16 @@ function detailedInputs(n){
       if(c!=null)n.p[n.type==='recursive_subdiv'?'a':'color']='#'+[0,8,16].map(s=>((c>>>s)&255).toString(16).padStart(2,'0')).join('');
     });
   },'tile primary');
+  Archive.tuner(body,applyButton,()=>{
+    for(const read of readers)read();
+    const draft=Engine.copyNode(n);
+    draft.renderParams=r;
+    if(n.type==='recursive_subdiv'||n.type==='path_stroke'){
+      const c=n.type==='recursive_subdiv'?r.palette?.[0]:r.keys?.[0]?.[1];
+      if(c!=null)draft.p[n.type==='recursive_subdiv'?'a':'color']='#'+[0,8,16].map(s=>((c>>>s)&255).toString(16).padStart(2,'0')).join('');
+    }
+    return {...state.doc,nodes:state.doc.nodes.map(x=>x===n?draft:x)};
+  });
 }
 
 function inspect() {
@@ -606,7 +628,7 @@ function inspect() {
   }
   if(n.outputOf&&get(n.outputOf)){button(inspector,'Edit Outline',()=>choose(n.outputOf));return;}
   const details=n.renderParams||{};
-  if(spec.maps&&(spec.maps.effectMask||details.brightOn!=null||details.corner!=null||details.lattice||details.amount||details.mapMode!=null))
+  if(spec.maps&&(n.type.startsWith('combine_')||spec.maps.effectMask||details.brightOn!=null||details.corner!=null||details.lattice||details.amount||details.mapMode!=null))
     button(inspector,'Surface maps',()=>mapPanel(n));
   if(n.type==='3d_particle'&&details.sourceId&&get(details.sourceId)){
     button(inspector,'Edit particle source',()=>choose(details.sourceId));

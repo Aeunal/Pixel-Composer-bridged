@@ -127,6 +127,108 @@ const Archive=(()=>{
       });
     }catch(err){toast(err.message);}
   }
+  // Both advanced editors work on detached drafts. Preview one output on a
+  // bounded worker, coalesce edits and release its surfaces on sheet dismissal.
+  let release;
+  function dispose(){release?.();release=null;}
+  function tuner(root,apply,build,sections=[]){
+    const dock=el(sheet,'div','tuneDock');
+    sheet.prepend(dock);
+    const head=el(dock,'div','tuneHead');
+    const canvas=el(head,'canvas');canvas.setAttribute('aria-label','Draft preview');
+    const info=el(head,'div');
+    el(info,'strong','','Frame '+(state.frame+1));
+    const note=el(info,'small','','Current output');
+    head.append(apply);
+    const filter=el(dock,'input','search');
+    filter.type='search';filter.placeholder='Find a setting';filter.setAttribute('aria-label',filter.placeholder);
+    const nav=el(dock,'div','tuneTabs');
+    const empty=el(root,'p','','No matching settings');
+    const entries=[...root.children].filter(v=>v!==empty);
+    let tab='',section='General';
+    const groups=new Map(),names=new Map();
+    for(const [name,ports] of sections)for(const i of ports)names.set(i,name);
+    const ordered=[...names.keys()];
+    for(const field of entries){
+      if(field.tagName==='H3'){section=field.textContent;field.remove();continue;}
+      const name=field.dataset.port!==undefined?names.get(+field.dataset.port)||'Other':section;
+      if(!groups.has(name))groups.set(name,[]);
+      groups.get(name).push(field);
+    }
+    const tabs=[];
+    function draw(){
+      const q=filter.value.toLowerCase().trim();
+      let count=0;
+      for(const [name,fields] of groups){
+        let visible=0;
+        for(const field of fields){
+          const show=(!tab||name===tab)&&(!q||(name+' '+field.textContent).toLowerCase().includes(q));
+          field.classList.toggle('filtered',!show);
+          if(show&&!field.hidden)visible++;
+        }
+        fields.heading.hidden=!visible;
+        count+=visible;
+      }
+      empty.hidden=count>0;
+      for(const [name,b] of tabs)b.setAttribute('aria-pressed',String(name===tab));
+    }
+    function chip(name){
+      const b=button(nav,name||'All',()=>{tab=name;filter.value='';draw();sheet.scrollTop=0;b.scrollIntoView({block:'nearest',inline:'nearest'});},'');
+      tabs.push([name,b]);
+    }
+    chip('');
+    const order=[...new Set([...names.values(),...groups.keys()])];
+    for(const name of order){
+      const fields=groups.get(name);if(!fields)continue;
+      chip(name);
+      fields.heading=el(root,'h3','tuneGroup',name);
+      if(ordered.length)fields.sort((a,b)=>ordered.indexOf(+a.dataset.port)-ordered.indexOf(+b.dataset.port));
+      root.append(...fields);
+    }
+    nav.hidden=groups.size<2;
+    filter.oninput=()=>{tab='';draw();sheet.scrollTop=0;};
+    draw();
+    function paint(tile){
+      if(!tile)return;
+      canvas.width=tile.width;canvas.height=tile.height;
+      canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(tile.pixels),tile.width,tile.height),0,0);
+    }
+    paint(results.get(state.doc.output));
+    let timer,worker,busy=false,pending=false,revision=0,known,latest;
+    function submit(){
+      if(busy){pending=true;return;}
+      try{
+        const d=build();
+        if(!d){note.textContent='Check input';return;}
+        if(!worker){
+          worker=new Worker('worker.js');
+          worker.onmessage=({data})=>{
+            busy=false;
+            const tile=data.updates?.find(t=>t.id===d.output);
+            if(tile)latest=tile;
+            if(data.serial===revision){
+              if(!data.error)paint(latest);
+              note.textContent=data.error?'Preview unavailable':'Draft output';
+            }
+            if(pending){pending=false;submit();}
+          };
+          worker.onerror=()=>{busy=false;note.textContent='Preview unavailable';worker.terminate();worker=null;known=null;};
+        }
+        const pack=Pipeline.pack(d,known||new Map());
+        worker.postMessage({doc:pack.doc,selected:d.output,frame:state.frame,visible:[],serial:revision,edge:256});
+        known=pack.images;busy=true;
+      }catch(err){note.textContent='Check settings';}
+    }
+    function update(){
+      draw();revision++;pending=false;clearTimeout(timer);
+      note.textContent='Updating…';timer=setTimeout(submit,280);
+    }
+    root.addEventListener('input',update);
+    root.addEventListener('change',update);
+    root.addEventListener('click',e=>{if(e.target.closest('button'))update();});
+    release=()=>{clearTimeout(timer);worker?.terminate();};
+    return draw;
+  }
   // Work on a detached graph. Never interpret expressions or run embedded code.
   async function inspect(original,title,back,focus,inPlace=false){
     try{
@@ -140,10 +242,14 @@ const Archive=(()=>{
       const refs=new Map(data.nodes.map((n,i)=>[n.id,i+1]));
       const rows=data.nodes.map((n,i)=>({n,text:(i+1)+' · '+n.type+' '+(n.name||'')}));
       if(rows[focus])rows.unshift(...rows.splice(focus,1));
-      panel('Original graph');
-      button(sheet,'Back without changes',back);
-      el(sheet,'p','','Opening a copy rebuilds mobile layers from the desktop graph. Mobile-only edits stay in this project.');
-      el(sheet,'small','','Read on import means the importer queried the socket. A renderer may use only part of its data. Other settings are kept for desktop export.');
+      const target=inPlace&&data.nodes[focus];
+      panel(target?(index.get(target.type.toLowerCase())?.title||target.type)+' · #'+(focus+1):'Original graph');
+      const extras=el(sheet,target?'details':'div',target?'tuneMore':'');
+      if(target)el(extras,'summary','','Graph and export');
+      button(extras,'Back without changes',back);
+      el(extras,'p','','Opening a copy rebuilds mobile layers from the desktop graph. Mobile-only edits stay in this project.');
+      el(extras,'small','','Read on import means a setting may affect the mobile preview. Retained values are saved for desktop export.');
+      const valid=()=>![...invalid].some(g=>g.isConnected);
       const invalid=new Set();
       const ready=()=>{
         for(const group of invalid)if(!group.isConnected)invalid.delete(group);
@@ -174,7 +280,7 @@ const Archive=(()=>{
       }
       function control(parent,caption,kind,meta,v,apply){
         const group=el(parent,'div','archiveField');
-        el(group,'strong','',caption);
+        el(group,'strong','',caption.replace(/^\d+ · /,''));
         const field=(type,label,value)=>{
           const at=el(group,'label','socketValue',label);
           const input=el(at,'input');input.type=type;input.value=value;
@@ -185,7 +291,7 @@ const Archive=(()=>{
         const compatible=Array.isArray(v)?Array.isArray(initial)&&v.length===initial.length&&initial.every(Number.isFinite):
           typeof v===typeof initial&&!Array.isArray(initial);
         if(compatible&&kind!=='Surface'){
-          const reset=button(group,'Reset to desktop default',()=>{
+          const reset=button(group,'Reset',()=>{
             const next=Array.isArray(initial)?initial.slice():initial;
             invalid.delete(group);
             apply(next);
@@ -196,7 +302,7 @@ const Archive=(()=>{
         if(kind==='Toggle'&&Number.isInteger(v)&&meta?.options?.length<=30){
           let bits=v;
           meta.options.forEach((name,i)=>{
-            const toggle=field('checkbox',name,'');
+            const toggle=field('checkbox',name,'');toggle.parentNode.classList.add('bitToggle');
             toggle.checked=!!(bits&(1<<i));
             toggle.onchange=()=>{bits=toggle.checked?bits|(1<<i):bits&~(1<<i);apply(bits);};
           });
@@ -265,7 +371,7 @@ const Archive=(()=>{
         });
         return group;
       }
-      if(inPlace)button(sheet,'Apply to this project',()=>{
+      const applyButton=inPlace&&button(sheet,'Apply to this project',()=>{
         if(!ready())return;
         edit(()=>{
           const d=state.doc;
@@ -275,26 +381,31 @@ const Archive=(()=>{
           if(!get(state.selected))state.selected=merged.output;
         });
       },'tile primary');
-      button(sheet,'Open edited copy',async()=>{
+      button(extras,'Open edited copy',async()=>{
         try{
           if(!ready())return;
           const d=Desktop.convert(data).doc;d.title=title.slice(0,40);
           await loadProject(d);
         }catch(err){toast(err.message);}
       },'tile primary');
-      if(data.attributes)button(sheet,'Export desktop copy',()=>ready()&&deliver('pxc',new TextEncoder().encode(JSON.stringify(data))));
-      search(rows,'Find node or number',(list,{n,text})=>{
-        const row=el(list,'details','archiveRow');
+      if(data.attributes)button(extras,'Export desktop copy',()=>ready()&&deliver('pxc',new TextEncoder().encode(JSON.stringify(data))));
+      if(target)button(extras,'All nodes',()=>ready()&&inspect(data,title,back,undefined,true));
+      function renderNode(list,{n,text}){
+        const row=el(list,target?'div':'details',target?'tuneBody':'archiveRow');
+        if(!target){
         el(row,'summary','',text+(n.id!=null&&n.id===data.previewNode?' · Output':''));
         if(n===data.nodes[focus])row.open=true;
+        }
         const spec=index.get(String(n.type).toLowerCase());
-        row.ontoggle=()=>{
-          if(!row.open||row.children.length>1)return;
+        function populate(){
+          if(!target&&(!row.open||row.children.length>1))return;
+          if(!target){
           el(row,'p','',spec?.desc||String(n.type));
           if(rendered.has(refs.get(n.id)-1))el(row,'small','','Mapped mobile layer');
-          if(n.attri)structured(row,'Node attributes',n.attri,x=>n.attri=x);
+          }
+          if(n.attri)structured(target?extras:row,'Node attributes',n.attri,x=>n.attri=x);
           if(!Array.isArray(n.inputs))return;
-          const conditional=[];
+          const conditional=[];let redraw;
           function refresh(){
             for(const [box,tests] of conditional){
               box.hidden=!showAll?.checked&&!tests.some(([id,op,target])=>{
@@ -305,17 +416,17 @@ const Archive=(()=>{
                 return op==='!'?!value:op==='?'?!!value:op==='=='?Number(value)===target:Number(value)!==target;
               });
             }
+            redraw?.();
           }
           let showAll;
           if(Object.values(spec?.ports||{}).some(p=>p[2]?.visibleIf)){
-            const label=el(row,'label','socketValue','Show inactive settings');
+            const label=el(target?extras:row,'label','socketValue','Show inactive settings');
             showAll=el(label,'input');showAll.type='checkbox';showAll.onchange=refresh;
           }
           const container=row;
           n.inputs.forEach((port,i)=>{
             if(!port)return;
-            const repeat=i>=spec?.repeatFrom?spec.repeat[(i-spec.repeatFrom)%Object.keys(spec.repeat).length]:null;
-            const [label,kind,meta]=spec?.ports?.[i]||repeat||[port.name||'Input',''];
+            const [label,kind,meta]=Desktop.inputDescriptor(spec,n,i,id=>data.nodes[refs.get(id)-1])||[port.name||'Input',''];
             const row=el(container,'div','desktopPort');
             row.dataset.port=i;
             if(meta?.visibleIf)conditional.push([row,meta.visibleIf]);
@@ -323,7 +434,8 @@ const Archive=(()=>{
             const raw=port.r??port.raw_value,v=raw?.d;
             const linked=port.from_node!=null;
             const status=queried.has(port)?'Read on import':'Retained';
-            el(row,'small','',status+(kind?' · '+kind:''));
+            el(row,'small',queried.has(port)?'readPort':'savedPort',status+(kind?' · '+kind:''));
+            if(target&&port.attri)structured(extras,caption+' · attributes',port.attri,x=>port.attri=x);
             if(linked){
               el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));
               const original=data.nodes[refs.get(port.from_node)-1];
@@ -347,7 +459,7 @@ const Archive=(()=>{
                 if(!fold.open||fold.children.length>1)return;
                 v.forEach((x,j)=>control(fold,'Color '+(j+1),'Color',null,x,color=>v[j]=color));
               };
-              if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+              if(!target&&port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
               return;
             }
             if(!simple){
@@ -361,7 +473,7 @@ const Archive=(()=>{
                     if(!fold.open||fold.children.length>1)return;
                     for(const key of entries)control(fold,'Frame '+(key[0][1]+1),kind,meta,key[1],v=>key[1]=v);
                   };
-                  if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+                  if(!target&&port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
                   return;
                 }
               }
@@ -395,12 +507,12 @@ const Archive=(()=>{
                       };
                       renderStops();
                     };
-                    if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+                    if(!target&&port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
                     return;
                   }
                   if(parsed&&typeof parsed==='object'){
                     structured(row,caption+' · value',parsed,x=>raw.d=JSON.stringify(x));
-                    if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+                    if(!target&&port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
                     return;
                   }
                 }catch{/* Non-JSON strings remain editable through the port. */}
@@ -413,7 +525,7 @@ const Archive=(()=>{
               });
               return;
             }
-            if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+            if(!target&&port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
             control(row,caption,kind,meta,v,x=>{raw.d=x;refresh();});
             if('unit' in port&&['Vec2','Vec3','Vec4','Position','Dimension'].includes(kind)){
               const unit=el(row,'label','socketValue','Relative units');
@@ -423,9 +535,35 @@ const Archive=(()=>{
 
           });
           refresh();
-        };
-      });
+          if(target){
+            redraw=tuner(row,applyButton,()=>valid()?Desktop.reconcile(state.doc,data):null,spec?.sections);
+            sheet.append(extras);
+          }
+        }
+        if(target)populate();else row.ontoggle=populate;
+      }
+      if(target)renderNode(sheet,rows[0]);else search(rows,'Find node or number',renderNode);
     }catch(err){toast(err.message);}
   }
-  return {gallery,catalog,inspect};
+  // The assistant can browse the bundled examples without access to Vault.
+  // Decode only the requested graph and return the same redacted view as chat.
+  async function browse({query='',example_id,node_id}){
+    const {examples}=await open();
+    if(example_id===undefined){
+      const words=String(query).toLowerCase().replace(/[_-]/g,' ').trim().split(/\s+/).slice(0,8);
+      const found=[];
+      examples.forEach((e,i)=>{
+        const haystack=[e.title,e.section,...(e.types||[])].join(' ').replace(/[_-]/g,' ').toLowerCase();
+        if(words.every(q=>haystack.includes(q)))found.push({example_id:i+1,title:e.title,section:e.section,nodes:e.size});
+      });
+      return {total:found.length,items:found.slice(0,24)};
+    }
+    if(!Number.isInteger(example_id)||example_id<1||example_id>examples.length)return {error:'Unknown example'};
+    const e=examples[example_id-1];
+    const data=await Desktop.read(Uint8Array.from(atob(e.body),c=>c.charCodeAt(0)));
+    const result=Desktop.convert(data);
+    const graph=ComposerTools.inspect(result.doc,node_id);
+    return {example_id,title:e.title,outputMapped:result.outputMapped,mapped:result.count,total:e.size,graph};
+  }
+  return {gallery,catalog,inspect,tuner,dispose,browse};
 })();

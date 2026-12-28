@@ -6,7 +6,76 @@ const Values=(()=>{
   const pack=a=>a.reduce((v,c,i)=>v+(Math.max(0,Math.min(255,Math.round(c)))||0)*256**i,0);
   const vec=v=>Array.isArray(v)?v:[v];
   const safe=v=>typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'&&v.length<=limit;
+  function append(base,items,spread){
+    const out=base.slice();
+    for(const item of items){
+      if(spread&&Array.isArray(item)){bounded(out.length+item.length);out.push(...item);}
+      else{bounded(out.length+1);out.push(item);}
+    }
+    return out;
+  }
   const types={
+    array:([kind,spread,...items])=>append([],items,spread),
+    array_add:([a,spread,...items])=>append(a,items,spread),
+    array_split:([a],index)=>a[index]??0,
+    array_uniform:([a,n])=>Array(bounded(n)).fill(a),
+    array_shift:([a,amount,mode])=>{
+      if(!Array.isArray(a)||!Number.isInteger(amount))return;
+      const out=[],n=a.length;
+      for(let i=0;i<n;i++){
+        const j=i-amount;
+        if(!mode)out.push(a[(j%n+n)%n]);
+        else if(j>=0&&j<n)out.push(a[j]);
+        else if(mode===1)out.push(0);
+      }
+      return out;
+    },
+    array_set:([a,index,value])=>{
+      const b=a.slice(),vs=vec(value);
+      vec(index).forEach((k,i)=>{
+        const j=k<0?b.length+k:k;
+        if(Number.isInteger(j)&&j>=0&&j<b.length)b[j]=vs[i%vs.length];
+      });
+      return b;
+    },
+    array_insert:([a,i,v,spread])=>{
+      if(!Number.isInteger(i)||i<0||i>a.length)return;
+      const b=a.slice(),items=spread?vec(v):[v];
+      bounded(b.length+items.length);b.splice(i,0,...items);return b;
+    },
+    array_remove:([a,mode,index,item,spread])=>{
+      if(!Array.isArray(a))return;
+      const b=a.slice(),items=mode===0?vec(index).slice().sort((x,y)=>y-x):spread?vec(item):[item];
+      if(items.length*a.length>1000000)return;
+      for(const k of items){
+        const j=mode===0?(k<0?k+b.length:k):b.indexOf(k);
+        if(Number.isInteger(j)&&j>=0&&j<b.length)b.splice(j,1);
+      }
+      return b;
+    },
+    switch:([text,fallback,mode,number,...pairs])=>{
+      const key=mode===0?number:text;
+      if(key===undefined)return;
+      for(let i=0;i<pairs.length;i+=2)if(pairs[i]!==''&&pairs[i]===key)fallback=pairs[i+1];
+      return fallback;
+    },
+    vector_direction:([[x,y],radians])=>((Math.atan2(-y,x)+2*Math.PI)%(2*Math.PI))*(radians?1:180/Math.PI),
+    palette:([colors,[x,y]=[0,1]])=>{
+      const at=t=>Math.floor(Math.max(0,Math.min(1,t))*colors.length);
+      return colors.slice(at(Math.min(x,y)),at(Math.max(x,y)));
+    },
+    color_hsv:([h,s,v,n=1,a=1])=>{
+      const norm=x=>Math.min(1,Math.max(0,n?x:x/255));
+      const hue=norm(h)*6,sat=norm(s),val=norm(v)*255;
+      return pack([0,4,2].map(k=>val*(1-sat*Math.min(1,Math.max(0,2-Math.abs((hue+k)%6-3))))).concat(norm(a)*255));
+    },
+    color_to_rgb:([c],i)=>Number.isFinite(c)&&i<3?(c>>>(8*i))&255:undefined,
+    color_to_hsv:([c],i)=>{
+      if(!Number.isFinite(c))return;
+      const r=c&255,g=c>>>8&255,b=c>>>16&255,max=Math.max(r,g,b),d=max-Math.min(r,g,b);
+      const h=!d?0:max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d;
+      return [Math.round((h+6)%6*255/6),max?Math.round(255*d/max):0,max][i];
+    },
     // Only time-independent, deterministic Node_Random outputs can be
     // folded. A shuffled or smoothed value requires a simulation history.
     random:a=>{

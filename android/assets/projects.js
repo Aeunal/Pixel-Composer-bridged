@@ -75,6 +75,7 @@ async function launch() {
   projectId=projectId||uuid();
   document.body.classList.remove('loading');
   workspace('canvas');await autosave();
+  window.startAssistant?.();
 }
 async function openStored(id,mode='open') {
   try {

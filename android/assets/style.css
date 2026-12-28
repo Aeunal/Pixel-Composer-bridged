@@ -317,3 +317,44 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .desktopPort{min-width:0}
 .portReset{justify-self:start;font-size:12px;color:var(--muted);padding:6px 10px;min-height:36px}
 .desktopPort .socketValue{min-height:36px}
+
+/* Scoped to the detached inspector. Keep the primary action near the preview. */
+#panel:has(.tuneDock){height:min(92dvh,900px)}
+#sheet:has(.tuneDock){scroll-padding-top:184px}
+.tuneDock{position:sticky;top:0;z-index:1;background:var(--panel);border-bottom:1px solid var(--line);padding-bottom:6px}
+.tuneHead{display:flex;gap:12px;align-items:center;padding:4px 0 10px}
+.tuneHead canvas{width:30%;height:74px;object-fit:contain;border-radius:9px;border:1px solid var(--line)}
+.tuneHead>div{flex:1;min-width:0;font-size:14px}
+.tuneHead small{display:block;margin-top:5px;font:12px system-ui;color:var(--mint)}
+.tuneHead button.tile{width:auto;max-width:36%;font-size:14px;padding:8px 12px;margin:0;text-align:center;justify-content:center}
+.tuneDock input.search{margin:0;height:40px;width:100%}
+.tuneTabs{display:flex;gap:6px;overflow:auto;scrollbar-width:none;padding-top:6px}
+.tuneTabs button{font-size:13px;white-space:nowrap;flex:none;color:var(--dim);min-height:38px;background:var(--tile);border-radius:20px;padding:0 14px}
+.tuneTabs [aria-pressed=true]{color:#081d19;background:var(--mint)}
+.tuneBody .filtered{display:none}
+.tuneGroup{font-size:15px;color:var(--mint);margin:20px 0 8px}
+.tuneBody>.desktopPort,.tuneBody>.field,.tuneBody>.archiveField{border-radius:14px;padding:12px;margin:0 0 8px;background:#232530;border:1px solid #313440}
+.tuneBody .desktopPort>small{display:block;font:11px system-ui;color:var(--dim)}
+.tuneBody .desktopPort .savedPort{color:#ffc399}
+.tuneBody .archiveField{margin:4px 0;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.tuneBody .archiveField strong{font-size:15px}
+.tuneBody .archiveField>:is(label,select,textarea,div,details,summary,button:not(.portReset)){grid-column:1/-1}
+.tuneBody .archiveField .bitToggle{grid-column:span 1;display:flex;gap:8px;justify-content:space-between;padding-right:8px}
+.tuneBody .portReset{color:var(--mint);font-weight:500}
+.tuneBody input[type=number]{min-width:0;font-variant-numeric:tabular-nums}
+.tuneBody .field{flex-wrap:wrap;gap:8px}
+.tuneBody .field select{max-width:62%}
+.tuneBody .field input[type=range]{flex:0 0 100%;margin:0;width:100%}
+.tuneBody input[type=checkbox]{accent-color:var(--mint);width:23px;height:23px}
+.tuneBody .socketValue{color:var(--dim);min-height:44px}
+.tuneBody details summary,.tuneMore summary{cursor:pointer;padding:10px 0;min-height:44px}
+.tuneMore{margin-top:14px;border-top:1px solid var(--line)}
+@media(max-height:520px){.tuneHead canvas,.tuneHead>div,.tuneTabs{display:none}.tuneDock{display:flex;align-items:center;gap:10px}.tuneHead{order:2;padding:0}.tuneHead button.tile{max-width:none;width:92px;font-size:12px}.tuneDock input.search{flex:1}#sheet:has(.tuneDock){scroll-padding-top:66px}}
+.chatStage{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:8px}
+.chatStage canvas{width:30%;height:clamp(55px,10dvh,90px);object-fit:contain;border-radius:8px}
+.chatStage>div{min-width:0;flex:1}
+.chatStage strong,.chatStage small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chatStage small{margin-top:5px;font:12px system-ui}
+.chatStage button{background:#203935;color:var(--mint)}
+.chatStart{display:flex;align-items:center;gap:10px;min-height:44px}
+@media(max-height:560px){.chatStage{display:none}}

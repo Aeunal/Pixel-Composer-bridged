@@ -284,6 +284,32 @@ const Engine = (() => {
       for(let i=0;i<out.length;i+=4)for(let k=0;k<3;k++)out[i+k]*=n.p.exposure/100;
       return out;
     }
+    if(n.type==='combine_rgb'||n.type==='combine_hsv'){
+      // sh_combine_rgb and sh_combine_hsv use the mean of straight RGB
+      // multiplied by alpha for greyscale input. Empty alpha is opaque.
+      const rgb=n.type==='combine_rgb',maps=n.renderParams?.maps||[],sources=[src,fg,...extra];
+      const [a,b,c,alpha,baseMap]=(rgb?['red','green','blue','alpha','base']:['hue','saturation','value','alpha'])
+        .map(k=>sources[maps.indexOf(k)]);
+      const out=reuse||new Uint8ClampedArray(w*h*4);
+      const raw=rgb&&n.p.sampling==='Channel value',hsl=n.p.space==='HSL';
+      const value=(s,i,k,def)=>!s?def:raw?s[i+k]:(s[i]+s[i+1]+s[i+2])*s[i+3]/765;
+      const start=(n.p.base||0)*2.55,end=255*(n.renderParams?.end??1);
+      for(let i=0;i<out.length;i+=4){
+        const base=baseMap?start+(end-start)*(baseMap[i]+baseMap[i+1]+baseMap[i+2])/765:start;
+        const x=value(a,i,0,base),y=value(b,i,1,base),z=value(c,i,2,base);
+        if(rgb){out[i]=x;out[i+1]=y;out[i+2]=z;}
+        else{
+          const chroma=(hsl?255-Math.abs(2*z-255):z)*y/255;
+          const lo=z-chroma*(hsl?.5:1);
+          for(let k=0;k<3;k++){
+            const t=Math.abs((x/255*6+6-2*k)%6-3)-1;
+            out[i+k]=lo+chroma*Math.min(1,Math.max(0,t));
+          }
+        }
+        out[i+3]=value(alpha,i,3,255);
+      }
+      return out;
+    }
     if(n.type==='frame_history'){
       if(!reuse)return src.slice();
       reuse.set(src);return reuse;

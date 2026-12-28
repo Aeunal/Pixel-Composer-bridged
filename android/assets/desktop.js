@@ -940,6 +940,24 @@ const Desktop=(()=>{
             feather:effect.invert?Math.max(0,Math.min(32,Number(read(src.inputs[effect.invert+1]))||0)):0}};
         }
       }
+      if(type==='combine_rgb'||type==='combine_hsv'){
+        const rgb=type==='combine_rgb',array=read(src.inputs[rgb?7:4]);
+        if(rgb)n.p.sampling=read(src.inputs[4])===1?'Greyscale':'Channel value';
+        else n.p.space=read(src.inputs[6])===1?'HSL':'HSV';
+        const arr=array?inputNode(src,rgb?8:5):null;
+        n.renderParams={maps:[]};
+        if(array)n.renderParams.arrayInput=true;
+        for(const [name,[i]] of Object.entries(E.types[type].maps)){
+          const port=array&&i<4?(arr?.type==='Node_Array'?arr.inputs[i+2]:null):src.inputs[i];
+          if(port?.from_node==null)continue;
+          const id=surface(port);
+          if(id!=null){n.renderParams.maps.push(name);deps.push(id);}
+        }
+        const base=rgb&&read(src.inputs[5]);
+        if(Array.isArray(base)&&base.length===2&&base.every(Number.isFinite)){
+          n.p.base=clamp(base[0]*100,0,100);n.renderParams.end=base[1];
+        }
+      }
       const r=n.renderParams;
       if(r&&(r.effect||r.brightOn!=null||r.corner!=null||r.lattice||r.amount&&type==='random_shape'||r.mapMode!=null)){
         for(const [name,[i]] of Object.entries(E.types[type].maps||{})){
@@ -1183,6 +1201,8 @@ const Desktop=(()=>{
         if(raw?.d==null||port.from_node!=null||port.anim||port.global_use||value==null||eq(raw.d,value))return;
         raw.d=value;changes++;
       }
+      if(n.type==='combine_rgb'&&n.p.sampling!==base.p.sampling)write(4,Number(n.p.sampling==='Greyscale'));
+      if(n.type==='combine_hsv'&&n.p.space!==base.p.space)write(6,Number(n.p.space==='HSL'));
       function unitPair(i,key,linear=false){
         const port=src.inputs[i],val=r[key],original=(port?.r??port?.raw_value)?.d;
         if(!Array.isArray(original)||!Array.isArray(val)||eq(val,initial[key]))return;
@@ -1305,7 +1325,7 @@ const Desktop=(()=>{
       const spec=E.types[n.type];
       for(const [name,[i]] of Object.entries(spec.maps||{})){
         const port=src.inputs[i],k=r.maps?.indexOf(name)??-1,j=initial.maps?.indexOf(name)??-1;
-        if(!port||port.global_use||port.anim)continue;
+        if(!port||port.global_use||port.anim||initial.arrayInput&&i<4)continue;
         if(k<0){
           if(j>=0){
             delete port.from_node;delete port.from_index;delete port.from_tag;changes++;
@@ -1435,6 +1455,37 @@ const Desktop=(()=>{
       throw Error('Keep the original value type');
     return value;
   }
-  return {read,convert,apply,patch,reconcile,mappings,particleCamera,setting};
+  // Desktop group instances take their widget definitions from the corresponding
+  // Group Input nodes. Never infer widget types from a saved numeric value.
+  function inputDescriptor(spec,n,i,lookup){
+    const fixed=spec?.ports?.[i];
+    if(fixed)return fixed;
+    if(i>=spec?.repeatFrom)return spec.repeat[(i-spec.repeatFrom)%Object.keys(spec.repeat).length];
+    const type=n.type.toLowerCase();
+    if(type==='node_array'&&i>=2)return ['Item '+(i-1),['Any','Surface','Float','Color','Text'][n.inputs[0]?.r?.d]||'Any'];
+    if(type==='node_switch'&&i>=4)return [(i%2?'Value ':'Case ')+(Math.floor(i/2)-1),i%2?'Any':n.inputs[2]?.r?.d?'Text':'Float'];
+    if(!['node_group','node_canvas_group'].includes(type))return;
+    const input=lookup(n.attri?.custom_input_list?.[i]);
+    if(input?.type!=='Node_Group_Input')return;
+    const get=k=>input.inputs?.[k]?.r?.d??input.inputs?.[k]?.raw_value?.d;
+    const mode=get(0),id=get(2),label=input.name||'Input '+(i+1),meta={};
+    let kind=['Int','Float','Bool','Color','Surface','Path','Curve','Text','Object','Node',null,'Any',
+      'Pathnode','Particle','Rigid','SDomain','Struct','Strands','Mesh','Trigger',null,'D3Mesh','D3Light',
+      'D3Camera','D3Scene','D3Material',null,'PCXNode','AudioBit','FDomain','SDF','Gradient','Font','Tileset'][id];
+    if(!kind)return;
+    if(id===3&&mode===1)kind='Palette';
+    if(id===0||id===1){
+      const prefix=id===0?'I':'';
+      kind=[kind,prefix+'Range','Rotation','RotRange',prefix+'Slider',prefix+'Range','Padding',
+        prefix+'Vec'+(2+(get(4)||0)),'VecRange','Area',id===0?'EButton':'Seed','EScroll','Seed'][mode]||kind;
+      const range=get(1),step=get(7);
+      if([4,5].includes(mode)&&Array.isArray(range)&&range.length===2&&range.every(Number.isFinite)&&range[0]<range[1])
+        meta.bounds=[...range,Number.isFinite(step)&&step>0?step:.01];
+      if(id===0&&[10,11].includes(mode)&&typeof get(3)==='string'&&get(3).length<=2048)
+        meta.options=get(3).split(',').map(x=>x.trim());
+    }
+    return [label,kind,meta];
+  }
+  return {inputDescriptor,read,convert,apply,patch,reconcile,mappings,particleCamera,setting};
 })();
 if(typeof module!=='undefined')module.exports=Desktop;

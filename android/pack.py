@@ -42,6 +42,7 @@ def project(path, root):
     assert isinstance(data['nodes'], list), path
     return dict(title=path.stem, section=path.relative_to(root).parts[0],
                 collection=path.suffix == '.pxcc', size=len(data['nodes']),
+                types=sorted(set(n.get('type','') for n in data['nodes'])),
                 image='data:image/png;base64,' + b64(preview) if preview else '',
                 body=b64(zlib.compress(json.dumps(data, separators=(',', ':'), allow_nan=False).encode())))
 
@@ -159,7 +160,7 @@ def visibility(source, slot, ports):
             ports[index][2]['visibleIf'] = choices[0]
 
 
-def descriptors(script, scripts, block=False):
+def descriptors(script, scripts, block=False, sections=None):
     ports = {}
     source = script.read_text('utf-8-sig', errors='replace')
     source = re.sub(r'"(?:[^"\\]|\\.)*"|//[^\n]*|/\*[\s\S]*?\*/',
@@ -168,6 +169,13 @@ def descriptors(script, scripts, block=False):
     if re.search(r':\s*Node_PB_Draw\s*\(',source,re.I) and 'node_pb_draw' in scripts:
         ports.update(descriptors(scripts['node_pb_draw'],scripts))
         offsets['pbi'] = len(ports)
+    if re.search(r':\s*Node_Fn\s*\(',source,re.I) and 'node_fn' in scripts:
+        ports.update(descriptors(scripts['node_fn'],scripts))
+        offsets['inl'] = len(ports)
+    if re.search(r':\s*_Node_Strand_Affector\s*\(',source,re.I):
+        # The base class isn't distributed in this source tree. The three
+        # constructors agree on the six fixed ports before the local block.
+        offsets['i'] = 6
     menus = dict(re.findall(r'([.\w]+)\s*=\s*(?:__enum_array_gen\(\s*)?(\[[^\]]{1,4096}\])',source))
     if re.search(r':\s*Node_3D_(Mesh|Object)\s*\(', source, re.I):
         ports.update({'0':['Position','Vec3',{'default':[0,0,0]}], '1':['Rotation','Quaternion'],
@@ -209,6 +217,14 @@ def descriptors(script, scripts, block=False):
         meta = metadata(kind,args)
         # setMappable/setCurvable allocate additional sockets in NodeValue.
         chain = source[match.end():match.end()+4096].split(';',1)[0]
+        for method, off, idx in re.findall(r'\.(addShift|addOffset|setMappableConst)\(\s*'+SLOT+r'\s*[,)]',chain):
+            target = slot(off,idx)
+            if target is not None:
+                widget = {'addShift':['Shift','Slider',{'bounds':[-1,1,.01],'default':0}],
+                          'addOffset':['Offset','Range',{'default':[0,0]}],
+                          'setMappableConst':['Map','Surface']}[method]
+                widget[0] = str(label or kind)+' '+widget[0]
+                ports.setdefault(target,widget)
         for method, off, idx in re.findall(r'\.set(Mappable|Curvable)\(\s*'+SLOT+r'\s*[,)]',chain):
             target = slot(off,idx)
             if target is not None:
@@ -228,6 +244,24 @@ def descriptors(script, scripts, block=False):
     for mask, start in re.findall(r'__init_mask_modifier\(\s*(\d+)\s*,\s*(\d+)\s*\)',source):
         ports.setdefault(start,['Invert mask','Bool',{'default':False}])
         ports.setdefault(str(int(start)+1),['Mask feather','Slider',{'bounds':[0,32,.1],'default':0}])
+    if sections is not None:
+        # Only literal groups and constant slot offsets. Never evaluate GML.
+        seen = set()
+        for match in re.finditer(r'\binput_display_list\s*(?:=|,)\s*\[',source):
+            group = None
+            for entry in arguments(source[match.end():]):
+                heading = re.fullmatch(r'\[\s*"([^"]+)"\s*,\s*(?:true|false)(?:\s*,\s*([^,\]]+))?\s*\]',entry)
+                if heading:
+                    group = [heading[1],[]]
+                    sections.append(group)
+                    entry = (heading[2] or '').strip()
+                ref = re.fullmatch(SLOT,entry)
+                if ref and group:
+                    pos = slot(*ref.groups())
+                    if pos in ports and pos not in seen:
+                        group[1].append(int(pos))
+                        seen.add(pos)
+        sections[:] = [g for g in sections if g[1]]
     visibility(source,slot,ports)
     return ports
 
@@ -237,6 +271,12 @@ def catalog(root):
     # displace the actual constructor, regardless of directory iteration order.
     scripts = {p.stem.lower(): p for p in sorted((root/'scripts').glob('[nN]ode_*/*.gml'),
                key=lambda p: (p.parent.name.lower()==p.stem.lower(),str(p)))}
+    for script in list(scripts.values()):
+        # Some desktop menu IDs differ from the GML filename.
+        header = script.read_text('utf-8-sig',errors='replace')[:8192]
+        match = re.search(r'^\s*function\s+(Node_\w+)\(\s*_x\s*,\s*_y\b',header,re.M)
+        if match:
+            scripts.setdefault(match[1].lower(),script)
     base = root/'datasrc/Nodes/Internal'
     effects = descriptors(scripts['node_pb_draw'],scripts,True) if 'node_pb_draw' in scripts else {}
     for f in sorted(base.rglob('info.json')):
@@ -249,16 +289,23 @@ def catalog(root):
             info = dict(re.findall(r'"(name|baseNode|tooltip)"\s*:\s*"([^"]+)"', text))
         key = f.parent.name
         script = scripts.get(key.lower()) or scripts.get(str(info.get('baseNode')).lower())
-        ports = descriptors(script,scripts) if script else {}
+        sections = []
+        ports = descriptors(script,scripts,sections=sections) if script else {}
         repeat = {}
         if effects and script and key.lower().startswith('node_pb_draw_') and '0' in ports:
-            repeat = dict(repeatFrom=max(map(int,ports))+1,repeat=effects)
-        elif script and key.lower() in ('node_composite','node_normal_light','node_camera','node_path','node_path_3d'):
+            repeat = dict(repeatFrom=max(map(int,ports),default=-1)+1,repeat=effects)
+        elif script and key.lower() in ('node_composite','node_normal_light','node_camera','node_path','node_path_3d','node_path_array','node_equation','node_3d_scene'):
             items = descriptors(script,scripts,True)
             if items and set(map(int,items))==set(range(len(items))):
-                repeat = dict(repeatFrom=max(map(int,ports))+1,repeat=items)
+                repeat = dict(repeatFrom=max(map(int,ports),default=-1)+1,repeat=items)
         yield dict(key=key, title=info.get('name') or key, desc=info.get('tooltip') or '',
-                   category=f.relative_to(base).parts[0], ports=ports, **repeat)
+                   category=f.relative_to(base).parts[0], ports=ports, sections=sections, **repeat)
+    # Older projects still use this constructor even though it is absent
+    # from the desktop Add menu. Keep it out of the creation catalog.
+    if 'node_grid_noise' in scripts:
+        sections = []
+        yield dict(key='Node_Grid_Noise',title='Grid Noise',category='Legacy',desc='',
+                   legacy=True,ports=descriptors(scripts['node_grid_noise'],scripts,sections=sections),sections=sections)
 
 
 def images(root):

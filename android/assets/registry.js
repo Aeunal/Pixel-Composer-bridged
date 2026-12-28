@@ -85,6 +85,8 @@ const Registry=(()=>{
     stripes: source('Stripes',{dx:num('Offset X',0,-4096,4096),dy:num('Offset Y',0,-4096,4096),angle:num('Angle',45,-180,180),size:num('Width',5,1,64),a:color('First','#262638'),b:color('Second','#59548b')}),
     blur: effect('Box blur',{radius:num('Radius',2,1,16)}),
     sheet: effect('Sheet frame',{cols:num('Columns',4,1,16),rows:num('Rows',4,1,16),frame:num('Cell',0,0,255)}),
+    combine_rgb:source('Combine RGB',{sampling:choice('Sample',['Channel value','Greyscale']),base:num('Base %',0)}),
+    combine_hsv:source('Combine HSV',{space:choice('Color space',['HSV','HSL'])}),
     image: source('Image', {}),
     flat: source('Solid color', {color: color('Fill', '#ff9168')}),
     gradient: source('Gradient', {top: color('Start', '#443889'), bottom: color('End', '#ffaf77'),
@@ -116,12 +118,13 @@ const Registry=(()=>{
   const categories={
     'Generate':['strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
-    'Color':['lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
+    'Color':['combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
     '3D & light':['material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
     'Simulation':['smoke_domain','smoke_add','cache_frames','feedback_in','life','smoke_density','frame_history']
   };
   const mappings={
+    node_combine_rgb:['combine_rgb',{base:[5,'unit']}],node_combine_hsv:['combine_hsv',{}],
     node_solid:['flat',{color:[1,'color']}],
     node_checker:['checker',{a:[4,'color'],b:[5,'color']}],
     node_noise:['noise',{seed:[1]}],
@@ -146,6 +149,8 @@ const Registry=(()=>{
   types.perlin.params.phase=num('Phase °',0,-3600,3600);
   // Keep required arity stable for PCM projects. Optional connected maps
   // travel with the ordinary dependency list, including worker/cache keys.
+  types.combine_rgb.maps={red:[0,'Red'],green:[1,'Green'],blue:[2,'Blue'],alpha:[3,'Alpha'],base:[6,'Base value']};
+  types.combine_hsv.maps={hue:[0,'Hue'],saturation:[1,'Saturation'],value:[2,'Value'],alpha:[3,'Alpha']};
   types.threshold.maps={mask:[4,'Mask'],bright:[13,'Brightness'],alpha:[14,'Alpha']};
   types.threshold.tracks={brightSoft:3,maskMix:5,alphaSoft:9};
   types.fxaa.maps={mask:[5,'Mask'],corner:[9,'Corner distance']};

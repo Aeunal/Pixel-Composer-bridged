@@ -1,6 +1,10 @@
 'use strict';
 (()=>{
   let pending,serial=0;
+  const wantsChat=()=>{try{return localStorage.getItem('composer.chatFirst')!=='off';}catch{return false;}};
+  window.startAssistant=()=>{
+    if(wantsChat()&&connection().ready&&$('shade').hidden&&space==='canvas')open();
+  };
   const native=window.AndroidAI;
   const connection=()=>native?JSON.parse(native.info()):{ready:false,label:'Android app required'};
   window.chatReply=(id,data)=>{
@@ -92,13 +96,24 @@
     panel('Project assistant');
     const id=projectId;
     let closed=false,busy=false,stopped=false;
-    window.closeChat=()=>{closed=true;cancel();window.closeChat=null;};
+    window.closeChat=()=>{closed=true;window.refreshChatPreview=null;cancel();window.closeChat=null;};
     try{
       const sessions=await Vault.chats(id);
       if(closed)return;
       if(!sessions.length)sessions.push(blank());
       let session=sessions[0];
       const root=el(sheet,'div','chat');
+      const stage=el(root,'div','chatStage');
+      const picture=el(stage,'canvas');picture.setAttribute('aria-label','Local output');
+      const name=el(stage,'div');
+      el(name,'strong','',state.doc.title);
+      const summaryLine=el(name,'small');
+      const refresh=()=>{
+        paint(picture,state.doc.output);
+        summaryLine.textContent=state.doc.width+' × '+state.doc.height+' · '+state.doc.nodes.length+' layers';
+      };
+      window.refreshChatPreview=refresh;refresh();
+      const tune=button(stage,'Tune',()=>{closePanel();workspace('canvas');},'','tune');
       const bar=el(root,'div','row');
       const picker=el(bar,'select');picker.setAttribute('aria-label','Chat session');
       const save=()=>Vault.chats(id,sessions).catch(()=>toast('Could not save chat history'));
@@ -128,6 +143,10 @@
       const context=el(root,'details');
       const summary=el(context,'summary','','Shared context · Current project');
       el(context,'p','','Sending shares your prompt, recent conversation and the current graph when requested. Preview shares output pixels. A reference shares that project’s graph only. Selections reset after sending.');
+      el(context,'p','','The assistant can look up included examples. Other saved projects stay private unless you choose a reference.');
+      const startup=el(context,'label','chatStart','Open chat on launch');
+      const start=el(startup,'input');start.type='checkbox';startup.prepend(start);start.checked=wantsChat();
+      start.onchange=()=>{try{localStorage.setItem('composer.chatFirst',start.checked?'on':'off');}catch{toast('Could not save preference');}};
       const reference=el(context,'select');reference.setAttribute('aria-label','Reference project');
       el(reference,'option','','No reference project').value='';
       Vault.list().then(items=>{
@@ -159,10 +178,10 @@
           el(log,'h2','','Work on '+state.doc.title);
           el(log,'p','',c.ready?'Start with a question or allow one undoable edit.':'Connect a model to send messages. The tool guide works offline.');
           if(!c.ready){
-            const img=el(log,'img');img.alt='Current project';img.src=previewURL();
+
             el(log,'p','','Use the Guide to explore node parameters and editing tools. Your artwork stays on your device until you send a request.');
           }
-          for(const hint of ['Explain my graph','Animate the selected node','Suggest a color palette']){
+          for(const hint of ['Find an example for this effect','Explain my graph','Animate the selected node']){
             if(c.ready)button(log,hint,()=>{prompt.value=hint;prompt.focus();},'suggestion');
           }
         }
@@ -171,7 +190,7 @@
       }
       function lock(value){
         busy=value;
-        for(const control of [picker,add,manage,prompt,vision,editable,reference,setupButton,docs])control.disabled=value;
+        for(const control of [picker,add,manage,prompt,vision,editable,reference,setupButton,docs,tune])control.disabled=value;
         add.disabled=value||!session.messages.length;
         send.textContent=value?'Stop':'Send';
       }
@@ -191,7 +210,7 @@
           bubble(text,'user');update('Thinking');
           const result=await ComposerTools.turn({doc:original,selected:state.selected,frame:state.frame,
             editable:editable.checked,reference:shared,image,prompt:text,history:session.messages,
-            usage:session.usage,send:request,update:tool=>update(tool||'Thinking')});
+            usage:session.usage,examples:Archive.browse,send:request,update:tool=>update(tool||'Thinking')});
           if(closed||projectId!==id||state.doc!==original)return;
           let note='';
           if(result.count){

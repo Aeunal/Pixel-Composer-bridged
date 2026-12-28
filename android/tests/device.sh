@@ -79,7 +79,7 @@ wait_for_control 'NODES */ *11'
 # the persisted document from the restarted process.
 sleep 3
 adb shell am force-stop "$app"
-adb install -r android/build/*.apk
+adb install -r android/build/Pixel-Composer-Mobile-*.apk
 launch_editor
 wait_for_control 'NODES */ *11'
 grep -q 'Add node' window.xml
@@ -108,7 +108,7 @@ for attempt in range(6):
 else:
     raise SystemExit('Missing Android preview or layer thumbnail')
 PIXELS
-echo 'The 11-node draft survived the 0.22.0 to 0.23.1 update and the background renderer started.'
+echo 'The 11-node draft survived the 0.22.0 to 0.24.0 update and the background renderer started.'
 adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
 echo "Android 15 launched the editor and exposed the node and export controls."
 
@@ -167,3 +167,12 @@ tap_control 'Connect a model'
 wait_for_control 'API key'
 grep -q 'android.widget.EditText' window.xml
 echo 'Android native model settings passed'
+if compgen -G 'android/build/Pixel-Composer-Preview-*.apk' >/dev/null; then
+  adb install android/build/Pixel-Composer-Preview-*.apk
+  app=io.github.aeunal.composer.preview
+  launch_editor
+  wait_for_control 'Background renderer'
+  wait_for_control 'NODES */ *10'
+  adb shell pm path io.github.aeunal.composer.mobile
+  echo 'Preview and Mobile installed side by side with separate drafts'
+fi

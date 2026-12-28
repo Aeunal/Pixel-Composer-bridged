@@ -36,8 +36,7 @@ for(const label of new Set(inventory.map(r=>r[2])))console.log(label,inventory.f
         const spec=specs.get(node.type.toLowerCase());
         for(const [i,p] of (node.inputs||[]).entries()){
           if(!p)continue;
-          const repeat=i>=spec?.repeatFrom?spec.repeat[(i-spec.repeatFrom)%Object.keys(spec.repeat).length]:null;
-          const [label,kind]=spec?.ports[i]||repeat||['',''];
+          const [label,kind]=D.inputDescriptor(spec,node,i,id=>data.nodes[ids.get(id)-1])||['',''];
           sockets.push([item.section||'Collection',item.title,index+1,node.type,i,label,kind,
             p.from_node!=null?'Connected':p.anim?'Animated':p.global_use?'Global':'Literal',
             ids.get(p.from_node)||'',p.from_index??'',queried.has(p)?'Yes':'No']);
