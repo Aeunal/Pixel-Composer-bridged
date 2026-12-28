@@ -95,6 +95,7 @@ const Vault=(()=>{
       tx.objectStore('assets').delete(IDBKeyRange.bound([id],[id,[]]));
       tx.objectStore('meta').delete(['chats',id]);
       tx.objectStore('meta').delete(['editAccess',id]);
+      tx.objectStore('meta').delete(['chatSettings',id]);
       tx.objectStore('projects').delete(id);
       tx.objectStore('index').delete(id);
     });
@@ -108,6 +109,15 @@ const Vault=(()=>{
       tx.objectStore('meta').put(enabled===true,key);
     });
   }
+  async function chatSettings(id,settings){
+    const key=['chatSettings',id];
+    const tx=database.transaction('meta',settings?'readwrite':'readonly');
+    if(!settings)return await request(tx.objectStore('meta').get(key))||{};
+    return new Promise((resolve,reject)=>{
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+      tx.objectStore('meta').put(settings,key);
+    });
+  }
   async function chats(id,session){
     if(!session)return (await request(database.transaction('meta').objectStore('meta').get(['chats',id])))||[];
     return new Promise((resolve,reject)=>{
@@ -116,5 +126,5 @@ const Vault=(()=>{
       tx.objectStore('meta').put(session,['chats',id]);
     });
   }
-  return {open,read,list,save,thumbnail,remove,unpack,binary,chats,editAccess};
+  return {open,read,list,save,thumbnail,remove,unpack,binary,chats,editAccess,chatSettings};
 })();

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.*;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.*;
 import android.webkit.*;
@@ -20,6 +21,9 @@ public final class Editor extends Activity {
     private Assistant assistant;
     private ValueCallback<Uri[]> picker;
     private volatile File pending;
+    private Uri capture;
+    private File captured;
+    private static final int CAMERA_GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private final Documents documents = new Documents();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
@@ -29,7 +33,7 @@ public final class Editor extends Activity {
         io.execute(() -> {
             long cutoff = System.currentTimeMillis() - 86400000L;
             File[] files = getCacheDir().listFiles((dir, name) ->
-                    name.startsWith("pcm-export-") && name.endsWith(".part"));
+                    (name.startsWith("pcm-export-") && name.endsWith(".part")) || (name.startsWith("capture-") && name.endsWith(".jpg")));
             if (files != null) for (File f : files) if (f.lastModified() < cutoff) f.delete();
         });
         editor = new WebView(this);
@@ -51,6 +55,9 @@ public final class Editor extends Activity {
         });
         setContentView(frame);
         WebSettings settings = editor.getSettings();
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setDomStorageEnabled(true);
@@ -89,11 +96,23 @@ public final class Editor extends Activity {
                 String[] types = params.getAcceptTypes();
                 String mime = types.length > 0 && types[0].startsWith("image/") ? "image/*" : "*/*";
                 try {
-                    startActivityForResult(document(Intent.ACTION_OPEN_DOCUMENT, mime), OPEN);
-                } catch (ActivityNotFoundException ex) {
+                    if(params.isCaptureEnabled() && mime.equals("image/*")) {
+                        clearCapture();
+                        capture=Uri.parse("content://"+getPackageName()+".photos/capture-"+java.util.UUID.randomUUID()+".jpg");
+                        captured=PhotoProvider.file(Editor.this,capture);
+                        if(!captured.createNewFile())throw new IOException();
+                        Intent camera=new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                            .putExtra(MediaStore.EXTRA_OUTPUT,capture).addFlags(CAMERA_GRANT);
+                        camera.setClipData(ClipData.newRawUri("photo",capture));
+                        startActivityForResult(camera,OPEN);
+                    } else {
+                        startActivityForResult(document(Intent.ACTION_OPEN_DOCUMENT, mime), OPEN);
+                    }
+                } catch (IOException | RuntimeException ex) {
+                    clearCapture();
                     picker = null;
                     callback.onReceiveValue(null);
-                    message("No document picker installed");
+                    message(params.isCaptureEnabled() ? "Camera unavailable. Choose an image instead." : "No document picker installed");
                 }
                 return true;
             }
@@ -205,11 +224,18 @@ public final class Editor extends Activity {
                 } catch (ActivityNotFoundException e) {
                     if (pending != null) pending.delete();
                     pending = null;
-                    message("No document picker installed");
+                    message(params.isCaptureEnabled() ? "Camera unavailable. Choose an image instead." : "No document picker installed");
                 }
             });
             return true;
         }
+    }
+
+    private void clearCapture(){
+        if(capture!=null)revokeUriPermission(capture,CAMERA_GRANT);
+        capture=null;
+        if(captured!=null)captured.delete();
+        captured=null;
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -217,6 +243,12 @@ public final class Editor extends Activity {
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri != null && !"content".equals(uri.getScheme())) uri = null;
         if (request == OPEN && picker != null) {
+            if(capture!=null){
+                revokeUriPermission(capture,CAMERA_GRANT);
+                uri=result==RESULT_OK && captured.length()>0 ? capture : null;
+                capture=null;
+                if(uri==null)clearCapture();
+            } else if(uri!=null && (getPackageName()+".photos").equals(uri.getAuthority()))uri=null;
             picker.onReceiveValue(uri == null ? null : new Uri[]{uri});
             picker = null;
         } else if (request == SAVE) {
@@ -254,6 +286,7 @@ public final class Editor extends Activity {
         if (picker != null) picker.onReceiveValue(null);
         documents.abort();
         if (pending != null) pending.delete();
+        clearCapture();
         assistant.shutdown();
         editor.destroy();
         io.shutdown();

@@ -1,6 +1,17 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const icons = {
+  history:'M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l3 2',
+  pencil:'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
+  gear:'M10 3h4l.7 2.5 2 .9 2.4-1.1 2 3.4-1.9 1.8v3l1.9 1.8-2 3.4-2.4-1.1-2 .9L14 21h-4l-.7-2.5-2-.9-2.4 1.1-2-3.4 1.9-1.8v-3L2.9 8.7l2-3.4 2.4 1.1 2-.9zM15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0',
+  play:'M7 4 20 12 7 20z',pause:'M6 5h4v14H6zM14 5h4v14h-4z',stop:'M6 6h12v12H6z',
+  loop:'M4 11V9a4 4 0 0 1 4-4h12m-3-3 3 3-3 3M20 13v2a4 4 0 0 1-4 4H4m3 3-3-3 3-3',
+  send:'M12 20V4m-7 7 7-7 7 7',check:'M4 12l5 5L20 6',
+  attach:'M8 13l7-7a3 3 0 0 1 4 4L10 19a5 5 0 1 1-7-7l10-10m3 12-5 5',
+  photo:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M17 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+  camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   chat:'M4 4h16a1 1 0 0 1 1 1v12H10l-6 4v-4H3V5a1 1 0 0 1 1-1ZM8 9h8m-8 4h5',
   canvas:'M3 3h18v18H3zM7 16l4-5 3 3 2-2 3 4M8 7h1v1H8z',
@@ -96,6 +107,7 @@ function panel(text) {
   $('toast').hidden=true;
   stopPlayback();
   $('heading').textContent=text;
+  $('chatRoom').inert=true;
   $('tabs').inert=true;
   $('board').inert=true;
   $('shelf').inert=true;
@@ -109,7 +121,6 @@ function panel(text) {
 }
 function closePanel() {
   Archive.dispose();
-  if(window.closeChat)window.closeChat();
   if(window.releaseBrush)window.releaseBrush();
   if(cancelTask){cancelTask();cancelTask=null;}
   if (!$('shade').hidden) {
@@ -126,6 +137,7 @@ function closePanel() {
 }
 function back(){
   if(closePanel())return true;
+  if(window.closeChat){window.closeChat();return true;}
   if(space==='graph'&&Graph.cancel())return true;
   if(space!=='canvas'){workspace('canvas');return true;}
   if(state.solo){state.solo=false;draw();return true;}
@@ -211,9 +223,9 @@ function draw(changing=false) {
   state.frame=Math.min(state.frame,(state.doc.frames||24)-1);
   preview.setAttribute('aria-busy','true');
   const profile=Engine.limits;
-  const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected&&(!playing||space==='canvas'||!c.tile)).map(c=>+c.dataset.id);
+  const visible=changing||window.refreshChatPreview?[]:[...visibleCards].filter(c=>c.isConnected&&(!playing||space==='canvas'||!c.tile)).map(c=>+c.dataset.id);
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
-  const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
+  const edge=!window.refreshChatPreview&&(changing||playing)?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
   const live=window.refreshChatPreview?state.doc:Parts.preview();
   runner.submit(live,state.frame,state.selected,!!playing,{profile,visible,edge,solo:!window.refreshChatPreview&&state.solo});
   $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+numberOf(state.selected):'Output #'+numberOf(Parts.output()));
@@ -841,9 +853,10 @@ function newProject() {
     const d=Engine.blank(+w.value,+h.value);d.title=name.value.trim()||'Untitled';loadProject(d);
   },'tile primary');
 }
-$('project').onclick=()=>{
-  panel('Pixel Composer  ·  0.20.0');
-  el(sheet,'h3','','Project settings');
+$('projectSettings').onclick=()=>{
+  panel('Project settings');
+  button(sheet,'Export',exportOptions,'tile primary','save').id='export';
+  el(sheet,'h3','','Project');
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);
   button(sheet,'Rename',()=>edit(()=>{state.doc.title=name.value.trim()||'Untitled';}));
@@ -905,7 +918,7 @@ function deliver(kind,data) {
     sink.finish();closePanel();
   }catch(err){sink?.abort();toast(err.message);}
 }
-$('export').onclick=()=>{
+function exportOptions(){
   panel('Export');
   el(sheet,'p','','PNG uses output #'+numberOf(state.doc.output)+' at '+state.doc.width+' × '+state.doc.height+' pixels, even in solo view.');
   button(sheet,'Master graph',()=>Parts.master());

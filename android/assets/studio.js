@@ -61,13 +61,15 @@ function holdHistory(id,redo){
 }
 holdHistory('undo',false);holdHistory('redo',true);
 $('options').onclick=settings;
-const tabs={canvas:'canvasTab',graph:'graph',timeline:'time',assets:'assets'};
+const tabs={canvas:'canvasTab',graph:'graph',timeline:'time',assets:'project'};
 function setDock(level){
   dock=level;document.body.dataset.dock=String(level);
   document.body.style.removeProperty('--dock');
   $('grip').setAttribute('aria-expanded',String(level>0));
 }
 function workspace(next){
+  window.closeChat?.();
+  stopPlayback();
   if(space!==next)$('toast').hidden=true;
   Graph.cancel();
   document.body.classList.remove('large');

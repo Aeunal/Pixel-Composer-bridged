@@ -83,7 +83,7 @@ adb install -r android/build/Pixel-Composer-Mobile-*.apk
 launch_editor
 wait_for_control 'NODES */ *11'
 grep -q 'Add node' window.xml
-grep -q 'Export' window.xml
+grep -q 'Project settings' window.xml
 wait_for_control 'Background renderer'
 # A renderer status alone cannot distinguish real pixels from a silent
 # all-zero GPU readback. Check the sky and the disconnected Solid card
@@ -108,11 +108,13 @@ for attempt in range(6):
 else:
     raise SystemExit('Missing Android preview or layer thumbnail')
 PIXELS
-echo 'The 11-node draft survived the 0.22.0 to 0.25.0 update and the background renderer started.'
+echo 'The 11-node draft survived the 0.22.0 to 0.26.0 update and the background renderer started.'
 adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
 echo "Android 15 launched the editor and exposed the node and export controls."
 
 # Exercise the real WebView bridge and the system document picker.
+tap_control 'Project settings'
+wait_for_control 'Export'
 tap_control 'Export'
 wait_for_control 'Animated GIF'
 tap_control 'Animated GIF'

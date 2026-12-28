@@ -37,12 +37,15 @@
 </head>
 <body data-space="canvas" class="loading">
 <header>
-  <button id="project" aria-label="Project menu"><svg viewBox="0 0 18 18"><path fill="#ff956b" d="M0 0h12v5H0zM0 7h5v11H0zM14 0h4v11h-4zM7 7h5v5H7z"/><path fill="#7de4c2" d="M7 14h5v4H7z"/></svg><span class="fileTitle"><strong></strong><small id="saved" role="status">Opening…</small></span><i data-icon="down"></i></button>
+  <button id="project" aria-label="Open assets"><svg viewBox="0 0 18 18"><path fill="#ff956b" d="M0 0h12v5H0zM0 7h5v11H0zM14 0h4v11h-4zM7 7h5v5H7z"/><path fill="#7de4c2" d="M7 14h5v4H7z"/></svg><span class="fileTitle"><strong></strong><small id="saved" role="status">Opening…</small></span><i data-icon="down"></i></button>
   <button id="undo" aria-label="Undo"><i data-icon="undo"></i></button>
   <button id="redo" aria-label="Redo"><i data-icon="redo"></i></button>
   <button id="add" aria-label="Add node"><i data-icon="plus"></i></button>
-  <button id="export" class="primary"><i data-icon="save"></i>Export</button>
+  <button id="sessions" aria-label="Chat sessions"><i data-icon="history"></i></button>
+  <button id="chatSettings" aria-label="Chat settings"><i data-icon="tune"></i></button>
+  <button id="editProject" aria-label="Edit project"><i data-icon="pencil"></i></button>
 </header>
+<section id="chatRoom" aria-label="Project chat" hidden></section>
 <section id="workspace">
   <div id="view"><div id="surface"><canvas id="preview" aria-label="Composition preview"></canvas><div id="pixelGrid"></div><div id="handles"></div></div></div>
   <div class="tools">
@@ -76,11 +79,11 @@
 </main>
 <section id="shelf" aria-label="Projects and assets"></section>
 <footer id="tabs">
-  <button id="canvasTab"><i data-icon="canvas"></i>Canvas</button>
   <button id="graph"><i data-icon="graph"></i>Graph</button>
+  <button id="canvasTab"><i data-icon="canvas"></i>Canvas</button>
   <button id="assistant" aria-label="Project assistant"><i data-icon="chat"></i>Chat</button>
   <button id="time"><i data-icon="time"></i>Timeline</button>
-  <button id="assets"><i data-icon="folder"></i>Assets</button>
+  <button id="projectSettings" aria-label="Project settings"><i data-icon="gear"></i>Settings</button>
 </footer>
 <div id="shade" hidden>
   <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">

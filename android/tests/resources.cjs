@@ -11,7 +11,7 @@ const fs=require('node:fs/promises');
     await page.goto('http://127.0.0.1:8765/index.html');
     await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
     const before=await page.evaluate(()=>JSON.stringify(state.doc));
-    await page.tap('#project');await page.getByText('Render statistics',{exact:true}).tap();
+    await page.tap('#projectSettings');await page.getByText('Render statistics',{exact:true}).tap();
     await page.getByText('Profile this device').tap();
     await page.waitForSelector('#profileResults');
     console.log('Device profile',await page.locator('#profileResults').innerText());

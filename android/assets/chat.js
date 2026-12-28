@@ -64,7 +64,7 @@
   }
   function help(){
     panel('Assistant guide');
-    button(sheet,'Back to chat',open,'','chat');
+    button(sheet,'Back to chat',closePanel,'','chat');
     for(const [name,description] of Object.entries(ComposerTools.skills)){
       el(sheet,'h3','',name);el(sheet,'p','',description);
     }
@@ -106,127 +106,295 @@
       if(c.ready)button(sheet,'Forget connection',()=>{
         panel('Forget connection?');
         el(sheet,'p','','This removes the saved credentials and device key. Chat history stays on this device.');
-        button(sheet,'Forget and disconnect',()=>{native.clear();setup();},'tile danger');
+        button(sheet,'Forget and disconnect',()=>{native.clear();window.refreshConnection?.();setup();},'tile danger');
         button(sheet,'Cancel',setup);
       },'tile danger');
     }
-    button(sheet,'Back to chat',open,'tile','chat');
+    button(sheet,'Back to chat',closePanel,'tile','chat');
   }
-  window.chatConfigured=()=>{if(!$('shade').hidden&&$('heading').textContent==='Model connection')setup();};
+  window.chatConfigured=()=>{window.refreshConnection?.();if(!$('shade').hidden&&$('heading').textContent==='Model connection')setup();};
   const blank=()=>({id:uuid(),name:'New session',messages:[],usage:{total:0,input:0,output:0,missing:0}});
+  function action(parent,label,symbol,fn,cls=''){
+    const b=button(parent,'',fn,cls,symbol);
+    b.setAttribute('aria-label',label);b.title=label;
+    return b;
+  }
+  // Store the view in artwork coordinates. New frames only replace pixels.
+  function viewport(host,picture,reset){
+    const pointers=new Map();
+    let zoom=1,x=0,y=0,w=0,h=0,lastTap=0,start;
+    function layout(){
+      const d=state.doc,cw=host.clientWidth,ch=host.clientHeight;
+      const fit=Math.min(cw/d.width,ch/d.height);
+      w=Math.round(d.width*fit*zoom);h=Math.round(d.height*fit*zoom);
+      const bound=(value,size,box)=>Math.sign(value)*Math.min(Math.abs(value),Math.max(0,(size-box)/2));
+      x=bound(x,w,cw);y=bound(y,h,ch);
+      Object.assign(picture.style,{width:w+'px',height:h+'px',left:Math.round((cw-w)/2+x)+'px',top:Math.round((ch-h)/2+y)+'px'});
+      reset.hidden=zoom===1;
+      reset.textContent=Math.round(zoom*100)+'%';
+    }
+    function scale(z,px,py,dx=0,dy=0){
+      const box=host.getBoundingClientRect(),next=Math.max(1,Math.min(24,z));
+      const ratio=next/zoom;
+      x+=(px-box.left-box.width/2-x)*(1-ratio)+dx;
+      y+=(py-box.top-box.height/2-y)*(1-ratio)+dy;
+      zoom=next;layout();
+    }
+    const center=()=>{
+      const [a,b=a]=pointers.values();
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
+    };
+    host.onpointerdown=e=>{
+      if(pointers.size>=2)return;
+      host.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      start=pointers.size===1?center():null;
+      if(!start)lastTap=0;
+    };
+    host.onpointermove=e=>{
+      if(!pointers.has(e.pointerId))return;
+      const a=center();
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      const b=center();
+      if(start&&Math.hypot(b.x-start.x,b.y-start.y)>5)start=null;
+      scale(a.d&&b.d?zoom*b.d/a.d:zoom,a.x,a.y,b.x-a.x,b.y-a.y);
+    };
+    host.onpointerup=e=>{
+      if(!pointers.delete(e.pointerId)||!start)return;
+      const now=performance.now();
+      if(lastTap&&now-lastTap<330){scale(zoom>1?1:2.5,e.clientX,e.clientY);lastTap=0;}
+      else lastTap=now;
+      start=null;
+    };
+    host.onpointercancel=host.onlostpointercapture=e=>{if(pointers.delete(e.pointerId))start=null;};
+    host.onwheel=e=>{e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.002),e.clientX,e.clientY);};
+    reset.onclick=()=>{zoom=1;x=y=0;layout();};
+    const observer=new ResizeObserver(layout);
+    observer.observe(host);layout();
+    return ()=>observer.disconnect();
+  }
+
+  // Decode locally, strip metadata, and limit both decoded pixels and request size.
+  async function attachment(file){
+    if(!file?.size)throw Error('Empty attachment');
+    const name=file.name.slice(0,100);
+    if(/^image\/(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.type)||/\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(name)){
+      if(file.size>24000000)throw Error('Choose an image under 24 MB');
+      const source=new Image(),url=URL.createObjectURL(file);
+      try{
+        source.src=url;await source.decode();
+        const w=source.naturalWidth,h=source.naturalHeight;
+        if(!w||!h||w*h>64000000)throw Error('Choose an image under 64 megapixels');
+        const ratio=Math.min(1,896/Math.max(w,h));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(w*ratio));canvas.height=Math.max(1,Math.round(h*ratio));
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='#1b1d25';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(source,0,0,canvas.width,canvas.height);
+        const png=canvas.toDataURL('image/png');
+        let image=png.length<=340000?png:canvas.toDataURL('image/jpeg',.86);
+        if(image.length>470000)image=canvas.toDataURL('image/jpeg',.65);
+        if(image.length>500000)throw Error('Try a smaller image');
+        return {name,image};
+      }finally{URL.revokeObjectURL(url);}
+    }
+    if(!/\.(txt|md|csv|json|log)$/i.test(name)&&!['text/plain','text/markdown','text/csv','application/json'].includes(file.type))
+      throw Error('Choose an image, TXT, Markdown, CSV or JSON file');
+    if(file.size>48000)throw Error('Choose a text file under 48 KB');
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if(text.includes('\0')||text.length>16000)throw Error('Use UTF-8 text up to 16,000 characters');
+    return {name,text};
+  }
   async function open(){
-    panel('Project assistant');
-    $('shade').classList.add('chatScreen');
-    const id=projectId;
-    let closed=false,busy=false,stopped=false;
+    if(window.closeChat)return;
+    stopPlayback();
+    const id=projectId,room=$('chatRoom');
+    let closed=false,busy=false,stopped=false,dispose,loading=false;
+    document.body.classList.add('chatOpen');
+    room.hidden=false;
+    const edit=$('editProject'),history=$('sessions'),settings=$('chatSettings');
+    edit.disabled=history.disabled=settings.disabled=true;
     window.closeChat=()=>{
-      closed=true;window.refreshChatPreview=null;cancel();stopPlayback();window.closeChat=null;
-      $('shade').classList.remove('chatScreen');
+      closed=true;cancel();stopPlayback();dispose?.();
+      window.refreshChatPreview=null;window.closeChat=null;window.refreshConnection=null;
+      history.onclick=settings.onclick=edit.onclick=null;
+      room.hidden=true;room.replaceChildren();document.body.classList.remove('chatOpen');
       if(space==='timeline')syncTimeline?.();
       if(state.solo||Parts.output()!==state.doc.output)draw();
     };
+    edit.onclick=()=>{window.closeChat();workspace('canvas');};
     try{
-      const [sessions,allowed]=await Promise.all([Vault.chats(id),Vault.editAccess(id)]);
+      const [sessions,allowed,options]=await Promise.all([Vault.chats(id),Vault.editAccess(id),Vault.chatSettings(id)]);
       if(closed)return;
       if(!sessions.length)sessions.push(blank());
-      let session=sessions[0];
-      const root=el(sheet,'div','chat');
+      let session=sessions[0],c=connection();
+      const save=()=>Vault.chats(id,sessions).catch(()=>toast('Could not save chat history'));
+      const root=el(room,'div','chat');
       const stage=el(root,'div','chatStage');
-      const picture=el(stage,'canvas');picture.setAttribute('aria-label','Local output');
-      const caption=el(stage,'small','stageCaption');
+      const art=el(stage,'div','chatArt');
+      const picture=el(art,'canvas');picture.setAttribute('aria-label','Local output');
+      const reset=button(stage,'',null,'resetZoom');reset.setAttribute('aria-label','Fit preview');
+      dispose=viewport(art,picture,reset);
       const transport=el(stage,'div','transport');
-      const play=button(transport,'Play',()=>playing?stopPlayback():startPlayback(),'playChat');
-      play.setAttribute('aria-label','Play or pause preview');
+      const play=action(transport,'Play preview','play',()=>playing?stopPlayback():startPlayback(),'playChat');
       const seek=el(transport,'input');
       seek.type='range';seek.min=0;seek.setAttribute('aria-label','Preview frame');
       seek.oninput=()=>{const f=+seek.value;stopPlayback();state.frame=f;draw(true);refresh();};
       const pos=el(transport,'small');
-      const once=button(transport,'',()=>{
+      const once=action(transport,'Loop playback and GIF','loop',()=>{
         stopPlayback();
         const before=state.snapshot();
         state.doc.loop=state.doc.loop===false;state.commit(before);
         rebuild();refresh();autosave();refreshUndo();
       },'modeChat');
-      once.setAttribute('aria-label','Loop playback and GIF');
-      const tune=button(transport,'Tune',()=>{closePanel();workspace('canvas');},'tuneChat');
       const refresh=()=>{
         const d=state.doc,total=d.frames||24;
         paint(picture,d.output);
-        caption.textContent=d.title+' · '+d.width+' × '+d.height+' · '+(d.fps||12)+' fps';
         seek.max=total-1;seek.value=state.frame;
-        pos.textContent=(state.frame+1)+'/'+total;
-        play.textContent=playing?'Pause':'Play';
-        once.textContent=d.loop===false?'Once':'Loop';
+        const pct=100*state.frame/Math.max(1,total-1);
+        seek.style.setProperty('--progress',pct+'%');
+        pos.textContent=(state.frame+1)+' / '+total;
+        pos.title=(d.fps||12)+' fps';
+        const label=playing?'Pause preview':'Play preview';
+        if(play.title!==label){
+          play.replaceChildren(icon(playing?'pause':'play'));
+          play.title=label;play.setAttribute('aria-label',label);
+        }
         once.setAttribute('aria-pressed',String(d.loop!==false));
       };
       window.refreshChatPreview=refresh;refresh();
       if(state.solo||Parts.output()!==state.doc.output)draw();
-      const bar=el(root,'div','row');
-      const picker=el(bar,'select');picker.setAttribute('aria-label','Chat session');
-      const save=()=>Vault.chats(id,sessions).catch(()=>toast('Could not save chat history'));
-      const add=button(bar,'',()=>{
-        if(!session.messages.length)return;
-        session=blank();sessions.unshift(session);render();save();
-      },'','plus');
-      add.setAttribute('aria-label','New session');
-      const manage=button(bar,'',()=>{
-        if(manage.dataset.confirm!=='yes'){manage.dataset.confirm='yes';manage.textContent='Delete?';return;}
-        sessions.splice(sessions.indexOf(session),1);
-        if(!sessions.length)sessions.push(blank());
-        session=sessions[0];render();save();
-      },'');
-      manage.setAttribute('aria-label','Delete session');
-      picker.onchange=()=>{
-        session=sessions.splice(picker.selectedIndex,1)[0];sessions.unshift(session);
-        render();save();
-      };
-      const c=connection();
-      const meta=el(root,'div','connection');
-      const setupButton=button(meta,c.ready?c.label:'Set up connection',()=>{window.closeChat();setup();},'','tune');
-      const docs=button(bar,'Guide',()=>{window.closeChat();help();},'');
-      if(!c.ready)root.classList.add('offline');
       const log=el(root,'div','messages');log.setAttribute('role','log');
-      const status=el(root,'small','tokens');
-      const context=el(root,'details');
-      const summary=el(context,'summary','','Sharing');
-      const settings=el(context,'div','shareSettings');
-      settings.appendChild(meta);
-      el(settings,'p','','Sending shares your prompt, recent conversation and the current graph when requested. Preview shares output pixels. A reference shares that project’s graph only. Images and reference reset after sending. Allow edits stays on for this project until you turn it off.');
-      el(settings,'p','','The assistant can look up included examples. Other saved projects stay private unless you choose a reference.');
-      const startup=el(settings,'label','chatStart','Open chat on launch');
-      const start=el(startup,'input');start.type='checkbox';startup.prepend(start);start.checked=wantsChat();
-      start.onchange=()=>{try{localStorage.setItem('composer.chatFirst',start.checked?'on':'off');}catch{toast('Could not save preference');}};
-      const reference=el(settings,'select');reference.setAttribute('aria-label','Reference project');
-      el(reference,'option','','No reference project').value='';
-      Vault.list().then(items=>{
-        for(const item of items)if(item.id!==id)el(reference,'option','',item.name+' · '+item.dimensions).value=item.id;
-      }).catch(()=>{});
-      const options=el(root,'div','chatOptions');
-      function toggle(text){
-        const label=el(options,'label','',text),input=el(label,'input');input.type='checkbox';label.prepend(input);return input;
-      }
-      const vision=toggle('Preview'),editable=toggle('Allow edits');
-      editable.checked=allowed;
-      editable.onchange=()=>{
-        const next=editable.checked;
-        Vault.editAccess(id,next).catch(()=>{
-          editable.checked=false;toast('Could not save edit access. Check device storage.');
-        });
-      };
-      const draftLabel=el(settings,'label','chatStart','Share up to 3 draft frames this turn');
-      const frames=el(draftLabel,'input');frames.type='checkbox';draftLabel.prepend(frames);
-      options.append(context);
-      reference.onchange=frames.onchange=()=>summary.textContent=reference.value||frames.checked?'Sharing •':'Sharing';
-      if(!c.ready){bar.before(meta);meta.classList.add('setupModel');}
-      const compose=el(root,'div','compose');
-      if(!c.ready){options.hidden=true;context.hidden=true;compose.hidden=true;}
-      const prompt=el(compose,'textarea');prompt.rows=2;prompt.maxLength=4000;prompt.placeholder='Ask about '+state.doc.title+'…';
+      const footer=el(root,'div','chatFooter');
+      const status=el(footer,'small','tokens');status.setAttribute('role','status');
+      const tray=el(footer,'div','files');
+      const compose=el(footer,'div','compose');
+      const attachments=[];
+      const attach=action(compose,'Attach a file or photo','attach',attachmentMenu,'attach');
+      const prompt=el(compose,'textarea');prompt.rows=1;prompt.maxLength=4000;
       prompt.setAttribute('aria-label','Message');
-      const send=button(compose,c.ready?'Send':'Set up',run,'primary');
-      if(!c.ready){prompt.placeholder='Connect a model first';prompt.disabled=true;vision.disabled=editable.disabled=true;}
-      function update(tool){
+      prompt.oninput=()=>{
+        prompt.style.height='auto';prompt.style.height=Math.min(prompt.scrollHeight,104)+'px';
+      };
+      const send=action(compose,'Send','send',run,'sendChat');
+      const prefs={preview:options.preview===true,frames:options.frames===true,reference:options.reference||'',editable:allowed};
+      function badge(){
+        const shared=[prefs.preview?'Preview':'',prefs.frames?'Drafts':'',prefs.reference?'Reference':''].filter(Boolean);
+        settings.classList.toggle('sharing',!!shared.length);
+        settings.title='Chat settings'+(shared.length?' · '+shared.join(', '):'');
+        if(!busy)status.textContent=shared.length?'Sharing on send · '+shared.join(' · '):'';
+      }
+      function settingsMenu(){
+        panel('Chat settings');
+        button(sheet,c.ready?c.label:'Set up connection',setup,'chatItem','tune');
+        el(sheet,'h3','','This project');
+        function toggle(title,desc,value,change){
+          const row=el(sheet,'label','preference');
+          const body=el(row,'span');
+          el(body,'strong','',title);el(body,'small','',desc);
+          const input=el(row,'input');input.type='checkbox';input.checked=value;
+          input.setAttribute('aria-label',title);input.onchange=()=>change(input.checked);
+        }
+        async function persist(key,value){
+          const old=prefs[key];prefs[key]=value;badge();
+          try{
+            if(key==='editable')await Vault.editAccess(id,value);
+            else await Vault.chatSettings(id,{preview:prefs.preview,frames:prefs.frames,reference:prefs.reference});
+          }catch{
+            prefs[key]=old;badge();
+            if(!closed&&!$('shade').hidden&&$('heading').textContent==='Chat settings')settingsMenu();
+            toast('Could not save preference');
+          }
+        }
+        toggle('Allow edits','Commit requested changes with one-step undo.',prefs.editable,v=>persist('editable',v));
+        toggle('Preview','Include the current output with each message.',prefs.preview,v=>persist('preview',v));
+        toggle('Share draft frames','Let the model request up to three previews per turn.',prefs.frames,v=>persist('frames',v));
+        el(sheet,'h3','','Reference project');
+        const ref=el(sheet,'select','refSelect');ref.setAttribute('aria-label','Reference project');
+        el(ref,'option','','No reference').value='';
+        ref.onchange=()=>persist('reference',ref.value);
+        Vault.list().then(items=>{
+          for(const v of items)if(v.id!==id)el(ref,'option','',v.name+' · '+v.dimensions).value=v.id;
+          ref.value=prefs.reference;
+        }).catch(()=>toast('Unable to load projects'));
+        el(sheet,'p','','The model can inspect this project and your selected reference graph. These choices stay on across sessions until changed. Attached files are shared once.');
+        el(sheet,'h3','','Startup');
+        toggle('Open chat on launch','When a model is connected.',wantsChat(),v=>{
+          try{localStorage.setItem('composer.chatFirst',v?'on':'off');}catch{toast('Could not save preference');}
+        });
+      }
+      settings.onclick=settingsMenu;
+      function switchTo(s){
+        if(session===s){closePanel();return;}
+        session=s;sessions.splice(sessions.indexOf(s),1);sessions.unshift(s);
+        attachments.length=0;drawFiles();render();save();closePanel();
+      }
+      history.onclick=()=>{
+        panel('Chat sessions');
+        const bar=el(sheet,'div','sessionBar');
+        button(bar,'New session',()=>{
+          if(!session.messages.length){closePanel();return;}
+          const s=blank();sessions.push(s);switchTo(s);
+        },'primary','plus');
+        button(bar,'Guide',help,'','book');
+        for(const s of sessions){
+          const row=el(sheet,'div','sessionItem'+(s===session?' current':''));
+          const select=button(row,'',()=>switchTo(s),'sessionName');
+          el(select,'strong','',s.name);
+          el(select,'small','',s.messages.length+' messages · '+s.usage.total+' tokens');
+          action(row,'Delete '+s.name,'trash',()=>{
+            panel('Delete session?');
+            el(sheet,'p','',s.name+' · Project edits will be kept.');
+            button(sheet,'Delete session',()=>{
+              sessions.splice(sessions.indexOf(s),1);
+              if(!sessions.length)sessions.push(blank());
+              if(s===session)switchTo(sessions[0]);else{save();history.onclick();}
+            },'tile danger','trash');
+            button(sheet,'Cancel',history.onclick);
+          });
+        }
         const u=session.usage;
-        status.textContent=(tool?tool.replaceAll('_',' ')+' · ':'')+u.total+' tokens · '+u.input+' in · '+u.output+' out'+(u.missing?' · '+u.missing+' unreported':'');
+        el(sheet,'p','',u.input+' input · '+u.output+' output tokens'+(u.missing?' · '+u.missing+' unreported':''));
+      };
+      function drawFiles(){
+        tray.replaceChildren();
+        for(const a of attachments){
+          const entry=el(tray,'div','fileChip');
+          if(a.image){const img=el(entry,'img');img.src=a.image;img.alt='';}
+          else entry.append(icon('file'));
+          el(entry,'span','',a.name);
+          action(entry,'Remove '+a.name,'close',()=>{
+            if(!busy){attachments.splice(attachments.indexOf(a),1);drawFiles();}
+          });
+        }
+        attach.disabled=busy||loading||attachments.length>=3;
+      }
+      function attachmentMenu(){
+        panel('Add context');
+        function choice(label,symbol,accept,camera=false){
+          const input=el(root,'input');input.type='file';input.hidden=true;input.accept=accept;
+          if(camera)input.setAttribute('capture','environment');
+          input.onchange=async()=>{
+            const file=input.files[0];input.remove();if(!file||closed)return;
+            loading=true;lock(false);
+            try{
+              const a=await attachment(file);
+              if(!closed)attachments.push(a);
+            }catch(e){toast('Cannot attach. '+e.message);}
+            finally{loading=false;if(!closed){lock(false);drawFiles();}}
+          };
+          input.oncancel=()=>input.remove();
+          button(sheet,label,()=>{closePanel();input.click();},'chatItem',symbol);
+        }
+        root.querySelectorAll('input[type=file]').forEach(e=>e.remove());
+        choice('Choose image','photo','image/*');
+        choice('Take photo','camera','image/*',true);
+        choice('Choose file','file','.txt,.md,.csv,.json,.log,text/plain,application/json');
+        el(sheet,'p','', 'Attach up to three images or text files. Only this message includes their contents. Images are resized for the model.');
+      }
+      function update(tool){
+        status.textContent=tool?tool.replaceAll('_',' ')+'…':'';
+        if(!tool)badge();
       }
       function bubble(text,cls,receipt){
         const node=el(log,'div','bubble '+cls,text);
@@ -262,56 +430,76 @@
         }catch(err){toast(err.message);}finally{if(!closed)lock(false);}
       }
       function render(){
-        picker.replaceChildren();manage.dataset.confirm='';manage.replaceChildren(icon('trash'));
-        for(const s of sessions)el(picker,'option','',s.name).value=s.id;
-        picker.value=session.id;log.replaceChildren();
-        add.disabled=!session.messages.length;
+        log.replaceChildren();
+        compose.hidden=!c.ready;
+        prompt.placeholder='Describe an effect…';
         if(!session.messages.length){
-          el(log,'h2','','Work on '+state.doc.title);
-          el(log,'p','',c.ready?'Ask for an effect, inspect a node or animate the scene.':'Connect a model to send messages. The tool guide works offline.');
-          if(!c.ready){
-
-            el(log,'p','','Use the Guide to explore node parameters and editing tools. Your artwork stays on your device until you send a request.');
-          }
-          for(const hint of ['Find an example for this effect','Explain my graph','Animate the selected node']){
-            if(c.ready)button(log,hint,()=>{prompt.value=hint;prompt.focus();},'suggestion');
+          const welcome=el(log,'div','welcome');
+          el(welcome,'h2','',c.ready?'What would you like to create?':'Connect a model');
+          if(c.ready){
+            for(const [name,text,symbol] of [
+              ['Animate','Animate the selected node with a smooth transition.','time'],
+              ['Find examples','Find examples for this effect.','book'],
+              ['Explain','Explain my graph.','graph']]){
+              button(welcome,name,()=>{prompt.value=text;prompt.oninput();prompt.focus();},'suggestion',symbol);
+            }
+          }else{
+            el(welcome,'p','','Use a vision-capable model to work from photos and edit your project in chat.');
+            button(welcome,'Set up connection',setup,'primary','tune');
+            button(welcome,'Guide',help,'','book');
           }
         }
         for(const m of session.messages)bubble(m.content,m.role,m.receipt);
-        refreshUndo();
-        prompt.value='';update();
+        if(!c.ready&&session.messages.length)button(log,'Set up connection',setup,'primary','tune');
+        refreshUndo();prompt.value='';prompt.oninput();update();
       }
+      window.refreshConnection=()=>{c=connection();render();};
       function lock(value){
         busy=value;
-        for(const control of [picker,add,manage,prompt,vision,editable,reference,setupButton,docs,tune,frames,once,seek,play])control.disabled=value;
-        add.disabled=value||!session.messages.length;
-        send.textContent=value?'Stop':'Send';refreshUndo();
+        for(const control of [history,settings,prompt,once,seek,play])control.disabled=value||loading;
+        send.disabled=loading;
+        send.replaceChildren(icon(value?'stop':'send'));
+        send.title=value?'Stop':'Send';send.setAttribute('aria-label',send.title);
+        drawFiles();refreshUndo();badge();
       }
       async function run(){
         if(busy){stopped=true;cancel();return;}
-        if(!c.ready){window.closeChat();setup();return;}
-        const text=prompt.value.trim();
+        if(!c.ready){setup();return;}
+        const text=prompt.value.trim()||(attachments.length?'Describe the attached reference.':'');
+        const display=[text,...attachments.map(a=>'↳ '+a.name)].join('\n');
         if(!text){prompt.focus();return;}
-        stopPlayback();context.open=false;
+        stopPlayback();
         const original=state.doc,transaction=uuid(),checkpoint=state.snapshot();
         const active=()=>!closed&&!stopped&&projectId===id&&state.doc===original;
         const guard=()=>{if(!active())throw Error('Stopped or project changed');};
         stopped=false;lock(true);
         try{
-          const image=vision.checked?outputImage():null;
-          const ref=reference.value;
+          let image;
+          if(prefs.preview){
+            if(runner.active)await new Promise(resolve=>{
+              const deadline=performance.now()+8000;
+              const check=()=>!active()||!runner.active||performance.now()>deadline?resolve():setTimeout(check,40);
+              check();
+            });
+            guard();image=outputImage();
+          }
+          const ref=prefs.reference;
+          if(ref&&!(await Vault.list()).some(v=>v.id===ref)){
+            prefs.reference='';await Vault.chatSettings(id,{preview:prefs.preview,frames:prefs.frames,reference:''});
+            throw Error('Reference was removed. Review Chat settings and retry.');
+          }
           const shared=ref?await Vault.unpack(ref,await Vault.read(ref)):null;
           if(closed||stopped)return;
           if(!session.messages.length)log.replaceChildren();
-          bubble(text,'user');update('Thinking');
+          bubble(display,'user');update('Thinking');
           const result=await ComposerTools.turn({doc:original,selected:state.selected,frame:state.frame,
-            editable:editable.checked,reference:shared,image,prompt:text,history:session.messages,
+            editable:prefs.editable,reference:shared,image,attachments,prompt:text,history:session.messages,
             usage:session.usage,examples:Archive.browse,transaction,undoable:state.undoable,
-            renderFrame:frames.checked?(doc,f)=>{guard();return draftImage(doc,f);}:null,
+            renderFrame:prefs.frames?(doc,f)=>{guard();return draftImage(doc,f);}:null,
             send:body=>{guard();return request(body);},update:tool=>update(tool||'Thinking')});
           guard();
           if(state.difference(checkpoint,state.snapshot()))throw Error('The project changed during this turn');
-          const receipt={status:editable.checked?'No edits applied':'Read-only · No edits applied'};
+          const receipt={status:prefs.editable?'No edits applied':'Read-only · No edits applied'};
           let answer=result.answer;
           if(result.count||result.undo){
             if(result.undo)state.undoAssistant(result.undo);
@@ -333,18 +521,20 @@
             }catch{receipt.status='Committed · Check save status';}
           }
           if(!session.messages.length)session.name=text.slice(0,40);
-          session.messages.push({role:'user',content:text},{role:'assistant',content:answer,receipt});
-          session.messages=session.messages.slice(-120);
+          session.messages.push({role:'user',content:display},{role:'assistant',content:answer,receipt});
+          session.messages=session.messages.slice(-120);attachments.length=0;
           if(!closed)render();
         }catch(err){
           if(!closed)bubble('No edits applied. '+err.message,'error');
         }finally{
-          if(!closed){send.disabled=false;lock(false);update();reference.value='';vision.checked=frames.checked=false;reference.onchange();}
+          if(!closed){lock(false);update();}
           save();
         }
       }
-      render();
-    }catch{el(sheet,'p','','Cannot open local sessions. Check device storage.');}
+      lock(false);edit.disabled=false;render();
+    }catch(err){
+      window.closeChat?.();toast('Cannot open chat. '+err.message);
+    }
   }
   $('assistant').onclick=open;
 })();
