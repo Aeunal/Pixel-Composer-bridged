@@ -207,7 +207,6 @@
   }
   async function open(){
     if(window.closeChat)return;
-    stopPlayback();
     const id=projectId,room=$('chatRoom');
     let closed=false,busy=false,stopped=false,dispose,loading=false;
     document.body.classList.add('chatOpen');
@@ -215,12 +214,12 @@
     const edit=$('editProject'),history=$('sessions'),settings=$('chatSettings');
     edit.disabled=history.disabled=settings.disabled=true;
     window.closeChat=()=>{
-      closed=true;cancel();stopPlayback();dispose?.();
+      closed=true;cancel();dispose?.();
       window.refreshChatPreview=null;window.closeChat=null;window.refreshConnection=null;
       history.onclick=settings.onclick=edit.onclick=null;
       room.hidden=true;room.replaceChildren();document.body.classList.remove('chatOpen');
       if(space==='timeline')syncTimeline?.();
-      if(state.solo||Parts.output()!==state.doc.output)draw();
+      if(playing||state.solo||Parts.output()!==state.doc.output)draw();
     };
     edit.onclick=()=>{window.closeChat();workspace('canvas');};
     try{
@@ -263,7 +262,7 @@
         once.setAttribute('aria-pressed',String(d.loop!==false));
       };
       window.refreshChatPreview=refresh;refresh();
-      if(state.solo||Parts.output()!==state.doc.output)draw();
+      if(playing||state.solo||Parts.output()!==state.doc.output||runner.stats?.reduced)draw();
       const log=el(root,'div','messages');log.setAttribute('role','log');
       const footer=el(root,'div','chatFooter');
       const status=el(footer,'small','tokens');status.setAttribute('role','status');

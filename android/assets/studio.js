@@ -69,7 +69,6 @@ function setDock(level){
 }
 function workspace(next){
   window.closeChat?.();
-  stopPlayback();
   if(space!==next)$('toast').hidden=true;
   Graph.cancel();
   document.body.classList.remove('large');
