@@ -224,7 +224,7 @@ public final class Editor extends Activity {
                 } catch (ActivityNotFoundException e) {
                     if (pending != null) pending.delete();
                     pending = null;
-                    message(params.isCaptureEnabled() ? "Camera unavailable. Choose an image instead." : "No document picker installed");
+                    message("No document picker installed");
                 }
             });
             return true;
