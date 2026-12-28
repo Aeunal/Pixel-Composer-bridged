@@ -2,13 +2,15 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.24.1
+## Composer Preview 0.25.0
 
 **Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
 
 ### Start with chat or Canvas
 
-Set up an endpoint from the speech bubble. Chat opens at launch after a model is configured. Uncheck **Shared context → Open chat on launch** to start on Canvas. **Tune** returns to the working project. The output thumbnail in chat stays local unless you explicitly share a preview. The model can search the built-in examples and read their mobile graphs, including a single node's keyframes. It cannot browse saved private projects. **Allow edits** applies to one turn and a successful batch has one undo step. See the [assistant guide](ASSISTANT.md).
+Install the signed Preview update over Preview 0.24.1. Open **Chat** in the middle of the bottom bar. Use the preview to play, scrub and switch between **Once** and **Loop**. **Tune** opens Canvas. **+** in the top bar opens Add node. Chat opens on launch when configured. To start on Canvas, uncheck **Sharing → Open chat on launch**.
+
+**Allow edits** stays on for this project until turned off. Sharing pixels and references requires a fresh selection each turn. The model can search the bundled examples, inspect keys, test edits and sample frames. The app issues expandable receipts and guards one-step undo. See the [assistant guide](ASSISTANT.md) for the data shared, tool protocol and one-shot dawn example.
 
 ### Tune one layer
 
@@ -20,7 +22,11 @@ Combine RGB and Combine HSV use optional color-channel connections under **Surfa
 
 ### Verification
 
-[Build 60](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52352740551) uses [78a66af](https://github.com/Aeunal/Pixel-Composer-bridged/commit/78a66af303f1969c30396c9ba5a1a052cc916227). The 128 tests include label and kind coverage on all populated example inputs. In 59 desktop GL fixtures the output matched byte for byte. The signed Preview payload retained all 36 entries from the checked CI build. Its CPU renders reproduced the 0.23.1 sample frames, the separate Box particle camera output and 70 Hex Hole output and camera frames. These checks do not measure fidelity against a complete desktop animation sequence.
+[Build 61](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52378385376) uses [cd6c371](https://github.com/Aeunal/Pixel-Composer-bridged/commit/cd6c3713e0e217db0166b9b654b6d31021de8709). All 133 tests passed. The 59 desktop GL fixtures matched exactly. Android 15 preserved the 11-node upgrade fixture, exported a decodable 24-frame GIF, opened native model settings and ran Mobile and Preview side by side. The browser tests used a simulated tool server, including an edit, persistence across relaunch, restoration of a read-only preference, a reduced viewport for the keyboard and stopping on the final frame. A live Qwen deployment and on-device keyboard interaction remain unverified.
+
+The signed Preview APK uses the 0.24.1 Preview certificate and retained all 36 payload entries from CI. Its registry contained 669 parameters across 180 mobile types. Endpoint and midpoint sampling passed for all 612 keyable parameters, including 112 colors. The 57 choices remain static. This checks interpolation and schema agreement. It does not guarantee that every imported desktop setting drives an identical render.
+
+The packaged example browser could inspect 115 examples. CPU renders reproduced the 0.23.1 sample frames, the separate Box particle camera output and all 70 Hex Hole output and camera frames. At frame 24, removing the plane changed 186 pixels. These are regression checks against the accepted mobile outputs. The sample set has limited desktop references.
 
 [Preview certificate fingerprint](preview-cert.sha256) and [APK checksums](SHA256SUMS) identify the separately signed delivery. Keep the same private Preview signer for future in-place Preview updates and check the fingerprint against the previous APK. Neither a private key nor a password belongs in this repository. The existing [Mobile certificate](release-cert.sha256) and release checks remain unchanged.
 
@@ -254,7 +260,7 @@ Values are sampled on import. Numeric tracks use linear interpolation and may lo
 
 - **Canvas** opens Dusk ridge on first launch. Drag the ring to move the sun and the diamond to resize it. Tap a number for an exact value or the diamond in the inspector to animate it. Pinch or double-tap to zoom. The preview plus zooms in. Fit restores the entire canvas. Grid shows coarser divisions when zoomed out, then individual pixels as you zoom in. The ± control works even when your keyboard has no minus key.
 - **Graph** lets you move cards, pan, pinch, use the minimap and fit the graph. Drag an output to an input, or tap the two sockets in order. Drag an output to empty space to add an effect. Tap the plus on a wire to insert an effect on that connection. Visible layer numbers update after inserting or rewiring. Internal IDs stay stable. The multi-select tool lets you group and move cards together.
-- **Timeline** offers playback, scrubbing and keyframes. Choose a node from the compact selector, choose a parameter, enter a value and set a key. Repeat at another frame. Hold disables interpolation until the next key. Tap the frame rate to change the duration and playback speed.
+- **Timeline** offers playback, scrubbing and keyframes. Choose a node from the compact selector, choose a parameter, enter a value and set a key. Repeat at another frame. Integer and color keys support Linear, Hold, Ease-in, Ease-out and Smooth. Tap the frame rate to change duration and speed. Once stops at the last frame and omits looping in GIF exports.
 - **Assets** contains New, Open file, saved projects and the Dusk ridge and Orbit examples. An example opens a fresh copy. Open a card's menu to duplicate it or recover its previous saved revision as a separate copy. The current project cannot be deleted until another project is open. Local drafts are erased if you clear app data or uninstall. Save editable copies outside the app regularly.
 - **+** opens a searchable node library. Browse categories, star favorites and revisit recent additions. The list filters by compatible inputs when adding from the graph.
 
@@ -264,7 +270,7 @@ Hover over a control for its label. In Draw pixels, hover to inspect coordinates
 
 Sphere and cube have center, radius and rotation handles. Particles have position, spread, direction and arc controls. Slide the mint handle horizontally for angle. The older defaults are preserved when opening old files. Save a separate copy before editing, since older releases may reject projects containing the expanded node parameters.
 
-The speech bubble opens the [assistant and its offline node guide](ASSISTANT.md). Model requests are opt-in. Sessions stay with their project and edits can be undone as one operation.
+The center Chat button opens the [assistant and its offline node guide](ASSISTANT.md). Model requests are opt-in. Sessions stay with their project and edits can be undone as one operation.
 
 ### Compositing
 
