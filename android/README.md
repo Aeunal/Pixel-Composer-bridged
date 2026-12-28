@@ -22,6 +22,14 @@ Visible Canvas cards now follow animation frames. The playback cache accounts fo
 
 From the repository root, run `python3 android/pack.py android/assets/archive.js`, `node --test android/tests/*.test.cjs` and `python3 android/tests/shader-check.py`. Set `PXC_INPUT_REPORT` to a CSV path when running `node android/tests/coverage.cjs` for the per-input import audit. A read can represent partial use. The reference for each bundled sample is a single saved cover. Multiple animation frames can be compared against earlier mobile releases, but the covers do not establish temporal parity. Smoke Explosion has a sheet as its cover and is excluded from the cover error average.
 
+### Verified release
+
+[Build 58](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52260089247) at [e2bda2c](https://github.com/Aeunal/Pixel-Composer-bridged/commit/e2bda2cc2dbab28108ee28db9b32d8c9fc85b574) passed 124 tests and 59 byte-exact shader checks. The Android 15 emulator retained the 11-node draft across the test upgrade from 0.22.0 and showed both the landscape and the unselected solid thumbnail. The release APK uses the same signing certificate as the signed 0.22.0 package. See [SHA256SUMS](SHA256SUMS) for the file digest.
+
+The packaged CPU renderer reproduced the sampled 0.22.0 pixels for all 15 projects and the camera and output for all 70 Sci-Fi Hex Hole frames. The CW plane changed 186 camera pixels at frames 24 and 48. The project scales it to zero at frame 49. Frame 57 retained a mean absolute error of 13.57 against the saved desktop cover.
+
+The desktop catalog contains 8,561 static descriptors including 837 menus or toggle groups, 1,094 slider ranges, 5,737 literal defaults and 496 conditional fields. Descriptors cover 35,153 of 35,704 populated inputs in 115 projects. Rendering support is narrower. The archive test reports 895 mapped node instances out of 2,210. Pixel probes confirmed mask and mix behavior on 50 effects and channel switches on 39 of them.
+
 ## 0.22.0 baseline
 
 [Build 56](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52168056348) at 9682101 passed 119 tests. The signed package matches the 0.21.0 release certificate. CW culling keeps the rotated plane visible. The sample uses PXC file positions Camera 2, Plane 16 and Scene 18. Frame 57 scored 13.57 against the saved cover. The following sections record earlier releases.
