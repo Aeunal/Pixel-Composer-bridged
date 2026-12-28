@@ -1,12 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.aeunal.composer.mobile" android:versionCode="24060" android:versionName="0.24.1">
+    package="io.github.aeunal.composer.mobile" android:versionCode="25061" android:versionName="0.25.0">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <application android:label="Pixel Composer" android:icon="@drawable/icon"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name="io.github.aeunal.composer.Editor" android:exported="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
+            android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

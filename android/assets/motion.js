@@ -53,7 +53,27 @@ const Motion=(()=>{
     }
   }
 
+  // Inspectors, assistant validation, rendering and exports share these rules.
+  function schema(p){
+    const type=p.options?'choice':typeof p.value==='number'?'integer':'color';
+    return {...p,type,default:p.value,keyable:type!=='choice',
+      interpolation:type==='choice'?[]:['linear','hold','ease-in','ease-out','smooth']};
+  }
+  function validValue(p,value){
+    if(!p)return false;
+    if(p.options)return p.options.includes(value);
+    return typeof p.value==='number'?Number.isInteger(value)&&value>=p.min&&value<=p.max:
+      typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+  }
+  function interpolation(k){return k.hold?'hold':k.interpolation||'linear';}
+  function mixColor(a,b,t){
+    return '#'+[1,3,5].map(i=>{
+      const x=parseInt(a.slice(i,i+2),16),y=parseInt(b.slice(i,i+2),16);
+      return Math.round(x+(y-x)*t).toString(16).padStart(2,'0');
+    }).join('');
+  }
   function validate(d,types) {
+    if(d.loop!==undefined&&typeof d.loop!=='boolean')throw Error('Expected loop on or off');
     checkVariables(d,types);
     const integer=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
     if (!integer(d.frames??24,1,120)||!integer(d.fps??12,1,30)) throw Error('Invalid timeline');
@@ -73,7 +93,9 @@ const Motion=(()=>{
       if(!Array.isArray(n.keys)||n.keys.length>1000) throw Error('Invalid keyframes');
       for(const k of n.keys) {
         const p=types[n.type].params[k.key];
-        if(typeof k.key!=='string'||!p||!integer(k.frame,0,119)||!integer(k.value,p.min,p.max))
+        if(typeof k.key!=='string'||!Object.hasOwn(types[n.type].params,k.key)||p.options||
+           !integer(k.frame,0,119)||!validValue(p,k.value)||
+           k.interpolation!==undefined&&!schema(p).interpolation.includes(k.interpolation))
           throw Error('Invalid parameter key');
       }
     }
@@ -100,7 +122,14 @@ const Motion=(()=>{
         const keys=n.keys.filter(k=>k.key===key).sort((a,b)=>a.frame-b.frame);
         const b=keys.find(k=>k.frame>=f)||keys[keys.length-1];
         const a=keys.filter(k=>k.frame<=f).pop()||keys[0];
-        const t=a.frame===b.frame||a.hold?0:(f-a.frame)/(b.frame-a.frame);
+        const mode=interpolation(a);
+        let t=a.frame===b.frame||mode==='hold'?0:(f-a.frame)/(b.frame-a.frame);
+        if(mode==='ease-in')t*=t;
+        if(mode==='ease-out')t=1-(1-t)**2;
+        if(mode==='smooth')t=t*t*(3-2*t);
+        if(typeof a.value==='string'){
+          p[key]=t===0?a.value:mixColor(a.value,b.value,t);continue;
+        }
         const sampled=a.value+(b.value-a.value)*t;
         p[key]=Math.round(sampled);
         // Keep inspector values integral while rendering moving gradient
@@ -119,12 +148,12 @@ const Motion=(()=>{
     })};
   }
   // Per-frame indexed palettes preserve exact colors for small pixel-art palettes.
-  function gif(w,h,fps) {
+  function gif(w,h,fps,loop=true) {
     const out=[];
     const word=v=>out.push(v&255,v>>8);
     const text=s=>{for(const c of s) out.push(c.charCodeAt(0));};
     text('GIF89a');word(w);word(h);out.push(0xf0,0,0,0,0,0,255,255,255);
-    out.push(33,255,11);text('NETSCAPE2.0');out.push(3,1,0,0,0);
+    if(loop){out.push(33,255,11);text('NETSCAPE2.0');out.push(3,1,0,0,0);}
     function add(buf) {
       const palette=new Map();
       const pixels=new Uint8Array(w*h);
@@ -167,6 +196,6 @@ const Motion=(()=>{
     function drain(){const bytes=Uint8Array.from(out);out.length=0;return bytes;}
     return {add,drain,finish(){out.push(59);return drain();}};
   }
-  return {sample,validate,gif,evaluate};
+  return {sample,validate,gif,evaluate,schema,validValue,interpolation};
 })();
 if(typeof module!=='undefined')module.exports=Motion;

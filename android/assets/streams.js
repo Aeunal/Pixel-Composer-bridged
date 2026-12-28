@@ -70,7 +70,7 @@ const Streams=(()=>{
     }
     try{
       if(kind==='gif'){
-        const gif=motion.gif(w,h,doc.fps||12);
+        const gif=motion.gif(w,h,doc.fps||12,doc.loop!==false);
         for(let i=0;i<count;i++){
           gif.add(await get(i));
           await send(gif.drain());

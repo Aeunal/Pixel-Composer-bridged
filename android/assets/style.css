@@ -129,8 +129,8 @@ body[data-dock="0"] #grip {min-height:48px}
 #tabs {grid-area:4 / 1 / 5 / -1;display:flex;background:#171921;border-top:1px solid var(--line);align-items:center;justify-content:space-evenly;padding:3px 4px 6px;gap:3px}
 #tabs button {flex:1;flex-direction:column;gap:4px;font-size:11px;min-height:52px;color:var(--dim);font-weight:500;padding:0 2px}
 #tabs button[aria-pressed=true],.lit,.key.lit {color:var(--accent)}
-#tabs #add {flex:0 0 50px;background:var(--accent);color:#241715;min-height:46px;border-radius:16px}
-#add svg {width:24px;height:24px}
+#tabs #assistant {flex:0 0 50px;background:var(--accent);color:#241715;min-height:46px;border-radius:16px}
+#assistant svg {width:24px;height:24px}
 body.left #tabs,body.left .tools {flex-direction:row-reverse}
 body.left #mode {margin-right:0;margin-left:auto}
 body.large {grid-template-rows:56px 1fr 0 0}
@@ -262,9 +262,7 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .selectionBox{outline:1px dashed var(--mint)}
 .penTip{position:fixed;pointer-events:none;z-index:10;max-width:min(270px,90vw);padding:8px 12px;font-size:13px;background:#eff3fa;color:#191b22;border-radius:8px;box-shadow:0 2px 12px #0006}
 #handles .rotate:before{content:"↔";background:#122922;border-color:var(--mint);color:var(--mint);width:26px;height:20px;line-height:17px;border-radius:8px;font-size:16px}
-#assistant,.connection button{color:var(--mint)}
-#panel:has(.chat){height:min(90dvh,820px)}
-#sheet:has(.chat){display:flex;flex:1;min-height:0}
+#add,.connection button{color:var(--mint)}
 .chat{display:flex;flex-direction:column;gap:6px;width:100%;min-height:320px}
 .chat select,.chat .row select{font-size:14px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
 .chat .row button{background:var(--tile)}
@@ -283,7 +281,6 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .chatOptions label{display:flex;align-items:center;min-height:38px;gap:3px;font-size:14px}
 .compose textarea{min-width:0;flex:1;color:white;font:15px system-ui;border-radius:14px;border:1px solid #454955;background:#121319;resize:none;padding:10px;user-select:text}
 @media(max-width:395px){#export svg,#project>i{display:none}#export{padding-inline:8px;margin-left:2px}#project{gap:5px}header{padding:0 6px}}
-@media(max-height:570px){#sheet:has(.chat){display:block}.chat{min-height:430px}}
 .offline .messages img{display:block;width:100%;max-height:165px;object-fit:contain;image-rendering:pixelated;margin:12px 0}
 .offline .connection button:first-child{background:var(--mint);color:#14221e;padding:0 12px;flex:0 1 auto}
 .offline .connection{justify-content:space-between}
@@ -351,14 +348,7 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .tuneBody details summary,.tuneMore summary{cursor:pointer;padding:10px 0;min-height:44px}
 .tuneMore{margin-top:14px;border-top:1px solid var(--line)}
 @media(max-height:520px){.tuneHead .previewSize,.tuneHead>div,.tuneTabs{display:none}.tuneDock{display:flex;align-items:center;gap:10px}.tuneHead{order:2;padding:0}.tuneHead button.tile{max-width:none;width:92px;font-size:12px}.tuneDock input.search{flex:1}#sheet:has(.tuneDock){scroll-padding-top:66px}}
-.chatStage{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:8px}
-.chatStage canvas{width:30%;height:clamp(55px,10dvh,90px);object-fit:contain;border-radius:8px}
-.chatStage>div{min-width:0;flex:1}
-.chatStage strong,.chatStage small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.chatStage small{margin-top:5px;font:12px system-ui}
-.chatStage button{background:#203935;color:var(--mint)}
 .chatStart{display:flex;align-items:center;gap:10px;min-height:44px}
-@media(max-height:560px){.chatStage{display:none}}
 .paletteEditor{margin:8px 0;border:1px solid var(--line);background:#222530;padding:12px;border-radius:14px}
 .colorStrip{display:flex;gap:6px;overflow-x:auto;padding:6px 4px;margin:8px 0;position:relative}
 .colorStrip button{flex:none;border-radius:10px;box-shadow:inset 0 0 0 1px #fff3}
@@ -381,3 +371,58 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .tuneBody .desktopPort .archiveField:has(.bitToggle){grid-template-columns:1fr 1fr}
 .tuneBody .desktopPort .archiveField:has(.bitToggle) .portReset{justify-self:end}
 @media(max-width:360px){.tuneHead{gap:7px}.tuneHead button.tile{padding:6px 10px}.tuneBody .archiveField .bitToggle{grid-column:1/-1}}
+
+/* Chat occupies the WebView, including when Android resizes it for the IME. */
+#shade.chatScreen {align-items:stretch;background:var(--panel)}
+.chatScreen #panel {width:100%;height:100%;max-height:100%;border:0;border-radius:0;box-shadow:none}
+.chatScreen #sheet {display:flex;flex:1;min-height:0;overflow:hidden;padding:0 12px 10px}
+.chatScreen #panel>.bar {width:min(100%,820px);margin:auto;padding:0 12px}
+.chatScreen #heading {font-size:16px}
+.chat {margin:0 auto;max-width:796px;min-height:0;position:relative}
+.chatStage {position:relative;min-width:0}
+.chatStage canvas {width:100%;height:clamp(104px,24dvh,320px);display:block;object-fit:contain;background:#0c0d12;border-radius:14px}
+.stageCaption {position:absolute;top:5px;left:6px;padding:3px 6px;border-radius:6px;max-width:94%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:11px system-ui;color:#dddce7;background:#111319bd}
+.transport {display:flex;align-items:center;gap:6px;padding-top:4px}
+.transport button {min-height:40px;font-size:13px;background:var(--tile);padding:0 7px}
+.transport .playChat {background:var(--mint);color:#0b2622;min-width:54px}
+.transport .modeChat[aria-pressed=true],.tuneChat,.chat .row button:last-child {color:var(--mint)}
+.transport input[type=range] {min-width:24px;flex:1;width:0;margin:0}
+.transport small {font:12px system-ui;font-variant-numeric:tabular-nums}
+.chat .messages {flex:1;min-height:0;border-radius:12px;overscroll-behavior:contain;overflow-wrap:anywhere}
+.chat .row button,.chat .row select {margin:0;min-height:40px;height:40px}
+.chat .row button {padding:0 8px;font-size:14px}
+.chatOptions {justify-content:space-between;gap:4px}
+.chatOptions label {font-size:13px}
+.chatOptions label:has(:checked) {color:var(--mint)}
+.chatOptions input {margin:0 3px 0 0}
+.shareSettings {position:absolute;z-index:1;bottom:108px;right:0;left:0;padding:12px 16px;border:1px solid var(--line);background:#242730;box-shadow:0 0 24px #0007;border-radius:14px;max-height:calc(100% - 112px);overflow:auto}
+.chat .tokens {padding:0 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.compose textarea {height:56px;font-size:16px}
+.compose button {min-height:50px;padding-inline:14px}
+.receipt,.chat .noEdit {margin-top:8px;border-top:1px solid #ffffff23}
+.chat .noEdit {color:var(--dim);list-style:none}
+.delta {font:12px/1.6 monospace;white-space:pre-wrap;padding:4px 0}
+.undoChat {margin-top:4px;color:var(--mint);background:#191c24;font-size:13px}
+#track .playMode {color:var(--mint);background:var(--tile);min-height:36px}
+#track input[type=color] {width:64px;height:42px}
+@media(max-height:640px){
+  .chat {gap:3px}
+  .chatStage canvas {height:18dvh}
+  .chat .tokens {display:none}
+  .chatScreen #panel>.bar {height:40px}
+  .chat .row button,.chat .row select {height:36px;min-height:36px}
+}
+@media(max-height:500px){
+  .chat:not(.offline) .row,.chat .stageCaption {display:none}
+  .chatStage canvas {height:15dvh}
+  .chat .messages {padding:6px 10px}
+  .compose textarea,.compose button {height:44px;min-height:44px}
+  .chatScreen #sheet {padding-bottom:4px}
+}
+@media(max-height:375px){
+  .chatStage {display:flex;align-items:center;gap:4px}
+  .chatStage canvas {width:18%;height:40px}
+  .transport {flex:1;padding:0}
+  .transport button {min-width:38px;padding-inline:4px}
+  .chat .row,.chat.offline .stageCaption {display:none}
+}

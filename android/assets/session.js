@@ -71,6 +71,28 @@ const Session = (() => {
       if(!patch)return false;
       this.remember(this.past,patch);this.future.length=0;return true;
     }
+    get undoable(){return this.past.at(-1)?.transaction;}
+    commitAssistant(draft,transaction) {
+      if(!transaction)throw Error('Missing transaction');
+      const before=this.snapshot(),doc=this.doc;
+      try{
+        this.doc=E.validate(draft);
+        const patch=this.difference(before,this.snapshot());
+        if(!patch){this.doc=doc;return false;}
+        const probe=[];
+        this.remember(probe,patch);
+        if(!probe.length)throw Error('Edit would exceed undo storage. Try a smaller change.');
+        patch.transaction=transaction;
+        this.remember(this.past,patch);this.future.length=0;
+        if(!draft.nodes.some(n=>n.id===this.selected))this.selected=draft.output;
+        this.solo=false;
+        return true;
+      }catch(err){this.doc=doc;throw err;}
+    }
+    undoAssistant(id){
+      if(!id||id!==this.undoable)throw Error('A newer edit or project reload prevents this undo');
+      return this.travel(false);
+    }
     travel(redo) {
       const [from,to]=redo?[this.future,this.past]:[this.past,this.future];
       if(!from.length)return false;

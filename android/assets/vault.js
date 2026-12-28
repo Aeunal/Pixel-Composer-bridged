@@ -94,8 +94,18 @@ const Vault=(()=>{
       tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
       tx.objectStore('assets').delete(IDBKeyRange.bound([id],[id,[]]));
       tx.objectStore('meta').delete(['chats',id]);
+      tx.objectStore('meta').delete(['editAccess',id]);
       tx.objectStore('projects').delete(id);
       tx.objectStore('index').delete(id);
+    });
+  }
+  async function editAccess(id,enabled){
+    const key=['editAccess',id];
+    if(enabled===undefined)return (await request(database.transaction('meta').objectStore('meta').get(key)))===true;
+    return new Promise((resolve,reject)=>{
+      const tx=database.transaction('meta','readwrite');
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+      tx.objectStore('meta').put(enabled===true,key);
     });
   }
   async function chats(id,session){
@@ -106,5 +116,5 @@ const Vault=(()=>{
       tx.objectStore('meta').put(session,['chats',id]);
     });
   }
-  return {open,read,list,save,thumbnail,remove,unpack,binary,chats};
+  return {open,read,list,save,thumbnail,remove,unpack,binary,chats,editAccess};
 })();

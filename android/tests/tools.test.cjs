@@ -34,7 +34,7 @@ test('invalid edits, cycles, unsupported commands and unauthorized tools fail cl
   }
   const j=job([response({tool_calls:[call('edit_project',{operations:[{op:'output',id:1}]})]})],false);
   await assert.rejects(j.run(),/unavailable/);
-  assert.equal(j.history[0].tools.length,2);
+  assert.deepEqual(j.history[0].tools.map(t=>t.function.name),['session_status','guide','read_project','sample_frame','validate_edit']);
   assert.equal(j.doc.output,9);
 });
 test('assistant reads its own draft, counts each response once and rejects an unfinished turn',async()=>{

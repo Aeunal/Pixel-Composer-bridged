@@ -201,7 +201,8 @@ function present(next,stats) {
     $('playbackCache').textContent=loop?loop.frames.size+' / '+(state.doc.frames||24)+' cached · '+
       (loop.bytes/1048576).toFixed(1)+' MiB'+(stats.playbackHit?' · Replay':''):'';
   }
-  if(!playing&&!stats.reduced&&!runner.active){refreshThumbnail();window.refreshChatPreview?.();}
+  if(!playing&&!stats.reduced&&!runner.active)refreshThumbnail();
+  window.refreshChatPreview?.();
 }
 function draw(changing=false) {
   clearTimeout(settling);
@@ -213,8 +214,8 @@ function draw(changing=false) {
   const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected&&(!playing||space==='canvas'||!c.tile)).map(c=>+c.dataset.id);
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
   const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
-  const live=Parts.preview();
-  runner.submit(live,state.frame,state.selected,!!playing,{profile,visible,edge,solo:state.solo});
+  const live=window.refreshChatPreview?state.doc:Parts.preview();
+  runner.submit(live,state.frame,state.selected,!!playing,{profile,visible,edge,solo:!window.refreshChatPreview&&state.solo});
   $('mode').replaceChildren(icon('eye'),state.solo?'Solo #'+numberOf(state.selected):'Output #'+numberOf(Parts.output()));
   $('mode').classList.toggle('solo',state.solo);
   $('mode').setAttribute('aria-label',state.solo?'Preview final output':'Solo selected node');
@@ -737,18 +738,25 @@ function inspect() {
       select.value=n.p[key];
       select.onchange=()=>edit(()=>{n.p[key]=select.value;});
     } else {
-      const row=el(inspector,'div','field',param.label);
-      const b=button(row,n.p[key].toUpperCase(),()=>palette(n,key,param.label),'');
-      el(b,'span','swatch').style.background=n.p[key];
+      const animated=n.keys?.some(k=>k.key===key);
+      const shown=animated?Motion.sample(state.doc,state.frame).nodes.find(v=>v.id===n.id).p[key]:n.p[key];
+      const row=el(inspector,'div','field colorParam',param.label);
+      const b=button(row,shown.toUpperCase(),()=>palette(n,key,param.label,shown),'');
+      el(b,'span','swatch').style.background=shown;
+      const diamond=button(row,'',()=>timeline(key),'key'+(animated?' lit':''),'key');
+      diamond.setAttribute('aria-label','Animate '+param.label);
     }
   }
 
   inspector.scrollTop=scroll;
 }
-function palette(n,key,label) {
+function palette(n,key,label,shown=n.p[key]) {
   panel(label+' color');
   const grid=el(sheet,'div','palette');
-  const apply=value=>edit(()=>{n.p[key]=value;});
+  const apply=value=>edit(()=>{
+    if(n.keys?.some(k=>k.key===key))setKey(n,key,value);
+    else n.p[key]=value;
+  });
   for (const value of ['#181524','#382960','#5247a5','#8082ec','#bdabff','#ffffff',
     '#561f42','#9b4065','#ed6265','#ff956b','#ffda87','#fff6c1',
     '#102836','#1f5563','#258e95','#7de4c2','#bbe472','#66934a']) {
@@ -757,8 +765,8 @@ function palette(n,key,label) {
     b.setAttribute('aria-label',value);
   }
   const row=el(sheet,'label','field','Hex');
-  const text=el(row,'input');text.type='text';text.maxLength=7;text.value=n.p[key];
-  const rgb=[1,3,5].map(i=>parseInt(n.p[key].slice(i,i+2),16));
+  const text=el(row,'input');text.type='text';text.maxLength=7;text.value=shown;
+  const rgb=[1,3,5].map(i=>parseInt(shown.slice(i,i+2),16));
   const swatch=el(row,'span','swatch');swatch.style.background=text.value;
   text.oninput=()=>{if (/^#[0-9a-f]{6}$/i.test(text.value)) swatch.style.background=text.value;};
   rgb.forEach((v,i)=>range(sheet,['Red','Green','Blue'][i],v,0,255,value=>{
@@ -1106,9 +1114,11 @@ function paintEditor(n,port) {
   },'tile primary');
 }
 
-function setKey(n,key,value,hold=false) {
+function setKey(n,key,value,mode) {
+  const old=n.keys?.find(k=>k.key===key&&k.frame===state.frame);
+  mode??=old?Motion.interpolation(old):'linear';
   n.keys=(n.keys||[]).filter(k=>k.key!==key||k.frame!==state.frame);
-  n.keys.push({key,frame:state.frame,value,hold});
+  n.keys.push({key,frame:state.frame,value,hold:mode==='hold',interpolation:mode});
 }
 function stopPlayback(){
   const running=playing;
@@ -1117,14 +1127,28 @@ function stopPlayback(){
   if($('playbackCache'))$('playbackCache').textContent='';
   if(running)draw();
   if($('play'))$('play').textContent='Play';
+  window.refreshChatPreview?.();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlayback();});
+function startPlayback(){
+  if(playing)return;
+  const frames=state.doc.frames||24;
+  if(state.doc.loop===false&&state.frame>=frames-1){state.frame=0;draw();}
+  const sync=()=>{if(space==='timeline')syncTimeline?.();window.refreshChatPreview?.();};
+  playing=setInterval(()=>{
+    if(runner.active)return;
+    if(state.doc.loop===false&&state.frame>=frames-1){stopPlayback();inspect();return;}
+    state.frame=(state.frame+1)%frames;
+    draw();sync();
+  },1000/(state.doc.fps||12));
+  sync();
+}
 function timeline(key) {
   if(space!=='timeline'){workspace('timeline');if(!key)return;}
   const sheet=$('track');
   sheet.replaceChildren();
   const n=current(), spec=Engine.types[n.type];
-  const params=Object.keys(spec.params).filter(k=>typeof spec.params[k].value==='number');
+  const params=Object.keys(spec.params).filter(k=>Motion.schema(spec.params[k]).keyable);
   key=key||params[0];
   const frames=state.doc.frames||24, fps=state.doc.fps||12;
   const target=el(sheet,'select','trackTarget');
@@ -1135,13 +1159,7 @@ function timeline(key) {
   const row=el(sheet,'div','row');
   const play=button(row,playing?'Pause':'Play',()=>{
     if(playing){stopPlayback();timeline(key);inspect();return;}
-    play.textContent='Pause';
-    playing=setInterval(()=>{
-      if(runner.active)return;
-      state.frame=(state.frame+1)%(state.doc.frames||24);
-      draw();
-      if(space==='timeline')syncTimeline?.();
-    },1000/fps);
+    startPlayback();play.textContent='Pause';
   },'primary');
   play.id='play';
   const slider=el(row,'input');slider.type='range';slider.min=0;slider.max=frames-1;
@@ -1150,15 +1168,23 @@ function timeline(key) {
   el(sheet,'small','','').id='playbackCache';
   button(row,fps+' fps',()=>{
     closePanel();panel('Timing');
+    const sheet=$('sheet');
     const count=field('Frames','number',frames), rate=field('FPS','number',fps);
     count.max=120;rate.max=30;
+    const repeat=el(el(sheet,'label','field','Loop playback and GIF'),'input');
+    repeat.type='checkbox';repeat.checked=state.doc.loop!==false;
     el(sheet,'p','','1–120 frames, 1–30 fps. Shortening the timeline hides later keys.');
     button(sheet,'Apply',()=>{
       if(!count.value||!rate.value||!count.checkValidity()||!rate.checkValidity())return toast('Check frame count and FPS');
-      edit(()=>{state.doc.frames=+count.value;state.doc.fps=+rate.value;});
+      edit(()=>{state.doc.frames=+count.value;state.doc.fps=+rate.value;state.doc.loop=repeat.checked;});
       timeline(key);
     },'tile primary');
   },'');
+  const modeButton=button(sheet,state.doc.loop===false?'Play once':'Loop',()=>{
+    stopPlayback();edit(()=>{state.doc.loop=state.doc.loop===false;});timeline(key);
+  },'playMode');
+  modeButton.setAttribute('aria-label','Loop playback and GIF');
+  modeButton.setAttribute('aria-pressed',String(state.doc.loop!==false));
   function seek(f,scrub=false) {
     state.frame=f;draw(scrub);syncTimeline();
   }
@@ -1169,21 +1195,23 @@ function timeline(key) {
       const v=Motion.sample(state.doc,f).nodes.find(v=>v.id===state.selected).p[key];
       value.value=v;value.dataset.negative='';value.syncSign?.();
       const k=n.keys?.find(k=>k.key===key&&k.frame===f);
-      hold.checked=Boolean(k?.hold);
+      mode.value=k?Motion.interpolation(k):'linear';
     }
   }
   slider.oninput=()=>{stopPlayback();play.textContent='Play';seek(+slider.value,true);inspect();};
-  let value,hold;
+  let value,mode;
   if(key) {
     const line=el(sheet,'div','field');
     const names=el(line,'select');names.setAttribute('aria-label','Parameter');
     for(const p of params)el(names,'option','',spec.params[p].label).value=p;
     names.value=key;names.onchange=()=>timeline(names.value);
-    value=el(line,'input');value.type='number';value.min=spec.params[key].min;value.max=spec.params[key].max;
+    const field=Motion.schema(spec.params[key]),color=field.type==='color';
+    value=el(line,'input');value.type=color?'color':'number';
+    if(!color){value.min=field.min;value.max=field.max;}
     value.setAttribute('aria-label','Key value');
     if(+value.min<0)signButton(line,value);
-    const label=el(line,'label','','Hold ');
-    hold=el(label,'input');hold.type='checkbox';
+    mode=el(line,'select');mode.setAttribute('aria-label','Interpolation');
+    for(const m of field.interpolation)el(mode,'option','',m.charAt(0).toUpperCase()+m.slice(1)).value=m;
     const buttons=el(sheet,'div','grid');
     function change(fn) {
       stopPlayback();
@@ -1191,7 +1219,7 @@ function timeline(key) {
     }
     button(buttons,'Set key',()=>{
       if(!value.value||!value.checkValidity())return toast('Enter '+value.min+' to '+value.max);
-      change(()=>setKey(n,key,+value.value,hold.checked));
+      change(()=>setKey(n,key,color?value.value:+value.value,mode.value));
     },'tile primary');
     button(buttons,'Remove key',()=>change(()=>{n.keys=(n.keys||[]).filter(k=>k.frame!==state.frame||k.key!==key);}));
     const keys=el(sheet,'div','tools-paint');keys.style.marginTop='8px';
@@ -1199,7 +1227,7 @@ function timeline(key) {
       button(keys,'◆ '+(k.frame+1)+' · '+k.value,()=>{seek(k.frame);inspect();},'');
     }
     el(sheet,'p','','Set a value on two different frames to interpolate. Hold keeps the first value until the next key.');
-  } else el(sheet,'p','','Select a node with numeric parameters to add keys.');
+  } else el(sheet,'p','','Select a node with color or number parameters to add keys.');
   syncTimeline();
 }
 function sequence(kind) {

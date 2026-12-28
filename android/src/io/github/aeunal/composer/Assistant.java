@@ -202,7 +202,7 @@ public final class Assistant {
                 JSONObject input=new JSONObject(message);
                 JSONObject body=new JSONObject().put("model",settings.getString("model"))
                     .put("messages",input.getJSONArray("messages")).put("tools",input.getJSONArray("tools"))
-                    .put("max_tokens",3072).put("stream",false);
+                    .put("max_tokens",6144).put("stream",false);
                 String base=settings.getString("url");
                 URL url=new URL(base.endsWith("/chat/completions")?base:base+"/chat/completions");
                 HttpsURLConnection conn=(HttpsURLConnection)url.openConnection();
