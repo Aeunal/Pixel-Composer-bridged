@@ -139,6 +139,9 @@ def visibility(source, slot, ports):
         if index not in ports:
             continue
         terms = []
+        pair = [x.strip() for x in expr.split(',')]
+        if len(pair)==2 and pair[0]==pair[1]:
+            expr = pair[0]
         for term in expr.split('||'):
             match = re.fullmatch(r'\s*(!?)\s*(\w+)\s*(?:(==|!=)\s*(-?\d+))?\s*',term)
             if not match:
@@ -173,9 +176,14 @@ def descriptors(script, scripts, block=False, sections=None):
         ports.update(descriptors(scripts['node_fn'],scripts))
         offsets['inl'] = len(ports)
     if re.search(r':\s*_Node_Strand_Affector\s*\(',source,re.I):
-        # The base class isn't distributed in this source tree. The three
-        # constructors agree on the six fixed ports before the local block.
+        # scripts/_node_strand_affector, outside the CI node_* sparse checkout.
+        ports.update({'0':['Strand','Strand'], '1':['Shape','EScroll',{'default':0,'options':['Point','Band']}],
+                      '2':['Position','Vec2',{'default':[0,0]}], '3':['Range','Float',{'default':4}],
+                      '4':['Direction','Rotation',{'default':0}], '5':['Falloff','Slider',{'default':.2,'bounds':[0,1,.01]}]})
         offsets['i'] = 6
+    if re.search(r':\s*Node_Shader_Generator\s*\(',source,re.I):
+        # See scripts/__node_shader_generator. Child classes start at port 1.
+        ports['0'] = ['Dimension','Dimension']
     menus = dict(re.findall(r'([.\w]+)\s*=\s*(?:__enum_array_gen\(\s*)?(\[[^\]]{1,4096}\])',source))
     if re.search(r':\s*Node_3D_(Mesh|Object)\s*\(', source, re.I):
         ports.update({'0':['Position','Vec3',{'default':[0,0,0]}], '1':['Rotation','Quaternion'],
@@ -237,7 +245,7 @@ def descriptors(script, scripts, block=False, sections=None):
         return ports
     for idx,label,kind in re.findall(r'newInput\(\s*(\d+)\s*,\s*nodeValue\(\s*"([^"]+)"\s*,\s*self\s*,\s*CONNECT_TYPE.input\s*,\s*VALUE_TYPE\.(\w+)',source):
         ports.setdefault(idx,[label,kind.capitalize()])
-    for off, idx in re.findall(r'^\s*newActiveInput\(\s*'+SLOT+r'\s*\)', source, re.M):
+    for off, idx in re.findall(r'^\s*newActiveInput\(\s*'+SLOT+r'\s*[,)]', source, re.M):
         index = slot(off,idx)
         if index is not None:
             ports[index] = ['Active','Bool',{'default':True}]
@@ -292,20 +300,24 @@ def catalog(root):
         sections = []
         ports = descriptors(script,scripts,sections=sections) if script else {}
         repeat = {}
-        if effects and script and key.lower().startswith('node_pb_draw_') and '0' in ports:
+        if key.lower()=='node_rigid_render':
+            repeat = dict(repeatFrom=4,repeat={'0':['Object','Rigid']})
+        elif effects and script and key.lower().startswith('node_pb_draw_') and '0' in ports:
             repeat = dict(repeatFrom=max(map(int,ports),default=-1)+1,repeat=effects)
-        elif script and key.lower() in ('node_composite','node_normal_light','node_camera','node_path','node_path_3d','node_path_array','node_equation','node_3d_scene'):
+        elif script and key.lower() in ('node_composite','node_normal_light','node_camera','node_path','node_path_3d','node_path_array','node_equation','node_3d_scene',
+                                          'node_stack','node_path_smooth','node_path_l_system','node_array_add'):
             items = descriptors(script,scripts,True)
             if items and set(map(int,items))==set(range(len(items))):
                 repeat = dict(repeatFrom=max(map(int,ports),default=-1)+1,repeat=items)
         yield dict(key=key, title=info.get('name') or key, desc=info.get('tooltip') or '',
                    category=f.relative_to(base).parts[0], ports=ports, sections=sections, **repeat)
     # Older projects still use this constructor even though it is absent
-    # from the desktop Add menu. Keep it out of the creation catalog.
-    if 'node_grid_noise' in scripts:
-        sections = []
-        yield dict(key='Node_Grid_Noise',title='Grid Noise',category='Legacy',desc='',
-                   legacy=True,ports=descriptors(scripts['node_grid_noise'],scripts,sections=sections),sections=sections)
+    # from the desktop Add menu. Mark their origin for catalog searches.
+    for key in ('Node_Grid_Noise','Node_Iterate_Inline','Node_Feedback_Inline'):
+        if key.lower() in scripts:
+            sections = []
+            yield dict(key=key,title=key[5:].replace('_',' '),category='Legacy',desc='',
+                       legacy=True,ports=descriptors(scripts[key.lower()],scripts,sections=sections),sections=sections)
 
 
 def images(root):

@@ -982,3 +982,5 @@
 "Node_pSystem_Wrap","pSystem","Graph only","",""
 "Node_pSystem_from_Points","pSystem","Graph only","",""
 "Node_Grid_Noise","Legacy","Approximation","random_tile","seed"
+"Node_Iterate_Inline","Legacy","Graph only","",""
+"Node_Feedback_Inline","Legacy","Graph only","",""

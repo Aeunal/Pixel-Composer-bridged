@@ -135,11 +135,25 @@ const Archive=(()=>{
     const dock=el(sheet,'div','tuneDock');
     sheet.prepend(dock);
     const head=el(dock,'div','tuneHead');
-    const canvas=el(head,'canvas');canvas.setAttribute('aria-label','Draft preview');
+    const zoom=button(head,'',()=>{
+      const expanded=head.classList.toggle('expanded');
+      zoom.setAttribute('aria-expanded',String(expanded));
+    },'previewSize');
+    zoom.setAttribute('aria-label','Resize draft preview');zoom.setAttribute('aria-expanded','false');
+    const canvas=el(zoom,'canvas');canvas.setAttribute('aria-label','Draft preview');
     const info=el(head,'div');
     el(info,'strong','','Frame '+(state.frame+1));
     const note=el(info,'small','','Current output');
     head.append(apply);
+    if(state.selected!==state.doc.output){
+      let selected=false;
+      const toggle=button(info,'Show layer',()=>{
+        selected=!selected;
+        toggle.textContent=selected?'Show output':'Show layer';
+        focus=selected?state.selected:state.doc.output;
+        paint(cache.get(focus)||results.get(focus));update();
+      },'targetSwitch');
+    }
     const filter=el(dock,'input','search');
     filter.type='search';filter.placeholder='Find a setting';filter.setAttribute('aria-label',filter.placeholder);
     const nav=el(dock,'div','tuneTabs');
@@ -193,8 +207,10 @@ const Archive=(()=>{
       canvas.width=tile.width;canvas.height=tile.height;
       canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(tile.pixels),tile.width,tile.height),0,0);
     }
-    paint(results.get(state.doc.output));
-    let timer,worker,busy=false,pending=false,revision=0,known,latest;
+    let focus=state.doc.output;
+    paint(results.get(focus));
+    const cache=new Map();
+    let timer,worker,busy=false,pending=false,revision=0,known;
     function submit(){
       if(busy){pending=true;return;}
       try{
@@ -204,18 +220,17 @@ const Archive=(()=>{
           worker=new Worker('worker.js');
           worker.onmessage=({data})=>{
             busy=false;
-            const tile=data.updates?.find(t=>t.id===d.output);
-            if(tile)latest=tile;
+            for(const tile of data.updates||[])cache.set(tile.id,tile);
             if(data.serial===revision){
-              if(!data.error)paint(latest);
-              note.textContent=data.error?'Preview unavailable':'Draft output';
+              if(!data.error)paint(cache.get(focus));
+              note.textContent=data.error?'Preview unavailable':focus===state.doc.output?'Draft output':'Draft layer';
             }
             if(pending){pending=false;submit();}
           };
           worker.onerror=()=>{busy=false;note.textContent='Preview unavailable';worker.terminate();worker=null;known=null;};
         }
         const pack=Pipeline.pack(d,known||new Map());
-        worker.postMessage({doc:pack.doc,selected:d.output,frame:state.frame,visible:[],serial:revision,edge:256});
+        worker.postMessage({doc:pack.doc,selected:focus,frame:state.frame,visible:[],serial:revision,edge:256});
         known=pack.images;busy=true;
       }catch(err){note.textContent='Check settings';}
     }
@@ -389,19 +404,23 @@ const Archive=(()=>{
         }catch(err){toast(err.message);}
       },'tile primary');
       if(data.attributes)button(extras,'Export desktop copy',()=>ready()&&deliver('pxc',new TextEncoder().encode(JSON.stringify(data))));
+      if(target){
+        applyButton.setAttribute('aria-label','Apply to this project');
+        applyButton.textContent='Apply';
+      }
       if(target)button(extras,'All nodes',()=>ready()&&inspect(data,title,back,undefined,true));
       function renderNode(list,{n,text}){
         const row=el(list,target?'div':'details',target?'tuneBody':'archiveRow');
         if(!target){
-        el(row,'summary','',text+(n.id!=null&&n.id===data.previewNode?' · Output':''));
-        if(n===data.nodes[focus])row.open=true;
+          el(row,'summary','',text+(n.id!=null&&n.id===data.previewNode?' · Output':''));
+          if(n===data.nodes[focus])row.open=true;
         }
         const spec=index.get(String(n.type).toLowerCase());
         function populate(){
           if(!target&&(!row.open||row.children.length>1))return;
           if(!target){
-          el(row,'p','',spec?.desc||String(n.type));
-          if(rendered.has(refs.get(n.id)-1))el(row,'small','','Mapped mobile layer');
+            el(row,'p','',spec?.desc||String(n.type));
+            if(rendered.has(refs.get(n.id)-1))el(row,'small','','Mapped mobile layer');
           }
           if(n.attri)structured(target?extras:row,'Node attributes',n.attri,x=>n.attri=x);
           if(!Array.isArray(n.inputs))return;
@@ -437,7 +456,10 @@ const Archive=(()=>{
             el(row,'small',queried.has(port)?'readPort':'savedPort',status+(kind?' · '+kind:''));
             if(target&&port.attri)structured(extras,caption+' · attributes',port.attri,x=>port.attri=x);
             if(linked){
-              el(row,'p','',caption+' ← #'+(refs.get(port.from_node)??'?')+' / '+(port.from_index??0));
+              const upstream=data.nodes[refs.get(port.from_node)-1];
+              const from=index.get(upstream?.type?.toLowerCase())?.title||upstream?.name||'Source';
+              el(row,'strong','',label);
+              el(row,'p','wireName',from+' · #'+(refs.get(port.from_node)??'?')+' · Output '+(port.from_index??0));
               const original=data.nodes[refs.get(port.from_node)-1];
               const outputs=original?.outputs;
               if(outputs?.length>1){
@@ -460,6 +482,16 @@ const Archive=(()=>{
                 v.forEach((x,j)=>control(fold,'Color '+(j+1),'Color',null,x,color=>v[j]=color));
               };
               if(!target&&port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+              return;
+            }
+            if(!linked&&!port.anim&&!port.global_use&&Array.isArray(v)&&v.length>6&&v.length<=128&&
+                v.every(Number.isFinite)&&/^(Float|Int|Slider|ISlider|Rotation|Color|Seed)$/i.test(kind)){
+              const fold=el(row,'details','archiveField');
+              el(fold,'summary','',label+' · '+v.length+' values');
+              fold.ontoggle=()=>{
+                if(!fold.open||fold.children.length>1)return;
+                v.forEach((x,j)=>control(fold,label+' '+(j+1),kind,meta,x,next=>v[j]=next));
+              };
               return;
             }
             if(!simple){
@@ -518,7 +550,8 @@ const Archive=(()=>{
                 }catch{/* Non-JSON strings remain editable through the port. */}
               }
               const tag=linked?'connection':port.anim?'keyframes':port.global_use?'global binding':'value and options';
-              structured(row,caption+' · '+tag,port,x=>{
+              if(target&&linked)el(row,'small','','Edit wiring in Graph');
+              structured(target&&linked?extras:row,caption+' · '+tag,port,x=>{
                 if(x.from_node!=null&&!refs.has(x.from_node))throw Error('Unknown source node');
                 if(x.from_index!=null&&(!Number.isInteger(x.from_index)||x.from_index<0))throw Error('Invalid source output');
                 n.inputs[i]=x;

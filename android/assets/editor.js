@@ -368,26 +368,69 @@ function detailedInputs(n){
     const i=el(row(label),'input');i.value=r[k];i.maxLength=128;
     readers.push(()=>{if(!re.test(i.value))throw Error('Check '+label);r[k]=i.value;});
   }
+  // Keep packed RGBA and fractional stop times intact until a field changes.
+  // Only instantiate the picker for the selected entry, even for 256 colors.
   function palette(obj,k,label){
     if(!Array.isArray(obj[k])||!obj[k].length)return;
-    const stops=Array.isArray(obj[k][0]);
-    const i=el(row(label),'textarea');
-    const format=v=>'#'+[0,8,16,24].map(s=>((v>>>s)&255).toString(16).padStart(2,'0')).join('');
-    i.value=obj[k].map(v=>stops?v[0]+' '+format(v[1]):format(v)).join('\n');i.rows=3;
-    readers.push(()=>{
-      const a=i.value.trim().split(/\n/);
-      if(a.length>(stops?128:256))throw Error('Too many colors');
-      obj[k]=a.map(line=>{
-        const parts=line.trim().split(/\s+/),hex=parts.pop(),t=Number(parts[0]);
-        if(!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)||parts.length!==(stops?1:0)||stops&&!(t>=0&&t<=1))
-          throw Error('Check '+label);
-        const c=parseInt((hex.slice(7)||'ff')+hex.slice(5,7)+hex.slice(3,5)+hex.slice(1,3),16);
-        return stops?[t,c]:c;
+    const stops=Array.isArray(obj[k][0]),limit=stops?128:256;
+    const list=obj[k].map(v=>stops?{position:v[0],color:v[1]}:{color:v});
+    const group=el(body,'div','paletteEditor');
+    const bar=el(group,'div','row');
+    el(bar,'strong','',label);
+    const count=el(bar,'small');
+    const strip=el(group,'div','colorStrip');
+    const editor=el(group,'div','colorEdit');
+    const swatch=el(editor,'input');swatch.type='color';swatch.setAttribute('aria-label',label+' color');
+    const alpha=el(el(editor,'label','','Alpha'),'input');alpha.type='number';alpha.min=0;alpha.max=255;alpha.step=1;
+    alpha.setAttribute('aria-label',label+' alpha');
+    const time=el(el(editor,'label','','Position'),'input');
+    time.type='number';time.min=0;time.max=1;time.step='any';time.setAttribute('aria-label',label+' position');
+    time.parentNode.hidden=!stops;
+    const slide=el(group,'input');slide.type='range';slide.min=0;slide.max=1;slide.step=.001;
+    slide.hidden=!stops;slide.setAttribute('aria-label',label+' stop');
+    const actions=el(group,'div','row');
+    const remove=button(actions,'Remove',()=>{
+      if(list.length>1){list.splice(active,1);select(Math.min(active,list.length-1));}
+    },'');
+    const add=button(actions,stops?'Add stop':'Add color',()=>{
+      if(!recordColor()||list.length>=limit)return;
+      const next={...list[active]};
+      if(stops)next.position=(next.position+(list[active+1]?.position??1))/2;
+      list.splice(active+1,0,next);select(active+1);
+    },'');
+    const hex=v=>'#'+[0,8,16].map(s=>((v>>>s)&255).toString(16).padStart(2,'0')).join('');
+    let active=0;
+    function recordColor(){
+      if(!alpha.value||!alpha.checkValidity()||stops&&(!time.value||!time.checkValidity()))return false;
+      const [r,g,b]=swatch.value.slice(1).match(/../g).map(x=>parseInt(x,16));
+      list[active].color=(r|g<<8|b<<16|alpha.valueAsNumber<<24)>>>0;
+      if(stops)list[active].position=time.valueAsNumber;
+      strip.children[active].style.backgroundColor=swatch.value;
+      return true;
+    }
+    function select(j){
+      active=j;strip.replaceChildren();
+      list.forEach((v,i)=>{
+        const b=button(strip,'',()=>{if(recordColor())select(i);},'');
+        b.style.backgroundColor=hex(v.color);b.setAttribute('aria-label',label+' '+(i+1));
+        b.setAttribute('aria-pressed',String(i===j));
       });
-      if(stops)obj[k].sort((a,b)=>a[0]-b[0]);
+      count.textContent=(j+1)+' / '+list.length;
+      swatch.value=hex(list[j].color);alpha.value=list[j].color>>>24;
+      if(stops)slide.value=time.value=list[j].position;
+      remove.disabled=list.length===1;add.disabled=list.length>=limit;
+      const tile=strip.children[j];
+      strip.scrollLeft=tile.offsetLeft-strip.clientWidth/2+tile.clientWidth/2;
+    }
+    swatch.oninput=alpha.oninput=recordColor;
+    time.oninput=()=>{if(recordColor())slide.value=time.value;};
+    slide.oninput=()=>{time.value=slide.value;recordColor();};
+    select(0);
+    readers.push(()=>{
+      if(!recordColor())throw Error('Check '+label);
+      obj[k]=stops?list.map(x=>[x.position,x.color]).sort((a,b)=>a[0]-b[0]):list.map(x=>x.color);
     });
   }
-
   if(['random_shape','recursive_subdiv'].includes(n.type)||r.pathSeeded||r.mapSeeded||r.borderStream||
       n.type==='strands'&&r.meshAngle||n.type==='3d_particle'&&r.emitter){
     r.sequence??=r.signed?1:0;

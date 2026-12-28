@@ -51,6 +51,11 @@ const assert=require('node:assert/strict');
       for(const id of ids){
         await page.evaluate(id=>choose(id),id);
         await page.locator('#inspector button').filter({hasText:/Directions and settings|Desktop settings/}).first().tap();
+        if(title==='Random Shape Processor'&&id===6){
+          const color=page.locator('.paletteEditor input[type=color]').first();
+          await color.fill('#f69754');
+          await page.screenshot({path:'palette.png'});
+        }
         if(id===15)await page.locator('#sheet button').filter({hasText:'↖'}).tap();
         await page.locator('#sheet button').filter({hasText:/^Apply$/}).tap();
         assert.ok(await page.evaluate(()=>$('shade').hidden),title+' settings');
@@ -59,12 +64,8 @@ const assert=require('node:assert/strict');
       if(title==='Random Shape Processor'){
         await page.evaluate(()=>choose(42));
         await tap('Original inputs · #42');
-        const label='5 · Amount · value and options';
-        await tap(label);
-        const field=page.getByLabel(label,{exact:true});
-        const orig=JSON.parse(await field.inputValue());
-        orig.r.d=[2,2,2,2,2,2,2];
-        await field.fill(JSON.stringify(orig));
+        await tap('Amount · 7 values');
+        for(let i=1;i<=7;i++)await page.getByLabel('Amount '+i+' · Value',{exact:true}).fill('2');
         await tap('Graph and export');
         await tap('Open edited copy');
         await page.waitForFunction(()=>state.doc.nodes.find(n=>n.id===42)?.p.count===2);
@@ -128,7 +129,9 @@ const assert=require('node:assert/strict');
     await page.getByText('Draft output',{exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>current().p.cull),'CW');
     await page.screenshot({path:'node-culling.png'});
-    await tap('Apply to this project');
+    await page.getByRole('button',{name:'Resize draft preview'}).tap();
+    await page.screenshot({path:'node-expanded.png'});
+    await page.getByRole('button',{name:'Apply to this project'}).tap();
     await page.waitForFunction(()=>current().p.cull==='CCW'&&!runner.active);
     await visiblePainted();
     await page.waitForFunction(()=>[...document.querySelectorAll('#nodes canvas')].some(c=>

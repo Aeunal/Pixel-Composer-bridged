@@ -1464,8 +1464,8 @@ const Desktop=(()=>{
     const type=n.type.toLowerCase();
     if(type==='node_array'&&i>=2)return ['Item '+(i-1),['Any','Surface','Float','Color','Text'][n.inputs[0]?.r?.d]||'Any'];
     if(type==='node_switch'&&i>=4)return [(i%2?'Value ':'Case ')+(Math.floor(i/2)-1),i%2?'Any':n.inputs[2]?.r?.d?'Text':'Float'];
-    if(!['node_group','node_canvas_group'].includes(type))return;
-    const input=lookup(n.attri?.custom_input_list?.[i]);
+    if(!['node_group','node_canvas_group','node_pixel_builder'].includes(type))return;
+    const input=lookup(n.attri?.custom_input_list?.[type==='node_pixel_builder'?i-4:i]);
     if(input?.type!=='Node_Group_Input')return;
     const get=k=>input.inputs?.[k]?.r?.d??input.inputs?.[k]?.raw_value?.d;
     const mode=get(0),id=get(2),label=input.name||'Input '+(i+1),meta={};
