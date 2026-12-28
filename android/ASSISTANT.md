@@ -1,28 +1,41 @@
 # Project assistant
 
-Open **Chat** in the center of the bottom bar. The top of the screen shows the current output, a frame slider and playback controls. Tap **Loop** to switch to **Once**. This setting changes both playback and GIF export. Scrubbing changes the current frame. Tap **Tune** to edit on Canvas or close Chat to return to your previous workspace. The top-bar **+** opens Add node.
+Tap **Chat** in the center of the bottom bar. Tap the project title to browse Assets. The pencil opens Canvas and the editor tabs. From there, **Settings → Export** saves an editable project, PNG, sprite sheet or GIF.
 
-Each project has its own conversations, token counts and **Allow edits** setting in local storage. New projects start read-only. Enabling edits lets the assistant change the open project on future requests, across conversations and restarts, until you turn it off. Exports, duplicates and recovered copies leave those permissions and conversations behind. Removing a project removes its local conversations and permission. Opening a built-in sample starts a fresh copy.
+Pinch the preview to zoom, drag to pan and tap the percentage to fit. Double-tap to zoom in or fit. The play button starts or pauses playback without changing the view. Drag the slider to scrub. The repeat icon glows mint when looping is on. Switch it off to stop at the last frame and omit the loop instruction from GIF exports.
 
-With a configured endpoint the assistant opens on launch. Clear **Sharing → Open chat on launch** to start on Canvas.
+## Sessions and preferences
+
+- The history icon opens the session list. Select a conversation, start a new one, check usage, delete a session or open the offline **Guide**. Deleting a session keeps your edits.
+- The sliders icon opens **Chat settings**. **Allow edits**, **Preview**, **Share draft frames** and the reference project are stored per project. They apply across conversations and app restarts until you change them. When sharing is active, a small indicator appears on the sliders and a line above the message field lists what can be shared.
+- New projects start read-only with no shared images or reference. Duplicates, recovered copies and exported projects leave these permissions and conversations behind. Removing a project removes its local preferences and conversations. Opening a built-in sample starts a fresh copy.
+- With a configured endpoint the assistant opens on launch. Clear **Chat settings → Open chat on launch** to start on Canvas.
 
 ## Connect on Android
 
-1. Open **Project assistant → Set up connection → Connect a model**.
+1. Open **Chat → Set up connection → Connect a model**.
 2. Enter a trusted HTTPS API base such as `https://your-host.example/v1`. A full URL ending in `/chat/completions` also works. Redirects are disabled.
 3. Enter your server's exact model identifier for a tool-capable deployment and your key in the native Android form. Use a restricted key and a spending limit on the server. Save to store the encrypted connection on this device. Saving does not test connectivity.
-4. Send **Explain my graph** to check text and tool support. Turn on **Preview** to include an image. Turn on **Allow edits** for a request such as “Insert an invert effect at 30% mix between the sun and the first blend. Keep the current output.”
+4. Send **Explain my graph** to check text and tool support. Turn on **Preview** in Chat settings to include the current output. Turn on **Allow edits** for a request such as “Insert an invert effect at 30% mix between the sun and the first blend. Keep the current output.”
 
-The **Guide** button works offline. Search for a node or parameter to see its type identifier, ports, ranges and options. The model reads the same registry via the guide tool. Use **+** beside the session selector for a new conversation after the first message. Tap the trash icon twice to delete the selected session.
+## Attach a reference
+
+Tap the paperclip next to the message field. Choose an image, take a photo with a camera app or pick a UTF-8 text file. Review the thumbnails or file names and tap × to remove a selection. Send a prompt such as “Use this photo’s sky colors and silhouette layers. Keep the current canvas size and animate only the clouds.”
+
+- Up to three attachments per message. Images must be decodable on this device, at most 24 MB and 64 megapixels. The app sends a still image resized to at most 896 pixels on the longest side. Re-encoding strips camera metadata and composites transparency against a dark background.
+- Text, Markdown, CSV, JSON and log files must fit within 48 KB and 16,000 characters each. The entire selected text goes to the configured server. Check files for sensitive content before sending.
+- These references do not add layers to the project. Image understanding requires a vision-enabled model. The native HTTPS bridge also limits each complete request to 2.5 million characters. If a large request fails, try fewer images or disable automatic preview sharing.
 
 ## What gets sent
 
 - Each request goes through the Android HTTPS bridge to the configured server. The URL, model and authorization header come from native settings. JavaScript receives the model name, host, readiness and model response. The API key stays in the native client.
 - Sending includes the current prompt, up to 12 recent messages truncated to 4,000 characters each with up to 4,000 additional characters of edit receipt per message, selection ID, current frame, available tools and the node index. A session stores up to 120 messages locally. Earlier conversation text may contain details of a previously shared reference.
-- The model may request graph data from the open project. Choose a saved project under **Sharing** to allow one additional graph for this message. References are read-only. The tools omit raw image assets, desktop payloads, other sessions, file paths and credentials.
+- The model may request graph data from the open project. Choose a saved project under **Chat settings** to allow one additional graph until you clear it. References are read-only. The tools omit raw image assets, desktop payloads, other sessions, file paths and credentials.
 - **Preview** shares the current output as a PNG, at most 512 pixels on its longest side. The image itself is not retained in the local chat log. Check your server's data retention before sharing artwork. No images are sent just by opening the assistant.
-- **Sharing → Share up to 3 draft frames this turn** enables the optional image tool. It renders requested output frames in an isolated worker at up to 256 pixels on the longest side. A reduced frame can differ from a full export. Only enable these image options with a vision-capable server. Preview, draft images and reference selection reset after sending. Closing Chat stops an in-progress request and discards uncommitted edits. A server may still bill a cancelled request.
-- The token line counts provider-reported usage across model calls in the selected session. Input and output use `prompt_tokens` and `completion_tokens`. The total uses `total_tokens` when present, otherwise the sum of both reported counts. Responses with no usable total are marked unreported. This is not a billing ledger.
+- **Share draft frames** lets the model ask for up to three output images per turn, rendered at up to 256 pixels on the longest side. A reduced frame can differ from a full export.
+- Attachment contents are included only in the current turn. Tool calls may send them again within that turn. Local chat history keeps filenames, prompts and replies, which may describe their contents. Manually attached images are sent even if automatic **Preview** sharing is off.
+- Leaving Chat while a request is running cancels the request and discards uncommitted edits. A server may still bill a cancelled request.
+- The session list shows provider-reported usage across model calls in the selected session. Input and output use `prompt_tokens` and `completion_tokens`. The total uses `total_tokens` when present, otherwise the sum of both reported counts. Responses with no usable total are marked unreported. This is not a billing ledger.
 
 ## Skills and tools
 
