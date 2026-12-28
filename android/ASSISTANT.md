@@ -2,6 +2,8 @@
 
 The speech bubble in the top bar opens one conversation at a time. Each project's sessions and token counts live in IndexedDB on this installation. Project export, duplication and recovery leave chats behind. Removing a project deletes its chats. Opening a sample in Assets starts a fresh copy.
 
+With a configured endpoint the assistant opens on launch. Clear **Shared context → Open chat on launch** to start on Canvas. Tap **Tune** to inspect the result in the editor. The thumbnail updates locally when rendering finishes. **Preview** controls whether pixels are sent to the model.
+
 ## Connect on Android
 
 1. Open **Project assistant → Set up connection → Connect a model**.
@@ -27,6 +29,7 @@ The protocol is non-streaming OpenAI-compatible Chat Completions with function t
 | Tool | Available data and actions |
 | --- | --- |
 | `guide` | Without a topic, list skills, node IDs and device limits. With a topic, return one descriptor or workflow. Skills cover composition, insertion, animation, inspection and editing. |
+| `browse_examples` | Search the built-in examples by title, section or desktop node type with `query`. The first 24 matches include one-based example IDs. Pass `example_id` to read one mapped graph and optional `node_id` for its animation. Examples are read-only. |
 | `read_project` | Supply `project` as `current` or `reference`. Read title, dimensions, output, timing and nodes. Optional `node_id` retrieves one node's keyframes and expressions. |
 | `edit_project` | Available only with explicit edit permission. Apply an ordered batch of up to 64 operations to the current draft. |
 
@@ -45,6 +48,10 @@ For example, given a free ID 12 and a wire from ID 3 to input 1 of ID 4, insert 
   ]
 }
 ```
+
+Use `map` with a target `id`, a `key` from the node descriptor’s maps and a `source` ID to connect an optional surface. Use `unmap` with the same target and key to disconnect it. For instance, a Combine RGB node accepts red, green, blue, alpha and base maps. The editor validates graph dependencies and rejects cycles.
+
+The example tool returns the supported mobile representation with coverage information. Some example outputs are partial. Reading an example does not load it into the session or train the model. Only the requested example data is passed to the endpoint during the turn.
 
 Other operations are `set` for named parameters, `bypass` for an effect, `output` for the final node and `timing` for duration and frame rate. A bad port, unknown ID, cycle, invalid value, interrupted response or unsupported operation stops the turn. The model can inspect its staged changes before replying. Successful changes commit together as one undo step. The tools cannot execute code, open arbitrary URLs, delete files, import image bytes, export files or edit other projects.
 

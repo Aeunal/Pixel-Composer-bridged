@@ -2,6 +2,28 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
+## Composer Preview 0.24.1
+
+**Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
+
+### Start with chat or Canvas
+
+Set up an endpoint from the speech bubble. Chat opens at launch after a model is configured. Uncheck **Shared context → Open chat on launch** to start on Canvas. **Tune** returns to the working project. The output thumbnail in chat stays local unless you explicitly share a preview. The model can search the built-in examples and read their mobile graphs, including a single node's keyframes. It cannot browse saved private projects. **Allow edits** applies to one turn and a successful batch has one undo step. See the [assistant guide](ASSISTANT.md).
+
+### Tune one layer
+
+Choose **Original inputs** on a layer imported from PXC. Browse sections from the desktop layout or search for a parameter. **Show layer** isolates the selected layer in the draft preview. Tap the preview to enlarge it. Changes run after a short pause, using a separate worker with a 256-pixel preview limit. **Apply** commits the draft. Closing the sheet cancels it. **Graph and export** includes metadata, a link to the full graph, inactive fields where available and copy/export options. **Desktop settings** edits renderer-specific details such as individual colors, opacity and gradient stop positions. Some mobile-only controls require the editable mobile file to preserve their values.
+
+Desktop descriptors cover the 35,704 populated input instances in the bundled library. The release checks each instance for a label and kind, including custom group inputs. A descriptor can still require a fallback editor. A read during import can use only part of the value. Scripts, some dynamic settings, custom widgets, simulation state and many rendering nodes remain unsupported. In the [coverage report](desktop-coverage.csv) 749 definitions still have graph-only status. Of the 985 entries, three are legacy constructors. There are 897 mapped surface layers among 2,210 bundled node instances. This denominator also includes tutorial annotations, routing and value nodes.
+
+Combine RGB and Combine HSV use optional color-channel connections under **Surface maps**. Sampled greyscale is mean RGB times opacity. An absent alpha input defaults to opaque. The RGB mode can instead extract the respective straight RGBA component. HSV also supports HSL conversion. Array inputs support direct Array nodes. Changes to array wiring have to be made in the source graph to survive PXC export. Fourteen extra data node types support bounded static evaluation. Animated arrays and dynamic expressions can still need the desktop runtime.
+
+### Verification
+
+[Build 60](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52352740551) uses [78a66af](https://github.com/Aeunal/Pixel-Composer-bridged/commit/78a66af303f1969c30396c9ba5a1a052cc916227). The 128 tests include label and kind coverage on all populated example inputs. In 59 desktop GL fixtures the output matched byte for byte. The signed Preview payload retained all 36 entries from the checked CI build. Its CPU renders reproduced the 0.23.1 sample frames, the separate Box particle camera output and 70 Hex Hole output and camera frames. These checks do not measure fidelity against a complete desktop animation sequence.
+
+[Preview certificate fingerprint](preview-cert.sha256) and [APK checksums](SHA256SUMS) identify the separately signed delivery. Keep the same private Preview signer for future in-place Preview updates and check the fingerprint against the previous APK. Neither a private key nor a password belongs in this repository. The existing [Mobile certificate](release-cert.sha256) and release checks remain unchanged.
+
 ## Updating to 0.23.1
 
 A startup probe renders an opaque color and blends an uploaded RGBA pattern. A failed GPU readback switches that worker to CPU rendering. The Android upgrade test checks the actual displayed sky and the thumbnail of a disconnected solid. The catalog also reads repeated Composite, Camera, Normal Light and Path fields and the second gradient map socket.
