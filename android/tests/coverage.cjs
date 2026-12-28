@@ -24,7 +24,7 @@ write('desktop-coverage.csv',[['Desktop type','Category','Support','Mobile type'
 for(const label of new Set(inventory.map(r=>r[2])))console.log(label,inventory.filter(r=>r[2]===label).length);
 (async()=>{
   const rows=[],sockets=[];
-  const specs=new Map(nodes.map(n=>[n.key.toLowerCase(),n.ports]));
+  const specs=new Map(nodes.map(n=>[n.key.toLowerCase(),n]));
   const report=process.env.PXC_INPUT_REPORT;
   for(const item of examples){
     const data=await D.read(Buffer.from(item.body,'base64'));
@@ -36,7 +36,8 @@ for(const label of new Set(inventory.map(r=>r[2])))console.log(label,inventory.f
         const spec=specs.get(node.type.toLowerCase());
         for(const [i,p] of (node.inputs||[]).entries()){
           if(!p)continue;
-          const [label,kind]=spec?.[i]||['',''];
+          const repeat=i>=spec?.repeatFrom?spec.repeat[(i-spec.repeatFrom)%Object.keys(spec.repeat).length]:null;
+          const [label,kind]=spec?.ports[i]||repeat||['',''];
           sockets.push([item.section||'Collection',item.title,index+1,node.type,i,label,kind,
             p.from_node!=null?'Connected':p.anim?'Animated':p.global_use?'Global':'Literal',
             ids.get(p.from_node)||'',p.from_index??'',queried.has(p)?'Yes':'No']);

@@ -181,12 +181,38 @@ const Archive=(()=>{
           input.setAttribute('aria-label',caption+' · '+label);
           return input;
         };
-        if(meta?.options?.length&&Number.isInteger(v)&&kind!=='Toggle'){
+        const initial=meta?.default;
+        const compatible=Array.isArray(v)?Array.isArray(initial)&&v.length===initial.length&&initial.every(Number.isFinite):
+          typeof v===typeof initial&&!Array.isArray(initial);
+        if(compatible&&kind!=='Surface'){
+          const reset=button(group,'Reset to desktop default',()=>{
+            const next=Array.isArray(initial)?initial.slice():initial;
+            invalid.delete(group);
+            apply(next);
+            group.replaceWith(control(parent,caption,kind,meta,next,apply));
+          },'portReset');
+          reset.setAttribute('aria-label',caption+' · Reset to desktop default');
+        }
+        if(kind==='Toggle'&&Number.isInteger(v)&&meta?.options?.length<=30){
+          let bits=v;
+          meta.options.forEach((name,i)=>{
+            const toggle=field('checkbox',name,'');
+            toggle.checked=!!(bits&(1<<i));
+            toggle.onchange=()=>{bits=toggle.checked?bits|(1<<i):bits&~(1<<i);apply(bits);};
+          });
+          return group;
+        }
+        if(kind==='Bool'&&[0,1].includes(v)){
+          const toggle=field('checkbox','Value','');
+          toggle.checked=!!v;toggle.onchange=()=>apply(Number(toggle.checked));return group;
+        }
+        if(meta?.options?.length&&kind!=='Toggle'&&(Number.isInteger(v)||typeof v==='string')){
           const select=el(group,'select','trackTarget');
           select.setAttribute('aria-label',caption);
-          meta.options.forEach((s,i)=>el(select,'option','',s).value=i);
-          if(!Object.hasOwn(meta.options,v))el(select,'option','','Saved index '+v).value=v;
-          select.value=v;select.onchange=()=>apply(Number(select.value));return group;
+          const named=typeof v==='string';
+          meta.options.forEach((s,i)=>el(select,'option','',s).value=named?s:i);
+          if(named?!meta.options.includes(v):!Object.hasOwn(meta.options,v))el(select,'option','','Saved '+v).value=v;
+          select.value=v;select.onchange=()=>apply(named?select.value:Number(select.value));return group;
         }
         if(kind==='Color'&&Number.isInteger(v)){
           const hex=[0,8,16].map(k=>((v>>>k)&255).toString(16).padStart(2,'0')).join('');
@@ -202,7 +228,7 @@ const Archive=(()=>{
           swatch.oninput=alpha.oninput=set;return group;
         }
         const parts=Array.isArray(v)?v:[v];
-        const names=kind==='Dimension'?['Width','Height']:kind==='Range'||kind==='IRange'?['Minimum','Maximum']:
+        const names=kind==='Dimension'?['Width','Height']:/^(I?Range|SliRange|Slider_Range)$/i.test(kind)?['Minimum','Maximum']:
           kind==='Quaternion'&&parts.length===3?['X °','Y °','Z °']:['X','Y','Z','W'];
         const bad=new Set();
         parts.forEach((value,k)=>{
@@ -216,10 +242,10 @@ const Archive=(()=>{
           if(!num){input.oninput=()=>put(input.value);return;}
           input.step=/^(Int|ISlider|IVec[234]|IRange)$/i.test(kind)?'1':'any';
           let slider;
-          if(meta?.bounds&&parts.length===1){
+          if(meta?.bounds&&parts.length<=2){
             const [lo,hi,step]=meta.bounds;
-            slider=field('range','Slider',value);
-            slider.min=lo;slider.max=hi;slider.step=step;slider.value=value;
+            slider=field('range',parts.length===1?'Slider':names[k]+' slider',value);
+            slider.min=lo;slider.max=hi;slider.step=input.step==='1'?Math.max(1,Math.round(step)):step;slider.value=value;
             slider.oninput=()=>{input.value=slider.value;input.oninput();};
           }
           input.oninput=()=>{
@@ -262,9 +288,31 @@ const Archive=(()=>{
           if(rendered.has(refs.get(n.id)-1))el(row,'small','','Mapped mobile layer');
           if(n.attri)structured(row,'Node attributes',n.attri,x=>n.attri=x);
           if(!Array.isArray(n.inputs))return;
+          const conditional=[];
+          function refresh(){
+            for(const [box,tests] of conditional){
+              box.hidden=!showAll?.checked&&!tests.some(([id,op,target])=>{
+                const ref=n.inputs[id],value=(ref?.r??ref?.raw_value)?.d;
+                // Linked, animated and global inputs can change at runtime.
+                if(!ref||ref.from_node!=null||ref.anim||ref.global_use||
+                   !(typeof value==='boolean'||Number.isFinite(value)))return true;
+                return op==='!'?!value:op==='?'?!!value:op==='=='?Number(value)===target:Number(value)!==target;
+              });
+            }
+          }
+          let showAll;
+          if(Object.values(spec?.ports||{}).some(p=>p[2]?.visibleIf)){
+            const label=el(row,'label','socketValue','Show inactive settings');
+            showAll=el(label,'input');showAll.type='checkbox';showAll.onchange=refresh;
+          }
+          const container=row;
           n.inputs.forEach((port,i)=>{
             if(!port)return;
-            const [label,kind,meta]=spec?.ports?.[i]||[port.name||'Input',''];
+            const repeat=i>=spec?.repeatFrom?spec.repeat[(i-spec.repeatFrom)%Object.keys(spec.repeat).length]:null;
+            const [label,kind,meta]=spec?.ports?.[i]||repeat||[port.name||'Input',''];
+            const row=el(container,'div','desktopPort');
+            row.dataset.port=i;
+            if(meta?.visibleIf)conditional.push([row,meta.visibleIf]);
             const caption=i+' · '+label;
             const raw=port.r??port.raw_value,v=raw?.d;
             const linked=port.from_node!=null;
@@ -285,6 +333,17 @@ const Archive=(()=>{
             const simple=!linked&&kind!=='Surface'&&!port.anim&&!port.global_use&&
               (Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<2000&&!/^[{[]/.test(v)||
               Array.isArray(v)&&v.length>0&&v.length<=6&&v.every(Number.isFinite));
+            if(!linked&&!port.anim&&!port.global_use&&kind==='Palette'&&Array.isArray(v)&&
+               v.length&&v.length<=256&&v.every(Number.isInteger)){
+              const fold=el(row,'details','archiveField');
+              el(fold,'summary','',caption+' · '+v.length+' colors');
+              fold.ontoggle=()=>{
+                if(!fold.open||fold.children.length>1)return;
+                v.forEach((x,j)=>control(fold,'Color '+(j+1),'Color',null,x,color=>v[j]=color));
+              };
+              if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+              return;
+            }
             if(!simple){
               if(!linked&&port.anim&&Array.isArray(port.r)&&port.r.length<=120){
                 const entries=port.r;
@@ -303,6 +362,36 @@ const Archive=(()=>{
               if(!linked&&!port.anim&&!port.global_use&&typeof v==='string'&&v.startsWith('{')){
                 try{
                   const parsed=JSON.parse(v);
+                  if(kind==='Gradient'&&Array.isArray(parsed?.keys)&&parsed.keys.length>0&&parsed.keys.length<=128&&
+                     parsed.keys.every(k=>Number.isFinite(k?.time)&&Number.isInteger(k.value))){
+                    const fold=el(row,'details','archiveField');
+                    el(fold,'summary','',caption+' · Gradient stops');
+                    const update=()=>{raw.d=JSON.stringify({...parsed,keys:parsed.keys.slice().sort((a,b)=>a.time-b.time)});};
+                    fold.ontoggle=()=>{
+                      if(!fold.open||fold.children.length>1)return;
+                      control(fold,'Interpolation','EScroll',{options:['RGB','Step','HSV','OKLab','Linear RGB','HSV reverse','CMYK']},
+                        parsed.type??0,x=>{parsed.type=x;update();});
+                      const list=el(fold,'div');
+                      const renderStops=()=>{
+                        list.replaceChildren();
+                        parsed.keys.forEach((stop,j)=>{
+                          control(list,'Stop '+(j+1),'Color',null,stop.value,x=>{stop.value=x;update();});
+                          control(list,'Position '+(j+1),'Slider',{bounds:[0,1,.01]},stop.time,x=>{stop.time=x;update();});
+                          if(parsed.keys.length>1)button(list,'Remove stop '+(j+1),()=>{
+                            if(!ready())return;
+                            parsed.keys.splice(j,1);update();renderStops();
+                          });
+                        });
+                        if(parsed.keys.length<128)button(list,'Add stop',()=>{
+                          if(!ready())return;
+                          parsed.keys.push({time:.5,value:parsed.keys.at(-1).value});update();renderStops();
+                        });
+                      };
+                      renderStops();
+                    };
+                    if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
+                    return;
+                  }
                   if(parsed&&typeof parsed==='object'){
                     structured(row,caption+' · value',parsed,x=>raw.d=JSON.stringify(x));
                     if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
@@ -319,14 +408,15 @@ const Archive=(()=>{
               return;
             }
             if(port.attri)structured(row,caption+' · attributes',port.attri,x=>port.attri=x);
-            const group=control(row,caption,kind,meta,v,x=>raw.d=x);
+            control(row,caption,kind,meta,v,x=>{raw.d=x;refresh();});
             if('unit' in port&&['Vec2','Vec3','Vec4','Position','Dimension'].includes(kind)){
-              const unit=el(group,'label','','Relative units');
+              const unit=el(row,'label','socketValue','Relative units');
               const toggle=el(unit,'input');toggle.type='checkbox';toggle.checked=!!port.unit;
               toggle.onchange=()=>port.unit=typeof port.unit==='boolean'?toggle.checked:Number(toggle.checked);
             }
 
           });
+          refresh();
         };
       });
     }catch(err){toast(err.message);}

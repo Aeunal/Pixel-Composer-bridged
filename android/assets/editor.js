@@ -208,7 +208,7 @@ function draw(changing=false) {
   state.frame=Math.min(state.frame,(state.doc.frames||24)-1);
   preview.setAttribute('aria-busy','true');
   const profile=Engine.limits;
-  const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected&&(!playing||!c.tile)).map(c=>+c.dataset.id);
+  const visible=changing?[]:[...visibleCards].filter(c=>c.isConnected&&(!playing||space==='canvas'||!c.tile)).map(c=>+c.dataset.id);
   const slow=runner.samples.length>=3&&runner.stats?.median>50;
   const edge=changing||playing?Math.round((measuredEdge||profile.previewEdge)*(slow ? .67 : 1)):0;
   const live=Parts.preview();
@@ -261,7 +261,7 @@ function displayNode(parent,n,action) {
   return line;
 }
 function mapPanel(n){
-  const spec=Engine.types[n.type],r=n.renderParams;
+  const spec=Engine.types[n.type],r=n.renderParams||{};
   panel('Surface maps');
   for(const [key,[,label]] of Object.entries(spec.maps)){
     const index=r.maps?.indexOf(key)??-1;
@@ -606,7 +606,7 @@ function inspect() {
   }
   if(n.outputOf&&get(n.outputOf)){button(inspector,'Edit Outline',()=>choose(n.outputOf));return;}
   const details=n.renderParams||{};
-  if(spec.maps&&(details.brightOn!=null||details.corner!=null||details.lattice||details.amount||details.mapMode!=null))
+  if(spec.maps&&(spec.maps.effectMask||details.brightOn!=null||details.corner!=null||details.lattice||details.amount||details.mapMode!=null))
     button(inspector,'Surface maps',()=>mapPanel(n));
   if(n.type==='3d_particle'&&details.sourceId&&get(details.sourceId)){
     button(inspector,'Edit particle source',()=>choose(details.sourceId));

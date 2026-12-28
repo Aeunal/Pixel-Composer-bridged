@@ -46,61 +46,186 @@ def project(path, root):
                 body=b64(zlib.compress(json.dumps(data, separators=(',', ':'), allow_nan=False).encode())))
 
 
-# Read static port declarations, never evaluate desktop code. Slot numbers
-# can be inherited offsets, so the 3D constructors require their base ports.
-def descriptors(script, scripts):
+# Only consume static constructor literals. Never evaluate GML or project text.
+NUMBER = r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?'
+SLOT = r'(?:(\w+)\s*\+\s*)?(\d+)'
+
+
+def arguments(text):
+    """Split the arguments following '(' without splitting vectors or menu items."""
+    depth = start = 0
+    out = []
+    for m in re.finditer(r'"(?:[^"\\]|\\.)*"|//[^\n]*|/\*[\s\S]*?\*/|[()\[\]{},]', text):
+        c = m[0]
+        if c in ('(', '[', '{'):
+            depth += 1
+        elif c in (')', ']', '}'):
+            if not depth:
+                return out + [text[start:m.start()].strip()]
+            depth -= 1
+        elif c == ',' and not depth:
+            out.append(text[start:m.start()].strip())
+            start = m.end()
+    return []
+
+
+def literal(value):
+    if value in ('true', 'false'):
+        return value == 'true'
+    if re.fullmatch(r'0b[01]{1,31}', value):
+        return int(value, 2)
+    if re.fullmatch(NUMBER, value) and math.isfinite(float(value)):
+        return float(value)
+    if re.fullmatch(r'\[[\d.,+\-\s]+\]', value):
+        a = [literal(x.strip()) for x in value[1:-1].split(',')]
+        if 1 <= len(a) <= 6 and None not in a:
+            return a
+    if re.fullmatch(r'"[^"\\\n]{0,128}"', value):
+        return value[1:-1]
+
+
+def metadata(kind, args):
+    k = kind.lower()
+    value = literal(args[1]) if len(args) > 1 else None
+    meta = {} if value is None else {'default': value}
+    data = args[2] if len(args) > 2 else ''
+    if k in ('escroll', 'ebutton', 'enum', 'toggle', 'enum_scroll', 'enum_button', 'enum_string', 'estring'):
+        menu = re.search(r'\[([^\]]+)\]', data)
+        options = []
+        if menu:
+            items = arguments(menu[1]+')')
+            for item in items:
+                item = re.sub(r'//[^\n]*\n', '', item).strip()
+                label = re.fullmatch(r'"([^"]*)"', item) or re.match(r'(?:new\s+)?scrollItem\(\s*"([^"]+)"', item, re.I)
+                if label:
+                    options.append(label[1])
+                elif item == '-1' and k in ('enum_string','estring'):
+                    continue
+                elif item:
+                    # Never shift indices by dropping an unresolved choice.
+                    options = []
+                    break
+        if k == 'toggle' and re.search(r'array_create\(\s*4\s*,\s*THEME.inspector_channel', data):
+            options = ['Red', 'Green', 'Blue', 'Alpha']
+        icons = re.fullmatch(r'array_create\(\s*(\d+)\s*,[^()]+\)', data)
+        if icons and 1 < int(icons[1]) <= 32:
+            options = ['Icon '+str(i+1) for i in range(int(icons[1]))]
+        if 1 < len(options) <= 128:
+            meta['options'] = options
+    if k in ('slider','islider','slirange','slider_range'):
+        # NodeValue.setDisplay uses this slide interval. Numeric entry can
+        # legitimately go outside the interval, e.g. Level with HDR values.
+        bounds = re.search(r'(?:^|\brange\s*:\s*)(\[[^\]]+\])', data)
+        a = literal(bounds[1]) if bounds else None
+        if not data or (data.startswith('{') and 'range' not in data):
+            a = [0,1,.01]
+        if isinstance(a,list) and len(a) in (2,3) and a[0]<a[1]:
+            step = a[2] if len(a)==3 else .01
+            if step > 0:
+                meta['bounds'] = [a[0],a[1],step]
+    return meta
+
+
+def visibility(source, slot, ports):
+    # Translate only simple, unambiguous data aliases and boolean tests.
+    # Unknown conditions leave controls available. No expression evaluator.
+    aliases = {}
+    for name, off, i in re.findall(r'\bvar\s+(\w+)\s*=\s*_data\[\s*'+SLOT+r'\s*\]\s*;',source):
+        aliases.setdefault(name,set()).add(slot(off,i))
+    rules = {}
+    for off, i, expr in re.findall(r'\binputs\[\s*'+SLOT+r'\s*\]\.setVisible\(([^;\n]*)\)\s*;', source):
+        index = slot(off,i)
+        if index not in ports:
+            continue
+        terms = []
+        for term in expr.split('||'):
+            match = re.fullmatch(r'\s*(!?)\s*(\w+)\s*(?:(==|!=)\s*(-?\d+))?\s*',term)
+            if not match:
+                break
+            neg, name, op, val = match.groups()
+            ids = aliases.get(name,set())
+            if len(ids)!=1 or (neg and op):
+                break
+            ref = next(iter(ids))
+            if ref not in ports or ref==index:
+                break
+            terms.append([int(ref),op or ('!' if neg else '?'),int(val or 0)])
+        else:
+            rules.setdefault(index,[]).append(terms)
+    for index, choices in rules.items():
+        if len(choices)==1:
+            if len(ports[index])==2:
+                ports[index].append({})
+            ports[index][2]['visibleIf'] = choices[0]
+
+
+def descriptors(script, scripts, block=False):
     ports = {}
     source = script.read_text('utf-8-sig', errors='replace')
-    is_mesh = re.search(r':\s*Node_3D_Mesh\s*\(', source, re.I)
-    camera = script.stem.lower() in ('node_3d_camera', 'node_3d_camera_set')
-    if is_mesh or camera:
-        ports.update({'0':['Position','Vec3'], '1':['Rotation','Quaternion'],
-                      '2':['Scale','Vec3'], '3':['Origin','Vec3']})
+    source = re.sub(r'"(?:[^"\\]|\\.)*"|//[^\n]*|/\*[\s\S]*?\*/',
+                    lambda m: m[0] if m[0].startswith('"') else ' ', source)
+    offsets = {'index':0} if block else {}
+    if re.search(r':\s*Node_PB_Draw\s*\(',source,re.I) and 'node_pb_draw' in scripts:
+        ports.update(descriptors(scripts['node_pb_draw'],scripts))
+        offsets['pbi'] = len(ports)
+    menus = dict(re.findall(r'([.\w]+)\s*=\s*(?:__enum_array_gen\(\s*)?(\[[^\]]{1,4096}\])',source))
+    if re.search(r':\s*Node_3D_(Mesh|Object)\s*\(', source, re.I):
+        ports.update({'0':['Position','Vec3',{'default':[0,0,0]}], '1':['Rotation','Quaternion'],
+                      '2':['Scale','Vec3',{'default':[1,1,1]}], '3':['Anchor','Vec3',{'default':[0,0,0]}]})
+        offsets.update(in_d3d=4,in_mesh=4)
     if script.stem.lower() == 'node_3d_camera_set' and 'node_3d_camera' in scripts:
         ports.update(descriptors(scripts['node_3d_camera'], scripts))
-    offsets = {}
-    if is_mesh:
-        offsets['in_mesh'] = 4
-    if camera:
-        offsets.update(in_d3d=4, in_cam=len(ports))
+        offsets.update(in_d3d=4,in_cam=1+max(map(int,ports)))
     for name, key in re.findall(r'\bvar\s+(\w+)\s*=\s*(in_\w+)\s*;', source):
         if key in offsets:
             offsets[name] = offsets[key]
-    # Capture the constructor arguments across lines, including icon menus.
-    start = re.compile(r'^\s*newInput\(\s*(?:(\w+)\s*\+\s*)?(\d+)\s*,\s*nodeValue_(\w+)\(\s*(?:"([^"\n]*)")?', re.I|re.M)
+
+    def slot(offset, idx):
+        if not offset or offset in offsets:
+            return str(int(idx) + offsets.get(offset,0))
+
+    start = re.compile(r'^\s*newInput\(\s*'+SLOT+r'\s*,\s*nodeValue_(\w+)\(', re.I|re.M)
     for match in start.finditer(source):
-        offset, idx, kind, label = match.groups()
-        if offset and offset not in offsets:
+        offset, idx, kind = match.groups()
+        if block and offset!='index':
             continue
-        index = str(int(idx) + offsets.get(offset, 0))
-        field = [label or kind, kind]
-        rest = source[match.end():match.end()+4096].split(';',1)[0]
-        if kind.lower() in ('escroll','ebutton','enum','toggle'):
-            menu = re.search(r',\s*\[([^\]]+)\]',rest)
-            if menu:
-                values = menu[1]
-                options = re.findall(r'scrollItem\(\s*"([^"\n]+)"',values,re.I)
-                if not options and re.fullmatch(r'(?:\s*"[^"]*"\s*,?\s*)+', values):
-                    options = re.findall(r'"([^"\n]*)"',values)
-                if 1 < len(options) <= 128:
-                    field.append(dict(options=options))
-        if kind.lower() in ('slider','islider','range','irange'):
-            bounds = re.search(r',\s*\[\s*([-+.\d]+)\s*,\s*([-+.\d]+)\s*,\s*([-+.\d]+)\s*\]',rest)
-            if bounds:
-                try:
-                    low, high, step = map(float,bounds.groups())
-                    if all(map(math.isfinite,(low,high,step))) and low<high and step>0:
-                        field.append(dict(bounds=[low,high,step]))
-                except ValueError:
-                    pass
-        ports[index] = field
+        index = slot(offset,idx)
+        if index is None:
+            continue
+        args = arguments(source[match.end():match.end()+8192])
+        label = literal(args[0]) if args else None
+        if len(args)>2 and kind.lower().startswith('e'):
+            key = re.search(r'\bdata\s*:\s*([.\w]+)',args[2])
+            ref = key[1] if key else args[2]
+            if ref in menus:
+                args[2] = menus[ref]
+        meta = metadata(kind,args)
+        # setMappable/setCurvable allocate additional sockets in NodeValue.
+        chain = source[match.end():match.end()+4096].split(';',1)[0]
+        for method, off, idx in re.findall(r'\.set(Mappable|Curvable)\(\s*'+SLOT+r'\s*[,)]',chain):
+            target = slot(off,idx)
+            if target is not None:
+                suffix, widget = (' Map','Surface') if method=='Mappable' else (' Curve','Curve')
+                ports.setdefault(target,[(str(label or kind)+suffix),widget])
+        ports[index] = [label if isinstance(label,str) and label else kind,kind] + ([meta] if meta else [])
+    for off, idx in re.findall(r'^\s*newActiveInput\(\s*'+SLOT+r'\s*\)', source, re.M):
+        index = slot(off,idx)
+        if index is not None:
+            ports[index] = ['Active','Bool',{'default':True}]
+    for mask, start in re.findall(r'__init_mask_modifier\(\s*(\d+)\s*,\s*(\d+)\s*\)',source):
+        ports.setdefault(start,['Invert mask','Bool',{'default':False}])
+        ports.setdefault(str(int(start)+1),['Mask feather','Slider',{'bounds':[0,32,.1],'default':0}])
+    visibility(source,slot,ports)
     return ports
 
 
 def catalog(root):
-    # Extract labels, options and numeric limits only. No scripts, shaders or executable plugin code.
-    scripts = {p.stem.lower(): p for p in (root/'scripts').glob('*/*.gml')}
+    # Old copies such as node_level_selector/node_level.gml must never
+    # displace the actual constructor, regardless of directory iteration order.
+    scripts = {p.stem.lower(): p for p in sorted((root/'scripts').glob('[nN]ode_*/*.gml'),
+               key=lambda p: (p.parent.name.lower()==p.stem.lower(),str(p)))}
     base = root/'datasrc/Nodes/Internal'
+    effects = descriptors(scripts['node_pb_draw'],scripts,True) if 'node_pb_draw' in scripts else {}
     for f in sorted(base.rglob('info.json')):
         if '__Unused' in f.parts:
             continue
@@ -112,8 +237,11 @@ def catalog(root):
         key = f.parent.name
         script = scripts.get(key.lower()) or scripts.get(str(info.get('baseNode')).lower())
         ports = descriptors(script,scripts) if script else {}
+        repeat = {}
+        if effects and script and key.lower().startswith('node_pb_draw_') and '0' in ports:
+            repeat = dict(repeatFrom=max(map(int,ports))+1,repeat=effects)
         yield dict(key=key, title=info.get('name') or key, desc=info.get('tooltip') or '',
-                   category=f.relative_to(base).parts[0], ports=ports)
+                   category=f.relative_to(base).parts[0], ports=ports, **repeat)
 
 
 def images(root):

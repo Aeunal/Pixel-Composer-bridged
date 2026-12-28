@@ -125,3 +125,26 @@ test('cached playback fetches new visible cards without selecting them or losing
   play([11]);assert.equal(jobs,2);assert.ok(screen.has(11));assert.ok(q.stats.playbackHit);
   q.clear();
 });
+
+test('visible animated cards replay the requested frame and update after a parameter edit',()=>{
+  const f=new Pipeline.Frames(),d=E.example();
+  let screen,jobs=0;
+  const q=new Queue(data=>screen=data,assert.fail,()=>({
+    postMessage(job){this.job=job;jobs++;},
+    finish(){this.onmessage({data:f.render(this.job)});},terminate(){}
+  }));
+  d.width=d.height=32;d.frames=3;
+  d.nodes[2].keys=[{key:'x',frame:0,value:10},{key:'x',frame:2,value:90}];
+  const visit=frame=>{
+    q.submit(d,frame,d.output,true,{profile:E.limits,visible:[3],edge:32});
+    if(q.active)q.worker.finish();
+    assert.ok(q.loop.bytes<=q.loop.cap);
+    return screen.get(3).pixels.slice();
+  };
+  const first=visit(0),last=visit(2);
+  assert.notDeepEqual(first,last);
+  assert.deepEqual(visit(0),first);assert.equal(jobs,2);
+  d.nodes[2].keys[0].value=55;
+  assert.notDeepEqual(visit(0),first);assert.equal(jobs,3);
+  q.clear();
+});

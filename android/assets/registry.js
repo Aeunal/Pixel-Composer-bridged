@@ -153,6 +153,84 @@ const Registry=(()=>{
   types.random_shape.maps={uv:[3,'UV']};
   types.perlin.maps={scale:[10,'Scale'],mask:[12,'Mask'],uv:[16,'UV'],frequency:[18,'Octave scaling'],decay:[19,'Amplitude']};
   types.displace.maps={mask:[8,'Mask'],strength:[15,'Strength'],axis:[17,'Second axis'],uv:[22,'UV'],middle:[24,'Midpoint']};
+  // Desktop socket IDs, checked against the GML catalog by controls.test.cjs.
+  // Multi-surface effects and FXAA/Threshold have their own mask pipelines.
+  const effectPorts={
+    node_bevel:{active:7,mask:5,mix:6,invert:9},
+    node_normal:{active:3},
+    node_blend:{active:8},
+    node_alpha_cutoff:{active:4,mask:2,mix:3,invert:5},
+    node_alpha_grey:{active:1},
+    node_average:{active:3,channel:4,mask:1,mix:2,invert:5},
+    node_bw:{active:5,channel:6,mask:3,mix:4,invert:7},
+    node_blobify:{active:1,channel:9,mask:5,mix:6,invert:7},
+    node_bloom:{active:7,channel:8,mask:5,mix:6,invert:9},
+    node_blur:{active:7,channel:8,mask:5,mix:6,invert:9},
+    node_blur_box:{active:4,channel:5,mask:2,mix:3,invert:6},
+    node_blur_contrast:{active:5,channel:6,mask:3,mix:4,invert:7},
+    node_blur_directional:{active:5,channel:6,mask:3,mix:4,invert:7},
+    node_blur_radial:{active:6,channel:7,mask:4,mix:5,invert:8},
+    node_blur_simple:{active:8,channel:9,mask:6,mix:7,invert:10},
+    node_blur_zoom:{active:8,channel:9,mask:6,mix:7,invert:10},
+    node_chromatic_aberration:{active:3,mask:10,mix:11,invert:12},
+    node_color_remove:{active:5,channel:7,mask:3,mix:4,invert:8},
+    node_color_select:{active:5,channel:6,mask:1,mix:2,invert:3},
+    node_color_adjust:{active:11,channel:15},
+    node_color_replace:{active:9,channel:10,mask:7,mix:8,invert:11},
+    node_colorize:{active:5,channel:7,mask:3,mix:4,invert:8},
+    node_colors_replace:{active:6,mask:4,mix:5,invert:7},
+    node_convolution:{active:5,channel:6,mask:3,mix:4,invert:7},
+    node_curve:{active:7,channel:8,mask:5,mix:6,invert:9},
+    node_de_stray:{active:2,mask:5,mix:6,invert:7},
+    node_deblur:{active:1,channel:4,mask:2,mix:3,invert:5},
+    node_dilate:{active:7,channel:8,mask:5,mix:6,invert:9},
+    node_displace:{active:10},
+    node_dither:{active:9,channel:10,mask:7,mix:8,invert:11},
+    node_dither_diffuse:{active:3,channel:4,mask:1,mix:2,invert:5},
+    node_edge_detect:{active:5,channel:6,mask:3,mix:4,invert:7},
+    node_erode:{active:6,channel:7,mask:4,mix:5,invert:8},
+    node_fxaa:{active:1},
+    node_gamma_map:{active:2},
+    node_glow:{active:7,mask:5,mix:6,invert:8},
+    node_grain:{active:3,channel:4,mask:1,mix:2,invert:5},
+    node_grey_alpha:{active:3},
+    node_greyscale:{active:5,channel:6,mask:3,mix:4,invert:7},
+    node_high_pass:{active:1,channel:4,mask:2,mix:3,invert:5},
+    node_interlaced:{active:1,channel:4,mask:2,mix:3,invert:5},
+    node_invert:{active:3,channel:4,mask:1,mix:2,invert:5},
+    node_kuwahara:{active:1,channel:6,mask:3,mix:4,invert:7},
+    node_level:{active:8,channel:9,mask:6,mix:7,invert:10},
+    node_mirror:{active:3,channel:10,mask:6,mix:7,invert:8},
+    node_mirror_polar:{active:3},
+    node_outline:{active:11,mask:9,mix:10,invert:13},
+    node_pixel_cloud:{active:8},
+    node_pixel_math:{active:1},
+    node_posterize:{active:5,mask:12,mix:13,invert:14},
+    node_sdf:{active:1,channel:8,mask:9,mix:10,invert:11},
+    node_shadow:{active:8,mask:6,mix:7,invert:9},
+    node_smear:{active:5,channel:6,mask:3,mix:4,invert:7},
+    node_spherize:{active:7,channel:8,mask:5,mix:6,invert:9},
+    node_texture_remap:{active:2},
+    node_threshold:{active:6},
+    node_tonemap_ace:{active:3,channel:4,mask:1,mix:2,invert:5},
+    node_twirl:{active:7,channel:8,mask:5,mix:6,invert:9},
+    node_vignette:{active:1,mask:11,mix:12,invert:13},
+    node_bend:{active:1},
+    node_crop:{active:2},
+    node_flip:{active:2,channel:3,mask:4,mix:5,invert:6},
+    node_offset:{active:3,mask:4,mix:5,invert:6},
+    node_padding:{active:4},
+    node_polar:{active:3,channel:4,mask:1,mix:2,invert:7},
+    node_scale:{active:4},
+    node_skew:{active:8,channel:9,mask:6,mix:7,invert:10},
+    node_transform:{active:11}
+  };
+  for(const [name,ports] of Object.entries(effectPorts)){
+    if(ports.mask!=null){
+      const spec=types[mappings[name][0]];
+      spec.maps={...spec.maps,effectMask:[ports.mask,'Effect mask']};
+    }
+  }
   // These continuous controls retain subpixel precision between keyframes.
   types.perlin.tracks={lattice:2,rotation:11,frequency:14,decay:15,uvMix:17,input:21,output:22};
   types.random_shape.tracks={uvMix:4,range:6,offset:8,cut:11,cutSize:12,cutOffset:13,polar:14};
@@ -194,6 +272,6 @@ const Registry=(()=>{
       return {...n,version:1,p:{...extended[n.type],...n.p}};
     })};
   }
-  return freeze({schema,types,categories,mappings,migrate});
+  return freeze({schema,types,categories,mappings,effectPorts,migrate});
 })();
 if(typeof module!=='undefined')module.exports=Registry;

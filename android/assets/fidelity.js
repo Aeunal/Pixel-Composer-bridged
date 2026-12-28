@@ -25,6 +25,11 @@ const Fidelity=(()=>{
       Math.cbrt(.211859107*r+.6807189584*g+.107406579*b),
       Math.cbrt(.0883097947*r+.2818474174*g+.6302613616*b)];
   }
+  function hsv([r,g,b]){
+    const max=Math.max(r,g,b),delta=max-Math.min(r,g,b);
+    const hue=!delta?0:max===r?(g-b)/delta:max===g?2+(b-r)/delta:4+(r-g)/delta;
+    return [fract(hue/6),max?delta/max:0,max];
+  }
   function lut(keys,a,b,mode=0){
     if(!Array.isArray(keys))return;
     const stops=keys.slice(0,128).filter(k=>Number.isFinite(k?.[0])&&Number.isFinite(k[1])).map(([t,v])=>[t,rgb(v)]);
@@ -32,11 +37,30 @@ const Fidelity=(()=>{
     if(a)stops[0][1].splice(0,3,...a.slice(0,3));
     if(b&&stops.length>1)stops.at(-1)[1].splice(0,3,...b.slice(0,3));
     const cones=mode===3?stops.map(s=>cone(s[1])):null;
+    const hues=mode===2||mode===5?stops.map(k=>hsv(k[1])):null;
     let j=0;
     return Array.from({length:256},(_,i)=>{
       while(j+1<stops.length&&stops[j][0]<i/255)j++;
       const [s,x]=stops[Math.max(j-1,0)],[t,y]=stops[j],m=clamp((i/255-s)/(t-s||1));
       if(mode===1)return m===1?y:x;
+      if(hues&&j>0){
+        const [h,sat,v]=hues[j-1],[h1,s1,v1]=hues[j];
+        let delta=fract(h1-h+.5)-.5;
+        if(mode===5)delta-=Math.sign(delta);
+        return [0,2/3,1/3].map(offset=>{
+          const wave=clamp(Math.abs(fract(h+delta*m+offset)*6-3)-1);
+          return Math.round((v+(v1-v)*m)*(1+(wave-1)*(sat+(s1-sat)*m)));
+        }).concat(Math.round(x[3]+(y[3]-x[3])*m));
+      }
+      if(mode===4||mode===6){
+        const l=Math.max(...x.slice(0,3)),r=Math.max(...y.slice(0,3));
+        return x.map((a,k)=>{
+          const b=y[k];
+          if(k===3)return Math.round(a+(b-a)*m);
+          if(mode===4)return Math.round((a**2.2*(1-m)+b**2.2*m)**(1/2.2));
+          return Math.round((a/(l||1)*(1-m)+b/(r||1)*m)*(l+(r-l)*m));
+        });
+      }
       if(cones&&j>0&&m>0&&m<1){
         const [l,u,v]=cones[j-1].map((a,k)=>(a+(cones[j][k]-a)*m)**3);
         return [4.0767245293*l-3.3072168827*u+.2307590544*v,
@@ -103,7 +127,7 @@ const Fidelity=(()=>{
         }
         break;
       case 'override_channel':set({sameChannel:v(5)===1});break;
-      case 'gradient_stops':set({ratio:v(17),radius:number(4,.5),loop:v(7),aspect:v(14),shift:src.inputs[5]?.anim?0:number(5,0),scale:number(9,1)});break;
+      case 'gradient_stops':set({gradientMode:gradientMode(v(1)),desktopStops:gradient(v(1)),ratio:v(17),radius:number(4,.5),loop:v(7),aspect:v(14),shift:src.inputs[5]?.anim?0:number(5,0),scale:number(9,1)});break;
       case 'fxaa':
         p.strength=integer(100*number(3,1),0,100);
         set({corner:mapped(2,.5),channels:number(4,15),maskMix:number(6,1),invertMask:!!v(7),
@@ -132,6 +156,18 @@ const Fidelity=(()=>{
           center:Array.isArray(v(26))?point(26):[.5,.5],iterate:!!v(6),iterations:integer(v(18),1,64),
           blendMode:v(11),mix:number(27,.5),reposition:!!v(20),fade:!!v(19),stopEmpty:!!v(29),repeat:integer(v(21),1,8)});
       }break;
+      case 'invert':if(v(7))set({includeAlpha:true});break;
+      case 'gray':case 'bw':{
+        const scalar=(i,fallback)=>Array.isArray(v(i))?v(i)[0]:number(i,fallback);
+        set({brightness:scalar(1,0),contrast:scalar(2,1)});
+        break;
+      }
+      case 'grey_alpha':{
+        const curve=v(4);
+        set({replace:v(1)!==false&&v(1)!==0,invert:!!v(5),opacity:(number(2,0xffffffff)>>>24)/255,
+          modulation:Array.isArray(curve)&&curve.length<=390?curve:null});
+        break;
+      }
       case 'level':if(Array.isArray(v(12)))set({range:v(12),channels:[2,3,4,5].map(k=>[v(k),v(k+11)])});break;
       case 'mirror':if(Array.isArray(v(1)))set({origin:point(1),rotation:number(2,0)+(v(5)?180:0),both:v(4)});break;
       case 'region_fill':if(Array.isArray(v(2)))set({palette:v(2).slice(0,256),
@@ -329,6 +365,40 @@ const Fidelity=(()=>{
   }
   function render(n,w,h,src,fg,extra,reuse,process){
     const {p,type,renderParams:r={}}=n;
+    if(src&&(r.effect||r.maps?.includes('effectMask'))){
+      const {effect={},maps,...rest}=r;
+      // Run the filter at full strength when its Mix port also drives the
+      // mask stage. Never pass a mask to the filter as an image operand.
+      const field=effect.field,linked=(field==='strength'||field==='mix')&&Number.isFinite(p[field]);
+      const ratio=linked?p[field]/100:effect.ratio??1;
+      const params=linked?{...p,[field]:100}:p;
+      const out=process({...n,p:params,renderParams:Object.keys(rest).length?rest:undefined},w,h,src,null,reuse);
+      let mask=maps?.includes('effectMask')?fg:null;
+      if(mask&&effect.feather>0){
+        const radius=Math.min(32,Math.ceil(effect.feather));
+        mask=raster.gaussian(new Uint8ClampedArray(mask.length),w,h,mask,radius,false);
+      }
+      // sh_mask uses mean RGB times alpha and preserves straight colors
+      // at transparent edges. channel_apply restores untouched components.
+      const bits=effect.channels??15;
+      for(let i=0;i<out.length;i+=4){
+        let amount=1;
+        if(mask){
+          amount=mask[i+3]/255;
+          if(!effect.alpha)amount*=(mask[i]+mask[i+1]+mask[i+2])/765;
+          if(effect.invert)amount=1-amount;
+        }
+        const t=clamp(ratio*amount);
+        for(let c=0;c<4;c++){
+          if(!(bits&(1<<c)))out[i+c]=src[i+c];
+          else if(mask||ratio!==1){
+            if(c<3&&!out[i+3])out[i+c]=src[i+c];
+            else if(c===3||src[i+3])out[i+c]=src[i+c]+t*(out[i+c]-src[i+c]);
+          }
+        }
+      }
+      return out;
+    }
     const native=(t=type,a=src,b=fg,params=p)=>process({...n,type:t,renderParams:null,p:params},w,h,a,b,reuse);
     const buf=()=>reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     const at=(u,v)=>u>=0&&u<1&&v>=0&&v<1?4*(Math.floor(v*h)*w+Math.floor(u*w)):-1;
@@ -754,6 +824,32 @@ const Fidelity=(()=>{
         const k=d<0||r.both?at((u-2*d*nx)/w,(v-2*d*ny)/h):i;
         copy(out,i,src,k);
         if(r.both)for(let c=0;c<4;c++)out[i+c]+=src[i+c];
+      }
+      return out;
+    }
+    if(type==='invert'&&r.includeAlpha){
+      const out=native();
+      for(let i=3;i<out.length;i+=4)out[i]=src[i]+(255-2*src[i])*p.mix/100;
+      return out;
+    }
+    if((type==='gray'||type==='bw')&&Number.isFinite(r.contrast)){
+      const out=buf(),mix=(p.mix??100)/100;
+      for(let i=0;i<out.length;i+=4){
+        const light=(luma(src,i)/255+r.brightness)*r.contrast;
+        const value=type==='gray'?light*src[i+3]:light>.5?255:0;
+        for(let c=0;c<3;c++)out[i+c]=src[i+c]+mix*(value-src[i+c]);
+        out[i+3]=src[i+3];
+      }
+      return out;
+    }
+    if(type==='grey_alpha'&&r.replace!=null){
+      const out=buf(),color=hex(p.color);
+      for(let i=0;i<out.length;i+=4){
+        let value=luma(src,i)*src[i+3]/65025;
+        if(r.modulation)value=raster.curve(r.modulation,value);
+        if(r.invert)value=1-value;
+        for(let c=0;c<3;c++)out[i+c]=r.replace?color[c]:src[i+c];
+        out[i+3]=value*255*(r.replace?r.opacity:1);
       }
       return out;
     }

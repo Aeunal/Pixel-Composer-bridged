@@ -2,6 +2,28 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
+## Updating to 0.23.0
+
+Back up editable projects first. Install the release-signed APK over the previous signed release. The disposable Actions test APK uses a different key. Do not uninstall to resolve a signature conflict. Uninstalling removes local drafts.
+
+### Inspector and rendering
+
+Open **Original inputs** on an imported layer. **Show inactive settings** reveals controls hidden by a recognized desktop condition. Changing a projection switches between FOV, orthographic scale and custom matrix. Linked, global and animated conditions stay accessible. The numeric box permits values beyond the slider travel. Reset restores a literal desktop constructor default when available. The inspector includes bit switches, range pairs, palette colors and gradient stops. Choose **Apply to this project** to update the render graph, or open a copy for topology changes.
+
+The catalog builds deterministically from the matching GML files, including inherited PB Draw settings, generated map and curve ports, Active and mask modifiers. A detected input is not a guarantee of rendering support. Some icon-only menus use numbered labels. Conditions that depend on runtime code, custom widgets, dynamic lists, curves and scripts can still need the structured editor or desktop runtime.
+
+The common effect socket table in registry.js covers 68 desktop types. Where applicable, it routes active state, per-channel writes, mask, mix, invert and feather. **Surface maps** can connect or disconnect an effect mask. Mask feather uses the mobile Gaussian filter and is approximate. Invert can include alpha. Greyscale and BW use brightness and contrast. Grey Alpha uses its replacement, color alpha, curve and invert inputs. The gradient renderer preserves intermediate stops up to 128 and samples non-default interpolation modes through a 256-entry table. The main mobile inspector still exposes six handles. Use Original inputs for individual stops.
+
+Visible Canvas cards now follow animation frames. The playback cache accounts for the visible tiles in its existing byte allowance. Scrolling to an uncached card requests a render. The final output and layer tiles for a cached frame stay together. Only visible cards and a neighbor on each side are requested in addition to the output and selection.
+
+### Reproducing the checks
+
+From the repository root, run `python3 android/pack.py android/assets/archive.js`, `node --test android/tests/*.test.cjs` and `python3 android/tests/shader-check.py`. Set `PXC_INPUT_REPORT` to a CSV path when running `node android/tests/coverage.cjs` for the per-input import audit. A read can represent partial use. The reference for each bundled sample is a single saved cover. Multiple animation frames can be compared against earlier mobile releases, but the covers do not establish temporal parity. Smoke Explosion has a sheet as its cover and is excluded from the cover error average.
+
+## 0.22.0 baseline
+
+[Build 56](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52168056348) at 9682101 passed 119 tests. The signed package matches the 0.21.0 release certificate. CW culling keeps the rotated plane visible. The sample uses PXC file positions Camera 2, Plane 16 and Scene 18. Frame 57 scored 13.57 against the saved cover. The following sections record earlier releases.
+
 ## Updating to 0.21.0
 
 If you installed the signed 0.6.0, 0.7.0, 0.7.5, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0 or 0.20.0 APK, install the signed 0.21.0 APK over it. Keep the old installation in place while updating. A normal Android update preserves its local data. Export an editable backup before updating. If Android reports a signature conflict, check which APK you installed before removing anything. Uninstalling erases local drafts.

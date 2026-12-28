@@ -27,6 +27,13 @@ for(const angle of [0,90,-90,180]){
   add('sh_smear',{size:width,resolution:1,direction:[angle,0],strength:[.375,0],blendSide:[1,1,1,1]},
     imported('smear',{angle,size:24}));
 }
+for(const alpha of [0,1]){
+  add('sh_invert',{alpha},imported('invert',{mix:100},{includeAlpha:!!alpha}));
+}
+for(const [shader,type] of [['sh_greyscale','gray'],['sh_bw','bw']]){
+  add(shader,{brightness:[.125,0],contrast:[.75,0]},
+    imported(type,{},{brightness:.125,contrast:.75}));
+}
 const full=[0,1];
 add('sh_level',{lwi:[.82,1],lwo:[0,.31],lri:full,lgi:full,lbi:full,lai:full,
   lro:full,lgo:full,lbo:full,lao:full},imported('level',{low:82,high:100,strength:100},

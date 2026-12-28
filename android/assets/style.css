@@ -313,3 +313,7 @@ button.sign{min-width:44px;flex:0 0 48px;font-size:20px;color:var(--mint)}
 .socketValue input[type=checkbox]{width:24px;justify-self:end}
 .socketValue input[aria-invalid=true]{border-color:#ff947b}
 .archiveField select{min-width:0;width:100%}
+.desktopPort[hidden]{display:none}
+.desktopPort{min-width:0}
+.portReset{justify-self:start;font-size:12px;color:var(--muted);padding:6px 10px;min-height:36px}
+.desktopPort .socketValue{min-height:36px}

@@ -18,7 +18,7 @@ class PreviewQueue {
   releaseFrames(){
     this.loop=null;
   }
-  // Retain only the displayed immutable preview, never the source graph,
+  // Retain the displayed preview and requested visible cards, never the source graph,
   // desktop file, full set of worker surfaces or an export. Keep the delta
   // transport cache at the last worker frame, even during a cached loop.
   playback(request){
@@ -43,17 +43,17 @@ class PreviewQueue {
     }
     const stored=loop.frames.get(frame);
     // A cached output alone cannot populate newly mounted layer cards.
-    if(!stored||request.visible?.some(key=>!this.tiles.has(key))){
+    if(!stored||request.visible?.some(key=>!stored.has(key))){
       // Take the playback allowance out of the normal surface budget.
       request.profile={...profile,cache:profile.cache-cap};
       return false;
     }
     this.active=null;
     loop.hits++;
-    this.stats={...this.stats,width:stored.width,height:stored.height,ms:0,elapsed:performance.now()-this.started,
+    this.stats={...this.stats,width:stored.get(id).width,height:stored.get(id).height,ms:0,elapsed:performance.now()-this.started,
       bytes:this.stats?.bytes||0,cpu:0,gpu:0,reads:0,transferred:0,updates:0,playbackHit:true};
     const shown=new Map(this.tiles);
-    shown.set(id,stored);
+    for(const [key,tile] of stored)shown.set(key,tile);
     this.present(shown,this.stats);
     return true;
   }
@@ -112,11 +112,20 @@ class PreviewQueue {
     }
     const elapsed=performance.now()-this.started;
     if(current.playing&&this.loop){
-      const loop=this.loop,tile=this.tiles.get(loop.id);
-      // A full cache keeps its prefix for the next pass. Evicting oldest
-      // frames here would thrash on loops larger than the memory allowance.
-      if(tile&&loop.frames.size<120&&!loop.frames.has(current.frame)&&loop.bytes+tile.pixels.byteLength<=loop.cap){
-        loop.frames.set(current.frame,tile);loop.bytes+=tile.pixels.byteLength;
+      // The transport cache may contain cards from other frames. Only
+      // cache tiles the worker just evaluated for this specific frame.
+      const loop=this.loop;
+      let stored=loop.frames.get(current.frame);
+      if(stored||loop.frames.size<120){
+        stored??=new Map();
+        for(const id of [loop.id,...current.visible||[]]){
+          const tile=this.tiles.get(id);
+          if(stored.has(id))continue;
+          if(!tile||loop.bytes+tile.pixels.byteLength>loop.cap)break;
+          stored.set(id,tile);
+          loop.bytes+=tile.pixels.byteLength;
+        }
+        if(stored.size)loop.frames.set(current.frame,stored);
       }
     }
     if(!current.playing&&data.updates.length&&!data.metrics?.reduced){

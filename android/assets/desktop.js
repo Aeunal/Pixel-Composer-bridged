@@ -2,7 +2,7 @@
 // Read the same offset and zlib payload as scripts/load_function/readProjectFileContent.
 const Desktop=(()=>{
   const E=typeof module==='undefined'?Engine:require('./engine.js');
-  const {mappings}=typeof module==='undefined'?Registry:require('./registry.js');
+  const {mappings,effectPorts}=typeof module==='undefined'?Registry:require('./registry.js');
   // A saved Cache Array is a sequence of native surfaces. Decode once on
   // file open. Bound both compressed and expanded bytes before allocation.
   const decoded=new Map(),limit=512*1024;
@@ -314,13 +314,6 @@ const Desktop=(()=>{
       variables:source.variables,nodes,output:map.get(doc.output)});
   }
   // newActiveInput is not a uniform socket number across desktop processors.
-  const activePorts={
-    node_blend:8,node_bloom:7,node_blur:7,node_chromatic_aberration:3,node_color_adjust:11,
-    node_color_replace:9,node_colorize:5,node_crop:2,node_curve:7,node_displace:10,node_edge_detect:5,
-    node_fxaa:1,node_flood_fill:3,node_glow:7,node_grey_alpha:3,node_invert:3,node_kuwahara:1,node_level:8,
-    node_offset:3,node_outline:11,node_pixel_math:1,node_posterize:5,node_sdf:1,node_smear:5,
-    node_threshold:6,node_transform:11,node_vignette:1
-  };
   function convert(data,queried) {
     if(!Array.isArray(data?.nodes)||(!data.attributes&&!data.versionStr&&!data.version)||!data.nodes.length)throw Error('Not a desktop project');
     const dims=data.attributes?.surface_dimension||[32,32];
@@ -823,8 +816,8 @@ const Desktop=(()=>{
       }
       const n=E.node(idx+1,type);
       n.desktopIndex=idx;
-      const active=src.inputs[activePorts[key]];
-      if(!active?.anim&&active?.r?.d===false)n.bypass=true;
+      const effect=effectPorts[key],active=src.inputs[effect?.active];
+      if(active&&!active.anim&&read(active)===false)n.bypass=true;
       for(const [name,[i,kind]] of Object.entries(fields)) {
         const v=read(src.inputs[i]);
         if(!Number.isFinite(v))continue;
@@ -933,8 +926,22 @@ const Desktop=(()=>{
       const ports=type==='lookup'?[0,11]:type==='iso_material'?[0,3,5,6]:key==='node_normal_light'?[1]:key==='node_3d_mesh_extrude'?[4]:key==='node_3d_transform_image'?[4]:key==='node_pixel_math'?[0,2]:key==='node_override_channel'?[0,1,2,3,4].filter(i=>!i||src.inputs[i]?.from_node!=null):[0,1];
       if(key==='node_override_channel')n.p.channel=['Red','Green','Blue','Alpha'][ports[1]-1]||'Red';
       const deps=E.types[n.type].inputs.map((_,i)=>surface(src.inputs[ports[i]]));
+      // Common Node_Processor stages. Store only non-neutral operations so
+      // ordinary filters retain their GPU path. Mapped Mix is applied once.
+      if(effect&&type===mappings[key][0]){
+        const bits=read(src.inputs[effect.channel]),mix=read(src.inputs[effect.mix]);
+        const mask=src.inputs[effect.mask],hasMask=mask?.from_node!=null;
+        const channels=Number.isInteger(bits)?bits&15:15;
+        const field=Object.keys(fields).find(k=>fields[k][0]===effect.mix);
+        const ratio=Number.isFinite(mix)?Math.max(0,Math.min(1,mix)):1;
+        if(hasMask||channels!==15||(!field&&ratio!==1)){
+          n.renderParams={...n.renderParams,effect:{channels,ratio,field,
+            invert:!!read(src.inputs[effect.invert]),alpha:!!mask?.attri?.mask_alpha_only,
+            feather:effect.invert?Math.max(0,Math.min(32,Number(read(src.inputs[effect.invert+1]))||0)):0}};
+        }
+      }
       const r=n.renderParams;
-      if(r&&(r.brightOn!=null||r.corner!=null||r.lattice||r.amount&&type==='random_shape'||r.mapMode!=null)){
+      if(r&&(r.effect||r.brightOn!=null||r.corner!=null||r.lattice||r.amount&&type==='random_shape'||r.mapMode!=null)){
         for(const [name,[i]] of Object.entries(E.types[type].maps||{})){
           const port=src.inputs[i];
           if(port?.from_node==null)continue;
@@ -1150,7 +1157,7 @@ const Desktop=(()=>{
       if(n.cacheOutput!==undefined&&src.attri&&src.attri.cache!==n.cacheOutput){
         src.attri.cache=n.cacheOutput;changes++;
       }
-      const active=src.inputs[activePorts[String(src.type).toLowerCase()]];
+      const active=src.inputs[effectPorts[String(src.type).toLowerCase()]?.active];
       if(!!n.bypass!==!!base.bypass&&typeof active?.r?.d==='boolean'&&!active.anim&&active.from_node==null){
         active.r.d=!n.bypass;changes++;
       }

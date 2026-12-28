@@ -111,6 +111,7 @@ const Kernels=(()=>{
         value=(value+p.shift/100+r.shift-.5)/(r.scale||1)+.5;
         t=100*(r.loop===1?fract(value):r.loop===2?1-Math.abs(2*fract(value/2)-1):clamp(value));
       }else if(p.shift)t=clamp((t+p.shift)/100)*100;
+      if(c.ramp){out.set(c.ramp[Math.round(clamp(t/100)*255)],i);return;}
       let j=0;
       while(j<stops.length-1&&stops[j].at<t)j++;
       const a=stops[Math.max(0,j-1)],b=stops[j],m=clamp((t-a.at)/(b.at-a.at||1));
@@ -601,7 +602,28 @@ const Kernels=(()=>{
       x:hash(k,1,p.seed)*w,y:hash(k,2,p.seed)*h,r:p.size*(.5+hash(k,3,p.seed)),square:hash(k,4,p.seed)<.5
     }));
     if(type==='colors_replace')c.palette=Array.from({length:p.count},(_,k)=>[rgb(p['from'+k]),rgb(p['to'+k])]);
-    if(type==='gradient_stops')c.desktopGradient=n.renderParams;
+    if(type==='gradient_stops'){
+      const r=c.desktopGradient=n.renderParams;
+      const keys=r?.desktopStops;
+      // The compact inspector exposes six handles. Preserve the intervening
+      // desktop stops and let those six handles edit their sampled entries.
+      if(p.count===6&&Array.isArray(keys)&&keys.length>6&&keys.length<=128&&
+         keys.every(k=>Number.isFinite(k?.[0])&&Number.isFinite(k?.[1]))){
+        const stops=keys.map(([t,v])=>({at:t*100,rgba:[0,8,16,24].map(n=>v>>>n&255)}));
+        for(let i=0;i<6;i++){
+          const j=Math.round(i*(keys.length-1)/5);
+          const stop=stops[j],alpha=p['opacity'+i],at=p['at'+i];
+          if(at!==Math.round(stop.at))stop.at=at;
+          if(alpha!==Math.round(stop.rgba[3]*100/255))stop.rgba[3]=alpha*2.55;
+          stop.rgba.splice(0,3,...rgb(p['stop'+i]));
+        }
+        c.stops=stops.sort((a,b)=>a.at-b.at);
+      }
+      if(r?.gradientMode){
+        const api=typeof module==='undefined'?Fidelity:require('./fidelity.js');
+        c.ramp=api.lut(c.stops.map(({at,rgba:[a,b,c,d]})=>[at/100,a|b<<8|c<<16|Math.round(d)<<24]),null,null,r.gradientMode);
+      }
+    }
     if(type==='sdf'||type==='bevel'){c.field=new Float32Array(w*h);fields(c);}
     if(type==='region_fill'){c.labels=new Int32Array(w*h);fields(c);}
     if(type==='convolution'){

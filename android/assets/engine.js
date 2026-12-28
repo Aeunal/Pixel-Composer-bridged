@@ -154,8 +154,8 @@ const Engine = (() => {
     return doc;
   }
   function setMap(doc,n,key,id){
-    const spec=types[n.type],r=n.renderParams;
-    if(!spec.maps||!Object.hasOwn(spec.maps,key)||!r)throw Error('Unknown map');
+    const spec=types[n.type],r=n.renderParams||{};
+    if(!spec.maps||!Object.hasOwn(spec.maps,key))throw Error('Unknown map');
     const maps=[...(r.maps||[])],inputs=n.inputs.slice(),i=maps.indexOf(key);
     if(i>=0){
       maps.splice(i,1);inputs.splice(spec.inputs.length+i,1);
