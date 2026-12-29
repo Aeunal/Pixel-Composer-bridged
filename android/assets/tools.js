@@ -73,7 +73,7 @@ const ComposerTools=(()=>{
     .sort((a,b)=>a.key.localeCompare(b.key)||a.frame-b.frame);
   function item(n){
     return {id:n.id,type:n.type,label:n.label,inputs:n.inputs,params:n.p,maps:n.renderParams?.maps,bypass:!!n.bypass,
-      guidance:G.spacingMode(n)?G.parameter(n,'scale').hint:undefined,keys:n.keys?.length||0,keyframes:keys(n),expressions:n.expressions||{}};
+      guidance:G.spacingMode(n)?[G.parameter(n,'scale').hint]:undefined,keys:n.keys?.length||0,keyframes:keys(n),expressions:n.expressions||{}};
   }
   function inspect(d,id,{offset=0,limit=Infinity}={}){
     const ordered=E.order(d,d.nodes.map(n=>n.id));

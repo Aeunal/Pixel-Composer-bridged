@@ -100,3 +100,16 @@ test('spacing direction warnings and effective animated values come from the act
   a.deepEqual(r.sampled,[{id:1,key:'scale',frame:0,before:7,after:7}]);
   a.match(r.guidance.join(' '),/unchanged/);
 });
+test('a complete planet step keeps the scale hint intact across context compaction',async()=>{
+  const r=await run([
+    call('search_nodes',{query:'continents'}),call('read_project',{node_id:1}),call('guide',{node_id:1}),
+    call('compare_preview',{node_id:1,key:'scale',values:[4,20,40]}),
+    call('validate_edit',{operations:[{op:'set',id:1,key:'scale',value:20}]}),
+    call('set_param',{id:1,key:'scale',value:20}),call('sample_frame',{node_id:1,frame:0}),end
+  ],{renderFrame:d=>'picture-'+d.nodes[0].p.scale});
+  const index=r.events.findIndex(s=>s.startsWith('Inspected #1'));
+  a.ok(index>=0);a.match(r.events[index+1],/Higher makes larger/);
+  a.ok(r.events.every(s=>s.length>1));
+  a.doesNotMatch(JSON.stringify(r.sent[5]),/picture-40/);
+  a.deepEqual(r.changes,[{id:1,field:'scale',before:4,after:20}]);
+});
