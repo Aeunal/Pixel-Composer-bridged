@@ -11,6 +11,12 @@ Pinch the preview to zoom, drag to pan and tap the percentage to fit. Double-tap
 - New projects start read-only with no shared images or reference. Duplicates, recovered copies and exported projects leave these permissions and conversations behind. Removing a project removes its local preferences and conversations. Opening a built-in sample starts a fresh copy.
 - With a configured endpoint the assistant opens on launch. Clear **Chat settings → Open chat on launch** to start on Canvas.
 
+## Continue a request
+
+Send clears the message field and moves the prompt into the conversation immediately. The app saves the request locally before calling the model. After an error, **Use request** copies the text back for editing. Reattach any files you want to send again. You can also type “Try again” or “What is left?” in the same session. Open the history icon to return to an earlier session.
+
+A new chat starts with an empty conversation. Old requests that failed before 0.26.1 and were never saved cannot be recovered. If the original request is missing from the chat, state it once. If the app closed during a turn, check the live project before resuming.
+
 ## Connect on Android
 
 1. Open **Chat → Set up connection → Connect a model**.
@@ -29,7 +35,8 @@ Tap the paperclip next to the message field. Choose an image, take a photo with 
 ## What gets sent
 
 - Each request goes through the Android HTTPS bridge to the configured server. The URL, model and authorization header come from native settings. JavaScript receives the model name, host, readiness and model response. The API key stays in the native client.
-- Sending includes the current prompt, up to 12 recent messages truncated to 4,000 characters each with up to 4,000 additional characters of edit receipt per message, selection ID, current frame, available tools and the node index. A session stores up to 120 messages locally. Earlier conversation text may contain details of a previously shared reference.
+- Requests include the current prompt, selection ID, current frame, tools and node index. Each session retains up to 120 local messages, keeping the opening exchange when older turns expire. Sending includes the opening request and reply, roughly 12 recent messages aligned to a user request, and up to 10 earlier request excerpts of 300 characters each. Messages and receipts are each capped at 4,000 characters for the model.
+- The model can page through other retained messages in the current conversation, including failed turns. Chat text can include descriptions of previously shared references. Start a new session for an empty history.
 - The model may request graph data from the open project. Choose a saved project under **Chat settings** to allow one additional graph until you clear it. References are read-only. The tools omit raw image assets, desktop payloads, other sessions, file paths and credentials.
 - **Preview** shares the current output as a PNG, at most 512 pixels on its longest side. The image itself is not retained in the local chat log. Check your server's data retention before sharing artwork. No images are sent just by opening the assistant.
 - **Share draft frames** lets the model ask for up to three output images per turn, rendered at up to 256 pixels on the longest side. A reduced frame can differ from a full export.
@@ -39,10 +46,11 @@ Tap the paperclip next to the message field. Choose an image, take a photo with 
 
 ## Skills and tools
 
-The protocol is non-streaming OpenAI-compatible Chat Completions with function tools. The provider must support tool messages, a compatible chat template and image data URLs for vision. The client requests up to 6,144 completion tokens per call and allows up to twelve model calls per turn. A live server may require additional configuration for tool parsing or thinking modes.
+The protocol is non-streaming OpenAI-compatible Chat Completions with function tools. The provider must support tool messages, a compatible chat template and image data URLs for vision. The client requests up to 6,144 completion tokens per call and allows up to 16 model calls per turn including retries. A live server may require additional configuration for tool parsing or thinking modes.
 
 | Tool | Available data and actions |
 | --- | --- |
+| `read_history` | Page through the active conversation when history exists. Offset 0 starts at the oldest retained message. Limit 1–6 messages. |
 | `session_status` | Check edit and image permissions, timeline, selection, pending work and the latest undoable transaction. |
 | `guide` | Without a topic, list skills, node IDs and device limits. With a topic, return one descriptor or workflow. Skills cover composition, insertion, animation, inspection and editing. |
 | `browse_examples` | Search the built-in examples by title, section or desktop node type with `query`. The first 24 matches include one-based example IDs. Pass `example_id` to read one mapped graph and optional `node_id` for its animation. Examples are read-only. |
@@ -83,7 +91,11 @@ Other operations include `set`, `rename`, `bypass`, `output`, `remove` and `timi
 
 ### How to verify an edit
 
-The assistant works on a draft. An invalid first batch can be corrected with the app's feedback. An interrupted turn, an unresolved write error or a failed later write discards the draft. A successful turn commits as one undo step. The app generates the change summary locally and reports whether saving succeeded. Expand the receipt for the transaction ID and before/after values. **Undo edit** disappears after an intervening edit or a project reload. A receipt records the original transaction and may describe an earlier state.
+The assistant works on a draft. If a tool fails, it receives the error, the count of staged operations and, when available, the relevant parameter schema. The app skips dependent calls in the same reply. The model can inspect the draft, try another tool or split a rejected batch into smaller steps. An unresolved write, cancellation or exhausted turn discards uncommitted work.
+
+The app limits repairs to four tool errors and two follow-ups for malformed, incomplete or premature final responses. Temporary connection failures and HTTP 408, 429, 500, 502, 503 or 504 can trigger up to two retries after one and two seconds. Retries can incur model charges. Stopping the turn or leaving chat prevents further requests. Authentication failures require a connection change.
+
+A successful turn commits as one undo step. The app generates the change summary locally and reports whether saving succeeded. Expand the receipt for the transaction ID and before/after values. Model notes can explain a plan or suggest further work. Use the app receipt to verify actual changes. **Undo edit** disappears after an intervening edit or a project reload. A receipt records the original transaction and may describe an earlier state.
 
 For a response without changes, check the local status below the answer. Text from the model can be mistaken. The app never interprets prose or pasted JSON as an executed tool call. The tools cannot run scripts, open arbitrary URLs, delete files, import image bytes, export files or edit other projects.
 
