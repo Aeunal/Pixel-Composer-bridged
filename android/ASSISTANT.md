@@ -17,6 +17,30 @@ Send clears the message field and moves the prompt into the conversation immedia
 
 A new chat starts with an empty conversation. Old requests that failed before 0.26.1 and were never saved cannot be recovered. If the original request is missing from the chat, state it once. If the app closed during a turn, check the live project before resuming.
 
+## Plan a project
+
+Enable **Allow edits** in Chat settings. **Plan before edits** is on by default. During planning the model can inspect the project and propose up to twelve steps. It has no write tools until you tap **Start**. You can open or collapse the plan, edit the list directly with one task per line, reorder it, or set it aside. **Save plan** updates the checklist and leaves it waiting for approval. Turn off planning in settings for direct editing.
+
+An empty circle means pending. The animated ring marks the current step. A yellow exclamation mark asks for input, a red cross means the step stopped with an error, a pause mark means paused, and a green check means complete. The assistant must finish the current step successfully before the app starts the next one. The app checks the resulting changes and save status. A check cannot guarantee artistic quality.
+
+While work runs, use **Follow AI** to see inspected frames, edited node outputs and a brief flash when the assistant captures a preview. **Free view** keeps the overall output in the player. Playing or scrubbing also switches to free view. Loop and speed changes during work affect only playback. Stop to make manual edits in the editor. Return to chat and tap **Continue** after an interruption or **Retry step** on failure. Stopping discards uncommitted work in the interrupted turn.
+
+### Return to a decision
+
+- Open a step and tap **Restore** to return to its starting graph.
+- Expand **saved actions** under a response to restore the graph before one change. Operations that only validate together share a checkpoint.
+- Choose **Revisit decision** to reopen a past choice, including an automatic answer. The app asks before replacing the current graph and removing the later conversation from that branch. Choose a new answer to run forward again. The editor can undo the graph restore. This does not restore the discarded conversation.
+
+Checkpoints are kept in local chat data and may include project images. They are not included in exported projects or sent to the model. Deleting a session removes its checkpoints. Large projects and long sessions need more device storage.
+
+### Questions and background work
+
+The model can offer two or three alternatives, including one recommendation. Select one or write your own. Tap **Use & continue** or **Send answer**. A palette question also lets you tap **Customize palette** to change the chosen colors. Selecting a swatch initializes its RGB sliders and hex field. **Add color**, **Remove** and **Reverse** edit the stops. A palette contains 2–12 equally spaced RGB colors and replaces the two endpoint colors in the mobile render. Use the inspector to return to the original endpoint colors and their animation. The editable mobile file, rendered frames and GIFs support palettes. The desktop format has no corresponding override. Patterns producing only two values, such as Grid and Dotted at their defaults, use the endpoint colors.
+
+**Auto-proceed while away** is off by default. It requires Android notification access. Only an active decision with a recommendation is eligible. The app must be away for over a minute with a posted decision notification that has not been opened. Returning, touching a control, blocked notifications and missing recommendations prevent automatic selection. Plan approval and restore confirmations stay manual. An automatic answer is recorded in the conversation and can be revisited.
+
+An Android foreground service keeps an active user-requested assistant transfer visible. Network loss, memory pressure, process termination and Android timeouts can interrupt work. Reopen the project and inspect the last saved step before resuming. Responses still require an OpenAI-compatible endpoint with tool calling.
+
 ## Tune a decision in chat
 
 Enable **Allow edits**. Start a new conversation and tap **Tune** to prefill a request for the selected node, or ask in an existing chat. For example, “Let me choose the continent size with a live slider. Then ask me about the ocean color.” A model that supports tool calls can also offer controls when a visual choice matters.
@@ -24,7 +48,7 @@ Enable **Allow edits**. Start a new conversation and tap **Tune** to prefill a r
 The assistant pauses while the card is open. Drag a slider or enter an exact number, change a color, choose an option or switch an effect on and off. Play, scrub, zoom and pan the preview. The controls update the draft on the device. Moving a slider does not make an AI request or add an undo step. Check the expandable list if the assistant prepared changes before offering controls.
 
 - **Reset** returns the fields to the values first shown on the card, including any staged setup.
-- **Discard** drops the entire step, including setup. Leaving chat also drops an uncommitted card.
+- **Discard** drops the entire step, including setup. Leaving chat discards slider movements. Reopen the original card with **Revisit decision**.
 - **Commit** saves the full step and stops. Use **Undo edit** to reverse it as a unit.
 - **Commit & continue** saves the same step and sends a follow-up with your choices in chat history. The assistant can finish, perform the next requested edit or offer a new card. Normal sharing settings apply. Previous attachments are not resent. If the connection fails, the confirmed step stays saved.
 
@@ -69,13 +93,13 @@ Tap the paperclip next to the message field. Choose an image, take a photo with 
 ## What gets sent
 
 - Each request goes through the Android HTTPS bridge to the configured server. The URL, model and authorization header come from native settings. JavaScript receives the model name, host, readiness and model response. The API key stays in the native client.
-- Requests include the current prompt, selection ID, current frame, tools and node index. Each session retains up to 120 local messages, keeping the opening exchange when older turns expire. Sending includes the opening request and reply, roughly 12 recent messages aligned to a user request, and up to 10 earlier request excerpts of 300 characters each. Messages and receipts are each capped at 4,000 characters for the model.
+- Requests include the current prompt, selection ID, current frame, tools and node index. Direct sessions retain up to 120 local messages, keeping the opening exchange when older turns expire. Planned sessions also retain the turns supporting their checkpoints. Sending includes the opening request and reply, roughly 12 recent messages aligned to a user request, and up to 10 earlier request excerpts of 300 characters each. Messages and receipts are each capped at 4,000 characters for the model.
 - The model can page through other retained messages in the current conversation, including failed turns. Chat text can include descriptions of previously shared references. Start a new session for an empty history.
 - The model may request graph data from the open project. Choose a saved project under **Chat settings** to allow one additional graph until you clear it. References are read-only. The tools omit raw image assets, desktop payloads, other sessions, file paths and credentials.
 - **Preview** shares the current output as a PNG, at most 512 pixels on its longest side. The image itself is not retained in the local chat log. Check your server's data retention before sharing artwork. No images are sent just by opening the assistant.
 - **Share draft frames** lets the model ask for up to three output images per turn, rendered at up to 256 pixels on the longest side. A reduced frame can differ from a full export.
 - Attachment contents are included only in the current turn. Tool calls may send them again within that turn. Local chat history keeps filenames, prompts and replies, which may describe their contents. Manually attached images are sent even if automatic **Preview** sharing is off.
-- Leaving Chat while a request is running cancels the request and discards uncommitted edits. A server may still bill a cancelled request.
+- Tap Stop before leaving Chat during work. A server may still bill a cancelled request.
 - The session list shows provider-reported usage across model calls in the selected session. Input and output use `prompt_tokens` and `completion_tokens`. The total uses `total_tokens` when present, otherwise the sum of both reported counts. Responses with no usable total are marked unreported. This is not a billing ledger.
 
 ## Skills and tools
@@ -87,6 +111,10 @@ The protocol is non-streaming OpenAI-compatible Chat Completions with function t
 | `read_history` | Page through the active conversation when history exists. Offset 0 starts at the oldest retained message. Limit 1–6 messages. |
 | `session_status` | Check edit and image permissions, timeline, selection, pending work and the latest undoable transaction. |
 | `guide` | Use `node_id` for the exact renderer or `topic` for a descriptor or workflow. Includes defaults, ranges, units, hints, related nodes and mapped examples where available. |
+| `propose_plan` | Propose a reviewable list of steps, without project writes. |
+| `finish_step` | Report success or failure of the current approved step. |
+| `ask_choice` | Ask a question with 2–3 options and a zero-based recommended index. |
+| `ask_palette` | Offer editable palettes using the live gradient or Low/High node ID. |
 | `request_controls` | Pause an editable turn with an optional question and one to six control references. Each reference uses `node_id`, `key` and optionally `frame` for an existing key. The special key `enabled` switches an effect with inputs. The app derives all widgets and limits locally. Send this call last. |
 | `search_nodes` | Rank node types and techniques by subject, effect or parameter. Search is local and keyword based. |
 | `compare_preview` | With draft sharing enabled, compare the original and draft at a frame, request two or three frames, or try temporary numeric values on one node. Shares the same three-picture allowance as `render_frame`. |

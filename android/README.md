@@ -2,13 +2,13 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.28.0
+## Composer Preview 0.29.0
 
 **Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile 0.23.1, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
 
 ### Start with chat or Canvas
 
-Install the signed Preview APK over Preview 0.27.0. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
+Install the signed Preview APK over Preview 0.28.0. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
 
 Chat uses the space below the project title. Tap the pencil to edit on Canvas. Pinch and pan the pixel preview during playback, tap the zoom percentage to fit, and use the repeat icon to switch looping on or off. Viewport zoom is disabled in Android's WebView. Artwork and graph controls handle their own gestures.
 
@@ -17,6 +17,10 @@ Use the history icon for conversations and the guide. The sliders icon opens Cha
 ### Resume a conversation
 
 The message field clears on send. If a request fails, **Use request** restores the text. The assistant can retrieve the original goal and the current session’s earlier messages, retry transient errors and correct failed steps on a draft before committing. Check the receipt for actual changes and the model notes for pending work.
+
+### Plan, watch and revise
+
+**Plan before edits** lets you review the assistant’s proposed tasks before choosing **Start**. Watch **Follow AI** or switch to **Free view**. Stop work before editing manually. Expand the checklist to restore a step, or reopen a previous decision and continue from a new choice. Chat settings include optional recommended answers while away. [Plan controls, notifications, palettes and limits](ASSISTANT.md#plan-a-project).
 
 ### Tune an effect together
 
@@ -38,9 +42,11 @@ Combine RGB and Combine HSV use optional color-channel connections under **Surfa
 
 ### Verification
 
-[Build 70](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52517090882) uses [6a996aa](https://github.com/Aeunal/Pixel-Composer-bridged/commit/6a996aa033658fedd22a031056364483e104d3f2). All 150 tests passed. All 59 desktop GL fixtures matched exactly. Android 15 preserved the 11-node upgrade fixture, exported a decodable 24-frame GIF through Settings, opened native model settings and ran Mobile and Preview side by side.
+[Build 72](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52561046372) uses [bfee3d2](https://github.com/Aeunal/Pixel-Composer-bridged/commit/bfee3d25553eb0abd578749844e05c8a479583e3). All 155 tests passed. All 59 desktop GL fixtures matched exactly. Android 15 preserved the 11-node upgrade fixture, exported a decodable 24-frame GIF through Settings, opened native model settings and ran Mobile and Preview side by side.
 
-The live control test stages two keyframes for the sun in Dusk ridge. It checks a numeric field, slider, reset and shape choice, plays and scrubs the animation, and compares the displayed RGBA values to a direct render at frame 12. It hands off the confirmed radius to a second simulated turn, switches Dither off and back on, commits a new strength, checks undo, discards a separate draft and verifies the saved project after reload. The signed package passed 26 assistant tests. The control schema check constructed descriptors for 500 integer fields, 57 choices and 112 colors, plus 123 effect switches. These counts cover the mobile registry and do not establish desktop parity.
+The planning test uses simulated model calls. It verifies approval and revisions, the editor lock, palette choices, RGB synchronization, custom text, failed-step gating, stop and continue, automatic selection, checkpoint restore and reload. A separate offline Android 15 test runs the production foreground service and decision timer in a test-only application. It checks that the callback is ineligible initially, eligible after more than a minute in the background with a posted notification, and ineligible on return. No live model, provider connection or user credentials are used in this check.
+
+The live control test stages two keyframes for the sun in Dusk ridge. It checks a numeric field, slider, reset and shape choice, plays and scrubs the animation, and compares the displayed RGBA values to a direct render at frame 12. It hands off the confirmed radius to a second simulated turn, switches Dither off and back on, commits a new strength, checks undo, discards a separate draft and verifies the saved project after reload. The signed package passed 31 assistant tests. The control schema check constructed descriptors for 500 integer fields, 57 choices and 112 colors, plus 123 effect switches. These counts cover the mobile registry and do not establish desktop parity.
 
 The node index counts mapped connections in 115 bundled examples across 117 mapped types. To verify the generated data after packing the archive, run `node android/tests/usage.cjs --check` at repository root. To refresh it, omit `--check`. The catalog includes 16 hand-written techniques. Search ranks local keywords. Suggestions require checking the live graph.
 
@@ -50,7 +56,7 @@ The Orbit tests simulate a failed follow-up and repair a later tool call without
 
 The browser tests sent an image and text to a simulated model, verified an edit receipt and undo, and checked preferences across relaunch. The preview kept its zoom and position during playback while the page scale stayed at 1. The tests also exercised sessions, the offline guide, a reduced viewport and stopping on the final frame. A live Qwen deployment, physical camera capture and on-device keyboard interaction remain unverified.
 
-The signed Preview APK uses the 0.27.0 Preview certificate and retained all 37 payload entries from CI. The two Android packages use separate private photo providers. Neither requests a camera or storage permission. Its registry contained 669 parameters across 180 mobile types. Endpoint and midpoint sampling passed for all 612 keyable parameters, including 112 colors. The 57 choices remain static. This checks interpolation and schema agreement. It does not guarantee that every imported desktop setting drives an identical render.
+The signed Preview APK uses the 0.28.0 Preview certificate and retained all 39 payload entries from CI. The two Android packages use separate private photo providers. Neither requests a camera or storage permission. Its registry contained 669 parameters across 180 mobile types. Endpoint and midpoint sampling passed for all 612 keyable parameters, including 112 colors. The 57 choices remain static. This checks interpolation and schema agreement. It does not guarantee that every imported desktop setting drives an identical render.
 
 The packaged example browser could inspect 115 examples. CPU renders reproduced the 0.23.1 sample frames, the separate Box particle camera output and all 70 Hex Hole output and camera frames. At frame 24, removing the plane changed 186 pixels. These are regression checks against the accepted mobile outputs. The sample set has limited desktop references.
 
