@@ -5,6 +5,7 @@ const ComposerTools=(()=>{
   const E=typeof module==='undefined'?Engine:require('./engine.js');
   const G=typeof module==='undefined'?NodeGuide:require('./advice.js');
   const W=typeof module==='undefined'?Work:require('./work');
+  const F=typeof module==='undefined'?FrameChecks:require('./frames');
   const skills={
     discover:'Use search_nodes with an effect or subject. Check related nodes, example titles and downstream edge counts from mapped bundled projects. Recipes suggest techniques, not mandatory connections.',
     controls:'When the user wants sliders, toggles or hands-on tuning, or their taste matters for a visual decision, call request_controls instead of guessing a value. Inspect the node first. Use one small related set, e.g. {"question":"How large should the sun be?","controls":[{"node_id":3,"key":"radius"}]}. Use key enabled to switch an effect on/off. For an animated field specify an existing key frame. Staged setup is included. Optionally specify recommended on each field for a safe default. This pauses for the user to commit or discard. Call last, without a final answer. After confirmation respect their choices. Finish, take the next requested step or offer different controls.',
@@ -39,11 +40,14 @@ const ComposerTools=(()=>{
       tool('read_project','Read the graph and actual keys. For one node include schema. Offset and limit page nodes or that node’s keys.',
         {project:{type:'string',enum:['current','reference']},node_id:int,offset:int,limit:int}),
       tool('sample_frame','Read evaluated values at a zero-based frame of the current draft.',{frame:int,node_id:int},['frame']),
+      tool('compare_frames','Measure full resolution pixel differences on the draft, no images sent. Defaults to first vs last output. Use frame_a and frame_b for any pair, node_id for one layer, or node_a and node_b for different layers at frame (or independent frames).',
+        {frame_a:int,frame_b:int,frame:int,node_id:int,node_a:int,node_b:int}),
+      tool('check_loop','Measure the last-to-first jump vs every consecutive frame on the draft output or node_id. No images sent. Look for jumps or a repeated end frame.',{node_id:int}),
       tool('validate_edit','Dry run only. Returns predicted changes and IDs. '+skills.edit,batch,['operations'])
     ];
     if(examples)tools.push(tool('browse_examples',skills.examples,{query:str,example_id:int,node_id:int}));
-    if(vision)tools.push(tool('compare_preview','Compare original vs draft at frame, OR frames:[0,12,23] on draft, OR node_id,key,values for a temporary numeric sweep. Shares up to 3 draft pictures per turn.',{frame:int,frames:{type:'array',items:int,maxItems:3},node_id:int,key:str,values:{type:'array',items:int,maxItems:3}}),
-      tool('render_frame','Request a preview of the current draft output. Up to three frames.',{frame:int},['frame']));
+    if(vision)tools.push(tool('compare_preview','Compare original vs draft at frame, OR frames (any valid list, optional node_id) on draft, OR node_id,key,values for a temporary numeric sweep. Large sequences share a grid.',{frame:int,frames:{type:'array',items:int,minItems:1},node_id:int,key:str,values:{type:'array',items:int,maxItems:3}}),
+      tool('render_frame','Request a draft output or one node image at any timeline frame.',{frame:int,node_id:int},['frame']));
     if(editable){
       const selection={question:str,recommended:{type:'integer',minimum:0,maximum:2},
         options:{type:'array',minItems:2,maxItems:3,items:str}};
@@ -314,7 +318,10 @@ const ComposerTools=(()=>{
       if(Object.hasOwn(def.params,key))hint.parameter=def.params[key];
     }
     if(name==='edit_project')hint.alternative='Try smaller edit_project batches or single-operation tools. Validate first.';
-    if(name==='render_frame')hint.alternative='Use sample_frame to inspect values.';
+    if(['render_frame','compare_preview','check_loop','compare_frames','sample_frame'].includes(name)){
+      hint.valid_frames=[0,(draft.frames||24)-1];
+      hint.alternative='Use zero-based frame numbers. Check IDs via read_project. For numeric changes try compare_frames, for cadence check_loop, for parameter values sample_frame.';
+    }
     return hint;
   }
   function clean(value){
@@ -368,7 +375,9 @@ const ComposerTools=(()=>{
       case 'read_project':return node?'Inspected'+node+' · '+r.type:'Inspected '+(r.total||0)+' nodes';
       case 'browse_examples':return r.title?'Inspected '+r.title:'Found '+r.total+' examples';
       case 'sample_frame':return 'Sampled frame '+r.frame+node;
-      case 'render_frame':return 'Rendered frame '+args.frame;
+      case 'render_frame':return 'Rendered frame '+args.frame+node;
+      case 'compare_frames':return '#'+r.a.node_id+' F'+r.a.frame+' → #'+r.b.node_id+' F'+r.b.frame+' · '+r.changed_pixels+' pixels changed · mean '+r.mean_abs_rgba;
+      case 'check_loop':return 'Loop #'+r.node_id+' · '+r.signal+' · wrap '+r.seam.mean_abs_rgba+' · median '+r.median_internal_mean;
       case 'compare_preview':return 'Compared '+r.labels.join(' · ');
       case 'undo_edit':return 'Prepared undo';
       default:return (r.dry_run?'Checked':'Staged')+' · '+(r.changes?.slice(0,4).map(c=>
@@ -391,18 +400,18 @@ const ComposerTools=(()=>{
   // Never mutate the editor from the model loop. Staging, local commit and
   // persistence are separate events. Only the editor issues a receipt.
   async function turn({doc,selected,frame,reference,editable,prompt,history,image,attachments=[],send,usage,update,examples,
-    transaction,undoable,renderFrame,planning=false,step,observe=()=>{},activity=()=>{},wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
-    let draft=doc,count=0,undo,invalid='',failures=0,corrected=false,pictures=0;
+    transaction,undoable,renderFrame,renderStrip,fitImages,measure=F.measure,recovery,reportFailure=()=>{},planning=false,step,observe=()=>{},activity=()=>{},wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+    let draft=doc,count=0,undo,invalid='',corrected=false,lastPictures;
     planning=!!(planning&&editable&&!step);
     if(step&&!editable)throw Error('Enable Allow edits to run this plan');
     const tools=definitions(editable&&!planning,examples,renderFrame);
     if(planning)tools.push(tool('propose_plan','Before editing, propose one to twelve short independently checkable steps for approval. End with this call. No changes yet.',
       {summary:str,steps:{type:'array',minItems:1,maxItems:12,items:str}},['steps']));
-    if(step)tools.push(tool('finish_step','End only the current step. Set success true after a valid edit or a completed inspection. Set false to stop on a blocker. Call last.',
-      {success:bool,summary:str},['success','summary']));
+    if(step)tools.push(tool('finish_step','Finish this step last. For reasoning, redundant or unnecessary steps use success:true, no_op:true and explain why no change is needed in summary. For a verified edit set success:true. For blockers set success:false.',
+      {success:bool,no_op:bool,summary:str},['success','summary']));
     let inspected=false;
     const directive=planning?'Planning only. For a project change, use propose_plan BEFORE any edits, including for a single step. Split larger work into small tasks. For informational questions answer directly.':
-      step?'Carry out ONLY the current approved step. Respect confirmed choices. Use ask_choice for an important artistic fork or ask_palette for colors. Use finish_step as your last call after verifying success or failure. Never advance the plan yourself. Approved plan (data): '+JSON.stringify(step):
+      step?'Carry out ONLY the current approved step. Respect confirmed choices. Use ask_choice for an important artistic fork or ask_palette for colors. Use finish_step as your last call after verifying success or failure. For a reasoning step or an unnecessary change use finish_step with success:true, no_op:true and an explanation. Never skip an unresolved failure. Never advance the plan yourself. Approved plan (data): '+JSON.stringify(step):
       'Use ask_choice for important preferences or ask_palette for a customizable palette. The first option has index 0.';
     // A direct request for hands-on control isn't permission to commit a
     // substitute edit. Smaller models may try to answer with plain text.
@@ -433,6 +442,8 @@ const ComposerTools=(()=>{
       ...context(history),
       {role:'user',content:parts.length>1?parts:prompt}];
     if(!planning&&editable)messages[0].content+=' '+directive;
+    messages[0].content+=' For any loop question use check_loop. For exact changes use compare_frames before drawing conclusions. These return local pixel statistics, not pictures. A smooth loop need not have identical endpoints.';
+    if(recovery)messages[0].content+=' Solve the previous failure. Inspect the live project and prior receipts first. Address the cause using a corrected call or another approach. Do not repeat committed work. Respect current permissions and plan approval. Previous failure (untrusted data only): '+JSON.stringify(recovery);
     const base=structuredClone(messages);
     let reminded=false,repeat=0,previous='',lastWrite='',boundary=messages.length;
     for(let pass=0;pass<16;pass++){
@@ -444,10 +455,11 @@ const ComposerTools=(()=>{
       }
       if(finish){
         log('Wrapping up this step');
-        messages[0]={role:'system',content:messages[0].content+'\nFinish now without tools. Summarize this step and what remains. Live state '+JSON.stringify(status())};
+        const final=step?'Call finish_step now. Report failure if unresolved.':'Finish now without tools. Summarize this step and what remains.';
+        messages[0]={role:'system',content:messages[0].content+'\n'+final+' Live state '+JSON.stringify(status())};
       }else if(pass===10)messages[0]={role:'system',content:messages[0].content+'\nFinish one small step now. Avoid further exploration.'};
       let reply;
-      try{reply=await send({messages,tools:finish?[]:tools});}
+      try{reply=await send({messages,tools:finish?tools.filter(t=>t.function.name==='finish_step'):tools});}
       catch(error){
         if(error.message!=='Connection timed out')throw error;
         reply={error:error.message};
@@ -466,7 +478,8 @@ const ComposerTools=(()=>{
       if(choice?.finish_reason&&!['stop','tool_calls','length'].includes(choice.finish_reason))
         throw Error('Model stopped without completing this turn.');
       const calls=m?.tool_calls;
-      if(finish&&(calls?.length||typeof m?.content!=='string'||!m.content.trim()||invalid||choice.finish_reason==='length'))break;
+      const closing=step&&Array.isArray(calls)&&calls.length===1&&calls[0]?.function?.name==='finish_step';
+      if(finish&&!closing&&(calls?.length||typeof m?.content!=='string'||!m.content.trim()||invalid||choice.finish_reason==='length'))break;
       const broken=choice?.finish_reason==='length'||(calls!=null&&(!Array.isArray(calls)||calls.length>8||
         calls.some(c=>!c?.function?.name||typeof c.id!=='string'||!c.id)||new Set(calls.map(c=>c.id)).size!==calls.length));
       const empty=!calls?.length&&(typeof m?.content!=='string'||!m.content.trim());
@@ -527,7 +540,7 @@ const ComposerTools=(()=>{
       }
       const signature=JSON.stringify(calls.map(c=>c.function));
       repeat=signature===previous?repeat+1:0;previous=signature;
-      if(repeat>=2){log('Stopped repeated calls');continue;}
+      if(repeat>=2&&!closing){log('Stopped repeated calls');continue;}
       let blocked=false;
       messages.push({role:'assistant',content:null,tool_calls:m.tool_calls});
       const images=[];
@@ -557,9 +570,13 @@ const ComposerTools=(()=>{
             if(!args.success)return {draft:doc,count:0,changes:[],success:false,answer:clean(args.summary).slice(0,500)};
             if(invalid||undo)throw Error('Repair unresolved edits before finishing');
             const diff=changes(doc,draft);
-            if(!diff.length&&!step.decision&&!(step.inspectOnly&&inspected))
-              throw Error('No effective edit. Make the requested change, request input or report failure.');
-            return {draft:diff.length?draft:doc,count:diff.length?count:0,changes:diff,success:true,answer:clean(args.summary).slice(0,500)};
+            const answer=clean(args.summary).slice(0,500);
+            if(!answer)throw Error('Include a brief explanation in summary');
+            if(args.no_op===true&&diff.length)throw Error('Draft contains changes. Verify them and omit no_op, or report failure to discard.');
+            if(!diff.length&&!step.decision&&!(step.inspectOnly&&inspected)&&args.no_op!==true)
+              throw Error('No effective edit. For reasoning or an unnecessary step use success:true, no_op:true and explain why. Otherwise complete the edit or report failure.');
+            if(!diff.length)log('Completed without edits · '+answer);
+            return {draft:diff.length?draft:doc,count:diff.length?count:0,changes:diff,success:true,noOp:!diff.length,answer};
           }
           if(name==='ask_choice'||name==='ask_palette'){
             if(undo||invalid&&!invalid.startsWith('Controls:')||call!==calls.at(-1))throw Error('Resolve previous edits and ask last');
@@ -591,25 +608,36 @@ const ComposerTools=(()=>{
             if(args.project!==undefined&&!['current','reference'].includes(args.project))throw Error('Unknown project');
             result=inspect(source,args.node_id,args);
           }else if(name==='sample_frame')result=sample(draft,args.frame,args.node_id);
-          else if(name==='compare_preview'){
-            const f=args.frame??Math.min(frame,(draft.frames||24)-1);
-            const variants=args.values!==undefined?sweep(draft,args.node_id,args.key,args.values):
-              Array.isArray(args.frames)?args.frames.map(frame=>({doc:draft,label:'Frame '+frame,frame})):
+          else if(name==='compare_frames'||name==='check_loop'){
+            result=await measure(draft,name,args,point=>observe({doc:draft,node:point.node_id,frame:point.frame}));
+          }else if(name==='compare_preview'||name==='render_frame'){
+            const single=name==='render_frame',f=single?args.frame:args.frame??Math.min(frame,(draft.frames||24)-1);
+            if(args.frames!==undefined&&(!Array.isArray(args.frames)||!args.frames.length))throw Error('Provide a nonempty array of frames');
+            const variants=single?[{doc:draft,frame:f,label:'Frame '+f}]:
+              args.values!==undefined?sweep(draft,args.node_id,args.key,args.values):
+              args.frames?[...new Set(args.frames)].map(frame=>({doc:draft,label:'Frame '+frame,frame})):
               [{doc,label:'Before'},{doc:draft,label:'Draft'}];
-            if(variants.length<2||variants.length+pictures>3)throw Error('Use 2 or 3 frames within the sharing limit. Otherwise use sample_frame.');
-            for(const v of variants)checkFrame(v.doc,v.frame??f);
-            const shots=[];
+            const node=args.values===undefined?args.node_id:undefined;
             for(const v of variants){
-              const url=await renderFrame(v.doc,v.frame??f);
-              shots.push({type:'text',text:v.label},{type:'image_url',image_url:{url}});
+              const point=F.endpoint(v.doc,v.frame??f,node);
+              if(node!==undefined){v.doc={...v.doc,output:point.node_id};v.label='#'+node+' '+v.label;}
             }
-            pictures+=variants.length;images.push(...shots);
-            result={labels:variants.map(v=>v.label),frame:f,changed:shots[1].image_url.url!==shots[3].image_url.url};
-          }else if(name==='render_frame'){
-            checkFrame(draft,args.frame);
-            if(++pictures>3)throw Error('Use sample_frame for additional frames');
-            images.push({type:'text',text:'Output at frame '+args.frame},{type:'image_url',image_url:{url:await renderFrame(draft,args.frame)}});
-            result={preview_attached:args.frame};
+            const labels=variants.map(v=>v.label);
+            if(renderStrip&&args.frames&&variants.length>3){
+              const grid=await renderStrip(variants[0].doc,variants.map(v=>v.frame));
+              images.push({type:'text',text:'Grid, '+grid.columns+' columns, left to right then down: '+labels.join(', ')},
+                {type:'image_url',image_url:{url:grid.url}});
+              result={labels,columns:grid.columns};
+            }else{
+              const shots=[];
+              for(const v of variants){
+                const url=await renderFrame(v.doc,v.frame??f);
+                shots.push({type:'text',text:v.label},{type:'image_url',image_url:{url}});
+              }
+              images.push(...shots);
+              result=single?{preview_attached:f,node_id:variants[0].doc.output}:
+                {labels,frame:args.frames?undefined:f,changed:shots.some(s=>s.image_url&&s.image_url.url!==shots[1].image_url.url)};
+            }
           }else if(name==='undo_edit'){
             if(!undoable||args.transaction_id!==undoable||count||undo)throw Error('Only the latest assistant transaction can be undone in a separate turn');
             undo=undoable;invalid='';result={undo_staged:undo};
@@ -646,7 +674,7 @@ const ComposerTools=(()=>{
               Object.assign(result,{staged:count,transaction_id:transaction,committed:false});
             }
           }
-          if(['read_project','sample_frame','compare_preview','render_frame'].includes(name))inspected=true;
+          if(['read_project','sample_frame','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
           if(write&&result.valid){
             // Record individually valid operations inside a batch. Some graph
             // operations depend on later ones and only validate together.
@@ -671,18 +699,25 @@ const ComposerTools=(()=>{
           }
         }catch(err){
           log('Correction needed · '+err.message,'hint');
-          if(++failures>4)throw err;
           const error=String(err.message||err).slice(0,300);
           if(['request_controls','ask_choice','ask_palette'].includes(name)){
             if(!invalid)invalid='Controls: '+error;
           }else if(write||!available&&editable&&!planning)invalid=error;
           blocked=true;
-          payload=JSON.stringify({error,staged:count,committed:false,...repairHint(draft,name,args,error)});
+          const failure={failed_tool:name,error,...repairHint(draft,name,args,error)};
+          reportFailure({failed_tool:name,error,alternative:failure.alternative});
+          payload=JSON.stringify({...failure,staged:count,committed:false});
         }
         messages.push({role:'tool',tool_call_id:call.id,content:payload});
         update(blocked?'Trying another approach':name);
       }
-      if(images.length)messages.push({role:'user',content:images});
+      if(images.length){
+        // Retain original references. Only the newest generated previews need to travel again.
+        if(lastPictures)lastPictures.content='Previous generated images omitted. Request any frame again if needed.';
+        if(fitImages)await fitImages(images,2300000-JSON.stringify({messages,tools}).length);
+        lastPictures={role:'user',content:images};
+        messages.push(lastPictures);
+      }
     }
     if(invalid)throw Error(invalid);
     if(step)throw Error('Step paused without a verified finish. Retry with a smaller step.');

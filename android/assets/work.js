@@ -57,7 +57,7 @@ const Work=(()=>{
   function rewind(plan,index){
     if(!plan.rows[index]?.before)throw Error('No saved step');
     for(const row of plan.rows.slice(index)){
-      delete row.before;delete row.offset;delete row.answer;
+      delete row.before;delete row.offset;delete row.answer;delete row.note;
       row.status='pending';
     }
     plan.index=index;plan.open=true;

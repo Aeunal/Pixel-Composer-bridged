@@ -65,8 +65,8 @@ module.exports=async(page,assert)=>{
   assert.equal(await page.evaluate(()=>get(2).p.strength),60);
   await tap('Use & continue');await page.waitForSelector('.plan .failed');
   assert.equal(await page.evaluate(()=>turns.length),9);
-  await page.evaluate(()=>window.pauseNext=true);await tap('Retry step');
-  await page.waitForFunction(()=>window.paused);await page.tap('.sendChat');await page.waitForSelector('.plan .paused');
+  await page.evaluate(()=>window.pauseNext=true);await tap('Solve');
+  await page.waitForFunction(()=>window.paused);assert.match(await page.evaluate(()=>turns.at(-1).messages[0].content),/Unable to verify this step/);await page.tap('.sendChat');await page.waitForSelector('.plan .paused');
   await page.evaluate(()=>window.pauseNext=false);await tap('Continue');
   await page.waitForSelector('.questionCard');
   await page.evaluate(()=>{window.okAuto=true;agentAuto(token);});

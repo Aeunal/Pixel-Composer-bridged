@@ -521,6 +521,7 @@ body.chatOpen :is(#workspace,#board,main,#shelf,#tabs){display:none}
 .planRow{min-height:38px;padding:2px 0;color:var(--dim)}
 .planRow.current,.decisionTitle{color:var(--mint)}
 .planRow>span:nth-child(2){flex:1}
+.planRow .stepNote{display:block;line-height:1.35;margin:3px 0 6px;color:var(--dim);overflow-wrap:anywhere}
 .planActions{justify-content:flex-end;position:sticky;bottom:-5px;background:#1b1e28}
 .planSummary{color:var(--dim);padding-bottom:6px}
 .planText,.customOption{font:15px/1.4 system-ui;border:1px solid var(--line);background:#14161f;color:white;border-radius:12px;width:100%;padding:10px;resize:vertical;user-select:text}

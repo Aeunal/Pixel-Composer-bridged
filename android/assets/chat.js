@@ -46,22 +46,83 @@
     return thumb.toDataURL('image/png');
   }
   let abortPreview;
-  function draftImage(d,frame,raw=false){
+  // One cancellable worker per query. Reset the watchdog on progress so a
+  // long animation can finish while a stalled individual render still times out.
+  function withWorker(start,receive){
     abortPreview?.();
     return new Promise((resolve,reject)=>{
       const worker=new Worker('worker.js');
+      let timer;
       const stop=()=>{clearTimeout(timer);worker.terminate();abortPreview=null;};
-      abortPreview=()=>{stop();reject(Error('Preview stopped'));};
-      const timer=setTimeout(abortPreview,20000);
-      worker.onerror=abortPreview;
+      const fail=e=>{stop();reject(e);};
+      abortPreview=()=>fail(Error('Preview stopped'));
+      const watch=()=>{clearTimeout(timer);timer=setTimeout(()=>fail(Error('Frame render timed out')),30000);};
+      worker.onerror=()=>fail(Error('Render worker failed'));
       worker.onmessage=({data})=>{
-        stop();
-        const tile=data.updates?.find(t=>t.id===d.output);
-        try{if(!tile)throw Error('Draft render unavailable');resolve(raw?tile:png(tile));}
-        catch(e){reject(e);}
+        watch();
+        try{
+          if(data.error)throw Error(data.error);
+          receive(data,value=>{stop();resolve(value);},worker);
+        }catch(e){fail(e);}
       };
-      worker.postMessage({doc:Pipeline.pack(d).doc,frame,serial:1,selected:d.output,visible:[],edge:256});
+      try{watch();start(worker);}catch(e){fail(e);}
     });
+  }
+  function measure(doc,name,args,progress){
+    return withWorker(w=>w.postMessage({measure:name,doc:Pipeline.pack(doc).doc,args}),
+      (data,done)=>data.point?progress(data.point):done(data.result));
+  }
+  function draftImage(d,frame,raw=false){
+    return withWorker(w=>w.postMessage({doc:Pipeline.pack(d).doc,frame,serial:1,selected:d.output,visible:[],edge:256}),
+      (data,done)=>{
+        const tile=data.updates?.find(t=>t.id===d.output);
+        if(!tile)throw Error('Draft render unavailable');
+        done(raw?tile:png(tile));
+      });
+  }
+  // Draw one tile at a time, reusing one render cache and a bounded bitmap.
+  // Unchanged frames may have no updates, so retain the previous tile.
+  function frameGrid(d,frames,progress){
+    const columns=Math.ceil(Math.sqrt(frames.length)),rows=Math.ceil(frames.length/columns);
+    const edge=Math.floor(768/columns),ratio=Math.min(1,edge/Math.max(d.width,d.height));
+    const w=Math.max(1,Math.round(d.width*ratio)),h=Math.max(1,Math.round(d.height*ratio));
+    const grid=document.createElement('canvas'),cell=document.createElement('canvas');
+    grid.width=w*columns;grid.height=h*rows;
+    const ctx=grid.getContext('2d');ctx.imageSmoothingEnabled=false;
+    let i=0;
+    const request=worker=>worker.postMessage({doc:Pipeline.pack(d).doc,frame:frames[i],serial:i,selected:d.output,visible:[],edge:256});
+    return withWorker(request,(data,done,worker)=>{
+      const t=data.updates.find(t=>t.id===d.output);
+      if(t){
+        cell.width=t.width;cell.height=t.height;
+        cell.getContext('2d').putImageData(new ImageData(t.pixels,t.width,t.height),0,0);
+      }else if(!i)throw Error('Draft render unavailable');
+      ctx.drawImage(cell,i%columns*w,Math.floor(i/columns)*h,w,h);
+      progress(d,frames[i]);
+      if(++i===frames.length)done({columns,url:grid.toDataURL('image/png')});
+      else request(worker);
+    });
+  }
+  // Bound transport size by resolution, never by the number of timeline samples.
+  async function fitImages(parts,budget){
+    const pictures=parts.filter(p=>p.image_url);
+    const length=JSON.stringify(parts).length;
+    if(length<=budget)return;
+    const bytes=pictures.reduce((n,p)=>n+p.image_url.url.length,0);
+    const available=budget-length+bytes;
+    if(available<512*pictures.length)throw Error('Message is full. Try numeric frame checks or fewer reference files.');
+    for(const p of pictures){
+      const img=new Image();img.src=p.image_url.url;await img.decode();
+      const c=document.createElement('canvas'),limit=Math.floor(available/pictures.length);
+      let scale=1;
+      while(p.image_url.url.length>limit){
+        scale*=.75;
+        c.width=Math.max(1,Math.floor(img.width*scale));c.height=Math.max(1,Math.floor(img.height*scale));
+        const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0,c.width,c.height);
+        p.image_url.url=c.toDataURL('image/png');
+        if(c.width===1&&c.height===1)break;
+      }
+    }
   }
   // Local comparisons never go into the model request or Vault. A fresh
   // worker owns each render, so animation, history and selection stay put.
@@ -604,7 +665,7 @@
           if(v)native?.notifications?.();persist('auto',v);
         });
         toggle('Preview','Include the current output with each message.',prefs.preview,v=>persist('preview',v));
-        toggle('Share draft frames','Let the model request up to three previews per turn.',prefs.frames,v=>persist('frames',v));
+        toggle('Share draft frames','Let the model see requested frames and node images. Long sequences use a grid.',prefs.frames,v=>persist('frames',v));
         el(sheet,'h3','','Reference project');
         const ref=el(sheet,'select','refSelect');ref.setAttribute('aria-label','Reference project');
         el(ref,'option','','No reference').value='';
@@ -725,7 +786,8 @@
         p.rows.forEach((s,i)=>{
           const row=el(body,'div','planRow'+(s===current?' current':''));
           mark(row,s.status);
-          el(row,'span','',s.title);
+          const title=el(row,'span','',s.title);
+          if(s.note)el(title,'small','stepNote','No edit · '+s.note);
           if(s.before&&!busy&&!tuning)
             button(row,'Restore',()=>confirmRestore(s.before,p,i,s.offset),'restore');
         });
@@ -733,7 +795,11 @@
         if(!busy&&!tuning){
           if(draft||current)button(bar,'Edit plan',()=>editPlan(p),'');
           if(draft)button(bar,'Start',()=>{p.approved=true;p.open=false;runStep(p);},'primary');
-          else if(current?.status==='failed')button(bar,'Retry step',()=>runStep(p),'primary');
+          else if(current?.status==='failed')button(bar,'Solve',()=>{
+            const m=session.messages.findLast(m=>m.plan===p&&m.index===p.index&&m.failed);
+            if(prompt.value.trim()||attachments.length)return toast('Keep or clear the current draft first');
+            runStep(p,null,failureInfo(m));
+          },'primary');
           else if(current?.status==='paused')button(bar,p.interrupted?'Continue':'Run step',()=>runStep(p),'primary');
           if(current?.status==='input'){
             const m=session.messages.findLast(m=>m.decision?.plan===p&&m.decision.index===p.index);
@@ -759,7 +825,7 @@
         },'primary');
         button(sheet,'Set plan aside',()=>{session.plan=null;closePanel();save();render();},'tile');
       }
-      async function runStep(p,answer){
+      async function runStep(p,answer,recovery){
         if(p!==session.plan||busy||closed||tuning||projectId!==id)return;
         if(!prefs.editable){p.approved=false;p.open=true;showPlan();return toast('Enable Allow edits first');}
         const row=p.rows[p.index];
@@ -767,7 +833,7 @@
         p.interrupted=false;
         const label='Step '+(p.index+1)+' · '+row.title;
         prompt.value=answer?answer+'\n'+label:label;
-        await run(null,p);
+        await run(null,p,recovery);
       }
       function replay(m){
         const d=m.decision;
@@ -1009,14 +1075,17 @@
           if(m===session.messages.at(-1)&&m.interrupted&&!session.plan?.interrupted)
             button(node,'Continue',()=>{if(!busy){prompt.value=m.interrupted;run();}},'primary checkpoint');
           if(review?.message===m)reviewStep(node,m);
-          if(m.failed&&session.messages[i-1]?.role==='user'){
+          if(m.failed&&!m.plan&&!m.interrupted&&session.messages[i-1]?.role==='user'){
             const request=session.messages[i-1];
-            button(node,'Use request',()=>{
+            button(node,'Solve',()=>{
               if(busy||loading)return;
-              if(prompt.value.trim()){toast('Clear the current draft first');return;}
+              if(prompt.value.trim())return toast('Clear the current draft first');
+              if(session.plan?.approved&&session.plan.index<session.plan.rows.length)return toast('Finish or solve the active plan first');
+              if(request.attached&&!attachments.length)return toast('Reattach the reference, then tap Solve');
+              if(!request.attached&&attachments.length)return toast('Clear current attachments first');
               prompt.value=request.content.slice(0,request.promptLength);
-              prompt.oninput();prompt.focus();
-              if(request.attached)toast('Reattach references before sending');
+              prompt.oninput();
+              run(null,null,failureInfo(m));
             },'reuseRequest');
           }
         }
@@ -1040,7 +1109,10 @@
         send.title=value?'Stop':'Send';send.setAttribute('aria-label',send.title);
         drawFiles();refreshUndo();badge();
       }
-      async function run(event,p=null){
+      function failureInfo(m){
+        return {reason:m?.content?.slice(0,600)||'Previous step failed',status:m?.receipt?.status,...m?.failure};
+      }
+      async function run(event,p=null,recovery){
         if(tuning)return;
         if(busy){stopped=true;cancel();return;}
         if(!p&&session.plan?.approved&&session.plan.index<session.plan.rows.length){
@@ -1124,7 +1196,9 @@
           const shared=ref?await Vault.unpack(ref,await Vault.read(ref)):null;
           guard();
           const result=await ComposerTools.turn({doc:original,selected:state.selected,frame:state.frame,
-            planning,step:p?Work.brief(p):undefined,observe,
+            planning,step:p?Work.brief(p):undefined,observe,measure,fitImages,recovery,
+            reportFailure:failure=>{outcome.failure=failure;},
+            renderStrip:prefs.frames?async(doc,frames)=>{guard();return frameGrid(doc,frames,(d,f)=>{guard();capture(d,f);});}:null,
             editable:prefs.editable,reference:shared,image,attachments:files,prompt:text,history:prior,
             usage:session.usage,examples:Archive.browse,transaction,undoable:state.undoable,
             renderFrame:prefs.frames?async(doc,f)=>{guard();const img=await draftImage(doc,f);guard();capture(doc,f);return img;}:null,
@@ -1180,11 +1254,16 @@
             answer+='\n\nModel notes\n'+result.answer;
           }
           if(p){
+            if(result.noOp){
+              receipt.status='Completed without edits';
+              task.note=result.answer;
+            }
             advance=Work.finish(p,result.success===true&&(!receipt.id||receipt.status==='Saved on device'));
             if(task.status==='failed'){p.open=true;activity('Step stopped · check the result','hint');}
           }
           if(receipt.id)activity(receipt.status+' · '+receipt.changes.length+' changes');
-          Object.assign(outcome,{content:answer,receipt,failed:false});
+          Object.assign(outcome,{content:answer,receipt,failed:task?.status==='failed'});
+          if(!outcome.failed)delete outcome.failure;
         }catch(err){
           if(p){task.status=stopped?'paused':'failed';p.interrupted=stopped;p.open=true;}
           else if(stopped)outcome.interrupted=text;
