@@ -184,6 +184,77 @@ const assert=require('node:assert/strict');
     await page.locator('.undoChat:visible').last().tap();
     await page.waitForFunction(()=>get(3).p.x===64);
     console.log('Compared local frames and values, inspected activity, reviewed and undid a paused draft');
+    // Simulate a model that asks twice, including a staged animation.
+    await page.evaluate(()=>{
+      window.decisions=[];
+      AndroidAI.send=(id,body)=>{
+        decisions.push(JSON.parse(body));
+        const n=decisions.length;
+        const setup={operations:[{op:'key',id:3,key:'y',frame:0,value:55},{op:'key',id:3,key:'y',frame:23,value:20}]};
+        const panel=n===2?{question:'Which sun size and shape look right?',controls:[{node_id:3,key:'radius'},{node_id:3,key:'shape'}]}:
+          {question:'How much texture do you want in the sky?',controls:[{node_id:2,key:'enabled'},{node_id:2,key:'strength'}]};
+        const fn={name:n===1?'edit_project':'request_controls',arguments:JSON.stringify(n===1?setup:panel)};
+        setTimeout(()=>chatReply(id,btoa(JSON.stringify({choices:[{message:{tool_calls:[{id:'c'+n,type:'function',function:fn}]}}]}))),15);
+      };
+    });
+    const slider=page.locator('.liveTune input[type=range]'),number=page.locator('.liveTune input[type=number]');
+    const savedState=()=>page.evaluate(()=>JSON.stringify([state.doc,state.past.length,state.frame]));
+    const before=await savedState();
+    await box.fill('Animate the sun rising. Let me tune its size, then the sky texture.');await page.tap('.sendChat');
+    await slider.waitFor();
+    await number.fill('999');
+    assert.ok(await page.locator('.liveDone').isDisabled());
+    await number.fill('12');
+    assert.equal(await slider.inputValue(),'12');
+    await page.getByRole('button',{name:'Reset',exact:true}).tap();
+    assert.equal(await slider.inputValue(),'20');
+    const scrub=async v=>slider.evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('input'));},v);
+    await page.locator('.transport input').evaluate(e=>{e.value=0;e.dispatchEvent(new Event('input'));});
+    await page.tap('.playChat');
+    await page.waitForFunction(()=>+document.querySelector('.transport input').value>=2);
+    await scrub(32);
+    await page.tap('.playChat');
+    await page.getByRole('button',{name:'Diamond'}).tap();
+    await page.locator('.transport input').evaluate(e=>{e.value=12;e.dispatchEvent(new Event('input'));});
+    await page.waitForFunction(()=>{
+      const d=ComposerTools.apply(state.doc,[{op:'key',id:3,key:'y',frame:0,value:55},{op:'key',id:3,key:'y',frame:23,value:20},
+        {op:'set',id:3,params:{radius:32,shape:'Diamond'}}]);
+      const rgba=Engine.render(Motion.sample(d,12)).get(d.output);
+      const shown=document.querySelector('.chatArt canvas').tile.pixels;
+      return rgba.every((b,i)=>b===shown[i]);
+    });
+    assert.equal(await number.inputValue(),'32');
+    assert.equal(await savedState(),before);
+    assert.equal(await page.evaluate(()=>decisions.length),2);
+    await page.getByRole('button',{name:'Circle',exact:true}).tap();
+    await scrub(23);
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('.liveTune').evaluate(e=>e.scrollIntoView({block:'start'}));
+    await page.screenshot({path:'chat-tune.png'});
+    await page.tap('.liveActions .primary');
+    await page.waitForSelector('.liveSwitch');
+    assert.equal(await page.evaluate(()=>get(3).p.radius),23);
+    assert.match(await page.evaluate(()=>JSON.stringify(decisions.at(-1).messages)),/#3 radius = 23/);
+    await page.tap('.liveSwitch');
+    assert.equal(await page.locator('.liveSwitch').getAttribute('aria-checked'),'false');
+    await page.tap('.liveSwitch');
+    await scrub(24);
+    await page.screenshot({path:'chat-tune-next.png'});
+    await page.tap('.liveDone');
+    await page.waitForFunction(()=>!document.querySelector('.liveTune')&&get(2).p.strength===24);
+    assert.equal(await page.evaluate(()=>decisions.length),3);
+    await page.locator('.undoChat:visible').last().tap();
+    await page.waitForFunction(()=>get(2).p.strength===60&&get(3).p.radius===23);
+    const kept=await savedState();
+    await box.fill('Tune the sky again');await page.tap('.sendChat');
+    await page.waitForSelector('.liveSwitch');await page.tap('.liveSwitch');
+    await page.getByRole('button',{name:'Discard',exact:true}).tap();
+    await page.waitForFunction(()=>!document.querySelector('.liveTune'));
+    assert.equal(await savedState(),kept);
+    assert.equal(await page.evaluate(()=>decisions.length),4);
+    await page.reload();await ready();
+    assert.deepEqual(await page.evaluate(()=>[get(3).p.radius,get(3).keys.length,get(2).p.strength,!!get(2).bypass]),[23,2,60,false]);
+    console.log('Live slider pixels, staged animation, choice, continuation, toggle, commit, undo, discard and reload passed');
     assert.deepEqual(errors,[]);
     console.log('Chat navigation, pinch, playback, attachments, one-step undo, saved preferences, sessions and guide passed');
   }catch(e){await page.screenshot({path:'assistant-error.png'});throw e;}

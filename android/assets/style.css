@@ -477,3 +477,35 @@ body.chatOpen :is(#workspace,#board,main,#shelf,#tabs){display:none}
 .guideParam {font-size:14px;line-height:1.45;padding:14px 0;border-top:1px solid var(--line)}
 .guideParam strong {font-size:15px}
 .guideParam .compareButton {margin-top:8px}
+
+/* Live choices are part of the conversation. Keep the actions within thumb
+   reach even when a group of controls needs scrolling. */
+.chat.tuning .messages {padding:8px 12px}
+.chat.tuning .chatFooter {padding:6px 12px 10px;background:#181a23;border-top:1px solid #30323d}
+.liveTune {background:#20232e;border:1px solid #333844;border-radius:18px;padding:4px 14px 0;line-height:1.4}
+.liveTitle,.liveHead,.liveActions,.liveGroup {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.liveTitle {font-size:13px;color:var(--mint)}
+.liveTitle strong:before {content:"";display:inline-block;width:7px;height:7px;background:var(--mint);border-radius:50%;margin-right:8px}
+.liveTitle button {color:var(--dim);padding:0 3px}
+.liveQuestion {font-size:16px;font-weight:550;padding-bottom:10px}
+.liveSetup {padding-bottom:7px}
+.liveParam {border-top:1px solid var(--line);padding:10px 0;min-width:0}
+.liveHead strong {font-size:14px}
+.liveHead small,.liveHint {display:block;color:var(--dim);font:12px/1.4 system-ui}
+.liveHead input[type=number] {text-align:center;font-size:16px;flex:none;width:84px;padding:6px;font-variant-numeric:tabular-nums}
+.liveHead input[aria-invalid=true] {border-color:#ffa099}
+.liveHead select {max-width:56%}
+.liveHead input[type=color] {width:74px;padding:3px 5px}
+.liveParam input[type=range] {display:block;touch-action:pan-y}
+.liveSwitch,.liveGroup button,.liveDone {background:#343845;font-size:14px}
+.liveGroup {margin-top:8px;gap:5px}
+.liveGroup button {flex:1;padding:0 5px}
+.liveSwitch {min-width:72px;gap:8px;border-radius:25px}
+.liveSwitch:before {content:"";width:14px;height:14px;background:currentColor;border-radius:50%}
+.liveSwitch[aria-checked=true]:before {order:1}
+.liveSwitch[aria-checked=true],.liveGroup button[aria-pressed=true] {background:#24433e;color:var(--mint);box-shadow:inset 0 0 0 1px #437065}
+.liveActions {gap:6px}
+.liveActions button {padding:0 8px;font-size:14px;flex:1}
+.liveActions .primary {flex:2;min-width:0}
+.liveError {color:#ffafa4;padding:4px;font-size:13px}
+@media(max-width:350px){.liveActions button{font-size:13px;padding-inline:4px}}

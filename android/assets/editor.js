@@ -196,8 +196,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 function watchCard(canvas,id){
   canvas.dataset.id=id;visibility.observe(canvas);
 }
-function paint(canvas,id) {
-  const tile=results.get(id);
+function paint(canvas,id,tiles=results) {
+  const tile=tiles.get(id);
   if(!tile||canvas.tile===tile)return;
   const {width,height,pixels}=tile;
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}

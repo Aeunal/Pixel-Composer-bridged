@@ -291,16 +291,158 @@
     if(text.includes('\0')||text.length>16000)throw Error('Use UTF-8 text up to 16,000 characters');
     return {name,text};
   }
+  // One local queue per open decision. It never paints the editor tiles,
+  // writes project thumbnails, sends frames or touches the main timeline.
+  function audition(item,picture,refresh){
+    let dirty=false,tick=0,disposed=false,raf=0;
+    const total=item.draft.frames||24;
+    const submit=()=>{
+      raf=0;
+      if(disposed||!dirty||queue.active)return;
+      dirty=false;
+      const d=item.after;
+      queue.submit(d,item.frame,d.output,!!tick,{visible:[],profile:Engine.limits,edge:0,solo:false});
+    };
+    const queue=new PreviewQueue(tiles=>{
+      if(disposed)return;
+      paint(picture,item.after.output,tiles);
+      item.error='';
+      if(dirty)submit();
+      item.check?.();
+    },reason=>{
+      item.error='Preview failed · '+reason;
+      pause();item.check?.();
+    });
+    function draw(){
+      dirty=true;
+      if(!raf)raf=requestAnimationFrame(submit);
+      refresh();
+    }
+    function pause(){clearInterval(tick);tick=0;refresh();}
+    function play(){
+      if(tick)return pause();
+      if(item.draft.loop===false&&item.frame===total-1){item.frame=0;draw();}
+      tick=setInterval(()=>{
+        if(queue.active||dirty)return;
+        if(item.draft.loop===false&&item.frame===total-1)return pause();
+        item.frame=(item.frame+1)%total;draw();
+      },1000/(item.draft.fps||12));
+      refresh();
+    }
+    const hide=()=>{if(document.hidden)pause();};
+    document.addEventListener('visibilitychange',hide);
+    return {play,pause,draw,get playing(){return !!tick;},
+      seek(frame){pause();item.frame=frame;draw();},
+      close(){
+        disposed=true;clearInterval(tick);cancelAnimationFrame(raf);
+        document.removeEventListener('visibilitychange',hide);queue.clear();
+      }};
+  }
+
+  function tuneCard(host,actions,item,finish){
+    const box=el(host,'section','liveTune');
+    const title=el(box,'div','liveTitle');
+    el(title,'strong','','Live controls');
+    const reset=button(title,'Reset',()=>{sync.forEach((f,i)=>f(item.fields[i].value));update();},'');
+    el(box,'div','liveQuestion',item.question);
+    if(item.changes.length){
+      const details=el(box,'details','liveSetup');
+      el(details,'summary','',item.changes.length+' staged '+(item.changes.length===1?'change':'changes')+' included');
+      for(const c of item.changes){
+        const show=v=>v===null?'–':typeof v==='object'?v.type||JSON.stringify(v):v;
+        el(details,'div','delta',(c.id?'#'+c.id+' ':'')+c.field+'  '+show(c.before)+' → '+show(c.after));
+      }
+    }
+    const sync=[],read=[],invalid=new Set();
+    const error=el(actions,'div','liveError');error.setAttribute('role','alert');
+    const row=el(actions,'div','liveActions');
+    button(row,'Discard',()=>finish(item,'discard'),'');
+    const done=button(row,'Commit',()=>finish(item,'commit'),'liveDone');
+    const next=button(row,'Commit & continue',()=>finish(item,'continue'),'primary');
+    item.check=()=>{
+      const message=invalid.size?'Enter a whole number in the shown range.':item.error;
+      error.textContent=message||'';error.hidden=!message;
+      done.disabled=next.disabled=!!message;
+    };
+    function update(){
+      item.values=read.map(f=>f());
+      reset.disabled=!invalid.size&&item.fields.every((f,i)=>f.value===item.values[i]);
+      if(!invalid.size){
+        try{
+          item.after=ComposerTools.tuneDraft(item.draft,item.fields,item.values);
+          item.error='';item.player.draw();
+        }catch(err){item.error=err.message;}
+      }
+      item.check();
+    }
+    for(const [i,f] of item.fields.entries()){
+      const part=el(box,'div','liveParam');
+      const head=el(part,'div','liveHead');
+      const caption=el(head,'div');
+      const name=f.label||f.key;
+      el(caption,'strong','',name);
+      const where='#'+f.id+' '+f.node+(f.frame===undefined?'':' · F'+f.frame);
+      const info=el(caption,'small','',where);
+      const aria=name+' · '+where;
+      if(f.type==='integer'){
+        const number=el(head,'input'),slider=el(part,'input');
+        number.type='number';slider.type='range';
+        for(const input of [number,slider]){
+          input.min=f.min;input.max=f.max;input.step=1;
+          input.setAttribute('aria-label',aria);
+        }
+        info.textContent+=' · '+f.min+'–'+f.max+(f.unit==='value'?'':' '+f.unit);
+        const valid=ok=>{
+          if(ok)invalid.delete(i);else invalid.add(i);
+          number.setAttribute('aria-invalid',String(!ok));
+        };
+        sync.push(v=>{number.value=slider.value=v;valid(true);});
+        slider.oninput=()=>{sync[i](slider.value);update();};
+        number.oninput=()=>{
+          const ok=number.value!==''&&number.validity.valid;
+          valid(ok);if(ok)slider.value=number.value;update();
+        };
+        read.push(()=>slider.valueAsNumber);
+        if(f.hint)el(part,'div','liveHint',f.hint);
+      }else if(f.type==='switch'||f.options?.length===2&&f.options.includes('On')&&f.options.includes('Off')){
+        const toggle=button(head,'',()=>{sync[i](!readBool());update();},'liveSwitch');
+        const readBool=()=>toggle.getAttribute('aria-checked')==='true';
+        toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',aria);
+        sync.push(v=>{const on=v===true||v==='On';toggle.setAttribute('aria-checked',String(on));toggle.textContent=on?'On':'Off';});
+        read.push(()=>f.type==='switch'?readBool():readBool()?'On':'Off');
+      }else if(f.type==='choice'&&f.options.length<=3&&f.options.join('').length<=27){
+        let value;
+        const group=el(part,'div','liveGroup');
+        group.setAttribute('role','group');group.setAttribute('aria-label',aria);
+        const buttons=f.options.map(v=>button(group,v,()=>{sync[i](v);update();},''));
+        sync.push(v=>{value=v;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(f.options[j]===v)));});
+        read.push(()=>value);
+      }else{
+        const color=f.type==='color',input=el(head,color?'input':'select');
+        if(color)input.type='color';
+        else for(const option of f.options)el(input,'option','',option).value=option;
+        input.setAttribute('aria-label',aria);
+        sync.push(v=>{input.value=v;});
+        read.push(()=>color&&input.value===f.value.toLowerCase()?f.value:input.value);
+        input.oninput=update;
+      }
+      sync[i](f.value);
+    }
+    update();
+    return box;
+  }
+
   async function open(){
     if(window.closeChat)return;
     const id=projectId,room=$('chatRoom');
-    let closed=false,busy=false,stopped=false,dispose,loading=false;
+    let closed=false,busy=false,stopped=false,dispose,loading=false,tuning;
     document.body.classList.add('chatOpen');
     room.hidden=false;
     const edit=$('editProject'),history=$('sessions'),settings=$('chatSettings');
     edit.disabled=history.disabled=settings.disabled=true;
     window.closeChat=()=>{
       closed=true;cancel();dispose?.();
+      tuning?.player.close();
       window.refreshChatPreview=null;window.closeChat=null;window.refreshConnection=null;
       history.onclick=settings.onclick=edit.onclick=null;
       room.hidden=true;room.replaceChildren();document.body.classList.remove('chatOpen');
@@ -321,10 +463,10 @@
       const reset=button(stage,'',null,'resetZoom');reset.setAttribute('aria-label','Fit preview');
       dispose=viewport(art,picture,reset);
       const transport=el(stage,'div','transport');
-      const play=action(transport,'Play preview','play',()=>playing?stopPlayback():startPlayback(),'playChat');
+      const play=action(transport,'Play preview','play',()=>tuning?tuning.player.play():playing?stopPlayback():startPlayback(),'playChat');
       const seek=el(transport,'input');
       seek.type='range';seek.min=0;seek.setAttribute('aria-label','Preview frame');
-      seek.oninput=()=>{const f=+seek.value;stopPlayback();state.frame=f;draw(true);refresh();};
+      seek.oninput=()=>{const f=+seek.value;if(tuning)return tuning.player.seek(f);stopPlayback();state.frame=f;draw(true);refresh();};
       const pos=el(transport,'small');
       const once=action(transport,'Loop playback and GIF','loop',()=>{
         stopPlayback();
@@ -333,16 +475,17 @@
         rebuild();refresh();autosave();refreshUndo();
       },'modeChat');
       const refresh=()=>{
-        const d=state.doc,total=d.frames||24;
-        paint(picture,d.output);
-        seek.max=total-1;seek.value=state.frame;
-        const pct=100*state.frame/Math.max(1,total-1);
+        const d=tuning?.after||state.doc,total=d.frames||24,frame=tuning?.frame??state.frame;
+        if(!tuning)paint(picture,d.output);
+        seek.max=total-1;seek.value=frame;
+        const pct=100*frame/Math.max(1,total-1);
         seek.style.setProperty('--progress',pct+'%');
-        pos.textContent=(state.frame+1)+' / '+total;
+        pos.textContent=(frame+1)+' / '+total;
         pos.title=(d.fps||12)+' fps';
-        const label=playing?'Pause preview':'Play preview';
+        const running=tuning?tuning.player.playing:playing;
+        const label=running?'Pause preview':'Play preview';
         if(play.title!==label){
-          play.replaceChildren(icon(playing?'pause':'play'));
+          play.replaceChildren(icon(running?'pause':'play'));
           play.title=label;play.setAttribute('aria-label',label);
         }
         once.setAttribute('aria-pressed',String(d.loop!==false));
@@ -355,6 +498,8 @@
       const tray=el(footer,'div','files');
       const compose=el(footer,'div','compose');
       let comparison,review;
+      const actions=el(footer,'div','liveFooter');
+      actions.hidden=true;
       const attachments=[];
       const attach=action(compose,'Attach a file or photo','attach',attachmentMenu,'attach');
       const prompt=el(compose,'textarea');prompt.rows=1;prompt.maxLength=4000;
@@ -523,6 +668,54 @@
         },'primary');
         button(bar,'Discard',()=>{if(!busy){review=null;m.content='Discarded step. No edits applied.';save();render();}},'');
       }
+      async function finishTune(item,mode){
+        if(closed||busy||item!==tuning||projectId!==id)return;
+        const m=item.message;
+        let resume=false;
+        lock(true);
+        try{
+          if(mode==='discard'){
+            m.content='Discarded live controls. No changes applied.';
+          }else{
+            if(!prefs.editable||!(await Vault.editAccess(id)))throw Error('Enable Allow edits before tuning.');
+            if(closed||projectId!==id||tuning!==item)return;
+            if(state.doc!==item.before||state.difference(item.checkpoint,state.snapshot()))
+              throw Error('Project changed. Discard these controls and request a new set.');
+            if(item.error)throw Error(item.error);
+            const after=ComposerTools.tuneDraft(item.draft,item.fields,item.values);
+            const changes=ComposerTools.changes(item.before,after);
+            const picked=item.fields.map((f,i)=>'#'+f.id+' '+f.key+
+              (f.frame===undefined?'':' @ '+f.frame)+' = '+item.values[i]).join(' · ');
+            if(changes.length){
+              if(after.parts)Parts.describe(after);
+              if(!state.commitAssistant(after,item.transaction))throw Error('No effective changes');
+              comparison={transaction:item.transaction,before:item.before,after,frame:item.frame};
+              m.receipt={id:item.transaction,changes,status:'Committed in memory',intent:item.intent};
+              state.frame=item.frame;
+            }
+            m.content=(changes.length?'Committed choices':'Kept current values')+'\n'+picked;
+            resume=mode==='continue';
+          }
+          item.player.close();tuning=null;
+          if(m.receipt){
+            Parts.reset();rebuild();refresh();
+            m.receipt.status=await autosave()?'Saved on device':'Committed · Not saved';
+            if(m.receipt.status!=='Saved on device')resume=false;
+          }else refresh();
+          await save();
+        }catch(err){toast(err.message);resume=false;}
+        finally{
+          if(!closed){
+            if(!tuning)render();
+            lock(false);
+          }
+        }
+        if(resume&&!closed&&projectId===id){
+          prompt.value='Continue with my confirmed settings. Keep those values. Take the next requested step, offer new live controls if another decision matters, or finish if the goal is met.';
+          await run();
+        }
+      }
+
       function bubble(text,cls,receipt){
         const node=el(log,'div','bubble '+cls,text);
         if(receipt){
@@ -547,10 +740,10 @@
         return node;
       }
       function refreshUndo(){
-        for(const b of log.querySelectorAll('.undoChat'))b.hidden=busy||state.undoable!==b.dataset.transaction;
+        for(const b of log.querySelectorAll('.undoChat'))b.hidden=busy||!!tuning||state.undoable!==b.dataset.transaction;
       }
       async function undoReceipt(transaction){
-        if(busy||closed||projectId!==id)return;
+        if(tuning||busy||closed||projectId!==id)return;
         stopPlayback();lock(true);
         try{
           state.undoAssistant(transaction);Parts.reset();rebuild();refresh();
@@ -561,13 +754,16 @@
       }
       function render(){
         log.replaceChildren();
-        compose.hidden=!c.ready;
+        compose.hidden=!c.ready||!!tuning;
+        root.classList.toggle('tuning',!!tuning);
+        actions.replaceChildren();actions.hidden=!tuning;status.hidden=!!tuning;
         prompt.placeholder='Describe an effect…';
         if(!session.messages.length){
           const welcome=el(log,'div','welcome');
           el(welcome,'h2','',c.ready?'What would you like to create?':'Connect a model');
           if(c.ready){
             for(const [name,text,symbol] of [
+              ['Tune','Give me live controls for the selected node so I can choose the look before committing.','tune'],
               ['Animate','Animate the selected node with a smooth transition.','time'],
               ['Find examples','Find examples for this effect.','book'],
               ['Explain','Explain my graph.','graph']]){
@@ -581,6 +777,11 @@
         }
         for(const [i,m] of session.messages.entries()){
           if(m.steps?.length)activityView(m.steps);
+          if(tuning?.message===m){
+            const item=tuning,box=tuneCard(log,actions,item,finishTune);
+            requestAnimationFrame(()=>{if(tuning===item)log.scrollTop+=box.getBoundingClientRect().top-log.getBoundingClientRect().top-6;});
+            continue;
+          }
           const node=bubble(m.content,m.failed?'error':m.role,m.receipt);
           if(review?.message===m)reviewStep(node,m);
           if(m.failed&&session.messages[i-1]?.role==='user'){
@@ -602,12 +803,15 @@
       function lock(value){
         busy=value;
         for(const control of [history,settings,prompt,once,seek,play])control.disabled=value||loading;
+        if(tuning)history.disabled=settings.disabled=once.disabled=true;
+        actions.inert=log.inert=value&&!!tuning;
         send.disabled=loading;
         send.replaceChildren(icon(value?'stop':'send'));
         send.title=value?'Stop':'Send';send.setAttribute('aria-label',send.title);
         drawFiles();refreshUndo();badge();
       }
       async function run(){
+        if(tuning)return;
         if(busy){stopped=true;cancel();return;}
         if(!c.ready){setup();return;}
         const text=prompt.value.trim()||(attachments.length?'Describe the attached reference.':'');
@@ -615,6 +819,7 @@
         if(!text){prompt.focus();return;}
         if(review)return toast('Apply or discard the pending step first');
         abortPreview?.();
+        const wasPlaying=!!playing;
         stopPlayback();
         const original=state.doc,transaction=uuid(),checkpoint=state.snapshot();
         const active=()=>!closed&&!stopped&&projectId===id&&state.doc===original;
@@ -669,6 +874,17 @@
           if(state.difference(checkpoint,state.snapshot()))throw Error('The project changed during this turn');
           const receipt={status:prefs.editable?'No edits applied':'Read-only · No edits applied'};
           let answer=result.answer;
+          if(result.tuning){
+            const t=result.tuning;
+            tuning={...t,message:outcome,before:original,after:t.draft,transaction,checkpoint,intent:text.slice(0,180),
+              frame:Math.min(t.fields.find(f=>f.frame!==undefined)?.frame??state.frame,(t.draft.frames||24)-1)};
+            tuning.player=audition(tuning,picture,refresh);
+            if(wasPlaying)tuning.player.play();
+            activity('Waiting for your settings · local preview');
+            // Persist only an accurate fallback if the session is closed mid-decision.
+            Object.assign(outcome,{content:'Live controls closed without committing. '+t.question,failed:false});
+            return;
+          }
           if(result.review){
             review={message:outcome,transaction,checkpoint,before:original,after:result.review.draft,frame:state.frame,
               changes:result.review.changes,count:result.review.count,review:true,intent:text.slice(0,180)};
