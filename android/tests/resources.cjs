@@ -8,7 +8,13 @@ const fs=require('node:fs/promises');
   page.on('pageerror',e=>{errors.push(e.message);console.error(e);});
   page.setDefaultTimeout(30000);
   try{
+    // Give layout time to run before the last deferred script arrives.
+    await page.route('**/studio.js',async route=>{
+      await new Promise(resolve=>setTimeout(resolve,350));
+      await route.continue();
+    });
     await page.goto('http://127.0.0.1:8765/index.html');
+    assert.deepEqual(errors,[]);
     await page.waitForSelector('#preview[data-renderer=worker][aria-busy=false]');
     const before=await page.evaluate(()=>JSON.stringify(state.doc));
     await page.tap('#projectSettings');await page.getByText('Render statistics',{exact:true}).tap();

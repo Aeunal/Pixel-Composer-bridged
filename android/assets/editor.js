@@ -183,11 +183,16 @@ function scheduleStrip(){
   if(stripRequest||document.body.dataset.space!=='canvas')return;
   stripRequest=requestAnimationFrame(()=>{
     stripRequest=0;
-    if(space==='canvas'&&scanStrip()&&!interactive&&!playing)draw();
+    if(document.body.dataset.space==='canvas'&&scanStrip()&&!interactive&&!playing)draw();
   });
 }
-$('nodes').addEventListener('scroll',scheduleStrip,{passive:true});
-new ResizeObserver(scheduleStrip).observe($('nodes'));
+// Deferred scripts can span several animation frames on a cold WebView.
+// Wait for studio.js and the other workspace globals before any callback.
+document.addEventListener('DOMContentLoaded',()=>{
+  $('nodes').addEventListener('scroll',scheduleStrip,{passive:true});
+  new ResizeObserver(scheduleStrip).observe($('nodes'));
+  scheduleStrip();
+},{once:true});
 function watchCard(canvas,id){
   canvas.dataset.id=id;visibility.observe(canvas);
 }
