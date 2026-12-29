@@ -13,7 +13,7 @@ Pinch the preview to zoom, drag to pan and tap the percentage to fit. Double-tap
 
 ## Continue a request
 
-Send clears the message field and moves the prompt into the conversation immediately. The app saves the request locally before calling the model. After an error, **Use request** copies the text back for editing. Reattach any files you want to send again. You can also type “Try again” or “What is left?” in the same session. Open the history icon to return to an earlier session.
+Send clears the message field and moves the prompt into the conversation immediately. The app saves the request locally before calling the model. After an error, **Solve** immediately sends the original request with the failure and any available tool diagnostic. The model is asked to inspect the live project, check receipts and correct the cause. Current permissions and plan approval still apply. Reattach references first if the failed request had attachments. A retry can use model credits. Fix invalid connection settings before retrying an authentication failure. You can also type “Try again” or “What is left?” in the same session. Open the history icon to return to an earlier session.
 
 A new chat starts with an empty conversation. Old requests that failed before 0.26.1 and were never saved cannot be recovered. If the original request is missing from the chat, state it once. If the app closed during a turn, check the live project before resuming.
 
@@ -21,9 +21,9 @@ A new chat starts with an empty conversation. Old requests that failed before 0.
 
 Enable **Allow edits** in Chat settings. **Plan before edits** is on by default. During planning the model can inspect the project and propose up to twelve steps. It has no write tools until you tap **Start**. You can open or collapse the plan, edit the list directly with one task per line, reorder it, or set it aside. **Save plan** updates the checklist and leaves it waiting for approval. Turn off planning in settings for direct editing.
 
-An empty circle means pending. The animated ring marks the current step. A yellow exclamation mark asks for input, a red cross means the step stopped with an error, a pause mark means paused, and a green check means complete. The assistant must finish the current step successfully before the app starts the next one. The app checks the resulting changes and save status. A check cannot guarantee artistic quality.
+An empty circle means pending. The animated ring marks the current step. A yellow exclamation mark asks for input, a red cross means the step stopped with an error, a pause mark means paused, and a green check means complete. The assistant must finish the current step successfully before the app starts the next one. The app checks the resulting changes and save status. An analysis or redundant step can finish without changes. The plan shows the explanation and there is no new undo transaction. An unresolved write or a changed draft blocks this route. A check cannot guarantee artistic quality.
 
-While work runs, use **Follow AI** to see inspected frames, edited node outputs and a brief flash when the assistant captures a preview. **Free view** keeps the overall output in the player. Playing or scrubbing also switches to free view. Loop and speed changes during work affect only playback. Stop to make manual edits in the editor. Return to chat and tap **Continue** after an interruption or **Retry step** on failure. Stopping discards uncommitted work in the interrupted turn.
+While work runs, use **Follow AI** to see inspected frames, edited node outputs and a brief flash when the assistant captures a preview. **Free view** keeps the overall output in the player. Playing or scrubbing also switches to free view. Loop and speed changes during work affect only playback. Stop to make manual edits in the editor. Return to chat and tap **Continue** after an interruption or **Solve** on failure. Stopping discards uncommitted work in the interrupted turn.
 
 ### Return to a decision
 
@@ -73,7 +73,15 @@ Expand **Activity** to see the app’s checks, search results, staged values, wa
 
 Open **Compare frames** for the latest edit while the chat is open. Switch frames to compare the original and updated output at the same time. The changed-pixel count measures visible differences in the previews. It cannot measure whether the result matches your artistic intent. These local comparisons run on demand, at up to 256 pixels per side, and may differ from a full render. They work without sharing. Closing chat, switching sessions or replacing the comparison releases the in-memory views.
 
-During a long turn the client condenses older tool exchanges every five rounds or when the tool transcript grows large. It keeps the request, recent context, a summary of work, live permissions, staged changes and the latest complete tool exchange. This does not delete stored messages. Repeated calls or a low remaining call budget trigger a request for a concise final answer without tools. If the model still returns tools or an incomplete answer and there is a valid unresolved draft, inspect the changes, then use **Apply step** or **Discard** before continuing. This review is temporary. Leaving the session drops the uncommitted draft. Applying checks edit permission and verifies the original graph. An unresolved write error cannot enter review. A completed, valid step still follows the existing automatic commit behavior when edits are enabled.
+During a long turn the client condenses older tool exchanges every five rounds or when the tool transcript grows large. It keeps the request, recent context, a summary of work, live permissions, staged changes and the latest complete tool exchange. This does not delete stored messages. Repeated calls or a low remaining call budget trigger a request for a concise final answer. In an approved plan only the step completion tool remains available at that point. If the model still returns tools or an incomplete answer and there is a valid unresolved draft, inspect the changes, then use **Apply step** or **Discard** before continuing. This review is temporary. Leaving the session drops the uncommitted draft. Applying checks edit permission and verifies the original graph. An unresolved write error cannot enter review. A completed, valid step still follows the existing automatic commit behavior when edits are enabled.
+
+## Check an animation
+
+Try asking “Check the whole loop and compare the last frame to the first on the sphere layer.” Frame numbers start at zero. An animation with 24 frames ends at 23. The tools read the current draft, including staged changes. Switching on image sharing is optional.
+
+- `compare_frames` accepts `frame_a` and `frame_b` and defaults to the first and last frames. Set `node_id` for one layer. To compare layers, give `node_a`, `node_b` and a shared `frame`, or specify a separate frame for each. The app returns changed pixels, percent, bounding box as x/y/width/height, mean absolute difference and peak channel difference. RGB is weighted by alpha so fully transparent colors do not count. The mean includes alpha and uses a 0–255 scale.
+- `check_loop` measures the last-to-first transition and every internal transition at full project resolution. Ask for the median internal change, the largest internal change and the wrap divided by the median. This ratio is unavailable if the median is zero. A large value suggests a jump. Matching endpoints during motion can produce a one-frame hold. These measurements cannot tell if an object changes direction or judge artistic intent. Scrub the boundary to confirm.
+- A full scan may take time on large projects. **Stop** cancels the current turn. The check leaves project timing, keys and loop playback settings intact.
 
 ## Connect on Android
 
@@ -97,7 +105,8 @@ Tap the paperclip next to the message field. Choose an image, take a photo with 
 - The model can page through other retained messages in the current conversation, including failed turns. Chat text can include descriptions of previously shared references. Start a new session for an empty history.
 - The model may request graph data from the open project. Choose a saved project under **Chat settings** to allow one additional graph until you clear it. References are read-only. The tools omit raw image assets, desktop payloads, other sessions, file paths and credentials.
 - **Preview** shares the current output as a PNG, at most 512 pixels on its longest side. The image itself is not retained in the local chat log. Check your server's data retention before sharing artwork. No images are sent just by opening the assistant.
-- **Share draft frames** lets the model ask for up to three output images per turn, rendered at up to 256 pixels on the longest side. A reduced frame can differ from a full export.
+- Numeric comparison tools send measurements of the requested output, node and frame numbers to the model even when both image switches are off. The rendered pixels stay local in those checks.
+- **Share draft frames** lets the model request any valid timeline frames, including node outputs. Sequences over three frames use a grid in request order with duplicates removed. Frames render at up to 256 pixels on the longest side and may shrink further to fit. New generated previews replace older ones in the outgoing context. Reduced previews can differ from exports. The provider may have its own context and image limits.
 - Attachment contents are included only in the current turn. Tool calls may send them again within that turn. Local chat history keeps filenames, prompts and replies, which may describe their contents. Manually attached images are sent even if automatic **Preview** sharing is off.
 - Tap Stop before leaving Chat during work. A server may still bill a cancelled request.
 - The session list shows provider-reported usage across model calls in the selected session. Input and output use `prompt_tokens` and `completion_tokens`. The total uses `total_tokens` when present, otherwise the sum of both reported counts. Responses with no usable total are marked unreported. This is not a billing ledger.
@@ -112,16 +121,18 @@ The protocol is non-streaming OpenAI-compatible Chat Completions with function t
 | `session_status` | Check edit and image permissions, timeline, selection, pending work and the latest undoable transaction. |
 | `guide` | Use `node_id` for the exact renderer or `topic` for a descriptor or workflow. Includes defaults, ranges, units, hints, related nodes and mapped examples where available. |
 | `propose_plan` | Propose a reviewable list of steps, without project writes. |
-| `finish_step` | Report success or failure of the current approved step. |
+| `finish_step` | Report success or failure of the current approved step. For reasoning or an unnecessary step send `success: true`, `no_op: true` and a short explanation in `summary`. |
 | `ask_choice` | Ask a question with 2–3 options and a zero-based recommended index. |
 | `ask_palette` | Offer editable palettes using the live gradient or Low/High node ID. |
 | `request_controls` | Pause an editable turn with an optional question and one to six control references. Each reference uses `node_id`, `key` and optionally `frame` for an existing key. The special key `enabled` switches an effect with inputs. The app derives all widgets and limits locally. Send this call last. |
 | `search_nodes` | Rank node types and techniques by subject, effect or parameter. Search is local and keyword based. |
-| `compare_preview` | With draft sharing enabled, compare the original and draft at a frame, request two or three frames, or try temporary numeric values on one node. Shares the same three-picture allowance as `render_frame`. |
+| `compare_preview` | With draft sharing enabled, compare the original and draft at a frame, request a list of frames on the output or a node, or try two or three temporary numeric values on one node. |
 | `browse_examples` | Search the built-in examples by title, section or desktop node type with `query`. The first 24 matches include one-based example IDs. Pass `example_id` to read one mapped graph and optional `node_id` for its animation. Examples are read-only. |
 | `read_project` | Supply `project` as `current` or `reference`. Read title, dimensions, output, timing and nodes. Each node includes static values, keyframes, interpolation and expressions. Optional `node_id` adds parameter schemas. Use `offset` and `limit` for pages of nodes or keys. |
 | `sample_frame` | Evaluate a zero-based frame, optionally for one node. This reports parameter values after keys and expressions, without rendering pixels. |
-| `render_frame` | Inspect the draft visually when the user has enabled draft sharing. |
+| `compare_frames` | Compare any two frames or layers numerically. |
+| `check_loop` | Compare wrap with the rest of the animation for the output or one node. |
+| `render_frame` | Inspect the draft output or one node visually when the user has enabled draft sharing. |
 | `validate_edit` | Run a batch on a disposable copy. Inspect predicted differences, IDs and errors even in read-only mode. |
 | `undo_edit` | Request reversal by transaction ID as the sole edit. Only the most recent assistant edit at the top of the live undo stack qualifies. |
 | `edit_project` | Available only with explicit edit permission. Apply an ordered batch of up to 64 operations to the current draft. |
@@ -158,7 +169,7 @@ Other operations include `set`, `rename`, `bypass`, `output`, `remove` and `timi
 
 The assistant works on a draft. If a tool fails, it receives the error, the count of staged operations and, when available, the relevant parameter schema. The app skips dependent calls in the same reply. The model can inspect the draft, try another tool or split a rejected batch into smaller steps. Cancellation and unresolved writes discard the draft. A valid draft can be offered for review when the model cannot finish within the call budget.
 
-The app limits repairs to four tool errors and two follow-ups for malformed, incomplete or premature final responses. Temporary connection failures and HTTP 408, 429, 500, 502, 503 or 504 can trigger up to two retries after one and two seconds. Retries can incur model charges. Stopping the turn or leaving chat prevents further requests. Authentication failures require a connection change.
+Recoverable tool errors go back to the model with correction hints, including the valid timeline range for frame checks. There is no separate four-error cutoff. The overall round budget, repeated-call protection and two follow-ups for malformed, incomplete or premature final responses still apply. A failed connection cannot carry feedback to the model until a later request succeeds. Temporary connection failures and HTTP 408, 429, 500, 502, 503 or 504 can trigger up to two retries after one and two seconds. Retries can incur model charges. Stopping the turn or leaving chat prevents further requests. Authentication failures require a connection change.
 
 A successful edit commits as one undo step. The app generates the change summary locally and reports whether saving succeeded. Expand the receipt for the transaction ID and before/after values. Model notes can explain a plan or suggest further work. Use the app receipt to verify actual changes. **Undo edit** disappears after an intervening edit or a project reload. A receipt records the original transaction and may describe an earlier state.
 
