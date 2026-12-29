@@ -241,15 +241,17 @@ public final class Assistant {
     private volatile int decision;
     private volatile long eligible;
     private boolean started;
-    private final Runnable expire=()->{
+    private final Runnable expire=this::onDeadline;
+    private void onDeadline(){
         if(canChoose(decision))web.evaluateJavascript("window.agentAuto && window.agentAuto("+decision+")",null);
         else if(away&&decision!=0)endProgress();
-    };
+    }
     private void schedule(){
         clock.removeCallbacks(expire);
         eligible=0;
-        if(away&&!opened&&decision!=0){
+        if(away&&!opened&&decision!=0&&started){
             eligible=SystemClock.elapsedRealtime()+60000;
+            clock.removeCallbacks(idleInput);clock.postDelayed(idleInput,125000);
             clock.postDelayed(expire,60050);
         }
     }
@@ -289,7 +291,7 @@ public final class Assistant {
             }catch(RuntimeException unavailable){endProgress();}
             schedule();
             // Keep an unanswered prompt posted, but bound the service lifetime.
-            if(ask&&started){clock.removeCallbacks(idleInput);clock.postDelayed(idleInput,125000);}
+            if(ask&&started){clock.removeCallbacks(idleInput);clock.postDelayed(idleInput,away?125000:300000);}
             else clock.removeCallbacks(idleInput);
         });
     }

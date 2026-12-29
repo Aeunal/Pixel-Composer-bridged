@@ -178,3 +178,4 @@ if compgen -G 'android/build/Pixel-Composer-Preview-*.apk' >/dev/null; then
   adb shell pm path io.github.aeunal.composer.mobile
   echo 'Preview and Mobile installed side by side with separate drafts'
 fi
+bash android/tests/absence/run.sh

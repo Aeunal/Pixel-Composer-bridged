@@ -464,7 +464,9 @@
         const p=s.plan,row=p?.rows[p.index];
         if(row?.status==='working'){row.status='paused';p.open=true;p.interrupted=true;}
       }
-      const save=()=>Vault.chats(id,sessions).catch(()=>toast('Could not save chat history'));
+      const save=()=>Vault.chats(id,sessions).then(()=>true,()=>{
+        toast('Could not save chat history. Check device storage.');return false;
+      });
       const root=el(room,'div','chat');
       const stage=el(root,'div','chatStage');
       const art=el(stage,'div','chatArt');
@@ -914,7 +916,7 @@
             m.receipt.status=await autosave()?'Saved on device':'Committed · Not saved';
             if(m.receipt.status!=='Saved on device')resume=false;
           }else refresh();
-          await save();
+          if(!await save())resume=false;
         }catch(err){toast(err.message);resume=false;}
         finally{
           if(!closed){
@@ -960,7 +962,10 @@
         if(tuning||busy||closed||projectId!==id)return;
         stopPlayback();lock(true);
         try{
-          state.undoAssistant(transaction);Parts.reset();rebuild();refresh();
+          state.undoAssistant(transaction);
+          const origin=session.messages.findLast(m=>m.receipt?.id===transaction);
+          if(origin?.plan?.rows[origin.index]?.before&&origin.plan===session.plan)Work.rewind(origin.plan,origin.index);
+          Parts.reset();rebuild();refresh();
           const saved=await autosave();
           session.messages.push({role:'assistant',content:'Undid '+transaction.slice(0,8)+(saved?' · Saved on device':' · Unsaved')});
           save();if(!closed)render();
@@ -1041,7 +1046,7 @@
         if(!p&&session.plan?.approved&&session.plan.index<session.plan.rows.length){
           const plan=session.plan;
           if(plan.rows[plan.index].status==='input')return toast('Review the pending input first');
-          if(prompt.value.trim()){plan.rows[plan.index].answer=prompt.value.trim();p=plan;}
+          if(prompt.value.trim())p=plan;
         }
         if(!c.ready){setup();return;}
         const text=prompt.value.trim()||(attachments.length?'Describe the attached reference.':'');
@@ -1053,6 +1058,7 @@
         stopPlayback();
         const original=state.doc,transaction=uuid(),checkpoint=state.snapshot();
         const planning=!p&&prefs.editable&&prefs.plan;
+        if(p&&!prefs.editable)return toast('Enable Allow edits to run the plan');
         const task=p?Work.begin(p,original,transaction):null;
         if(p)task.inspectOnly=/^(check|review|verify|inspect|test|compare|analy[zs]e|preview)\b/i.test(task.title);
         const staged=[];
@@ -1099,7 +1105,8 @@
         }
         activity('Opened '+original.title+' · frame '+state.frame);
         try{
-          await save();guard();
+          const persisted=await save();guard();
+          if(p&&!persisted)throw Error('Cannot save the checkpoint. Free some device storage.');
           let image;
           if(prefs.preview){
             if(runner.active)await new Promise(resolve=>{
@@ -1187,11 +1194,17 @@
           // session with an old async callback.
           if(!closed){
             watching?.player.close();watching=null;
+            if(advance){
+              const recorded=await save();
+              if(!recorded||stopped){
+                advance=false;p.open=true;p.interrupted=stopped;
+                p.rows[p.index].status='paused';
+              }
+            }
             if(!tuning&&!advance)native?.progress?.('idle',0);
             render();lock(false);update();refresh();
-            const writing=save();
             if(advance&&!stopped&&p===session.plan&&!closed)await runStep(p);
-            await writing;
+            else await save();
           }
         }
       }
