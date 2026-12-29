@@ -15,17 +15,17 @@
       task.resolve(JSON.parse(new TextDecoder().decode(bytes)));
     }catch{task.reject(Error('Unreadable response'));}
   };
-  function cancel(){
+  function cancel(reason='Stopped'){
     abortPreview?.();
     const task=pending;
     if(!task)return;
     pending=null;clearTimeout(task.timer);native.cancel();
-    task.reject(Error('Stopped'));
+    task.reject(Error(reason));
   }
   function request(body){
     return new Promise((resolve,reject)=>{
       const id=++serial;
-      pending={id,resolve,reject,timer:setTimeout(cancel,115000)};
+      pending={id,resolve,reject,timer:setTimeout(()=>cancel('Connection timed out'),115000)};
       native.send(id,JSON.stringify(body));
     });
   }
@@ -414,6 +414,7 @@
           }else{head.className='noEdit';detail.replaceWith(head);}
         }
         log.scrollTop=log.scrollHeight;
+        return node;
       }
       function refreshUndo(){
         for(const b of log.querySelectorAll('.undoChat'))b.hidden=busy||state.undoable!==b.dataset.transaction;
@@ -448,7 +449,20 @@
             button(welcome,'Guide',help,'','book');
           }
         }
-        for(const m of session.messages)bubble(m.content,m.role,m.receipt);
+        for(const [i,m] of session.messages.entries()){
+          const node=bubble(m.content,m.failed?'error':m.role,m.receipt);
+          if(m.failed&&session.messages[i-1]?.role==='user'){
+            const request=session.messages[i-1];
+            button(node,'Use request',()=>{
+              if(busy||loading)return;
+              if(prompt.value.trim()){toast('Clear the current draft first');return;}
+              prompt.value=request.content.slice(0,request.promptLength);
+              prompt.oninput();prompt.focus();
+              if(request.attached)toast('Reattach references before sending');
+            },'reuseRequest');
+          }
+        }
+        log.scrollTop=log.scrollHeight;
         if(!c.ready&&session.messages.length)button(log,'Set up connection',setup,'primary','tune');
         refreshUndo();prompt.value='';prompt.oninput();update();
       }
@@ -471,8 +485,24 @@
         const original=state.doc,transaction=uuid(),checkpoint=state.snapshot();
         const active=()=>!closed&&!stopped&&projectId===id&&state.doc===original;
         const guard=()=>{if(!active())throw Error('Stopped or project changed');};
+        // Persist the request before starting network or preview work. Store a
+        // fallback for interruption, but do not send this turn as its own history.
+        const prior=session.messages.slice();
+        const files=attachments.splice(0);
+        const requestMessage={role:'user',content:display,promptLength:text.length,attached:!!files.length};
+        const outcome={role:'assistant',failed:true,content:'Response interrupted. Check the project before retrying.'};
+        if(!prior.length)session.name=text.slice(0,40);
+        session.messages.push(requestMessage,outcome);
+        if(session.messages.length>120){
+          const first=session.messages.findIndex(m=>m.role==='user');
+          session.messages=[...session.messages.slice(first,first+2),...session.messages.slice(-118)];
+        }
         stopped=false;lock(true);
+        prompt.value='';prompt.oninput();
+        if(!prior.length)log.replaceChildren();
+        bubble(display,'user');update('Thinking');
         try{
+          await save();guard();
           let image;
           if(prefs.preview){
             if(runner.active)await new Promise(resolve=>{
@@ -488,11 +518,9 @@
             throw Error('Reference was removed. Review Chat settings and retry.');
           }
           const shared=ref?await Vault.unpack(ref,await Vault.read(ref)):null;
-          if(closed||stopped)return;
-          if(!session.messages.length)log.replaceChildren();
-          bubble(display,'user');update('Thinking');
+          guard();
           const result=await ComposerTools.turn({doc:original,selected:state.selected,frame:state.frame,
-            editable:prefs.editable,reference:shared,image,attachments,prompt:text,history:session.messages,
+            editable:prefs.editable,reference:shared,image,attachments:files,prompt:text,history:prior,
             usage:session.usage,examples:Archive.browse,transaction,undoable:state.undoable,
             renderFrame:prefs.frames?(doc,f)=>{guard();return draftImage(doc,f);}:null,
             send:body=>{guard();return request(body);},update:tool=>update(tool||'Thinking')});
@@ -515,19 +543,27 @@
             receipt.status='Committed in memory';
             send.disabled=true;
             try{
+              Object.assign(outcome,{content:answer,receipt,failed:false});
+              save();
               Parts.reset();rebuild();refresh();
               receipt.status=await autosave()?'Saved on device':'Committed · Not saved';
             }catch{receipt.status='Committed · Check save status';}
           }
-          if(!session.messages.length)session.name=text.slice(0,40);
-          session.messages.push({role:'user',content:display},{role:'assistant',content:answer,receipt});
-          session.messages=session.messages.slice(-120);attachments.length=0;
-          if(!closed)render();
+          // The app owns the receipt. Keep the model's remaining-work notes
+          // separately so a subsequent turn can continue the requested plan.
+          if(receipt.id&&!receipt.undo&&result.answer&&!/^(?:done|applied|updated)[.!]?$/i.test(result.answer)){
+            answer+='\n\nModel notes\n'+result.answer;
+          }
+          Object.assign(outcome,{content:answer,receipt,failed:false});
         }catch(err){
-          if(!closed)bubble('No edits applied. '+err.message,'error');
+          outcome.content='No edits applied. '+(stopped?'Stopped':err.message);
         }finally{
-          if(!closed){lock(false);update();}
-          save();
+          // Closing chat cancels pending work. Never overwrite a newly opened
+          // session with an old async callback.
+          if(!closed){
+            render();lock(false);update();
+            await save();
+          }
         }
       }
       lock(false);edit.disabled=false;render();

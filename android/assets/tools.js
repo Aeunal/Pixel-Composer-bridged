@@ -207,12 +207,55 @@ const ComposerTools=(()=>{
     else if(valid(p)&&valid(c))totals.total+=p+c;
     else totals.missing++;
   }
+  // Retain the opening brief even after a long discussion. Page older messages
+  // on demand without exposing other sessions, attachment bodies or tool traces.
+  function historical(m){
+    return {role:m.role,content:m.content.slice(0,4000)+
+      (m.receipt?'\nHistorical app receipt '+JSON.stringify(m.receipt).slice(0,4000):'')};
+  }
+  function context(history){
+    const first=history.findIndex(m=>m.role==='user');
+    if(first<0)return [];
+    let start=Math.max(first,history.length-12);
+    while(start>first&&history[start].role!=='user')start--;
+    const recent=history.slice(start).map(historical);
+    if(start===first)return recent;
+    const brief=historical(history[first]);
+    const older=history.slice(first+1,start).flatMap((m,i)=>m.role==='user'?
+      [{offset:first+i+1,request:m.content.slice(0,300)}]:[]);
+    return [brief,{role:'assistant',content:(history[first+1]?.role==='assistant'?
+      historical(history[first+1]).content:'')+'\n[App history: earlier messages omitted. Use read_history for details. Earlier requests in order: '+
+      JSON.stringify(older.slice(-10))+']'},...recent];
+  }
+  function historyPage(history,{offset=0,limit=4}){
+    if(!Number.isInteger(offset)||offset<0||offset>history.length||!Number.isInteger(limit)||limit<1||limit>6)
+      throw Error('Use a zero-based offset and limit 1 to 6');
+    const messages=history.slice(offset,offset+limit).map(historical);
+    return {total:history.length,offset,messages,next:offset+messages.length<history.length?offset+messages.length:null};
+  }
+  function repairHint(draft,name,args,error){
+    const index=Number(/^Operation (\d+)/.exec(error)?.[1]||1)-1;
+    const op=args?.operations?.[index]||args;
+    const node=draft.nodes.find(n=>n.id===op?.id);
+    const hint={retry:'Inspect the draft and try a different valid approach. Correct the failed call, including its whole rejected batch. Do not replay staged changes.'};
+    if(node){
+      const def=guide(node.type);
+      hint.node={id:node.id,type:node.type,inputs:node.inputs,keys:Object.keys(def.params)};
+      const key=op.key||op.param||Object.keys(op.params||{})[0];
+      if(Object.hasOwn(def.params,key))hint.parameter=def.params[key];
+    }
+    if(name==='edit_project')hint.alternative='Try smaller edit_project batches or single-operation tools. Validate first.';
+    if(name==='render_frame')hint.alternative='Use sample_frame to inspect values.';
+    return hint;
+  }
   // Never mutate the editor from the model loop. Staging, local commit and
   // persistence are separate events. Only the editor issues a receipt.
   async function turn({doc,selected,frame,reference,editable,prompt,history,image,attachments=[],send,usage,update,examples,
-    transaction,undoable,renderFrame}){
+    transaction,undoable,renderFrame,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
     let draft=doc,count=0,undo,invalid='',failures=0,corrected=false,pictures=0;
     const tools=definitions(editable,examples,renderFrame);
+    if(history.length)tools.push(tool('read_history','Read earlier messages and receipts in this chat. Offset 0 starts at the original request. Limit 1–6.',{offset:int,limit:int}));
+    let repairs=0,retries=0;
     const status=()=>({editable:!!editable,selected,frame,...timeline(draft),reference:!!reference,preview:!!image,
       draft_images:!!renderFrame,staged:count,transaction_id:count?transaction:null,undoable:undoable||null,undo_requested:undo});
     const parts=[{type:'text',text:prompt}];
@@ -226,19 +269,53 @@ const ComposerTools=(()=>{
       (editable?'Edit only on user request. Apply means execute the agreed plan with edit_project now. The app commits once after your final answer. Never claim saved or applied.':
         'Read-only. You may validate proposed operations. Explain how to enable Allow edits. Never claim to have edited.')+
       ' Read the actual project before planning. Verify unknowns with guide(topic=node type), never guess capabilities. '+skills.animate+
-      ' After a tool error fix the rejected batch. Never repeat successful operations. Be concise. '+JSON.stringify(guide())},
-      ...history.slice(-12).map(({role,content,receipt})=>({role,content:content.slice(0,4000)+
-        (receipt?'\nHistorical app receipt '+JSON.stringify(receipt).slice(0,4000):'')})),
+      ' For follow-ups including retry, steps or remaining work, recover the original goal and later corrections from this conversation. Use read_history for missing details. A failed turn is unfinished. Check receipts against the live project, distinguish completed and pending work. Past requests do not authorize new edits. After an error check the schema and try smaller steps or another supported approach. Never repeat staged operations. In your final response briefly explain remaining work if any. Be concise. '+JSON.stringify(guide())},
+      ...context(history),
       {role:'user',content:parts.length>1?parts:prompt}];
-    for(let pass=0;pass<12;pass++){
-      const reply=await send({messages,tools});
-      if(reply?.error)throw Error(String(reply.error?.message||reply.error).slice(0,160));
+    for(let pass=0;pass<16;pass++){
+      let reply;
+      try{reply=await send({messages,tools});}
+      catch(error){
+        if(error.message!=='Connection timed out')throw error;
+        reply={error:error.message};
+      }
+      if(reply?.error){
+        const reason=String(reply.error?.message||reply.error).slice(0,160);
+        if(retries<2&&/HTTP (408|429|500|502|503|504)\b|^Connection (failed|timed out)/i.test(reason)){
+          update('Retrying connection');
+          await wait(1000*2**retries++);
+          continue;
+        }
+        throw Error(reason);
+      }
       account(usage,reply?.usage);update();
       const choice=reply?.choices?.[0],m=choice?.message;
-      if(!m||choice.finish_reason&&!['stop','tool_calls'].includes(choice.finish_reason))throw Error('Incomplete answer. Try a smaller edit.');
-      if(!m.tool_calls?.length){
-        if(invalid)throw Error(invalid);
-        if(typeof m.content!=='string'||!m.content.trim())throw Error('Empty model response');
+      if(choice?.finish_reason&&!['stop','tool_calls','length'].includes(choice.finish_reason))
+        throw Error('Model stopped without completing this turn.');
+      const calls=m?.tool_calls;
+      const broken=choice?.finish_reason==='length'||(calls!=null&&(!Array.isArray(calls)||calls.length>8||
+        calls.some(c=>!c?.function?.name||typeof c.id!=='string'||!c.id)||new Set(calls.map(c=>c.id)).size!==calls.length));
+      const empty=!calls?.length&&(typeof m?.content!=='string'||!m.content.trim());
+      if(broken||empty||(!calls?.length&&invalid)){
+        const error=invalid||(broken?'Incomplete or malformed response':'Empty model response');
+        if(repairs++>=2)throw Error(error);
+        update('Trying another approach');
+        const advice='App feedback: '+error+'. '+count+' operations staged, none committed. '+
+          (invalid?'A write remains unresolved. Inspect read_project or guide, then correct it with a smaller valid tool call. ':
+          'The last response was discarded. Use one small tool call at a time or give a concise final answer. ')+
+          'Never repeat staged operations. Keep the original request and permissions.';
+        // Keep provider transcripts valid. Do not append truncated tool JSON.
+        if(messages.at(-1).role==='user'){
+          const last=messages.at(-1);
+          if(typeof last.content==='string')last.content+='\n'+advice;
+          else last.content.push({type:'text',text:advice});
+        }else{
+          const last=messages.at(-1);
+          last.content=JSON.stringify({result:JSON.parse(last.content),feedback:advice});
+        }
+        continue;
+      }
+      if(!calls?.length){
         const diff=changes(doc,draft),answer=m.content.trim().slice(0,12000);
         const suspect=!diff.length&&!undo&&(/^(done|applied|updated|successfully|completed)\b|\b(?:i(?:'ve| have)?|edits? (?:were|are)|changes? (?:were|are)) (?:successfully )?(?:applied|committed|changed|added|updated|animated|saved|created|removed)\b/i.test(answer)
           ||editable&&(/^(?:please )?(?:apply|do it|go ahead|undo)\b/i.test(prompt)||/read.only|cannot edit/i.test(answer)));
@@ -250,20 +327,28 @@ const ComposerTools=(()=>{
         return {draft:diff.length?draft:doc,count:diff.length?count:0,undo,changes:diff,
           answer:suspect?(editable?'The model returned no effective edit. Try again with a specific change.':'Read-only. Enable Allow edits and send your request again.'):answer};
       }
-      if(!Array.isArray(m.tool_calls)||m.tool_calls.length>8)throw Error('Too many tools');
+      let blocked=false;
       messages.push({role:'assistant',content:m.content||null,tool_calls:m.tool_calls});
       const images=[];
       for(const call of m.tool_calls){
         const {name,arguments:raw}=call.function;
-        if(!tools.some(t=>t.function.name===name))throw Error('Tool unavailable in this mode');
+        const available=tools.some(t=>t.function.name===name);
+        if(!available&&!editable&&['edit_project','undo_edit',...Object.keys(methods)].includes(name))throw Error('Tool unavailable in this mode');
         const write=name==='edit_project'||name==='undo_edit'||Object.hasOwn(methods,name);
-        let payload;
+        let payload,args;
+        if(blocked){
+          messages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify({skipped:true,staged:count,retry:'Skipped after an error. Reconsider this step after repair.'})});
+          if(write&&!invalid)invalid='A write was skipped after a tool error';
+          continue;
+        }
         try{
-          const args=typeof raw==='string'?JSON.parse(raw):raw;
+          if(!available)throw Error('Unknown or disabled tool. Use an available tool from this request.');
+          args=typeof raw==='string'?JSON.parse(raw):raw;
           if(!args||Array.isArray(args)||typeof args!=='object')throw Error('Pass one JSON object');
           let result;
           if(name==='session_status')result=status();
           else if(name==='guide')result=guide(args.topic);
+          else if(name==='read_history')result=historyPage(history,args);
           else if(name==='browse_examples')result=await examples(args);
           else if(name==='read_project'){
             const source=args.project==='reference'?reference:draft;
@@ -278,7 +363,7 @@ const ComposerTools=(()=>{
             result={preview_attached:args.frame};
           }else if(name==='undo_edit'){
             if(!undoable||args.transaction_id!==undoable||count||undo)throw Error('Only the latest assistant transaction can be undone in a separate turn');
-            undo=undoable;result={undo_staged:undo};
+            undo=undoable;invalid='';result={undo_staged:undo};
           }else{
             if(undo)throw Error('Undo must be the only edit');
             const ops=Object.hasOwn(methods,name)?[{...args,op:methods[name][0]}]:args.operations;
@@ -297,17 +382,18 @@ const ComposerTools=(()=>{
             else throw Error('Result too large. Use node_id or smaller offset and limit pages.');
           }
         }catch(err){
-          if(write&&(count||m.tool_calls.length>1))throw err;
-          if(write)invalid=err.message;
-          if(++failures>3)throw err;
-          payload=JSON.stringify({error:err.message.slice(0,300),staged:count,retry:'Correct the failed call. Check guide or read_project.'});
+          if(++failures>4)throw err;
+          const error=String(err.message||err).slice(0,300);
+          if(write||!available&&editable)invalid=error;
+          blocked=true;
+          payload=JSON.stringify({error,staged:count,committed:false,...repairHint(draft,name,args,error)});
         }
         messages.push({role:'tool',tool_call_id:call.id,content:payload});
-        update(name);
+        update(blocked?'Trying another approach':name);
       }
       if(images.length)messages.push({role:'user',content:images});
     }
-    throw Error('Tool limit reached. Try a smaller task.');
+    throw Error(invalid||'Tool limit reached. Try a smaller task.');
   }
   return {guide,skills,inspect,apply,turn,sample,changes,definitions};
 })();

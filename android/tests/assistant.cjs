@@ -13,6 +13,7 @@ const assert=require('node:assert/strict');
         info:()=>JSON.stringify({ready:true,label:'Qwen · test server'}),cancel(){},
         send(id,body){
           requests.push(JSON.parse(body));
+          if(window.holdReply){window.held=id;return;}
           const message=requests.length===1?{tool_calls:[{id:'edit-1',type:'function',function:{name:'edit_project',
             arguments:JSON.stringify({operations:[{op:'set',id:3,params:{x:42}},{op:'rename',id:3,label:'Sun'}]})}}]}:{content:'Moved the sun.'};
           setTimeout(()=>window.chatReply(id,btoa(JSON.stringify({choices:[{message}],usage:{prompt_tokens:10,completion_tokens:5,total_tokens:15}}))),20);
@@ -113,6 +114,38 @@ const assert=require('node:assert/strict');
     await page.getByText('Guide',{exact:true}).tap();
     await page.getByLabel('Node reference').selectOption('particles');
     await page.getByText(/Arc \(arc\)/).waitFor();
+    await page.tap('#close');await page.tap('#sessions');
+    await page.locator('.sessionName').filter({hasText:'0 messages'}).tap();
+    await page.tap('#chatSettings');
+    await page.getByLabel('Preview',{exact:true}).uncheck();
+    await page.tap('#close');
+    assert.equal(await page.locator('.bubble').count(),0);
+    const brief='Make a luminous planet with gold rings.';
+    const box=page.locator('.compose textarea');
+    await page.evaluate(()=>window.holdReply=true);
+    await box.fill(brief);await page.tap('.sendChat');
+    await page.waitForFunction(()=>window.held);
+    assert.equal(await box.inputValue(),'');
+    assert.equal(await page.locator('.bubble.user').innerText(),brief);
+    assert.equal(await page.evaluate(async()=>(await Vault.chats(projectId))[0].messages[0].content),brief);
+    await page.evaluate(()=>chatReply(held,btoa(JSON.stringify({error:'Server returned HTTP 401'}))));
+    await page.waitForSelector('.reuseRequest');
+    await page.screenshot({path:'chat-recovery.png'});
+    await page.reload();await ready();
+    await page.tap('.reuseRequest');assert.equal(await box.inputValue(),brief);
+    await page.evaluate(()=>window.holdReply=true);
+    await box.fill('Try again');await page.tap('.sendChat');
+    await page.waitForFunction(()=>window.held);
+    const sent=await page.evaluate(()=>requests.at(-1).messages);
+    assert.equal(sent[1].content,brief);assert.match(sent[2].content,/No edits applied/);
+    assert.equal(sent.filter(m=>m.content==='Try again').length,1);
+    assert.doesNotMatch(JSON.stringify(sent),/Move the sun/);
+    await page.tap('.sendChat');
+    await page.waitForFunction(()=>document.querySelector('.sendChat').title==='Send');
+    assert.equal(await page.evaluate(()=>requests.length),1);
+    assert.match(await page.locator('.bubble.error').last().innerText(),/Stopped/);
+    assert.equal(await box.inputValue(),'');
+    console.log('Failed prompt survived reload, composer cleared, retry saw the original goal and Stop cancelled');
     assert.deepEqual(errors,[]);
     console.log('Chat navigation, pinch, playback, attachments, one-step undo, saved preferences, sessions and guide passed');
   }catch(e){await page.screenshot({path:'assistant-error.png'});throw e;}

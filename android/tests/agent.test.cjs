@@ -85,3 +85,65 @@ test('opt-in draft images use staged values, only the requested frame and no ima
   assert.equal(r.bodies[2].messages.at(-1).content[1].image_url.url,'preview-20');
   assert.ok(!JSON.stringify(r.changes).includes('preview-'));
 });
+
+test('Orbit retry receives the opening request, failed outcome, older corrections and recent receipts',async()=>{
+  const history=[{role:'user',content:'Build a luminous orbit with a rotating planet. Keep the gold trail.'},
+    {role:'assistant',content:'No edits applied. Server returned HTTP 503',failed:true}];
+  for(let i=0;i<22;i++)history.push({role:'user',content:'Follow-up '+i},{role:'assistant',content:'Noted '+i});
+  history.at(-1).receipt={id:'t0',status:'Saved on device',changes:[{id:3,field:'gravity',before:5,after:0}]};
+  const r=await simulate([call('read_history',{offset:2,limit:2}),{content:'Keep the gold trail.'}],
+    {history,prompt:'What was my initial request?',editable:false});
+  const messages=r.bodies[0].messages;
+  assert.equal(messages[1].content,history[0].content);
+  assert.match(messages[2].content,/No edits applied/);
+  assert.match(messages.at(-2).content,/gravity/);
+  assert.equal(messages.at(-1).content,'What was my initial request?');
+  assert.deepEqual(r.read(1).messages,history.slice(2,4));
+  assert.equal(r.read(1).next,4);
+  assert.ok(messages.length<20);
+  assert.equal(r.count,0);
+});
+
+test('Orbit repairs a later write, even within a parallel tool group, without replaying the first step',async()=>{
+  const doc=E.blank(128,128);doc.title='Orbit';
+  doc.nodes=[E.node(1,'checker'),E.node(2,'sphere',[1]),E.node(3,'particles',[],{gravity:5}),
+    E.node(4,'blend',[2,3]),E.node(5,'shader',[4],{mode:'Scanlines',strength:25})];doc.output=5;
+  const op=(id,key,value)=>call('set_param',{id,key,value}).tool_calls[0];
+  const first={tool_calls:[op(3,'gravity',0),{...op(5,'opacity',10),id:'bad'},{...op(3,'gravity',9),id:'later'}]};
+  const r=await simulate([first,{content:'I failed.'},call('read_project',{node_id:3}),
+    call('edit_project',{operations:[{op:'set',id:5,params:{strength:10}}]}),done],
+    {doc,prompt:'Make the edits in steps'});
+  const errors=r.bodies[1].messages.slice(-3).map(m=>JSON.parse(m.content));
+  assert.equal(errors[0].staged,1);assert.match(errors[1].error,/Unknown parameter/);
+  assert.ok(errors[1].node.keys.includes('strength'));assert.equal(errors[2].skipped,true);
+  assert.match(JSON.stringify(r.bodies[2]),/unresolved/);
+  assert.equal(r.read(3).params.gravity,0);
+  assert.equal(r.count,2);assert.equal(r.changes.length,2);
+  assert.equal(r.draft.nodes[4].p.strength,10);
+  assert.equal(doc.nodes[2].p.gravity,5);assert.equal(doc.nodes[4].p.strength,25);
+});
+
+test('retryable transport and truncated replies can recover without running incomplete calls',async()=>{
+  const delays=[],bodies=[],doc=E.example();
+  const replies=[{error:'Server returned HTTP 503'},{choices:[{finish_reason:'length',message:call('add_node',{type:'flat'})}]},
+    {choices:[{message:call('set_param',{id:3,key:'x',value:31})}]},{error:'Server returned HTTP 429'},{choices:[{message:done}]}];
+  const r=await simulate([],{doc,wait:ms=>delays.push(ms),send:async body=>{bodies.push(structuredClone(body));return replies.shift();}});
+  assert.deepEqual(delays,[1000,2000]);
+  assert.deepEqual(bodies[0],bodies[1]);assert.deepEqual(bodies[3],bodies[4]);
+  assert.equal(r.draft.nodes.length,doc.nodes.length);assert.equal(r.count,1);
+  assert.equal(r.draft.nodes[2].p.x,31);
+  for(const error of ['Stopped','Server returned HTTP 401','Server returned HTTP 503']){
+    let attempts=0;
+    await assert.rejects(simulate([],{wait:async()=>{},send:async()=>{attempts++;return {error};}}),new RegExp(error));
+    assert.equal(attempts,error.endsWith('503')?3:1);
+  }
+});
+
+test('invalid second batch can recover but an unresolved batch never commits a partial draft',async()=>{
+  const doc=E.example(),first=call('add_node',{type:'flat'}),bad=call('remove_node',{id:3});
+  const r=await simulate([first,bad,call('session_status'),call('set_param',{id:3,key:'x',value:42}),done],{doc});
+  assert.equal(r.read(3).staged,1);
+  assert.equal(r.draft.nodes.length,doc.nodes.length+1);
+  await assert.rejects(simulate([first,bad,done,done,done],{doc}),/Rewire/);
+  assert.deepEqual(doc,E.example());
+});
