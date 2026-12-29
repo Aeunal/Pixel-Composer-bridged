@@ -17,6 +17,19 @@ Send clears the message field and moves the prompt into the conversation immedia
 
 A new chat starts with an empty conversation. Old requests that failed before 0.26.1 and were never saved cannot be recovered. If the original request is missing from the chat, state it once. If the app closed during a turn, check the live project before resuming.
 
+## Tune a decision in chat
+
+Enable **Allow edits**. Start a new conversation and tap **Tune** to prefill a request for the selected node, or ask in an existing chat. For example, “Let me choose the continent size with a live slider. Then ask me about the ocean color.” A model that supports tool calls can also offer controls when a visual choice matters.
+
+The assistant pauses while the card is open. Drag a slider or enter an exact number, change a color, choose an option or switch an effect on and off. Play, scrub, zoom and pan the preview. The controls update the draft on the device. Moving a slider does not make an AI request or add an undo step. Check the expandable list if the assistant prepared changes before offering controls.
+
+- **Reset** returns the fields to the values first shown on the card, including any staged setup.
+- **Discard** drops the entire step, including setup. Leaving chat also drops an uncommitted card.
+- **Commit** saves the full step and stops. Use **Undo edit** to reverse it as a unit.
+- **Commit & continue** saves the same step and sends a follow-up with your choices in chat history. The assistant can finish, perform the next requested edit or offer a new card. Normal sharing settings apply. Previous attachments are not resent. If the connection fails, the confirmed step stays saved.
+
+Up to six controls can refer to different nodes. A control marked **F** edits one existing key at the indicated zero-based frame. Its interpolation and the other keys are preserved. For an expression or mapped value, change the source instead. A disabled effect needs to be switched on for its own controls to affect the output. Very large scenes can take longer to preview.
+
 ## Explore a technique
 
 Open the history icon and choose **Guide**. Search for a subject or effect such as “planet”, “water”, “lava” or “static TV”. A technique suggests useful nodes. Tap a node to read its controls, related nodes and sample projects. **Add node** also accepts effect keywords. The counts come from the 115 bundled projects. They describe connections in the mobile conversions, which can be incomplete. No user data is collected for this index.
@@ -74,6 +87,7 @@ The protocol is non-streaming OpenAI-compatible Chat Completions with function t
 | `read_history` | Page through the active conversation when history exists. Offset 0 starts at the oldest retained message. Limit 1–6 messages. |
 | `session_status` | Check edit and image permissions, timeline, selection, pending work and the latest undoable transaction. |
 | `guide` | Use `node_id` for the exact renderer or `topic` for a descriptor or workflow. Includes defaults, ranges, units, hints, related nodes and mapped examples where available. |
+| `request_controls` | Pause an editable turn with an optional question and one to six control references. Each reference uses `node_id`, `key` and optionally `frame` for an existing key. The special key `enabled` switches an effect with inputs. The app derives all widgets and limits locally. Send this call last. |
 | `search_nodes` | Rank node types and techniques by subject, effect or parameter. Search is local and keyword based. |
 | `compare_preview` | With draft sharing enabled, compare the original and draft at a frame, request two or three frames, or try temporary numeric values on one node. Shares the same three-picture allowance as `render_frame`. |
 | `browse_examples` | Search the built-in examples by title, section or desktop node type with `query`. The first 24 matches include one-based example IDs. Pass `example_id` to read one mapped graph and optional `node_id` for its animation. Examples are read-only. |
