@@ -156,6 +156,7 @@ function library(options={}){
     list.replaceChildren();
     for(const b of filters.children)b.classList.toggle('selected',b.textContent===category);
     const text=search.value.trim().toLowerCase();
+    const related=new Set(text?NodeGuide.search(text).nodes.map(n=>n.id):[]);
     const groups=category==='All'?categories:category==='Favorites'?{Favorites:[...favorites]}:
       category==='Recent'?{Recent:recent}:{[category]:categories[category]};
     if(!effectOnly&&['All','Generate'].includes(category)&&'draw pixels'.includes(text))
@@ -164,7 +165,7 @@ function library(options={}){
       const matches=types.filter(type=>{
         const spec=Engine.types[type];
         if(!spec||sourceOnly&&spec.inputs.length||effectOnly&&!spec.inputs.length||options.insert&&spec.inputs.length!==1)return false;
-        return [label,type,spec.title,...Object.values(spec.params).map(p=>p.label)].join(' ').toLowerCase().includes(text);
+        return related.has(type)||[label,type,spec.title,...Object.values(spec.params).map(p=>p.label)].join(' ').toLowerCase().includes(text);
       });
       if(!matches.length)continue;
       el(list,'h3','',label);
@@ -214,6 +215,7 @@ function signButton(parent,input){
 function precise(n,key,shown){
   const spec=Engine.types[n.type].params[key];
   panel(spec.label);
+  el(sheet,'p','',NodeGuide.parameter(n,key).hint);
   const input=field(spec.min+' to '+spec.max,'number',shown);
   input.min=spec.min;input.max=spec.max;
   input.inputMode='numeric';
@@ -231,6 +233,7 @@ function precise(n,key,shown){
     edit(()=>parameter(n,key,+input.value));
   },'tile primary');
   button(sheet,'Reset to '+spec.value,()=>edit(()=>parameter(n,key,spec.value)));
+  window.parameterPreview(sheet,n,key);
   input.focus();input.select();
 }
 function position(){

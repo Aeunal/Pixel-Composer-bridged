@@ -448,3 +448,32 @@ body.chatOpen :is(#workspace,#board,main,#shelf,#tabs){display:none}
   .chatArt {height:auto;flex:1}
   .transport {gap:4px;padding-inline:4px}
 }
+
+/* Activity stays local. Only the current tool and short results are shown. */
+.chat .activity {margin:0 0 10px;color:var(--dim);font-size:13px}
+.chat .activity summary,.compareFrames summary {cursor:pointer;min-height:38px;font-weight:550;letter-spacing:.15px}
+.chat .activity summary {color:#b9bdcc}
+.chat .activity[open] summary {color:var(--mint)}
+.activityLines {max-height:clamp(90px,22dvh,245px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;line-height:1.48;padding-left:7px}
+.activityLines>div {position:relative;padding:4px 8px 7px 16px;border-left:1px solid #354343}
+.activityLines>div:before {content:'';position:absolute;left:-3px;top:11px;width:6px;height:6px;border-radius:100%;background:var(--mint);box-shadow:0 0 0 3px var(--bg)}
+.activityLines>.hint {color:#f4bf9a}
+.activityLines>.hint:before {background:var(--accent)}
+.bubble.assistant {width:100%}
+.compareFrames,.stepReview,.guideRecipe {padding:8px 12px;margin-top:10px;border-radius:14px;background:#20232e;font-size:13px;white-space:normal}
+.compareFrames {padding-block:2px}
+.stepReview .compareFrames {background:var(--bg)}
+.stepReview small,.guideParam small,.compareFrames small,.valueStrip small {display:block;color:var(--dim);font-size:12px;line-height:1.5;margin:4px 0}
+.sampleStrip {display:flex;gap:7px;text-align:center}
+.sampleStrip>div {flex:1;min-width:0}
+.sampleStrip img {width:100%;max-height:160px;object-fit:contain;image-rendering:pixelated;background:#141620;border-radius:5px}
+.compareBar,.related {display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.compareBar button,.related button,.compareButton {min-height:38px;background:#303440;padding:0 10px;font-size:13px}
+.compareBar button[aria-pressed=true],.compareButton {background:#203730;color:var(--mint)}
+.compareBar .primary {background:var(--accent)}
+.guideRecipe {background:#232c30;line-height:1.45;margin-bottom:10px}
+.guideRecipe strong {color:var(--mint)}
+.guideRecipe>div {margin-top:6px}
+.guideParam {font-size:14px;line-height:1.45;padding:14px 0;border-top:1px solid var(--line)}
+.guideParam strong {font-size:15px}
+.guideParam .compareButton {margin-top:8px}

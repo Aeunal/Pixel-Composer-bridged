@@ -201,8 +201,9 @@ public final class Assistant {
                 if(settings==null||message==null||message.length()>2500000)throw new IOException();
                 JSONObject input=new JSONObject(message);
                 JSONObject body=new JSONObject().put("model",settings.getString("model"))
-                    .put("messages",input.getJSONArray("messages")).put("tools",input.getJSONArray("tools"))
+                    .put("messages",input.getJSONArray("messages"))
                     .put("max_tokens",6144).put("stream",false);
+                if(input.getJSONArray("tools").length()>0)body.put("tools",input.getJSONArray("tools"));
                 String base=settings.getString("url");
                 URL url=new URL(base.endsWith("/chat/completions")?base:base+"/chat/completions");
                 HttpsURLConnection conn=(HttpsURLConnection)url.openConnection();

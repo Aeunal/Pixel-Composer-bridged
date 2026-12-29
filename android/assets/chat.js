@@ -46,7 +46,8 @@
     return thumb.toDataURL('image/png');
   }
   let abortPreview;
-  function draftImage(d,frame){
+  function draftImage(d,frame,raw=false){
+    abortPreview?.();
     return new Promise((resolve,reject)=>{
       const worker=new Worker('worker.js');
       const stop=()=>{clearTimeout(timer);worker.terminate();abortPreview=null;};
@@ -56,43 +57,128 @@
       worker.onmessage=({data})=>{
         stop();
         const tile=data.updates?.find(t=>t.id===d.output);
-        try{if(!tile)throw Error('Draft render unavailable');resolve(png(tile));}
+        try{if(!tile)throw Error('Draft render unavailable');resolve(raw?tile:png(tile));}
         catch(e){reject(e);}
       };
       worker.postMessage({doc:Pipeline.pack(d).doc,frame,serial:1,selected:d.output,visible:[],edge:256});
     });
   }
+  // Local comparisons never go into the model request or Vault. A fresh
+  // worker owns each render, so animation, history and selection stay put.
+  async function strip(host,variants,frame){
+    const run=Symbol();host.job=run;
+    host.replaceChildren();
+    const grid=el(host,'div','sampleStrip');
+    const status=el(host,'small','','Rendering frame '+frame+'…');
+    const tiles=[];
+    try{
+      for(const v of variants){
+        if(!host.isConnected||host.job!==run)return;
+        const tile=await draftImage(v.doc,frame,true);
+        if(!host.isConnected||host.job!==run)return;
+        tiles.push(tile);
+        const card=el(grid,'div'),img=el(card,'img');img.alt=v.label;img.src=png(tile);
+        el(card,'small','',v.label);
+      }
+      const [a,b]=tiles;
+      let text='Frame '+frame+' · Local preview';
+      if(tiles.length===2&&a.width===b.width&&a.height===b.height){
+        let changed=0;
+        for(let i=0;i<a.pixels.length;i+=4){
+          const x=a.pixels,y=b.pixels;
+          if(x[i+3]!==y[i+3]||x[i+3]&&(x[i]!==y[i]||x[i+1]!==y[i+1]||x[i+2]!==y[i+2]))changed++;
+        }
+        text+=' · '+(changed?changed.toLocaleString()+' pixels changed':'No visible change');
+      }
+      status.textContent=text;
+    }catch{if(host.job===run)status.textContent='Preview unavailable. Try again.';}
+  }
+  function compareFrames(host,pair){
+    const detail=el(host,'details','compareFrames');
+    el(detail,'summary','','Compare frames');
+    const area=el(detail,'div'),bar=el(detail,'div','compareBar');
+    const last=Math.min(pair.before.frames||24,pair.after.frames||24)-1;
+    let frame=Math.min(pair.frame,last);
+    const refresh=()=>{
+      for(const b of bar.children)b.setAttribute('aria-pressed',String(+b.dataset.frame===frame));
+      strip(area,[{doc:pair.before,label:'Before'},{doc:pair.after,label:pair.review?'Draft':'After'}],frame);
+    };
+    for(const f of new Set([0,frame,Math.round(last/2),last].sort((a,b)=>a-b))){
+      const b=button(bar,'F'+f,()=>{if(!pending&&!document.querySelector('.sendChat[aria-label=Stop]')){frame=f;refresh();}},'');
+      b.dataset.frame=f;
+    }
+    detail.ontoggle=()=>{if(detail.open&&!pending&&!document.querySelector('.sendChat[aria-label=Stop]')&&!area.children.length)refresh();};
+  }
+  window.parameterPreview=(host,n,key)=>{
+    if(typeof n.p[key]!=='number')return;
+    if(n.keys?.some(k=>k.key===key)||n.expressions?.[key]){
+      el(host,'small','','Animated value · check keyframes or expressions.');return;
+    }
+    const area=el(host,'div','valueStrip');
+    button(host,'Compare values',()=>{
+      try{
+        const variants=ComposerTools.sweep(state.doc,n.id,key,NodeGuide.values(n,key));
+        for(const v of variants){v.doc.output=n.id;v.label=v.label.split(' ').at(-1);}
+        strip(area,variants,state.frame);
+      }catch(err){toast(err.message);}
+    },'compareButton');
+  };
   function help(){
     panel('Assistant guide');
-    button(sheet,'Back to chat',closePanel,'','chat');
-    for(const [name,description] of Object.entries(ComposerTools.skills)){
-      el(sheet,'h3','',name);el(sheet,'p','',description);
-    }
-    el(sheet,'h3','','Node reference');
     const search=el(sheet,'input','search');
-    search.type='search';search.placeholder='Search nodes and parameters';search.setAttribute('aria-label','Find a node');
+    search.type='search';search.placeholder='Try planets, water or glow';search.setAttribute('aria-label','Find a node');
     const select=el(sheet,'select');select.setAttribute('aria-label','Node reference');
-    for(const [id,t] of Object.entries(Engine.types))el(select,'option','',t.title).value=id;
-    const list=el(sheet,'div');
-    select.value=current().type;
+    const recipes=el(sheet,'div'),list=el(sheet,'div');
+    const show=type=>{
+      search.value='';populate(type);
+    };
     select.onchange=()=>{
-      list.replaceChildren();
-      const t=ComposerTools.guide(select.value);
-      el(list,'p','',select.value+' · '+(t.inputs.join(' + ')||'Source'));
-      for(const [id,p] of Object.entries(t.params))el(list,'p','',p.label+' ('+id+') · '+(p.options?.join(', ')||(p.min!==undefined?p.min+' to '+p.max:p.type))+' · Default '+p.default+(p.keyable?' · Animatable':' · Static'));
-    };
-    search.oninput=()=>{
-      const q=search.value.toLowerCase().trim();
-      for(const option of select.options){
-        const node=Engine.types[option.value];
-        option.hidden=![node.title,node.id,...Object.values(node.params).map(p=>p.label)].join(' ').toLowerCase().includes(q);
+      list.replaceChildren();if(!select.value)return;
+      const target=state.doc.nodes.find(n=>n.id===state.selected&&n.type===select.value)||
+        state.doc.nodes.find(n=>n.type===select.value);
+      const t=ComposerTools.guide(select.value,target);
+      el(list,'h3','',t.title+(target?' · #'+target.id:''));
+      el(list,'p','',t.description);
+      el(list,'small','',t.id+' · '+(t.inputs.join(' + ')||'Source'));
+      const related=el(list,'div','related');
+      for(const id of t.related)button(related,Engine.types[id].title,()=>show(id),'');
+      if(t.examples){
+        const next=Object.entries(t.examples.next).map(([k,v])=>Engine.types[k].title+' ×'+v);
+        el(list,'p','',t.examples.projects+' bundled projects · '+t.examples.examples.join(', ')+
+          (next.length?' · Next in examples: '+next.join(', '):''));
       }
-      const first=[...select.options].find(o=>!o.hidden);
-      select.hidden=!first;
-      if(!first){list.textContent='No matching node';return;}
-      select.value=first.value;select.onchange();
+      for(const [id,p] of Object.entries(t.params)){
+        const row=el(list,'div','guideParam');
+        el(row,'strong','',p.label+' ('+id+')');
+        el(row,'small','', (p.options?.join(', ')||(p.min!==undefined?p.min+' to '+p.max+' · '+p.unit:p.type))+
+          ' · Default '+p.default+(p.keyable?' · Animatable':' · Static'));
+        el(row,'div','',p.hint);
+        if(target&&p.type==='integer')window.parameterPreview(row,target,id);
+      }
     };
-    select.onchange();
+    function populate(type){
+      const q=search.value.trim().toLowerCase(),results=NodeGuide.search(q,30);
+      recipes.replaceChildren();select.replaceChildren();
+      for(const r of results.recipes.slice(0,2)){
+        const card=el(recipes,'div','guideRecipe');
+        el(card,'strong','',r.name);el(card,'div','',r.tip);
+        const links=el(card,'div','related');
+        for(const id of r.nodes)button(links,Engine.types[id].title,()=>show(id),'');
+      }
+      const ids=new Set(results.nodes.map(n=>n.id));
+      for(const [id,t] of Object.entries(Engine.types))if(!q||[id,t.title,...Object.values(t.params).map(p=>p.label)].join(' ').toLowerCase().includes(q))ids.add(id);
+      for(const id of ids)el(select,'option','',Engine.types[id].title).value=id;
+      select.hidden=!ids.size;
+      if(!ids.size){list.textContent='No matching node';return;}
+      if(type&&ids.has(type))select.value=type;
+      select.onchange();
+    }
+    search.oninput=()=>populate();populate(current().type);
+    const skills=el(sheet,'details','guideParam');el(skills,'summary','','Assistant tools');
+    for(const [name,description] of Object.entries(ComposerTools.skills)){
+      el(skills,'h3','',name);el(skills,'p','',description);
+    }
+    button(sheet,'Back to chat',closePanel,'','chat');
   }
   function setup(){
     panel('Model connection');
@@ -268,6 +354,7 @@
       const status=el(footer,'small','tokens');status.setAttribute('role','status');
       const tray=el(footer,'div','files');
       const compose=el(footer,'div','compose');
+      let comparison,review;
       const attachments=[];
       const attach=action(compose,'Attach a file or photo','attach',attachmentMenu,'attach');
       const prompt=el(compose,'textarea');prompt.rows=1;prompt.maxLength=4000;
@@ -325,7 +412,7 @@
       settings.onclick=settingsMenu;
       function switchTo(s){
         if(session===s){closePanel();return;}
-        session=s;sessions.splice(sessions.indexOf(s),1);sessions.unshift(s);
+        comparison=review=null;session=s;sessions.splice(sessions.indexOf(s),1);sessions.unshift(s);
         attachments.length=0;drawFiles();render();save();closePanel();
       }
       history.onclick=()=>{
@@ -395,14 +482,57 @@
         status.textContent=tool?tool.replaceAll('_',' ')+'…':'';
         if(!tool)badge();
       }
+      function activityView(lines,live=false){
+        const details=el(log,'details','activity');details.open=live;
+        const title=el(details,'summary');
+        const rows=el(details,'div','activityLines');
+        function line({text,kind}){
+          el(rows,'div',kind==='hint'?'hint':'',text);
+          title.textContent=(live?'Working':'Activity')+' · '+rows.childElementCount+' steps';
+          if(live&&details.open){rows.scrollTop=rows.scrollHeight;log.scrollTop=log.scrollHeight;}
+        }
+        for(const entry of lines)line(entry);
+        return line;
+      }
+      function reviewStep(host,m){
+        const item=review;
+        const box=el(host,'div','stepReview');
+        for(const d of item.changes.slice(0,12)){
+          const value=v=>typeof v==='object'?v?.type||JSON.stringify(v):v;
+          el(box,'small','',(d.id?'#'+d.id+' ':'')+d.field+' · '+String(value(d.before)??'–').slice(0,70)+' → '+String(value(d.after)??'–').slice(0,70));
+        }
+        if(item.changes.length>12)el(box,'small','',String(item.changes.length-12)+' more changes');
+        compareFrames(box,item);
+        const bar=el(box,'div','compareBar');
+        button(bar,'Apply step',async()=>{
+          if(busy||closed||review!==item||projectId!==id)return;
+          if(!prefs.editable)return toast('Enable Allow edits first');
+          if(state.doc!==item.before||state.difference(item.checkpoint,state.snapshot()))return toast('Project changed. Request a new step.');
+          lock(true);
+          try{
+            stopPlayback();
+            if(item.after.parts)Parts.describe(item.after);
+            if(!state.commitAssistant(item.after,item.transaction))throw Error('No effective changes');
+            review=null;comparison={...item,review:false};
+            m.content='Applied reviewed step · '+item.count+' operations';
+            m.receipt={id:item.transaction,changes:item.changes,status:'Committed in memory',intent:item.intent};
+            Parts.reset();rebuild();refresh();
+            m.receipt.status=await autosave()?'Saved on device':'Committed · Not saved';
+          }catch(err){toast(err.message);}
+          finally{if(!closed){save();render();lock(false);}}
+        },'primary');
+        button(bar,'Discard',()=>{if(!busy){review=null;m.content='Discarded step. No edits applied.';save();render();}},'');
+      }
       function bubble(text,cls,receipt){
         const node=el(log,'div','bubble '+cls,text);
         if(receipt){
+          if(receipt.id&&receipt.id===comparison?.transaction)compareFrames(node,comparison);
           const detail=el(node,'details','receipt');
           const head=el(detail,'summary','',receipt.status);
           if(receipt.id){
             head.textContent+=' · '+receipt.id.slice(0,8);
             el(detail,'small','','Transaction '+receipt.id+' · frames start at 0');
+            if(receipt.intent)el(detail,'small','','Request · '+receipt.intent);
             for(const change of receipt.changes){
               const show=v=>v===null?'–':typeof v!=='object'?String(v):'frame' in v?v.value+' ('+v.interpolation+')':JSON.stringify(v);
               el(detail,'div','delta',(change.id?'#'+change.id+' ':'')+change.field+'  '+show(change.before)+' → '+show(change.after));
@@ -450,7 +580,9 @@
           }
         }
         for(const [i,m] of session.messages.entries()){
+          if(m.steps?.length)activityView(m.steps);
           const node=bubble(m.content,m.failed?'error':m.role,m.receipt);
+          if(review?.message===m)reviewStep(node,m);
           if(m.failed&&session.messages[i-1]?.role==='user'){
             const request=session.messages[i-1];
             button(node,'Use request',()=>{
@@ -481,6 +613,8 @@
         const text=prompt.value.trim()||(attachments.length?'Describe the attached reference.':'');
         const display=[text,...attachments.map(a=>'↳ '+a.name)].join('\n');
         if(!text){prompt.focus();return;}
+        if(review)return toast('Apply or discard the pending step first');
+        abortPreview?.();
         stopPlayback();
         const original=state.doc,transaction=uuid(),checkpoint=state.snapshot();
         const active=()=>!closed&&!stopped&&projectId===id&&state.doc===original;
@@ -500,7 +634,14 @@
         stopped=false;lock(true);
         prompt.value='';prompt.oninput();
         if(!prior.length)log.replaceChildren();
-        bubble(display,'user');update('Thinking');
+        bubble(display,'user');update('Checking request');
+        const lines=outcome.steps=[],append=activityView(lines,true);
+        function activity(text,kind){
+          if(closed||lines.length>=48)return;
+          const entry={text,kind};
+          lines.push(entry);append(entry);
+        }
+        activity('Opened '+original.title+' · frame '+state.frame);
         try{
           await save();guard();
           let image;
@@ -523,18 +664,24 @@
             editable:prefs.editable,reference:shared,image,attachments:files,prompt:text,history:prior,
             usage:session.usage,examples:Archive.browse,transaction,undoable:state.undoable,
             renderFrame:prefs.frames?(doc,f)=>{guard();return draftImage(doc,f);}:null,
-            send:body=>{guard();return request(body);},update:tool=>update(tool||'Thinking')});
+            send:body=>{guard();return request(body);},activity,update:tool=>update(tool||'Working')});
           guard();
           if(state.difference(checkpoint,state.snapshot()))throw Error('The project changed during this turn');
           const receipt={status:prefs.editable?'No edits applied':'Read-only · No edits applied'};
           let answer=result.answer;
+          if(result.review){
+            review={message:outcome,transaction,checkpoint,before:original,after:result.review.draft,frame:state.frame,
+              changes:result.review.changes,count:result.review.count,review:true,intent:text.slice(0,180)};
+            activity('Paused for review · no changes committed');
+          }
           if(result.count||result.undo){
             if(result.undo)state.undoAssistant(result.undo);
             else{
               if(result.draft.parts)Parts.describe(result.draft);
               if(!state.commitAssistant(result.draft,transaction))throw Error('No effective change');
             }
-            receipt.id=transaction;receipt.undo=result.undo;
+            comparison={transaction,before:original,after:state.doc,frame:state.frame};
+            receipt.id=transaction;receipt.undo=result.undo;receipt.intent=text.slice(0,180);
             receipt.changes=ComposerTools.changes(original,state.doc);
             const changed=new Set(receipt.changes.filter(x=>x.id).map(x=>'#'+x.id));
             answer=result.undo?'Undid '+result.undo.slice(0,8):'Applied '+result.count+' operations'+
@@ -554,6 +701,7 @@
           if(receipt.id&&!receipt.undo&&result.answer&&!/^(?:done|applied|updated)[.!]?$/i.test(result.answer)){
             answer+='\n\nModel notes\n'+result.answer;
           }
+          if(receipt.id)activity(receipt.status+' · '+receipt.changes.length+' changes');
           Object.assign(outcome,{content:answer,receipt,failed:false});
         }catch(err){
           outcome.content='No edits applied. '+(stopped?'Stopped':err.message);
