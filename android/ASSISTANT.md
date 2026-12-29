@@ -17,6 +17,27 @@ Send clears the message field and moves the prompt into the conversation immedia
 
 A new chat starts with an empty conversation. Old requests that failed before 0.26.1 and were never saved cannot be recovered. If the original request is missing from the chat, state it once. If the app closed during a turn, check the live project before resuming.
 
+## Explore a technique
+
+Open the history icon and choose **Guide**. Search for a subject or effect such as “planet”, “water”, “lava” or “static TV”. A technique suggests useful nodes. Tap a node to read its controls, related nodes and sample projects. **Add node** also accepts effect keywords. The counts come from the 115 bundled projects. They describe connections in the mobile conversions, which can be incomplete. No user data is collected for this index.
+
+The guide uses the selected node of that type if available, then the first matching node in the graph. Its heading shows the ID. Without a matching node it describes a new assistant-created node. Open a numeric field on the exact layer for its own hint and **Compare values**. This renders up to three temporary versions of the layer at one frame. An animated field requires checking the keyframes or expression instead.
+
+### Example · large landmasses
+
+1. Check Perlin **Scale** on the actual layer. A node created with the assistant uses pixel spacing. Try 4, 24 and 40. Larger spacing produces broader features. A desktop-style node added through the editor counts lattice cells and has the opposite direction. For an imported lattice, the regular inspector can instead adjust relative spacing.
+2. Hold the seed and palette fixed. Compare the land shapes first. Octaves add fine detail.
+3. For two precise colors, send greyscale noise through Threshold and set the dark and light colors there. Posterize rounds each channel independently and may introduce unwanted colors.
+4. Connect the result to Sphere. Its angle already rotates the texture. Check several frames before adding clouds or changing the lighting.
+
+## Follow and review a step
+
+Expand **Activity** to see the app’s checks, search results, staged values, warnings and save outcome. These entries record observable app events. They do not contain private model reasoning. The current session retains the text of up to 48 activity entries per response. When a change contradicts a clear size request for a noise pattern, the app can flag the direction. This uses a limited set of English and Turkish phrases. Warnings never change the value for you. A historical change is evidence of a past transaction and may have been undone. Compare it with the live graph.
+
+Open **Compare frames** for the latest edit while the chat is open. Switch frames to compare the original and updated output at the same time. The changed-pixel count measures visible differences in the previews. It cannot measure whether the result matches your artistic intent. These local comparisons run on demand, at up to 256 pixels per side, and may differ from a full render. They work without sharing. Closing chat, switching sessions or replacing the comparison releases the in-memory views.
+
+During a long turn the client condenses older tool exchanges every five rounds or when the tool transcript grows large. It keeps the request, recent context, a summary of work, live permissions, staged changes and the latest complete tool exchange. This does not delete stored messages. Repeated calls or a low remaining call budget trigger a request for a concise final answer without tools. If the model still returns tools or an incomplete answer and there is a valid unresolved draft, inspect the changes, then use **Apply step** or **Discard** before continuing. This review is temporary. Leaving the session drops the uncommitted draft. Applying checks edit permission and verifies the original graph. An unresolved write error cannot enter review. A completed, valid step still follows the existing automatic commit behavior when edits are enabled.
+
 ## Connect on Android
 
 1. Open **Chat → Set up connection → Connect a model**.
@@ -52,7 +73,9 @@ The protocol is non-streaming OpenAI-compatible Chat Completions with function t
 | --- | --- |
 | `read_history` | Page through the active conversation when history exists. Offset 0 starts at the oldest retained message. Limit 1–6 messages. |
 | `session_status` | Check edit and image permissions, timeline, selection, pending work and the latest undoable transaction. |
-| `guide` | Without a topic, list skills, node IDs and device limits. With a topic, return one descriptor or workflow. Skills cover composition, insertion, animation, inspection and editing. |
+| `guide` | Use `node_id` for the exact renderer or `topic` for a descriptor or workflow. Includes defaults, ranges, units, hints, related nodes and mapped examples where available. |
+| `search_nodes` | Rank node types and techniques by subject, effect or parameter. Search is local and keyword based. |
+| `compare_preview` | With draft sharing enabled, compare the original and draft at a frame, request two or three frames, or try temporary numeric values on one node. Shares the same three-picture allowance as `render_frame`. |
 | `browse_examples` | Search the built-in examples by title, section or desktop node type with `query`. The first 24 matches include one-based example IDs. Pass `example_id` to read one mapped graph and optional `node_id` for its animation. Examples are read-only. |
 | `read_project` | Supply `project` as `current` or `reference`. Read title, dimensions, output, timing and nodes. Each node includes static values, keyframes, interpolation and expressions. Optional `node_id` adds parameter schemas. Use `offset` and `limit` for pages of nodes or keys. |
 | `sample_frame` | Evaluate a zero-based frame, optionally for one node. This reports parameter values after keys and expressions, without rendering pixels. |
@@ -91,11 +114,11 @@ Other operations include `set`, `rename`, `bypass`, `output`, `remove` and `timi
 
 ### How to verify an edit
 
-The assistant works on a draft. If a tool fails, it receives the error, the count of staged operations and, when available, the relevant parameter schema. The app skips dependent calls in the same reply. The model can inspect the draft, try another tool or split a rejected batch into smaller steps. An unresolved write, cancellation or exhausted turn discards uncommitted work.
+The assistant works on a draft. If a tool fails, it receives the error, the count of staged operations and, when available, the relevant parameter schema. The app skips dependent calls in the same reply. The model can inspect the draft, try another tool or split a rejected batch into smaller steps. Cancellation and unresolved writes discard the draft. A valid draft can be offered for review when the model cannot finish within the call budget.
 
 The app limits repairs to four tool errors and two follow-ups for malformed, incomplete or premature final responses. Temporary connection failures and HTTP 408, 429, 500, 502, 503 or 504 can trigger up to two retries after one and two seconds. Retries can incur model charges. Stopping the turn or leaving chat prevents further requests. Authentication failures require a connection change.
 
-A successful turn commits as one undo step. The app generates the change summary locally and reports whether saving succeeded. Expand the receipt for the transaction ID and before/after values. Model notes can explain a plan or suggest further work. Use the app receipt to verify actual changes. **Undo edit** disappears after an intervening edit or a project reload. A receipt records the original transaction and may describe an earlier state.
+A successful edit commits as one undo step. The app generates the change summary locally and reports whether saving succeeded. Expand the receipt for the transaction ID and before/after values. Model notes can explain a plan or suggest further work. Use the app receipt to verify actual changes. **Undo edit** disappears after an intervening edit or a project reload. A receipt records the original transaction and may describe an earlier state.
 
 For a response without changes, check the local status below the answer. Text from the model can be mistaken. The app never interprets prose or pasted JSON as an executed tool call. The tools cannot run scripts, open arbitrary URLs, delete files, import image bytes, export files or edit other projects.
 

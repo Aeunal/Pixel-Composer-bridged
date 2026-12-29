@@ -2,13 +2,13 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.26.1
+## Composer Preview 0.27.0
 
 **Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile 0.23.1, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
 
 ### Start with chat or Canvas
 
-Install the signed Preview APK over Preview 0.26.0. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
+Install the signed Preview APK over Preview 0.26.1. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
 
 Chat uses the space below the project title. Tap the pencil to edit on Canvas. Pinch and pan the pixel preview during playback, tap the zoom percentage to fit, and use the repeat icon to switch looping on or off. Viewport zoom is disabled in Android's WebView. Artwork and graph controls handle their own gestures.
 
@@ -17,6 +17,12 @@ Use the history icon for conversations and the guide. The sliders icon opens Cha
 ### Resume a conversation
 
 The message field clears on send. If a request fails, **Use request** restores the text. The assistant can retrieve the original goal and the current session’s earlier messages, retry transient errors and correct failed steps on a draft before committing. Check the receipt for actual changes and the model notes for pending work.
+
+### Explore and verify an effect
+
+Search **Guide** or **Add node** by subject. The guide lists related nodes and shows which nodes follow them in mapped example graphs. Open a numeric control and tap **Compare values** to preview the layer at several settings without changing it. Check the hint on the exact layer. For example, Perlin can use pixel spacing or a desktop lattice count, which move in opposite directions.
+
+**Activity** shows tool results as they arrive. **Compare frames** shows local before and after images for the latest edit in the open chat. If the assistant reaches its call budget with a valid draft, review the step before applying it. See [assistant controls and limits](ASSISTANT.md).
 
 ### Tune one layer
 
@@ -28,13 +34,17 @@ Combine RGB and Combine HSV use optional color-channel connections under **Surfa
 
 ### Verification
 
-[Build 65](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52504354377) uses [24b1393](https://github.com/Aeunal/Pixel-Composer-bridged/commit/24b13931cfe37372aeab6847c73c439b949ea2dd). All 137 tests passed. The 59 desktop GL fixtures matched exactly. Android 15 preserved the 11-node upgrade fixture, exported a decodable 24-frame GIF through Settings, opened native model settings and ran Mobile and Preview side by side.
+[Build 69](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52512687530) uses [e506b06](https://github.com/Aeunal/Pixel-Composer-bridged/commit/e506b0626f1541a8b3ebb1ff96fea2a8845d4c8a). All 145 tests passed. All 59 desktop GL fixtures matched exactly. Android 15 preserved the 11-node upgrade fixture, exported a decodable 24-frame GIF through Settings, opened native model settings and ran Mobile and Preview side by side.
+
+The node index counts mapped connections in 115 bundled examples across 117 mapped types. To verify the generated data after packing the archive, run `node android/tests/usage.cjs --check` at repository root. To refresh it, omit `--check`. The catalog includes 16 hand-written techniques. Search ranks local keywords. Suggestions require checking the live graph.
+
+Renderer tests count crossings between land and water in a greyscale noise field with a threshold. Increasing pixel spacing from 4 to 24 reduces crossings, while increasing direct lattice count from 4 to 24 increases them. Simulated tool calls check that the agent receives the right hint, retains the goal and draft through compaction and can stop a repeated call sequence. Browser tests compare frames, sweep a radius, inspect activity and explicitly apply and undo a paused draft.
 
 The Orbit tests simulate a failed follow-up and repair a later tool call without repeating an earlier operation. A browser test holds a request open, checks the empty input and saved prompt, then returns HTTP 401. After reload, a retry receives the opening brief from that session exactly once. Stop ends the pending turn.
 
 The browser tests sent an image and text to a simulated model, verified an edit receipt and undo, and checked preferences across relaunch. The preview kept its zoom and position during playback while the page scale stayed at 1. The tests also exercised sessions, the offline guide, a reduced viewport and stopping on the final frame. A live Qwen deployment, physical camera capture and on-device keyboard interaction remain unverified.
 
-The signed Preview APK uses the 0.26.0 Preview certificate and retained all 36 payload entries from CI. The two Android packages use separate private photo providers. Neither requests a camera or storage permission. Its registry contained 669 parameters across 180 mobile types. Endpoint and midpoint sampling passed for all 612 keyable parameters, including 112 colors. The 57 choices remain static. This checks interpolation and schema agreement. It does not guarantee that every imported desktop setting drives an identical render.
+The signed Preview APK uses the 0.26.1 Preview certificate and retained all 37 payload entries from CI. The two Android packages use separate private photo providers. Neither requests a camera or storage permission. Its registry contained 669 parameters across 180 mobile types. Endpoint and midpoint sampling passed for all 612 keyable parameters, including 112 colors. The 57 choices remain static. This checks interpolation and schema agreement. It does not guarantee that every imported desktop setting drives an identical render.
 
 The packaged example browser could inspect 115 examples. CPU renders reproduced the 0.23.1 sample frames, the separate Box particle camera output and all 70 Hex Hole output and camera frames. At frame 24, removing the plane changed 186 pixels. These are regression checks against the accepted mobile outputs. The sample set has limited desktop references.
 
