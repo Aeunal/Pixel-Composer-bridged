@@ -30,7 +30,7 @@ test('effect discovery, valid recipe references and live control metadata',()=>{
     const info=T.guide(id);a.ok(info.description);
     for(const related of info.related)a.ok(E.types[related]);
     for(const key of Object.keys(t.params)){
-      const p=info.params[key];a.ok(p.hint&&p.unit);a.equal(p.default,t.params[key].value);
+      const p=info.params[key];a.ok(p.hint&&p.unit);if(p.type==='integer'){a.notEqual(p.unit,'value');a.doesNotMatch(p.hint,/Compare a low and high/);}a.equal(p.default,t.params[key].value);
     }
   }
   a.ok(G.info('perlin').examples.next.threshold>=1);
@@ -86,4 +86,17 @@ test('reversals and repeated edits are visible, internal receipts stay out of pr
   const r=await run([call('set_param',{id:1,key:'scale',value:20}),{content:'Applied 1 operations to #1.\nTried 20.\nHistorical app receipt {"status":"ok"}'}],{history});
   a.ok(r.events.some(e=>e.includes('reverses')));a.ok(r.events.some(e=>e.includes('recent values')));
   a.equal(r.answer,'Tried 20.');
+});
+test('spacing direction warnings and effective animated values come from the actual draft',async()=>{
+  const wrong=await run([call('set_param',{id:1,key:'scale',value:2}),end]);
+  a.match(wrong.events.join(' '),/tends to make features smaller/);
+  a.equal(wrong.draft.nodes[0].p.scale,2);
+  const direct=new Model(E.blank(64,64)).add('perlin');
+  a.equal(G.spacingWarning(direct,4,2,'Larger islands'),undefined);
+  a.match(G.spacingWarning(direct,4,8,'Larger islands'),/smaller/);
+  const doc=planet(4);doc.nodes[0].keys=[{key:'scale',frame:0,value:7}];
+  const t=await run([call('add_key',{id:1,key:'scale',value:24,frame:23}),end],{doc});
+  const r=JSON.parse(t.sent[1].messages.at(-1).content);
+  a.deepEqual(r.sampled,[{id:1,key:'scale',frame:0,before:7,after:7}]);
+  a.match(r.guidance.join(' '),/unchanged/);
 });

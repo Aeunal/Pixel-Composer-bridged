@@ -128,7 +128,7 @@ const assert=require('node:assert/strict');
     await page.getByLabel('Find a node').fill('');
     await page.getByLabel('Node reference').selectOption('shape');
     await page.locator('.guideParam').filter({hasText:'Radius (radius)'}).getByText('Compare values').tap();
-    await page.waitForFunction(()=>document.querySelectorAll('.valueStrip img').length>=2);
+    await page.waitForFunction(()=>document.querySelectorAll('.valueStrip img').length===3&&document.querySelector('.valueStrip:has(img)').textContent.includes('Local preview'));
     await page.locator('.valueStrip:has(img)').evaluate(e=>e.scrollIntoView({block:'center'}));
     await page.screenshot({path:'guide-values.png'});
     await page.getByLabel('Node reference').selectOption('particles');

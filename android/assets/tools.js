@@ -259,7 +259,7 @@ const ComposerTools=(()=>{
     return String(value).replace(/<think\b[^>]*>[\s\S]*?(?:<\/think>|$)/gi,'')
       .replace(/^\s*(?:Historical app receipt|Recorded changes:|Applied \d+ operations? to #|Saved on device ·).*$/gim,'').trim();
   }
-  function diagnostics(before,after,diff,history){
+  function diagnostics(after,diff,history,prompt){
     const notes=[];
     for(const change of diff){
       const n=after.nodes.find(v=>v.id===change.id);
@@ -269,6 +269,10 @@ const ComposerTools=(()=>{
       const key=change.field.split(' @ ')[0];
       if(!Object.hasOwn(E.types[n.type].params,key))continue;
       const p=G.parameter(n,key),label='#'+n.id+' '+key;
+      if(key==='scale'){
+        const warning=G.spacingWarning(n,change.before,change.after,prompt);
+        if(warning)notes.unshift(warning);
+      }
       notes.push(label+' · '+p.unit+' · '+p.hint);
       if(!change.field.includes(' @ ')&&(n.keys?.some(k=>k.key===key)||n.expressions?.[key]))
         notes.push(label+' is overridden by animation. Check sample_frame.');
@@ -493,7 +497,21 @@ const ComposerTools=(()=>{
             const next=stage(draft,ops);
             const diff=changes(draft,next.draft);
             result={valid:true,dry_run:!write,allocated:next.allocated,warnings:next.warnings,changes:diff,...timeline(next.draft)};
-            result.guidance=diagnostics(draft,next.draft,diff,history);
+            result.guidance=diagnostics(next.draft,diff,history,prompt);
+            // Validate effective parameter changes, including animation overrides.
+            const valueChanges=diff.filter(c=>c.id&&(c.field.includes(' @ ')||typeof c.after!=='object'&&c.after!==undefined)).slice(0,10);
+            if(valueChanges.length){
+              const at=Math.min(frame,(next.draft.frames||24)-1,(draft.frames||24)-1);
+              const sampleValues=d=>new Map(M.sample(d,at).nodes.map(n=>[n.id,n.p]));
+              const a=sampleValues(draft),b=sampleValues(next.draft);
+              result.sampled=valueChanges.flatMap(c=>{
+                const key=c.field.split(' @ ')[0],p=b.get(c.id);
+                if(!p||!Object.hasOwn(p,key))return [];
+                return [{id:c.id,key,frame:at,before:a.get(c.id)?.[key],after:p[key]}];
+              });
+              if(result.sampled.length&&result.sampled.every(v=>v.before===v.after))
+                result.guidance.unshift('Sampled values are unchanged at frame '+at+'. Check keyframes or expressions.');
+            }
             if(write){
               lastWrite=key;
               draft=next.draft;count+=ops.length;invalid='';
