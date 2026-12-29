@@ -92,7 +92,7 @@ const Engine = (() => {
     for(let i=0;i<list.length;i++)if(list[i].type==='feedback_in'){
       const n=list[i],id=n.renderParams?.feedback;
       if(id&&doc.nodes.some(m=>m.id===id)){
-        const body=order(doc,[id]).filter(m=>m.id!==n.id).map(m=>[m.id,m.inputs,m.p,m.keys,m.expressions,m.bypass,m.renderParams]);
+        const body=order(doc,[id]).filter(m=>m.id!==n.id).map(m=>[m.id,m.inputs,m.p,m.colorRamp,m.keys,m.expressions,m.bypass,m.renderParams]);
         list[i]={...n,renderParams:{...n.renderParams,body}};
       }
     }
@@ -100,6 +100,13 @@ const Engine = (() => {
     if(!compiled.some(n=>n.type==='smoke_domain'))return compiled;
     return (typeof module==='undefined'?fluid:require('./fluid.js')).compile(compiled,targets,doc.frames);
 
+  }
+  function rampKeys(n){
+    if(n.type==='gradient')return ['top','bottom'];
+    if(types[n.type]?.params.a?.label==='Low')return ['a','b'];
+  }
+  function validRamp(v){
+    return Array.isArray(v)&&v.length>=2&&v.length<=12&&v.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c));
   }
   function validate(doc) {
     doc=registry.migrate(doc);
@@ -122,6 +129,7 @@ const Engine = (() => {
       if(n.cacheOutput!==undefined&&typeof n.cacheOutput!=='boolean')fail();
       if(n.part!==undefined&&(!int(n.part,1,maxNodes)||typeof doc.parts?.[n.part]!=='string'||doc.parts[n.part].length>40))fail();
       if(n.bypass!==undefined&&typeof n.bypass!=='boolean')fail();
+      if(n.colorRamp!==undefined&&(!rampKeys(n)||!validRamp(n.colorRamp)))fail();
       ids.add(n.id);
       const spec = types[n.type];
       if(n.version!==spec.version)throw Error('Unsupported version for '+n.type);
@@ -257,6 +265,23 @@ const Engine = (() => {
     return b;
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(n.colorRamp){
+      // Sample the generator as a scalar field. Preserve its mapping, seed,
+      // animation and alpha while replacing only the two endpoint colors.
+      const [a,b]=rampKeys(n),p={...n.p,[a]:'#000000',[b]:'#ffffff'};
+      const out=process({...n,p,colorRamp:undefined},w,h,src,fg,reuse,extra);
+      const stops=n.colorRamp.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+      const table=new Uint8ClampedArray(768);
+      for(let i=0;i<256;i++){
+        const x=i*(stops.length-1)/255,l=Math.min(stops.length-2,Math.floor(x));
+        for(let k=0;k<3;k++)table[i*3+k]=stops[l][k]+(stops[l+1][k]-stops[l][k])*(x-l);
+      }
+      for(let i=0;i<out.length;i+=4){
+        const t=3*Math.round((out[i]+out[i+1]+out[i+2])/3);
+        for(let k=0;k<3;k++)out[i+k]=table[t+k];
+      }
+      return out;
+    }
     if(spatial.isStage(n.type))return spatial.draw(n,w,h,[src,fg,...extra],reuse);
     if(n.type==='cache_frames'){
       const f=n.p.source==='Saved'&&n.renderParams?.frames?.[n.p.frame];
@@ -568,7 +593,7 @@ const Engine = (() => {
     const results = new Map(),versions=new Map();
     for (const n of plan(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
-      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
+      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.colorRamp,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
       // Keep dependency identities, never retain old upstream pixel arrays
       // via a downstream cache entry that is currently out of view.
       const deps=n.inputs.map(id=>versions.get(id));
@@ -584,6 +609,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

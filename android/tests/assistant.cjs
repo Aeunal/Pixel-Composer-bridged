@@ -49,6 +49,8 @@ const assert=require('node:assert/strict');
     await page.screenshot({path:'chat-zoom.png'});
     await page.tap('.resetZoom');
     await page.tap('#chatSettings');
+    // Retain coverage of direct editing independently of the default plan workflow.
+    await page.getByLabel('Plan before edits').uncheck();
     await page.getByLabel('Preview',{exact:true}).check();
     await page.getByLabel('Allow edits').check();
     await page.getByLabel('Share draft frames').check();
@@ -255,6 +257,7 @@ const assert=require('node:assert/strict');
     await page.reload();await ready();
     assert.deepEqual(await page.evaluate(()=>[get(3).p.radius,get(3).keys.length,get(2).p.strength,!!get(2).bypass]),[23,2,60,false]);
     console.log('Live slider pixels, staged animation, choice, continuation, toggle, commit, undo, discard and reload passed');
+    await require('./plan.cjs')(page,assert);
     assert.deepEqual(errors,[]);
     console.log('Chat navigation, pinch, playback, attachments, one-step undo, saved preferences, sessions and guide passed');
   }catch(e){await page.screenshot({path:'assistant-error.png'});throw e;}

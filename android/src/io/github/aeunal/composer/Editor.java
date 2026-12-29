@@ -76,7 +76,7 @@ public final class Editor extends Activity {
                         case "style.css": type = "text/css"; break;
                         case "worker.js": case "pipeline.js": case "scheduler.js":
                         case "streams.js": case "gpu.js": case "resources.js": case "fluid.js": case "volume.js": case "kernels.js": case "registry.js": case "session.js": case "execution.js": case "vault.js":
-                        case "advice.js": case "tools.js": case "chat.js": case "studio.js": case "parts.js": case "graph.js": case "projects.js": case "archive.js": case "library.js":
+                        case "cards.js": case "work.js": case "advice.js": case "tools.js": case "chat.js": case "studio.js": case "parts.js": case "graph.js": case "projects.js": case "archive.js": case "library.js":
                         case "effects.js": case "values.js": case "desktop.js": case "motion.js": case "raster.js": case "fidelity.js": case "spatial.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
                     }
                     if (type != null) {
@@ -274,6 +274,13 @@ public final class Editor extends Activity {
                 message("Saved");
             });
         }
+    }
+
+    @Override protected void onStop(){assistant.visibility(true);super.onStop();}
+    @Override protected void onStart(){super.onStart();assistant.visibility(false);}
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        if("composer.OPEN_ASSISTANT".equals(intent.getAction()))assistant.visibility(false);
     }
 
     @Override public void onBackPressed() {

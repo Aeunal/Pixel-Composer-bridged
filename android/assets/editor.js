@@ -729,7 +729,9 @@ function inspect() {
   if(n.type==='shader')el(inspector,'p','',(runner.stats?.backend||'Renderer')+' · Built-in shaders');
   if(n.type==='normal')el(inspector,'p','','Uses the red channel as a height field.');
   if(n.type==='relight')el(inspector,'p','','Connect a normal map as the surface input.');
+  if(Engine.rampKeys(n))button(inspector,n.colorRamp?'Edit palette · '+n.colorRamp.length+' colors':'Use a color palette',()=>Cards.inspector(n));
   for (const [key,param] of Object.entries(spec.params)) {
+    if(n.colorRamp&&Engine.rampKeys(n).includes(key))continue;
     if(n.type==='smoke_density'&&details.linkedDomain&&key!=='phase')continue;
     if(n.type==='3d_particle'&&details.simulate&&['x','y','radius','gravity','color'].includes(key))continue;
     if (typeof param.value==='number') {
@@ -777,24 +779,12 @@ function palette(n,key,label,shown=n.p[key]) {
   for (const value of ['#181524','#382960','#5247a5','#8082ec','#bdabff','#ffffff',
     '#561f42','#9b4065','#ed6265','#ff956b','#ffda87','#fff6c1',
     '#102836','#1f5563','#258e95','#7de4c2','#bbe472','#66934a']) {
-    const b=button(grid,'',()=>apply(value),'');
+    const b=button(grid,'',()=>custom.use(value),'');
     b.style.background=value;
     b.setAttribute('aria-label',value);
   }
-  const row=el(sheet,'label','field','Hex');
-  const text=el(row,'input');text.type='text';text.maxLength=7;text.value=shown;
-  const rgb=[1,3,5].map(i=>parseInt(shown.slice(i,i+2),16));
-  const swatch=el(row,'span','swatch');swatch.style.background=text.value;
-  text.oninput=()=>{if (/^#[0-9a-f]{6}$/i.test(text.value)) swatch.style.background=text.value;};
-  rgb.forEach((v,i)=>range(sheet,['Red','Green','Blue'][i],v,0,255,value=>{
-    rgb[i]=value;
-    text.value='#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
-    swatch.style.background=text.value;
-  }));
-  button(sheet,'Apply color',()=>{
-    if (/^#[0-9a-f]{6}$/i.test(text.value)) apply(text.value);
-    else toast('Enter a color like #FF956B');
-  },'tile primary');
+  const custom=Cards.color(sheet,shown,()=>{});
+  button(sheet,'Apply color',()=>apply(custom.get()),'tile primary');
 }
 function nextId() {
   if (state.doc.nodes.length>=Engine.maxNodes) throw Error('Maximum '+Engine.maxNodes+' nodes per project');

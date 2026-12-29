@@ -295,17 +295,17 @@
   // writes project thumbnails, sends frames or touches the main timeline.
   function audition(item,picture,refresh){
     let dirty=false,tick=0,disposed=false,raf=0;
-    const total=item.draft.frames||24;
+    const total=()=>item.after.frames||24;
     const submit=()=>{
       raf=0;
       if(disposed||!dirty||queue.active)return;
       dirty=false;
-      const d=item.after;
+      const d=item.viewId&&item.after.nodes.some(n=>n.id===item.viewId)?{...item.after,output:item.viewId}:item.after;
       queue.submit(d,item.frame,d.output,!!tick,{visible:[],profile:Engine.limits,edge:0,solo:false});
     };
     const queue=new PreviewQueue(tiles=>{
       if(disposed)return;
-      paint(picture,item.after.output,tiles);
+      paint(picture,item.viewId||item.after.output,tiles);
       item.error='';
       if(dirty)submit();
       item.check?.();
@@ -321,18 +321,18 @@
     function pause(){clearInterval(tick);tick=0;refresh();}
     function play(){
       if(tick)return pause();
-      if(item.draft.loop===false&&item.frame===total-1){item.frame=0;draw();}
+      if((item.loop??item.after.loop)===false&&item.frame===total()-1){item.frame=0;draw();}
       tick=setInterval(()=>{
         if(queue.active||dirty)return;
-        if(item.draft.loop===false&&item.frame===total-1)return pause();
-        item.frame=(item.frame+1)%total;draw();
-      },1000/(item.draft.fps||12));
+        if((item.loop??item.after.loop)===false&&item.frame===total()-1)return pause();
+        item.frame=(item.frame+1)%total();item.freeFrame=item.frame;draw();
+      },1000/(item.after.fps||12)/(item.rate||1));
       refresh();
     }
     const hide=()=>{if(document.hidden)pause();};
     document.addEventListener('visibilitychange',hide);
     return {play,pause,draw,get playing(){return !!tick;},
-      seek(frame){pause();item.frame=frame;draw();},
+      seek(frame){pause();item.frame=item.freeFrame=frame;draw();},
       close(){
         disposed=true;clearInterval(tick);cancelAnimationFrame(raf);
         document.removeEventListener('visibilitychange',hide);queue.clear();
@@ -417,16 +417,18 @@
         const buttons=f.options.map(v=>button(group,v,()=>{sync[i](v);update();},''));
         sync.push(v=>{value=v;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(f.options[j]===v)));});
         read.push(()=>value);
+      }else if(f.type==='color'){
+        const picker=Cards.color(part,f.value,update,aria);
+        sync.push(picker.set);read.push(picker.get);
       }else{
-        const color=f.type==='color',input=el(head,color?'input':'select');
-        if(color)input.type='color';
-        else for(const option of f.options)el(input,'option','',option).value=option;
+        const input=el(head,'select');
+        for(const option of f.options)el(input,'option','',option).value=option;
         input.setAttribute('aria-label',aria);
         sync.push(v=>{input.value=v;});
-        read.push(()=>color&&input.value===f.value.toLowerCase()?f.value:input.value);
+        read.push(()=>input.value);
         input.oninput=update;
       }
-      sync[i](f.value);
+      sync[i](item.recommended?.[i]??f.value);
     }
     update();
     return box;
@@ -435,13 +437,16 @@
   async function open(){
     if(window.closeChat)return;
     const id=projectId,room=$('chatRoom');
-    let closed=false,busy=false,stopped=false,dispose,loading=false,tuning;
+    let closed=false,busy=false,stopped=false,dispose,loading=false,tuning,watching,following=true;
     document.body.classList.add('chatOpen');
     room.hidden=false;
     const edit=$('editProject'),history=$('sessions'),settings=$('chatSettings');
     edit.disabled=history.disabled=settings.disabled=true;
     window.closeChat=()=>{
+      if(busy){toast('Stop the assistant before leaving chat');return;}
       closed=true;cancel();dispose?.();
+      native?.progress?.('idle',0);window.agentAuto=null;
+      $('project').disabled=false;
       tuning?.player.close();
       window.refreshChatPreview=null;window.closeChat=null;window.refreshConnection=null;
       history.onclick=settings.onclick=edit.onclick=null;
@@ -455,6 +460,10 @@
       if(closed)return;
       if(!sessions.length)sessions.push(blank());
       let session=sessions[0],c=connection();
+      for(const s of sessions){
+        const p=s.plan,row=p?.rows[p.index];
+        if(row?.status==='working'){row.status='paused';p.open=true;p.interrupted=true;}
+      }
       const save=()=>Vault.chats(id,sessions).catch(()=>toast('Could not save chat history'));
       const root=el(room,'div','chat');
       const stage=el(root,'div','chatStage');
@@ -463,35 +472,85 @@
       const reset=button(stage,'',null,'resetZoom');reset.setAttribute('aria-label','Fit preview');
       dispose=viewport(art,picture,reset);
       const transport=el(stage,'div','transport');
-      const play=action(transport,'Play preview','play',()=>tuning?tuning.player.play():playing?stopPlayback():startPlayback(),'playChat');
+      const play=action(transport,'Play preview','play',()=>{
+        if(watching&&following){following=false;watching.freeFrame=watching.frame;showView();}
+        const v=watching||tuning;
+        if(v)v.player.play();else if(playing)stopPlayback();else startPlayback();
+      },'playChat');
       const seek=el(transport,'input');
       seek.type='range';seek.min=0;seek.setAttribute('aria-label','Preview frame');
-      seek.oninput=()=>{const f=+seek.value;if(tuning)return tuning.player.seek(f);stopPlayback();state.frame=f;draw(true);refresh();};
+      seek.oninput=()=>{const f=+seek.value;if(watching&&following){following=false;showView();}
+        if(watching||tuning)return (watching||tuning).player.seek(f);stopPlayback();state.frame=f;draw(true);refresh();};
       const pos=el(transport,'small');
       const once=action(transport,'Loop playback and GIF','loop',()=>{
         stopPlayback();
+        const v=watching||tuning;
+        if(v){v.loop=(v.loop??v.after.loop)===false;refresh();return;}
         const before=state.snapshot();
         state.doc.loop=state.doc.loop===false;state.commit(before);
         rebuild();refresh();autosave();refreshUndo();
       },'modeChat');
       const refresh=()=>{
-        const d=tuning?.after||state.doc,total=d.frames||24,frame=tuning?.frame??state.frame;
-        if(!tuning)paint(picture,d.output);
+        const view=watching||tuning;
+        const d=view?.after||state.doc,total=d.frames||24,frame=view?.frame??state.frame;
+        if(!view)paint(picture,d.output);
         seek.max=total-1;seek.value=frame;
         const pct=100*frame/Math.max(1,total-1);
         seek.style.setProperty('--progress',pct+'%');
         pos.textContent=(frame+1)+' / '+total;
         pos.title=(d.fps||12)+' fps';
-        const running=tuning?tuning.player.playing:playing;
+        const running=view?view.player.playing:playing;
         const label=running?'Pause preview':'Play preview';
         if(play.title!==label){
           play.replaceChildren(icon(running?'pause':'play'));
           play.title=label;play.setAttribute('aria-label',label);
         }
-        once.setAttribute('aria-pressed',String(d.loop!==false));
+        once.setAttribute('aria-pressed',String((view?.loop??d.loop)!==false));
       };
       window.refreshChatPreview=refresh;refresh();
       if(playing||state.solo||Parts.output()!==state.doc.output||runner.stats?.reduced)draw();
+      const planBox=el(root,'div','planHost');
+      const follow=button(stage,'Follow AI',()=>{
+        following=!following;
+        if(watching){watching.player.pause();showView();}
+      },'followMode');
+      const speed=button(transport,'1×',()=>{
+        const v=watching||tuning;if(!v)return;
+        v.rate=({1:1.5,1.5:2,2:0.5,0.5:1})[v.rate||1];
+        speed.textContent=v.rate+'×';
+        if(v.player.playing){v.player.pause();v.player.play();}
+      },'rate');
+      speed.setAttribute('aria-label','Preview speed');
+      const vision=el(stage,'small','visionLabel');
+      follow.hidden=speed.hidden=vision.hidden=true;
+      function showView(){
+        const w=watching;if(!w)return;
+        const d=w.after;
+        const node=d.nodes.find(n=>n.id===w.target);
+        w.viewId=following&&node?node.id:d.output;
+        follow.textContent=following?'Follow AI':'Free view';
+        follow.setAttribute('aria-pressed',String(following));
+        vision.textContent=following&&node?'#'+node.id+' '+(node.label||Engine.types[node.type].title):'Output';
+        w.frame=Math.min(following?w.aiFrame:w.freeFrame,(d.frames||24)-1);
+        w.player.draw();
+      }
+      function capture(doc,frame){
+        if(!watching)return;
+        observeView({doc,frame,node:doc.output});
+        if(following){
+          stage.classList.remove('capture');void stage.offsetWidth;stage.classList.add('capture');
+          vision.textContent='Captured · F'+frame;
+        }
+      }
+      function observeView({doc,frame,node}){
+        if(!watching)return;
+        watching.after=doc;
+        if(frame!==undefined)watching.aiFrame=frame;
+        if(node)watching.target=node;
+        if(following){watching.player.pause();showView();}
+        else watching.player.draw();
+      }
+
       const log=el(root,'div','messages');log.setAttribute('role','log');
       const footer=el(root,'div','chatFooter');
       const status=el(footer,'small','tokens');status.setAttribute('role','status');
@@ -508,7 +567,7 @@
         prompt.style.height='auto';prompt.style.height=Math.min(prompt.scrollHeight,104)+'px';
       };
       const send=action(compose,'Send','send',run,'sendChat');
-      const prefs={preview:options.preview===true,frames:options.frames===true,reference:options.reference||'',editable:allowed};
+      const prefs={plan:options.plan!==false,auto:options.auto===true,preview:options.preview===true,frames:options.frames===true,reference:options.reference||'',editable:allowed};
       function badge(){
         const shared=[prefs.preview?'Preview':'',prefs.frames?'Drafts':'',prefs.reference?'Reference':''].filter(Boolean);
         settings.classList.toggle('sharing',!!shared.length);
@@ -530,7 +589,7 @@
           const old=prefs[key];prefs[key]=value;badge();
           try{
             if(key==='editable')await Vault.editAccess(id,value);
-            else await Vault.chatSettings(id,{preview:prefs.preview,frames:prefs.frames,reference:prefs.reference});
+            else await Vault.chatSettings(id,{plan:prefs.plan,auto:prefs.auto,preview:prefs.preview,frames:prefs.frames,reference:prefs.reference});
           }catch{
             prefs[key]=old;badge();
             if(!closed&&!$('shade').hidden&&$('heading').textContent==='Chat settings')settingsMenu();
@@ -538,6 +597,10 @@
           }
         }
         toggle('Allow edits','Commit requested changes with one-step undo.',prefs.editable,v=>persist('editable',v));
+        toggle('Plan before edits','Review and change the steps before starting.',prefs.plan,v=>persist('plan',v));
+        toggle('Auto-proceed while away','Use recommended answers after a minute away with an unopened notification. Never starts a plan.',prefs.auto,v=>{
+          if(v)native?.notifications?.();persist('auto',v);
+        });
         toggle('Preview','Include the current output with each message.',prefs.preview,v=>persist('preview',v));
         toggle('Share draft frames','Let the model request up to three previews per turn.',prefs.frames,v=>persist('frames',v));
         el(sheet,'h3','','Reference project');
@@ -639,6 +702,143 @@
         for(const entry of lines)line(entry);
         return line;
       }
+      function showPlan(){
+        planBox.replaceChildren();
+        const p=session.plan;
+        planBox.hidden=!p;
+        if(!p)return;
+        const current=p.rows[p.index],draft=!p.approved;
+        const mark=(host,s)=>{
+          const m=el(host,'span','stepMark '+s,({done:'✓',input:'!',failed:'×',paused:'Ⅱ'})[s]||'');
+          m.setAttribute('aria-label',s);
+        };
+        const details=el(planBox,'details','plan');details.open=p.open;
+        details.ontoggle=()=>{if(details.isConnected)p.open=details.open;};
+        const head=el(details,'summary');
+        mark(head,current?.status||'done');
+        el(head,'strong','',draft?'Review plan':current?.title||'Plan complete');
+        el(head,'small','',p.index+' / '+p.rows.length);
+        const body=el(details,'div','planList');
+        if(p.summary&&draft)el(body,'div','planSummary',p.summary);
+        p.rows.forEach((s,i)=>{
+          const row=el(body,'div','planRow'+(s===current?' current':''));
+          mark(row,s.status);
+          el(row,'span','',s.title);
+          if(s.before&&!busy&&!tuning)
+            button(row,'Restore',()=>confirmRestore(s.before,p,i,s.offset),'restore');
+        });
+        const bar=el(body,'div','planActions');
+        if(!busy&&!tuning){
+          if(draft||current)button(bar,'Edit plan',()=>editPlan(p),'');
+          if(draft)button(bar,'Start',()=>{p.approved=true;p.open=false;runStep(p);},'primary');
+          else if(current?.status==='failed')button(bar,'Retry step',()=>runStep(p),'primary');
+          else if(current?.status==='paused')button(bar,p.interrupted?'Continue':'Run step',()=>runStep(p),'primary');
+          if(current?.status==='input'){
+            const m=session.messages.findLast(m=>m.decision?.plan===p&&m.decision.index===p.index);
+            if(m)button(bar,'Review input',()=>replay(m),'primary');
+          }
+        }
+        if(p.open&&!draft)requestAnimationFrame(()=>{const r=body.querySelector('.current');if(r)body.scrollTop=Math.max(0,r.offsetTop-50);});
+      }
+      function editPlan(p){
+        if(busy||p!==session.plan)return;
+        panel('Edit plan');
+        el(sheet,'p','','One step per line. Edit, reorder or remove the remaining steps before starting.');
+        const area=el(sheet,'textarea','planText');area.rows=8;
+        area.value=p.rows.slice(p.index).map(r=>r.title).join('\n');
+        area.setAttribute('aria-label','Remaining steps');
+        button(sheet,'Save plan',()=>{
+          try{
+            const rows=Work.proposal({steps:area.value.split('\n').map(v=>v.trim()).filter(Boolean)},p.goal).rows;
+            if(rows.length+p.index>12)throw Error('Use up to 12 steps in total');
+            p.rows.splice(p.index,Infinity,...rows);
+            p.summary='';p.approved=false;p.open=true;closePanel();showPlan();save();
+          }catch(e){toast(e.message);}
+        },'primary');
+        button(sheet,'Set plan aside',()=>{session.plan=null;closePanel();save();render();},'tile');
+      }
+      async function runStep(p,answer){
+        if(p!==session.plan||busy||closed||tuning||projectId!==id)return;
+        if(!prefs.editable){p.approved=false;p.open=true;showPlan();return toast('Enable Allow edits first');}
+        const row=p.rows[p.index];
+        if(!row)return;
+        p.interrupted=false;
+        const label='Step '+(p.index+1)+' · '+row.title;
+        prompt.value=answer?answer+'\n'+label:label;
+        await run(null,p);
+      }
+      function replay(m){
+        const d=m.decision;
+        confirmRestore(d.before,d.plan,d.index,m.tid,m);
+      }
+      function confirmRestore(doc,p,index,offset,message){
+        if(busy||closed||tuning||!prefs.editable)return toast('Enable edits and finish the active decision first');
+        panel(message?'Revisit this decision?':'Restore this checkpoint?');
+        el(sheet,'p','','This replaces the current graph and removes later chat steps from this branch. The editor can undo the graph restore.');
+        button(sheet,'Restore here',async()=>{
+          if(busy||closed||projectId!==id)return;
+          const at=session.messages.findIndex(m=>m.tid===offset);
+          if(at<0)return toast('Checkpoint no longer available');
+          closePanel();lock(true);stopPlayback();
+          try{
+            const restored=Work.restore(doc);
+            state.commitAssistant(restored,uuid());
+            Parts.reset();rebuild();refresh();
+            if(!await autosave())throw Error('Restore not saved. Check storage.');
+            if(closed)return;
+            session.plan=p||null;
+            if(p){
+              if(message){
+                for(const r of p.rows.slice(index+1)){r.status='pending';delete r.before;delete r.offset;delete r.answer;}
+                p.index=index;p.rows[index].status='input';delete p.rows[index].answer;p.open=false;
+              }else Work.rewind(p,index);
+            }
+            session.messages.splice(at+(message?2:0));
+            comparison=review=null;
+            if(message){
+              delete message.receipt;delete message.actions;
+              message.content='Decision reopened · awaiting input';
+              openInput(message,false);
+            }else if(!p)session.messages.push({role:'assistant',content:'Restored an earlier edit.'});
+            await save();
+          }catch(e){toast(e.message);}
+          finally{if(!closed){render();lock(false);}}
+        },'primary');
+        button(sheet,'Cancel',closePanel);
+      }
+      function openInput(m,notify){
+        const d=m.decision,form=d.form;
+        const draft=Work.restore(form.draft);
+        tuning={...form,draft,after:draft,message:m,before:state.doc,checkpoint:state.snapshot(),transaction:uuid(),
+          intent:d.intent,frame:d.frame,plan:d.plan,token:++serial};
+        tuning.player=audition(tuning,picture,refresh);
+        if(notify)native?.progress?.('input',prefs.auto&&(form.choice||form.recommended)?tuning.token:0);
+      }
+      function manual(){
+        if(tuning&&!tuning.manual){tuning.manual=true;native?.progress?.('input',0);}
+      }
+      window.agentAuto=token=>{
+        if(!tuning||tuning.token!==token||tuning.manual||!prefs.auto||busy||!native?.canChoose?.(token))return;
+        if(!tuning.choice&&!tuning.recommended)return;
+        tuning.automatic=true;
+        finishTune(tuning,'continue');
+      };
+      function showHistory(node,m){
+        if(m.decision&&tuning?.message!==m){
+          button(node,'Revisit decision',()=>replay(m),'restore checkpoint');
+        }
+        if(m.actions?.length){
+          const list=el(node,'details','actionLog checkpoint');
+          el(list,'summary','',m.actions.length+' saved '+(m.actions.length===1?'action':'actions'));
+          m.actions.forEach((a,i)=>{
+            button(list,'Undo to before '+(i+1)+' · '+a.label,()=>confirmRestore(a.before,m.plan,m.index,m.tid),'restore');
+          });
+        }
+        if(m.proposed&&m.proposed!==session.plan&&!tuning){
+          button(node,'View earlier plan',()=>{if(!busy){session.plan=m.proposed;session.plan.open=true;showPlan();}},'restore checkpoint');
+        }
+      }
+
       function reviewStep(host,m){
         const item=review;
         const box=el(host,'div','stepReview');
@@ -670,21 +870,24 @@
       }
       async function finishTune(item,mode){
         if(closed||busy||item!==tuning||projectId!==id)return;
-        const m=item.message;
-        let resume=false;
+        const m=item.message,p=item.plan;
+        let resume=false,confirmed='';
+        if(item.automatic&&(!native?.canChoose?.(item.token)||item.manual)){item.automatic=false;return;}
         lock(true);
         try{
           if(mode==='discard'){
             m.content='Discarded live controls. No changes applied.';
+            if(p){p.rows[p.index].status='paused';p.open=true;}
           }else{
             if(!prefs.editable||!(await Vault.editAccess(id)))throw Error('Enable Allow edits before tuning.');
             if(closed||projectId!==id||tuning!==item)return;
             if(state.doc!==item.before||state.difference(item.checkpoint,state.snapshot()))
               throw Error('Project changed. Discard these controls and request a new set.');
+            if(item.automatic&&!native?.canChoose?.(item.token)){item.automatic=false;return;}
             if(item.error)throw Error(item.error);
-            const after=ComposerTools.tuneDraft(item.draft,item.fields,item.values);
+            const after=item.choice?Engine.validate(item.after):ComposerTools.tuneDraft(item.draft,item.fields,item.values);
             const changes=ComposerTools.changes(item.before,after);
-            const picked=item.fields.map((f,i)=>'#'+f.id+' '+f.key+
+            const picked=item.answer||item.fields.map((f,i)=>'#'+f.id+' '+f.key+
               (f.frame===undefined?'':' @ '+f.frame)+' = '+item.values[i]).join(' · ');
             if(changes.length){
               if(after.parts)Parts.describe(after);
@@ -693,10 +896,19 @@
               m.receipt={id:item.transaction,changes,status:'Committed in memory',intent:item.intent};
               state.frame=item.frame;
             }
-            m.content=(changes.length?'Committed choices':'Kept current values')+'\n'+picked;
+            confirmed=picked;
+            m.content=(item.automatic?'Auto-selected · ':changes.length?'Committed choices · ':'Selected · ')+picked;
+            if(p){
+              const row=p.rows[p.index];row.answer=picked;row.status='paused';p.open=true;
+            }
+            if(changes.length){
+              m.actions=[...m.decision.staged,{label:'Your selection',before:item.draft}];
+              if(!ComposerTools.changes(item.draft,after).length)m.actions.pop();
+            }
             resume=mode==='continue';
           }
           item.player.close();tuning=null;
+          if(mode==='discard')native?.progress?.('idle',0);
           if(m.receipt){
             Parts.reset();rebuild();refresh();
             m.receipt.status=await autosave()?'Saved on device':'Committed · Not saved';
@@ -710,8 +922,10 @@
             lock(false);
           }
         }
+        if(!tuning&&!resume)native?.progress?.('idle',0);
         if(resume&&!closed&&projectId===id){
-          prompt.value='Continue with my confirmed settings. Keep those values. Take the next requested step, offer new live controls if another decision matters, or finish if the goal is met.';
+          if(p)return runStep(p,confirmed);
+          prompt.value=confirmed+'\nContinue with my confirmed settings. Keep those values. Take the next requested step, offer new live controls if another decision matters, or finish if the goal is met.';
           await run();
         }
       }
@@ -754,6 +968,7 @@
       }
       function render(){
         log.replaceChildren();
+        showPlan();
         compose.hidden=!c.ready||!!tuning;
         root.classList.toggle('tuning',!!tuning);
         actions.replaceChildren();actions.hidden=!tuning;status.hidden=!!tuning;
@@ -778,11 +993,16 @@
         for(const [i,m] of session.messages.entries()){
           if(m.steps?.length)activityView(m.steps);
           if(tuning?.message===m){
-            const item=tuning,box=tuneCard(log,actions,item,finishTune);
+            const item=tuning,box=item.choice?Cards.decision(log,actions,item,finishTune,manual):tuneCard(log,actions,item,finishTune);
+            box.addEventListener('input',manual,{once:true});
+            box.addEventListener('pointerdown',manual,{once:true});
             requestAnimationFrame(()=>{if(tuning===item)log.scrollTop+=box.getBoundingClientRect().top-log.getBoundingClientRect().top-6;});
             continue;
           }
           const node=bubble(m.content,m.failed?'error':m.role,m.receipt);
+          showHistory(node,m);
+          if(m===session.messages.at(-1)&&m.interrupted&&!session.plan?.interrupted)
+            button(node,'Continue',()=>{if(!busy){prompt.value=m.interrupted;run();}},'primary checkpoint');
           if(review?.message===m)reviewStep(node,m);
           if(m.failed&&session.messages[i-1]?.role==='user'){
             const request=session.messages[i-1];
@@ -802,17 +1022,27 @@
       window.refreshConnection=()=>{c=connection();render();};
       function lock(value){
         busy=value;
-        for(const control of [history,settings,prompt,once,seek,play])control.disabled=value||loading;
-        if(tuning)history.disabled=settings.disabled=once.disabled=true;
+        for(const control of [history,settings,prompt,edit,$('project')])control.disabled=value||loading;
+        for(const control of [once,seek,play])control.disabled=loading||value&&!watching;
+        follow.hidden=vision.hidden=!watching;speed.hidden=!watching&&!tuning;
+        speed.textContent=((watching||tuning)?.rate||1)+'×';
+        root.classList.toggle('running',value);
+        if(!value)showPlan();
+        if(tuning)history.disabled=settings.disabled=true;
         actions.inert=log.inert=value&&!!tuning;
         send.disabled=loading;
         send.replaceChildren(icon(value?'stop':'send'));
         send.title=value?'Stop':'Send';send.setAttribute('aria-label',send.title);
         drawFiles();refreshUndo();badge();
       }
-      async function run(){
+      async function run(event,p=null){
         if(tuning)return;
         if(busy){stopped=true;cancel();return;}
+        if(!p&&session.plan?.approved&&session.plan.index<session.plan.rows.length){
+          const plan=session.plan;
+          if(plan.rows[plan.index].status==='input')return toast('Review the pending input first');
+          if(prompt.value.trim()){plan.rows[plan.index].answer=prompt.value.trim();p=plan;}
+        }
         if(!c.ready){setup();return;}
         const text=prompt.value.trim()||(attachments.length?'Describe the attached reference.':'');
         const display=[text,...attachments.map(a=>'↳ '+a.name)].join('\n');
@@ -822,21 +1052,42 @@
         const wasPlaying=!!playing;
         stopPlayback();
         const original=state.doc,transaction=uuid(),checkpoint=state.snapshot();
+        const planning=!p&&prefs.editable&&prefs.plan;
+        const task=p?Work.begin(p,original,transaction):null;
+        if(p)task.inspectOnly=/^(check|review|verify|inspect|test|compare|analy[zs]e|preview)\b/i.test(task.title);
+        const staged=[];
+        let last=Work.snapshot(original),advance=false;
+        function observe(v){
+          guard();
+          if(v.write){
+            const diff=ComposerTools.changes(last,v.doc);
+            if(diff.length){
+              staged.push({before:last,label:diff.slice(0,3).map(c=>(c.id?'#'+c.id+' ':'')+c.field).join(', ')});
+              last=Work.snapshot(v.doc,last);
+              if(!v.node)v.node=diff.at(-1).id;
+            }
+          }
+          observeView(v);
+        }
         const active=()=>!closed&&!stopped&&projectId===id&&state.doc===original;
         const guard=()=>{if(!active())throw Error('Stopped or project changed');};
         // Persist the request before starting network or preview work. Store a
         // fallback for interruption, but do not send this turn as its own history.
         const prior=session.messages.slice();
         const files=attachments.splice(0);
-        const requestMessage={role:'user',content:display,promptLength:text.length,attached:!!files.length};
-        const outcome={role:'assistant',failed:true,content:'Response interrupted. Check the project before retrying.'};
+        const requestMessage={tid:transaction,role:'user',content:display,promptLength:text.length,attached:!!files.length};
+        const outcome={tid:transaction,plan:p,index:p?.index,role:'assistant',failed:true,content:'Response interrupted. Check the project before retrying.'};
         if(!prior.length)session.name=text.slice(0,40);
         session.messages.push(requestMessage,outcome);
-        if(session.messages.length>120){
+        if(!session.plan&&session.messages.length>120){
           const first=session.messages.findIndex(m=>m.role==='user');
           session.messages=[...session.messages.slice(first,first+2),...session.messages.slice(-118)];
         }
-        stopped=false;lock(true);
+        watching={draft:original,after:original,frame:state.frame,freeFrame:state.frame,aiFrame:state.frame,rate:1};
+        watching.player=audition(watching,picture,refresh);showView();
+        if(wasPlaying&&!following)watching.player.play();
+        native?.progress?.('working',0);
+        stopped=false;lock(true);showPlan();
         prompt.value='';prompt.oninput();
         if(!prior.length)log.replaceChildren();
         bubble(display,'user');update('Checking request');
@@ -856,19 +1107,20 @@
               const check=()=>!active()||!runner.active||performance.now()>deadline?resolve():setTimeout(check,40);
               check();
             });
-            guard();image=outputImage();
+            guard();image=outputImage();capture(original,state.frame);
           }
           const ref=prefs.reference;
           if(ref&&!(await Vault.list()).some(v=>v.id===ref)){
-            prefs.reference='';await Vault.chatSettings(id,{preview:prefs.preview,frames:prefs.frames,reference:''});
+            prefs.reference='';await Vault.chatSettings(id,{plan:prefs.plan,auto:prefs.auto,preview:prefs.preview,frames:prefs.frames,reference:''});
             throw Error('Reference was removed. Review Chat settings and retry.');
           }
           const shared=ref?await Vault.unpack(ref,await Vault.read(ref)):null;
           guard();
           const result=await ComposerTools.turn({doc:original,selected:state.selected,frame:state.frame,
+            planning,step:p?Work.brief(p):undefined,observe,
             editable:prefs.editable,reference:shared,image,attachments:files,prompt:text,history:prior,
             usage:session.usage,examples:Archive.browse,transaction,undoable:state.undoable,
-            renderFrame:prefs.frames?(doc,f)=>{guard();return draftImage(doc,f);}:null,
+            renderFrame:prefs.frames?async(doc,f)=>{guard();const img=await draftImage(doc,f);guard();capture(doc,f);return img;}:null,
             send:body=>{guard();return request(body);},activity,update:tool=>update(tool||'Working')});
           guard();
           if(state.difference(checkpoint,state.snapshot()))throw Error('The project changed during this turn');
@@ -876,15 +1128,17 @@
           let answer=result.answer;
           if(result.tuning){
             const t=result.tuning;
-            tuning={...t,message:outcome,before:original,after:t.draft,transaction,checkpoint,intent:text.slice(0,180),
-              frame:Math.min(t.fields.find(f=>f.frame!==undefined)?.frame??state.frame,(t.draft.frames||24)-1)};
-            tuning.player=audition(tuning,picture,refresh);
+            if(p){task.status='input';p.open=false;}
+            outcome.decision={before:Work.snapshot(original),plan:p,index:p?.index,form:{...t,draft:last},staged,
+              intent:text.slice(0,180),frame:Math.min(t.fields.find(f=>f.frame!==undefined)?.frame??state.frame,(t.draft.frames||24)-1)};
+            openInput(outcome,true);
             if(wasPlaying)tuning.player.play();
             activity('Waiting for your settings · local preview');
             // Persist only an accurate fallback if the session is closed mid-decision.
-            Object.assign(outcome,{content:'Live controls closed without committing. '+t.question,failed:false});
+            Object.assign(outcome,{content:'Waiting for a decision · '+t.question,failed:false});
             return;
           }
+          if(result.plan){session.plan=result.plan;outcome.proposed=result.plan;}
           if(result.review){
             review={message:outcome,transaction,checkpoint,before:original,after:result.review.draft,frame:state.frame,
               changes:result.review.changes,count:result.review.count,review:true,intent:text.slice(0,180)};
@@ -897,6 +1151,7 @@
               if(!state.commitAssistant(result.draft,transaction))throw Error('No effective change');
             }
             comparison={transaction,before:original,after:state.doc,frame:state.frame};
+            outcome.actions=staged;
             receipt.id=transaction;receipt.undo=result.undo;receipt.intent=text.slice(0,180);
             receipt.changes=ComposerTools.changes(original,state.doc);
             const changed=new Set(receipt.changes.filter(x=>x.id).map(x=>'#'+x.id));
@@ -917,16 +1172,26 @@
           if(receipt.id&&!receipt.undo&&result.answer&&!/^(?:done|applied|updated)[.!]?$/i.test(result.answer)){
             answer+='\n\nModel notes\n'+result.answer;
           }
+          if(p){
+            advance=Work.finish(p,result.success===true&&(!receipt.id||receipt.status==='Saved on device'));
+            if(task.status==='failed'){p.open=true;activity('Step stopped · check the result','hint');}
+          }
           if(receipt.id)activity(receipt.status+' · '+receipt.changes.length+' changes');
           Object.assign(outcome,{content:answer,receipt,failed:false});
         }catch(err){
+          if(p){task.status=stopped?'paused':'failed';p.interrupted=stopped;p.open=true;}
+          else if(stopped)outcome.interrupted=text;
           outcome.content='No edits applied. '+(stopped?'Stopped':err.message);
         }finally{
           // Closing chat cancels pending work. Never overwrite a newly opened
           // session with an old async callback.
           if(!closed){
-            render();lock(false);update();
-            await save();
+            watching?.player.close();watching=null;
+            if(!tuning&&!advance)native?.progress?.('idle',0);
+            render();lock(false);update();refresh();
+            const writing=save();
+            if(advance&&!stopped&&p===session.plan&&!closed)await runStep(p);
+            await writing;
           }
         }
       }

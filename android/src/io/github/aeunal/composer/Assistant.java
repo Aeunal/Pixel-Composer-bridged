@@ -2,6 +2,7 @@ package io.github.aeunal.composer;
 
 import android.app.Activity;
 import android.content.*;
+import android.os.*;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -225,7 +226,8 @@ public final class Assistant {
                     if(!response.has("choices"))throw new IOException();
                     reply=content;
                 }
-            } catch (Exception e) {reply="{\"error\":\"Connection failed or incompatible model response\"}";}
+            } catch (java.net.SocketTimeoutException e){reply="{\"error\":\"Connection timed out\"}";}
+            catch (Exception e) {reply="{\"error\":\"Connection failed or incompatible model response\"}";}
             finally {if(active!=null)active.disconnect();active=null;}
             String encoded=Base64.encodeToString(reply.getBytes(StandardCharsets.UTF_8),Base64.NO_WRAP);
             owner.runOnUiThread(()->{
@@ -234,5 +236,65 @@ public final class Assistant {
             });
         });
     }
-    void shutdown(){cancel();queue.shutdownNow();}
+    private final Handler clock=new Handler(Looper.getMainLooper());
+    private volatile boolean away,opened;
+    private volatile int decision;
+    private volatile long eligible;
+    private boolean started;
+    private final Runnable expire=()->{
+        if(canChoose(decision))web.evaluateJavascript("window.agentAuto && window.agentAuto("+decision+")",null);
+        else if(away&&decision!=0)endProgress();
+    };
+    private void schedule(){
+        clock.removeCallbacks(expire);
+        eligible=0;
+        if(away&&!opened&&decision!=0){
+            eligible=SystemClock.elapsedRealtime()+60000;
+            clock.postDelayed(expire,60050);
+        }
+    }
+    void visibility(boolean hidden){
+        if(away&&!hidden&&decision!=0)opened=true;
+        away=hidden;schedule();
+    }
+    @JavascriptInterface public void notifications(){
+        if(Build.VERSION.SDK_INT>=33)owner.runOnUiThread(()->{
+            if(owner.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+                owner.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
+        });
+    }
+    @JavascriptInterface public boolean canChoose(int token){
+        try{return token!=0&&decision==token&&!opened&&away&&eligible>0&&
+            SystemClock.elapsedRealtime()>eligible&&AgentService.visible(owner);}
+        catch(RuntimeException e){return false;}
+    }
+    private void endProgress(){
+        clock.removeCallbacks(expire);clock.removeCallbacks(idleInput);
+        decision=0;eligible=0;
+        if(started)owner.stopService(new Intent(owner,AgentService.class));
+        started=false;
+    }
+    @JavascriptInterface public void progress(String phase,int token){
+        owner.runOnUiThread(()->{
+            if(owner.isDestroyed())return;
+            if("idle".equals(phase)){endProgress();return;}
+            boolean ask="input".equals(phase);
+            decision=ask?token:0;opened=false;
+            AgentService.waiting=ask;
+            try{
+                if(!started&&!away){
+                    owner.startForegroundService(new Intent(owner,AgentService.class));
+                    started=true;
+                }else if(started&&AgentService.running)AgentService.notice(owner,ask);
+            }catch(RuntimeException unavailable){endProgress();}
+            schedule();
+            // Keep an unanswered prompt posted, but bound the service lifetime.
+            if(ask&&started){clock.removeCallbacks(idleInput);clock.postDelayed(idleInput,125000);}
+            else clock.removeCallbacks(idleInput);
+        });
+    }
+    private final Runnable idleInput=()->{
+        if(started&&AgentService.waiting)endProgress();
+    };
+    void shutdown(){endProgress();clock.removeCallbacksAndMessages(null);cancel();queue.shutdownNow();}
 }
