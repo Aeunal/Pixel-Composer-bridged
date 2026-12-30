@@ -16,7 +16,7 @@ cp -R assets "$out/assets"
 if [[ -f "${SEALED_ASSISTANT:-}" ]]; then cp "$SEALED_ASSISTANT" "$out/assets/assistant.pca"; fi
 "$tools/aapt2" compile --dir res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml \
-  --version-code "${BUILD_CODE:-39085}" --replace-version -A "$out/assets" -o "$out/base.zip" "$out/resources.zip"
+  --version-code "${BUILD_CODE:-39086}" --replace-version -A "$out/assets" -o "$out/base.zip" "$out/resources.zip"
 javac --release 8 -classpath "$platform" -d "$out/classes" src/io/github/aeunal/composer/*.java
 jar cf "$out/classes.jar" -C "$out/classes" .
 "$tools/d8" --min-api 26 --lib "$platform" --output "$out/dex" "$out/classes.jar"
@@ -61,7 +61,7 @@ if [[ -z "${pin:-}" && ! -f "$out/assets/assistant.pca" ]]; then
   sed -e 's/io\.github\.aeunal\.composer\.mobile/io.github.aeunal.composer.preview/g' \
       -e 's/android:label="Pixel Composer"/android:label="Composer Preview"/' AndroidManifest.xml > "$out/AndroidManifest.xml"
   "$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" \
-    --version-code "${BUILD_CODE:-39085}" --replace-version -A "$out/assets" -o "$out/preview.zip" "$out/resources.zip"
+    --version-code "${BUILD_CODE:-39086}" --replace-version -A "$out/assets" -o "$out/preview.zip" "$out/resources.zip"
   (cd "$out/dex" && zip -q ../preview.zip classes.dex)
   "$tools/zipalign" -f -p 4 "$out/preview.zip" "$out/preview-aligned.zip"
   "$tools/apksigner" sign --ks "$key" --ks-pass env:MOBILE_STORE_PASSWORD --out "$side" "$out/preview-aligned.zip"

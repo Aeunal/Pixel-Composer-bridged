@@ -140,8 +140,13 @@ const Cut=(()=>{
         const canvas=scene.draw(frame,guide);
         if(display.width!==d.width||display.height!==d.height){display.width=d.width;display.height=d.height;}
         const ctx=display.getContext('2d');ctx.clearRect(0,0,d.width,d.height);ctx.drawImage(canvas,0,0);
-        if(tab==='Flight'&&current())flightGuide(ctx,current());
-        if(tab==='Path'&&current())pathGuide(ctx,current());
+        // A freehand guide uses a thinner line than flight endpoints.
+        // Never leak its drawing state across tabs, redraws or Undo.
+        if(current()&&(tab==='Flight'||tab==='Path')){
+          ctx.save();
+          try{(tab==='Flight'?flightGuide:pathGuide)(ctx,current());}
+          finally{ctx.restore();}
+        }
         const pivot=markPivot&&tab==='Transform'&&scene.placement(current());
         if(pivot){
           const {x,y}=pivot;
