@@ -113,7 +113,7 @@ const Registry=(()=>{
     offset: effect('Offset', {dx: num('Horizontal', 8,-4096,4096), dy: num('Vertical', 0,-4096,4096),
       edge: choice('Edge', ['Wrap','Clear'])}),
     mosaic: effect('Pixelate', {size: num('Block size', 3,1,32)}),
-    outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,31)})
+    outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle','Outside · diamond']),color: color('Edge', '#181524'), width: num('Width',1,1,31)})
   };
   const fields=typeof module==='undefined'?Fields:require('./fields');
   const ports={

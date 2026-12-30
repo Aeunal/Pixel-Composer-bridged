@@ -129,7 +129,7 @@ const FxPanel=(()=>{
         select.replaceChildren();
         for(const [id,m] of all)if(V.matches(id,m,search.value))el(select,'option','',m.meta.name+' · '+id.split('/')[0]).value=id;
         if([...select.options].some(o=>o.value===desired))select.value=desired;
-        note.textContent=select.options.length+' / '+all.length+' references · '+Object.keys(V.verified).length+' verified graph · 30 fps';
+        note.textContent=select.options.length+' / '+all.length+' references · '+Object.keys(V.verified).length+' verified graphs · 30 fps';
         choose();
       }
       search.oninput=filter;select.onchange=layer.onchange=choose;

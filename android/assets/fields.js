@@ -26,11 +26,12 @@ const Fields=(()=>{
   const colors=['#2a0610','#5c0d1c','#9a1428','#d8243a','#ff4d5e','#ff8a94','#ffd0d4','#ffffff'];
   const active=t=>t==='math_field'||t==='field_filter';
   const code=n=>n.field===undefined?presets[n.type==='field_filter'?'Surface bands':'Ripple']:n.field;
-  const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau'];
-  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample'];
+  const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau','stepTime'];
+  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer'];
+  const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
   const cache=new Map();
-  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, u,v normalized. time in seconds, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
+  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
   function compile(source,domain){
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
     const key=domain?'particle:'+source:'field:'+source;
@@ -96,7 +97,7 @@ const Fields=(()=>{
           else if(parts[pos]==='('){
             if(domain&&t==='sample')throw Error('A particle rule has no image input');
             const k=ops.indexOf(t);
-            const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:3);
+            const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:k<33?3:k<36?1:k===38?2:3);
             if(!count)throw Error('Unknown group or function '+t);
             pos++;a=[t];
             for(let i=0;i<count;i++){if(i)take(',');a.push(expr(1,depth+1));}
@@ -159,17 +160,33 @@ const Fields=(()=>{
           case 25:r=Math.hypot(a,b);break;case 26:r=Math.atan2(a,b);break;
           case 27:r=rand(a,b);break;case 28:r=noise(a,b,p.seed);break;
           case 29:r=a?b:c;break;case 30:r=a+(b-a)*c;break;case 31:r=Math.max(b,Math.min(c,a));break;
+          case 33:r=Math.log(a);break;case 34:r=Math.asin(a);break;case 35:r=Math.sign(a);break;
+          case 36:{const t=Math.max(0,Math.min(1,(c-a)/(b-a)));r=t*t*(3-2*t);break;}
+          case 37:r=rand(b,c,hash(0x9e3779b9,a));break;
+          case 38:r=(bayer[(Math.floor(b)&3)*4+(Math.floor(a)&3)]+.5)/16;break;
           case 32:r=src&&a>=0&&b>=0&&a<w&&b<h&&c>=0&&c<4?src[(Math.floor(b)*w+Math.floor(a))*4+Math.floor(c)]/255:0;break;
         }
         v[row[1]]=Number.isFinite(r)?r:0;
       }
   }
+  // Match a fixed-step simulation at rounding boundaries without changing
+  // time or phase in existing projects. Bound work for external callers.
+  function stepTime(frame,fps){
+    if(frame<0||frame>3600)return frame/fps;
+    let t=0;
+    for(let i=0;i<frame;i++)t+=1/fps;
+    return t;
+  }
   function render(n,w,h,src,reuse,probe){
     const pr=compile(code(n)),v=pr.initial.slice(),steps=pr.steps,p=n.p;
     const [frame,frames,fps]=n.fieldClock||[0,24,12];
-    v.set([frame,frames,fps,frame/fps,frame/frames,w,h,p.size,p.width,p.rate,p.amount,p.seed,Math.PI,Math.PI*2],10);
+    v.set([frame,frames,fps,frame/fps,frame/frames,w,h,p.size,p.width,p.rate,p.amount,p.seed,Math.PI,Math.PI*2,stepTime(frame,fps)],10);
     const pal=colors.map((_,i)=>[1,3,5].map(j=>parseInt(p['c'+i].slice(j,j+2),16)));
-    const out=probe?null:reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const ports=Object.fromEntries(pr.signals);
+    const coat=ports.coatIndex!==undefined&&ports.coatAlpha!==undefined;
+    const light=!probe&&ports.emitIndex!==undefined&&ports.emitPower!==undefined?new Uint8ClampedArray(w*h*4):null;
+    const colorAt=t=>pal[Math.min(7,Math.max(0,Math.floor(t)))];
+    const out=probe?null:reuse&&!light?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     const start=probe?probe.y*w+probe.x:0,end=probe?start+1:w*h;
     for(let pixel=start;pixel<end;pixel++){
       const x=pixel%w,y=Math.floor(pixel/w),i=pixel*4;
@@ -178,12 +195,27 @@ const Fields=(()=>{
       evaluate(steps,v,p,src,w,h);
       const alpha=pr.alpha===undefined?1:v[pr.alpha];
       if(probe)return {x,y,frame,alpha:Math.max(0,Math.min(1,alpha)),signals:Object.fromEntries(pr.signals.map(([k,i])=>[k,v[i]]))};
+      if(light&&v[ports.emitPower]>.004){
+        const tint=colorAt(v[ports.emitIndex]);
+        for(let j=0;j<3;j++)light[i+j]=Math.floor(tint[j]*v[ports.emitPower]);
+        light[i+3]=255;
+      }
+      if(coat){
+        // Two straight-alpha writes with byte truncation between coats.
+        const a=Math.min(1,v[ports.coatAlpha]),b=alpha>.004?Math.min(1,alpha):0;
+        const back=a>.004?Math.floor(a*255)/255:0,coverage=b+back*(1-b);
+        if(!coverage)continue;
+        const f=b/coverage,fg=colorAt(v[pr.index]),bg=colorAt(v[ports.coatIndex]);
+        for(let j=0;j<3;j++)out[i+j]=Math.floor(fg[j]*f+bg[j]*(1-f));
+        out[i+3]=Math.floor(coverage*255);
+        continue;
+      }
       if(alpha<=0)continue;
       const t=Math.max(0,Math.min(7,v[pr.index])),k=Math.floor(t),a=pal[k],b=pal[Math.min(7,k+1)];
       for(let ch=0;ch<3;ch++)out[i+ch]=a[ch]+(b[ch]-a[ch])*(t-k);
       out[i+3]=alpha*255;
     }
-    return out;
+    return light?(typeof module==='undefined'?Lighting:require('./lighting')).pack(out,light,reuse):out;
   }
   function probe(E,doc,id,x,y){
     const n=doc.nodes.find(t=>t.id===id);
@@ -198,6 +230,6 @@ const Fields=(()=>{
     body.field=presets['Laser body'];body.label='Tapered plasma';
     return {...d,title:'Laser Bolt · Body study',nodes:[body],frames:15,fps:30,loop:true,points:[{name:'Origin',x:108,y:16}]};
   }
-  return {evaluate,example,probe,active,code,compile,render,validate,presets,colors,help,slots,ops};
+  return {stepTime,evaluate,example,probe,active,code,compile,render,validate,presets,colors,help,slots,ops};
 })();
 if(typeof module!=='undefined')module.exports=Fields;

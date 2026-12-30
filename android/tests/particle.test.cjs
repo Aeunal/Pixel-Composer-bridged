@@ -81,7 +81,7 @@ test('age-based motion matches fly and flyV with and without drag, seeded rule s
     const out=E.render(M.sample(d,6)).get(4),pair=E.lighting.split(out);
     paints.add(Buffer.from(pair.base).toString('base64'));a.ok(pair.light.some(v=>v>0));
   }
-  a.equal(paints.size,5);
+  a.equal(paints.size,8);
 });
 test('invalid particle inputs, oversized schedules, bad IDs and scripts fail before mutation',()=>{
   const d=fountain();

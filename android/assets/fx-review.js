@@ -6,8 +6,14 @@ const FxReview=(()=>{
   const E=typeof module==='undefined'?Engine:require('./engine');
   const R=typeof module==='undefined'?Execution:require('./execution');
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
-  const factories={'projectiles/laser-bolt':()=>E.particles.example(E)};
-  const verified={'projectiles/laser-bolt':{example:'Laser Bolt · Particle graph',inputs:{length:'beamLength',seed:'trailSeed'},
+  const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
+  const factories={'water/whirlpool':()=>G.whirlpool(E),'pickups/coin-spin':part=>G.coin(E,part),'projectiles/laser-bolt':()=>E.particles.example(E)};
+  const verified={
+    'water/whirlpool':{example:'Whirlpool · Spiral field',inputs:{seed:'vortexSeed'},
+      evidence:'90 frames at 30 fps. Transparent water, foam, additive light and composite.'},
+    'pickups/coin-spin':{example:'Coin Spin · Relief',inputs:{seed:'coinSeed'},
+      evidence:'48 frames at 30 fps. Shadow, relief, glints, additive light and composite.'},
+    'projectiles/laser-bolt':{example:'Laser Bolt · Particle graph',inputs:{length:'beamLength',seed:'trailSeed'},
     evidence:'15 frames at 30 fps, lengths 20/40/56/80, seeds 2/7/42, transparent. Base, emission and composite.'}};
   const channels=['base','light','alpha','final'];
   const keyFor=doc=>Object.keys(verified).find(id=>Object.values(verified[id].inputs).every(k=>doc.variables?.[k]));
@@ -199,6 +205,24 @@ const FxReview=(()=>{
     return {candidates:out,unmapped:ops.filter(k=>!out[k]),needs_runtime:blocked,
       helpers_to_review:r.helpers.filter(k=>k.includes('#')||['Particles','Blazes','Lights','Bits','chain'].includes(k))};
   }
-  return {example:id=>factories[id](),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
+  // Convert only independent, supported passes. Preserve authored cues and
+  // custom options in the reference player until their semantics are covered.
+  function nativeLayer(d,c){
+    if(c.kind!=='fx'||!['front','back'].includes(c.role)||c.cue!==undefined||c.light!==100||
+      !Object.hasOwn(factories,c.id))return c;
+    const bindings=verified[c.id].inputs;
+    if(Object.keys(c.options).some(k=>!Object.hasOwn(bindings,k)))return c;
+    const doc=factories[c.id](c.role);
+    for(const [k,v] of Object.entries(c.options))doc.variables[bindings[k]]=[v];
+    const {id,role,options,edits,actor,target,shake,light,backdrop,...clip}=c;
+    if(id==='pickups/coin-spin')doc.title+=role==='back'?' · Shadow':' · Front';
+    return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id};
+  }
+  function template(id,source){
+    const d=S.template(id,source);
+    d.tracks=d.tracks.map(c=>nativeLayer(d,c));
+    return S.validate(d);
+  }
+  return {nativeLayer,template,example:id=>factories[id](),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
 })();
 if(typeof module!=='undefined')module.exports=FxReview;

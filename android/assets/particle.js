@@ -6,10 +6,10 @@ const Particle=(()=>{
   const L=typeof module==='undefined'?Lighting:require('./lighting');
   const active=t=>['particle_emit','particle_motion','particle_rule','particle_paint'].includes(t);
   const domain={
-    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7'.split(' '),
+    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects palette 0..3. Integer knobs size, rate, width, amount are formula inputs. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects palette 0..3. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
@@ -56,7 +56,7 @@ const Particle=(()=>{
     types.particle_rule=node('Particle rule',{size:num('Size',24,-4096,4096),rate:num('Rate',1,-4096,4096),
       width:num('Width',12,-4096,4096),amount:num('Amount',6,-4096,4096),stream});
     types.particle_paint=node('Particle paint',{
-      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross']),
+      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light']),
       radius:num('Size px',2,1,32),shrink:num('Shrink %',0),fade:num('Fade %',0),
       c0:color('Start','#fffde9'),c1:color('Early','#ffe185'),c2:color('Late','#ff8850'),c3:color('End','#d8243a'),
       radiusLight:num('Light reach px',4,1,32),intensity:num('Light %',0,0,400),lightColor:color('Light color','#ff9551')
@@ -134,7 +134,7 @@ const Particle=(()=>{
   }
   function calculate(chain,w,h,detail=false){
     const source=chain[0],p=source.p,[frame,frames,fps]=source.fieldClock||[0,24,12];
-    const time=frame/fps,period=p.period/1000||frames/fps;
+    const ticks=F.stepTime(frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
     const ox=p.x+(p.origin==='Canvas center'?Math.floor(w/2):0),oy=p.y+(p.origin==='Canvas center'?Math.floor(h/2):0);
     const items=spawn(p,time,period);
     for(const n of chain){
@@ -144,7 +144,7 @@ const Particle=(()=>{
       for(const q of items){
         const r=params.stream?rng(p.seed,q.id,2317,params.stream):rng(p.seed,q.id);
         v.set([q.id,q.copy,p.count,p.seed,q.x,q.y,q.vx,q.vy,q.age,q.life,q.progress,frame,frames,fps,time,frame/frames,w,h,ox,oy,
-          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r()]);
+          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks]);
         F.evaluate(pr.steps,v,p,null,w,h);
         const a=Object.fromEntries(pr.signals.map(([key,i])=>[key,v[i]]));
         q.x=clamp(q.x+(a.dx??0),-1e6,1e6);q.y=clamp(q.y+(a.dy??0),-1e6,1e6);
@@ -193,12 +193,28 @@ const Particle=(()=>{
       if(!q.visible)continue;
       const {size,shape,alpha,color,dx,dy,power}=appearance(q,paint);
       const c=rgb(color),x=ox+q.x,y=oy+q.y;
-      const put=(u,v)=>{
+      const put=(u,v,ink=c)=>{
         if(u<0||v<0||u>=w||v>=h||alpha<=(bayer[(v&3)*4+(u&3)]+.5)/16)return;
-        const j=4*(v*w+u);base[j]=c[0];base[j+1]=c[1];base[j+2]=c[2];base[j+3]=255;
+        const j=4*(v*w+u);base[j]=ink[0];base[j+1]=ink[1];base[j+2]=ink[2];base[j+3]=255;
       };
       let u=Math.floor(x),v=Math.floor(y);
-      if(shape==='Line'||shape==='Streak'){
+      if(shape==='Light'){
+        const reach=paint.radiusLight*q.scale;
+        if(lit&&power>0&&reach>=1)L.emit(light,w,h,'radial_light',x,y,reach,c,power);
+        continue;
+      }
+      if(shape==='Spark'||shape==='Glint'){
+        const n=Math.round(size),glint=shape==='Glint';
+        for(let d=1;d<=n;d++){
+          const ink=glint&&n>1&&d===n?c.map(k=>Math.floor(k*.8)):c;
+          put(u+d,v,ink);put(u-d,v,ink);put(u,v+d,ink);put(u,v-d,ink);
+        }
+        put(u,v,glint&&!n?c:[255,255,255]);
+        if(glint){
+          if(lit&&power>0)L.emit(light,w,h,'radial_light',u+.5,v+.5,3+n*2.5,c,power);
+          continue;
+        }
+      }else if(shape==='Line'||shape==='Streak'){
         const ex=Math.floor(x+dx),ey=Math.floor(y+dy);
         const ax=Math.abs(ex-u),ay=-Math.abs(ey-v),sx=u<ex?1:-1,sy=v<ey?1:-1;
         let e=ax+ay;

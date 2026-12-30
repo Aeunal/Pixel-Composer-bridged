@@ -669,3 +669,13 @@ select[aria-label="Field recipes"] {flex:1;min-width:0}
 .fxMetric,.fxFindings strong{color:var(--mint);font-size:13px}.fxMetric.warn{color:#ffbc86}
 .fxReview button.tile{margin:0}.fxAudit{font-size:13px;line-height:1.55}.fxAudit summary{padding:10px 0}
 .cutAdd.cutKeys{flex-wrap:wrap;gap:5px}.cutKeys button[aria-pressed=true]{color:var(--mint)}
+
+/* Keep the current layer's source accessible above long track lists. */
+.cutLinks,.sourceActions{display:flex;gap:6px;align-items:center}
+.cutLinks{flex-wrap:wrap;margin-bottom:9px}
+.cutLinks button{flex:1 0 auto;font-size:13px;color:var(--mint);padding:0 8px}
+.sourceActions{flex:1;min-width:0}
+.sourceActions button{flex:1;padding:0 4px;font-size:13px;line-height:1.15}
+.sourceActions button:first-child{color:var(--mint)}
+.chatOpen .sourceActions{display:none}
+.chatOpen:has(.sourceActions) header{justify-content:flex-end}

@@ -118,12 +118,13 @@ async function showShelf() {
   el(list,'h3','','Saved on device');
   const gallery=el(list,'div','gallery');
   el(list,'h3','','Examples');
-  button(list,'PixelFX · 244 effects',Cut.gallery,'tile cutLaunch','star').id='openFX';
-  button(list,'PixelFX templates',Cut.templates,'tile cutLaunch','graph').id='openFXTemplates';
+  button(list,'PixelFX · Original player',Cut.gallery,'tile cutLaunch','star').id='openFX';
+  button(list,'PixelFX · Slideshow templates',Cut.templates,'tile cutLaunch','graph').id='openFXTemplates';
+  el(list,'p','cutHint','Play the 244 originals or open a template to edit its layers. Graph badges mark converted effects.');
   button(list,'Compare PixelFX',()=>FxPanel.show(state.doc),'tile','graph').id='compareFX';
   button(list,'Desktop examples and collections',()=>Archive.gallery(),'tile','folder');
   const examples=el(list,'div','gallery');
-  for(const doc of [Engine.example(),orbitExample(),Fields.example(Engine),Lighting.example(Engine),Particle.example(Engine)]){
+  for(const doc of [Engine.example(),orbitExample(),Fields.example(Engine),Lighting.example(Engine),...Object.keys(FxReview.verified).map(FxReview.example)]){
     const card=el(examples,'article');
     const b=button(card,'',()=>loadProject(doc),'openSaved example');
     const canvas=el(b,'canvas');

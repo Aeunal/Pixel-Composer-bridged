@@ -128,7 +128,8 @@ const Vault=(()=>{
   }
   async function currentStage(value){
     if(value===undefined)return request(database.transaction('meta').objectStore('meta').get('currentStage'));
-    return request(database.transaction('meta','readwrite').objectStore('meta').delete('currentStage'));
+    const meta=database.transaction('meta','readwrite').objectStore('meta');
+    return request(value===null?meta.delete('currentStage'):meta.put(value,'currentStage'));
   }
   return {currentStage,open,read,list,save,thumbnail,remove,unpack,binary,chats,editAccess,chatSettings};
 })();

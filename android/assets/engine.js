@@ -499,10 +499,11 @@ const Engine = (() => {
         case 'outline': {
           const inside=!!src[k+3];
           if(inside)for(let c=0;c<3;c++)buf[k+c]=src[k+c];
-          if(inside?p.position==='Outside':p.position==='Inside')break;
+          if(inside?p.position.startsWith('Outside'):p.position==='Inside')break;
           const radius=p.position==='Middle'?Math.ceil(p.width/2):p.width;
           scan: for(let y=j-radius;y<=j+radius;y++){
             for(let x=i-radius;x<=i+radius;x++){
+              if(p.position==='Outside · diamond'&&Math.abs(x-i)+Math.abs(y-j)>radius)continue;
               const filled=x>=0&&x<w&&y>=0&&y<h&&!!src[(y*w+x)*4+3];
               if(filled!==inside){put(a,inside?src[k+3]:255);break scan;}
             }

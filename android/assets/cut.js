@@ -1,6 +1,6 @@
 'use strict';
 const Cut=(()=>{
-  let active,lib;
+  let active,lib,sourceBack;
   const title=s=>s[0].toUpperCase()+s.slice(1);
   const action=(host,label,fn,symbol,cls='')=>{
     const b=button(host,'',fn,cls,symbol);b.title=label;b.setAttribute('aria-label',label);return b;
@@ -62,7 +62,7 @@ const Cut=(()=>{
       search.oninput=filter.onchange=list;list();
     }).catch(()=>note.textContent='PixelFX could not load. Check the installed WebView.');
   }
-  function templates(){fxMenu(id=>open(Stage.template(id)),'PixelFX templates');}
+  function templates(){fxMenu(id=>open(FxReview.template(id)),'PixelFX templates');}
   function gallery(){fxMenu(id=>open(Stage.rig(id)));}
   async function open(d=Stage.show(),id=uuid()){
     try{
@@ -80,14 +80,14 @@ const Cut=(()=>{
     if(item)await open(JSON.parse(item.data),id);
     return !!active;
   }
-  function editor(doc,id){
+  function editor(doc,id,parent){
     const rig=doc.kind==='rig',root=el(document.body,'section','cut');
     root.id='cutRoom';
     let d=doc,index=0,frame=0,tab=rig?'Effect':'Layers',playing=false,animation,scene,raf,dirty=false;
     let markPivot=false;
     let undo=[],redo=[],guide=false,pose=0,revision=0,saving=Promise.resolve(true),closed=false,exporting=false;
     const top=el(root,'div','cutTop');
-    action(top,'Return to assets',exit,'folder');
+    action(top,parent?'Back to slideshow':'Return to assets',exit,'folder');
     const name=button(top,'',()=>switchTab('Project'),'cutName'),head=el(name,'strong'),status=el(name,'small');
     const prev=action(top,'Undo stage change',()=>travel(undo,redo),'undo');
     const next=action(top,'Redo stage change',()=>travel(redo,undo),'redo');
@@ -206,6 +206,11 @@ const Cut=(()=>{
       if(exporting||closed)return;
       pause();root.inert=true;
       if(!await persist()){root.inert=false;return;}
+      if(parent){
+        try{await Vault.currentStage(parent.id);}
+        catch(err){root.inert=false;toast(err.message);return;}
+        destroy();parent.resume();return;
+      }
       await Vault.currentStage(null);
       destroy();active=null;workspace('assets');
     }
@@ -412,7 +417,7 @@ const Cut=(()=>{
     }
     function insertFX(id,source,after=false,only){
       const start=after?Math.max(0,...d.tracks.map(c=>c.start+c.length)):frame;
-      const list=Stage.layersFor(id,d.fps,start,!!only,source).filter(c=>!only||only===c.role);
+      const list=Stage.layersFor(id,d.fps,start,!!only,source).filter(c=>!only||only===c.role).map(c=>FxReview.nativeLayer(d,c));
       if(!list.length)return toast('No matching clips in this time range.');
       if(d.tracks.length+list.length>40)return toast('This needs '+list.length+' free layers. The stage holds 40.');
       const end=Math.max(...list.map(c=>c.start+c.length));
@@ -535,7 +540,96 @@ const Cut=(()=>{
           const row=await Vault.read(item.id);return item.kind?JSON.parse(row.data):Vault.unpack(item.id,row);
         }));
       }
-      for(const g of [Engine.example(),orbitExample(),Particle.example(Engine)])button(host,g.title+' · Example',()=>source(()=>g));
+      for(const g of [Engine.example(),orbitExample(),...Object.keys(FxReview.verified).map(FxReview.example)])button(host,g.title+' · Example',()=>source(()=>g));
+    }
+    // Keep the parent editor and its undo history alive, with no competing
+    // preview worker, visibility listener or duplicate DOM IDs.
+    async function suspend(){
+      if(closed||root.inert||exporting)return;
+      pause();root.inert=true;
+      if(!await persist()){root.inert=false;return;}
+      const parent=active;
+      document.removeEventListener('visibilitychange',hidden);
+      scene?.clear();scene=null;cancelAnimationFrame(raf);raf=0;
+      root.remove();active=null;
+      return ()=>{
+        active=parent;document.body.append(root);root.inert=false;
+        document.addEventListener('visibilitychange',hidden);
+        render();
+      };
+    }
+    async function original(source,c){
+      const resume=await suspend();if(!resume)return;
+      try{
+        lib=await Stage.ready();
+        const ref=Stage.rig(source),track=ref.tracks[0];
+        if(c.kind==='fx'&&c.cue===undefined){
+          track.options=structuredClone(c.options);track.light=c.light;track.flip=c.flip;
+          if(c.actor)track.edits=structuredClone(c.edits);
+        }
+        active=editor(Stage.validate(ref),uuid(),{id,resume});
+      }catch(err){resume();toast(err.message);}
+    }
+    async function editGraph(c,layer){
+      const resume=await suspend();if(!resume)return;
+      const copy=uuid();
+      try{
+        const doc=Vault.binary(JSON.parse(layer.graph));
+        const t=Stage.timing(c,d,frame);
+        await loadProject(doc,copy);
+        if(projectId!==copy)throw Error('Unable to save the current graph.');
+        if(t)state.frame=Stage.sourceFrame(c,t,doc.fps||12,doc.frames||24);
+        workspace('graph');
+        const bar=document.createElement('div');
+        bar.className='sourceActions';$('project').before(bar);$('project').hidden=true;
+        async function finish(apply){
+          if(bar.inert)return;
+          bar.inert=true;
+          try{
+            if(apply&&projectId!==copy)throw Error('This is a different graph. Reopen the layer to edit it.');
+            stopPlayback();
+            if(!await lastSave&&!await autosave())return;
+            let next;
+            if(apply){
+              next={...layer,graph:Stage.graph(d,state.doc,c.start).graph};
+              Stage.validate({...d,tracks:d.tracks.map(t=>t===c?next:t)});
+            }
+            window.closeChat?.();closePanel();
+            bar.remove();$('project').hidden=false;sourceBack=null;
+            resume();
+            if(next)change(()=>{d.tracks[index]=next;tab='Layers';});
+          }catch(err){toast('Layer unchanged. Check graph inputs and attached pivots. '+err.message);}
+          finally{bar.inert=false;}
+        }
+        sourceBack=()=>finish(false);
+        button(bar,rig?'Back to player':'Back to slideshow',sourceBack);
+        if(!rig)button(bar,'Apply to layer',()=>finish(true),'primary');
+        toast(rig?'Editing a separate graph copy.':'Editing a copy. Apply to update only this layer.');
+      }catch(err){resume();toast(err.message);}
+    }
+    function links(c){
+      if(!c||c.kind==='caption')return;
+      const bar=el(panelBody,'div','cutLinks');
+      const source=c.kind==='fx'?c.id:c.fxSource;
+      const layer=rig?null:FxReview.nativeLayer(d,c);
+      if(layer?.kind==='graph')button(bar,'Open graph',()=>editGraph(c,layer),'tile','graph');
+      if(rig&&FxReview.verified[source]){
+        button(bar,'Open graph',()=>{
+          const doc=FxReview.example(source);
+          for(const [key,name] of Object.entries(FxReview.verified[source].inputs)){
+            if(c.options[key]!==undefined)doc.variables[name]=[c.options[key]];
+          }
+          editGraph(c,Stage.graph(d,doc,0));
+        },'tile','graph');
+      }
+      if(!rig&&typeof source==='string'&&Object.hasOwn(FxIndex.records,source))
+        button(bar,'Open original',()=>original(source,c),'tile','star');
+      if(c.cue!==undefined){
+        const child=lib.fx[c.id].create.cues[c.cue].fx;
+        const id=Object.keys(lib.fx).find(k=>lib.fx[k].meta===child.meta);
+        if(id)button(bar,'Cue source',()=>original(id,c),'tile');
+      }
+      if(!bar.childElementCount)bar.remove();
     }
     function layers(){
       const bar=el(panelBody,'div','cutAdd');
@@ -543,6 +637,7 @@ const Cut=(()=>{
       button(bar,'Caption',()=>add(Stage.caption(d,frame)),'','plus');
       button(bar,'PixelFX',()=>fxMenu(id=>insertFX(id),'Add effect only'),'','plus');
       const selected=current();
+      links(selected);
       if(selected?.role){
         const extra=el(panelBody,'div','cutAdd');
         const addRole=(role,label)=>button(extra,label,()=>insertFX(selected.id,undefined,false,role),'','plus');
@@ -572,7 +667,8 @@ const Cut=(()=>{
     }
     function fxOptions(c){
       const mod={meta:Stage.spec(c)},opts=mod.meta.options||{},limits=Stage.numbers(opts);
-      if(rig)button(panelBody,'Open as slideshow',()=>open(Stage.template(c.id,d)),'tile','graph');
+      links(c);
+      if(rig&&!parent)button(panelBody,'Open as slideshow',()=>open(FxReview.template(c.id,d)),'tile','graph');
       if(c.role==='backdrop'){field(c,'backdrop','Backdrop',lib.core.BACKDROPS.filter(x=>x!=='ground'));return;}
       if(c.role==='ground'){el(panelBody,'p','cutHint','Move or scale the floor independently in Transform.');return;}
       if(c.role)field(c,'shake','Camera shake','checkbox');
@@ -691,6 +787,7 @@ const Cut=(()=>{
       }
     }
     function graphInputs(c){
+      links(c);
       const doc=JSON.parse(c.graph);
       const commit=()=>{
         try{Particle.checkBudget(doc,Motion);c.graph=JSON.stringify(doc);}
@@ -821,5 +918,5 @@ const Cut=(()=>{
     if(rig)start();
     return {destroy,exit,pause};
   }
-  return {open,resume,gallery,templates,back:()=>{if(!active)return false;active.exit();return true;}};
+  return {open,resume,gallery,templates,back:()=>{if(sourceBack&&!window.closeChat&&space==='graph'){if(!Graph.cancel())sourceBack();return true;}if(!active)return false;active.exit();return true;}};
 })();
