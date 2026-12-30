@@ -25,6 +25,10 @@ const NodeGuide=(()=>{
     ['Spinning object','rotation spinning rotating turntable sphere ball planet cube orbit','sphere cube transform','Sphere rotates the surface itself. Use Transform for a flat image.']
   ].map(([name,tags,chain,tip])=>({name,tags,nodes:chain.split(' '),tip}));
   const descriptions={
+    particle_emit:'Spawn particles by ID. Beat spaces births evenly, Cycle randomizes repeat phases, Burst fires once, Stream runs at a fixed rate, Array keeps indexed points. Connect to motion or rule, then paint.',
+    particle_motion:'Move particles using velocity, spread, gravity, linear drag, drift and sway. Use for sparks, fountains, embers and rain.',
+    particle_rule:'Per-particle equations for trajectories, flicker, size, color selection and light. Use field to set formulas. Inspect any ID with probe_particle.',
+    particle_paint:'Render particles as pixels, custom lines, velocity streaks, discs or crosses with a four-stop palette and optional emitted light. Use before blending.',
     radial_light:'Additive soft glow around a point. Blend over a surface, then inspect with probe_light. Useful for halos, sparks and flares.',
     segment_light:'Beam glow along a finite line, with round ends. Blend with a pixel line or math field to illuminate a laser or trail.',
     ring_light:'Circular additive light with independent ring radius and falloff. Good for shockwaves and portals.',
@@ -162,6 +166,26 @@ const NodeGuide=(()=>{
       unit=origin?'px':key==='seed'?'seed':'number';
       hint=origin?'Local zero in pixels from the top left. Higher shifts the field '+(key==='originX'?'right.':'down.'):
         key==='seed'?'Controls noise(x,y). Explicit rand(a,b) only uses its arguments.':'Numeric input. Inspect the current formula before changing it. Unused inputs have no effect.';
+    }
+    else if(E.particles.active(id)&&s.type==='integer'){
+      const details={
+        count:['particles','Total births in each cycle or batch. Finite streams stop after this many particles.'],
+        seed:['seed','Changes each ID’s deterministic sequence.'],stream:['stream','Independent per-ID random stream. Zero on a rule selects the source sequence.'],
+        x:['px','Origin offset to the right.'],y:['px','Origin offset down.'],
+        start:['ms','Delay before activation. Loop schedules start at their steady state.'],
+        period:['ms','Zero follows timeline duration. Lower repeats Beat and Cycle faster.'],
+        life:['ms','Minimum time alive. Array points persist.'],
+        rate:['particles/s','Births per second for Stream. Count determines when it stops.'],
+        variation:id==='particle_emit'?['ms','Uniform extra lifetime, added to Life.']:['px/s','Uniform extra launch speed.'],
+        angle:['degrees','Zero points right, −90 up.'],spread:['degrees','Full launch cone centered on Direction.'],
+        speed:['px/s','Minimum launch speed.'],gravity:['px/s²','Positive accelerates downward.'],
+        drag:['1/s × 100','Larger values slow motion faster. Zero gives free flight.'],wind:['px/s','Constant horizontal drift. Negative moves left.'],
+        sway:['px','Amplitude of sideways oscillation.'],cycles:['cycles','Sideways oscillations per lifetime.'],
+        radius:['px','Disc radius, cross arm or streak length. Lines use rule endX/endY.'],
+        shrink:['%','Reduces size over life.'],fade:['%','Dither fades pixels with age.'],
+        radiusLight:['px','Reach of radial illumination.'],intensity:['%','Peak emission multiplied by the rule glow value. Zero disables light.']
+      };
+      [unit,hint]=id==='particle_rule'&&key!=='stream'?['number','Input to the current rule. Read its formula to check units and effect.']:details[key];
     }
     else if(E.lighting.active(id)&&s.type==='integer'){
       const tips={

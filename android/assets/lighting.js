@@ -141,6 +141,6 @@ const Lighting=(()=>{
     d.output=8;d.nodes=E.order(d);
     return d;
   }
-  return {split,has,bytes,clone,active,resolve,process,emit,example,probe};
+  return {pack,split,has,bytes,clone,active,resolve,process,emit,example,probe};
 })();
 if(typeof module!=='undefined')module.exports=Lighting;

@@ -92,7 +92,7 @@ const Parts=(()=>{
     // Never substitute a still for those inputs.
     // The compiled RGBA preview crosses a worker boundary and cannot carry
     // deferred light. Re-evaluate the original graph when it may be needed.
-    if(imports.length&&(d.nodes.some(n=>E.lighting.active(n.type))||own.some(E.temporal)||imports.some(id=>!surfaces?.has(id))))return {...d,output};
+    if(imports.length&&(d.nodes.some(n=>E.lighting.active(n.type)||E.particles.active(n.type))||own.some(E.temporal)||imports.some(id=>!surfaces?.has(id))))return {...d,output};
     const external=imports.map(id=>({...E.node(id,'image'),rgba:surfaces.get(id)}));
     return {...d,output,nodes:[...external,...own]};
   }

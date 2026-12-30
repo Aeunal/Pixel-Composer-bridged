@@ -132,7 +132,10 @@ const Registry=(()=>{
   types.segment_light=source('Segment light',{...location,x2:num('End X px',24,-2048,2048),y2:num('End Y px',0,-2048,2048),...lamp});
   types.ring_light=source('Ring light',{...location,ring:num('Ring radius px',10,0,2048),...lamp});
   types.light_pass=effect('Light pass',{view:choice('View',['Composite','Base','Light','Flatten']),gain:num('Light gain %',100,0,400)});
+  const particles=typeof module==='undefined'?Particle:require('./particle');
+  particles.register({types,num,color,choice});
   const categories={
+    'Particle behavior':['particle_emit','particle_motion','particle_rule','particle_paint'],
     'Generate':['math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],

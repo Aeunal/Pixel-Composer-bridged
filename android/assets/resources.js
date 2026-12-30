@@ -27,7 +27,7 @@ const Resources=(()=>{
     const weights=new Map();
     let live=0,peak=0;
     for(const n of order){
-      const lit=['radial_light','segment_light','ring_light','light_pass'].includes(n.type)||
+      const lit=['particle_paint','radial_light','segment_light','ring_light','light_pass'].includes(n.type)||
         (n.bypass||['transform','tile','wave','sheet','offset','mosaic','mirror','blend','mask'].includes(n.type))
           &&n.inputs.some(id=>weights.get(id)===3);
       const weight=lit?3:1;

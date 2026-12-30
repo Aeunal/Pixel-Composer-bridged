@@ -121,7 +121,7 @@ async function showShelf() {
   button(list,'PixelFX · 244 effects',Cut.gallery,'tile cutLaunch','star').id='openFX';
   button(list,'Desktop examples and collections',()=>Archive.gallery(),'tile','folder');
   const examples=el(list,'div','gallery');
-  for(const doc of [Engine.example(),orbitExample(),Fields.example(Engine),Lighting.example(Engine)]){
+  for(const doc of [Engine.example(),orbitExample(),Fields.example(Engine),Lighting.example(Engine),Particle.example(Engine)]){
     const card=el(examples,'article');
     const b=button(card,'',()=>loadProject(doc),'openSaved example');
     const canvas=el(b,'canvas');

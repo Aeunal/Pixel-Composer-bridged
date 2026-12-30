@@ -31,12 +31,14 @@ const Fields=(()=>{
   const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
   const cache=new Map();
   const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, u,v normalized. time in seconds, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
-  function compile(source){
+  function compile(source,domain){
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
-    if(cache.has(source))return cache.get(source);
+    const key=domain?'particle:'+source:'field:'+source;
+    if(cache.has(key))return cache.get(key);
+    const inputs=domain?.slots||slots;
     const lines=source.split(/\r?\n/);
     if(lines.length>48)throw Error('Use at most 48 field lines');
-    const names=new Map(slots.map((s,i)=>[s,i])),groups=new Map(),values=new Array(slots.length).fill(0),steps=[];
+    const names=new Map(inputs.map((s,i)=>[s,i])),groups=new Map(),values=new Array(inputs.length).fill(0),steps=[];
     let work=0,visits=0;
     function emit(ast,env,nesting=0){
       if(++visits>1200)throw Error('Group expansion too large');
@@ -92,6 +94,7 @@ const Fields=(()=>{
           else if(t==='('){a=expr(1,depth+1);take(')');}
           else if(Number.isFinite(Number(t)))a=Number(t);
           else if(parts[pos]==='('){
+            if(domain&&t==='sample')throw Error('A particle rule has no image input');
             const k=ops.indexOf(t);
             const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:3);
             if(!count)throw Error('Unknown group or function '+t);
@@ -111,17 +114,19 @@ const Fields=(()=>{
         else names.set(name,emit(body,names));
       }catch(e){throw Error('Field line '+(lineNo+1)+' · '+e.message);}
     }
-    if(!names.has('index'))throw Error('Field needs an output line for index = 0..7');
+    if(domain&&!domain.outputs.some(k=>names.has(k)))throw Error('Set a particle output such as dx, dy or visible');
+    if(!domain&&!names.has('index'))throw Error('Field needs an output line for index = 0..7');
     const program={initial:Float64Array.from(values),steps,index:names.get('index'),alpha:names.get('alpha'),
-      signals:[...names].slice(slots.length),work:work+4,groups:[...groups].map(([name,g])=>({name,inputs:g.ports,output:'number'}))};
+      signals:[...names].slice(inputs.length),work:work+4,groups:[...groups].map(([name,g])=>({name,inputs:g.ports,output:'number'}))};
     if(cache.size>=32)cache.delete(cache.keys().next().value);
-    cache.set(source,program);return program;
+    cache.set(key,program);return program;
   }
   function validate(doc,tier){
     let units=0;
     for(const n of doc.nodes){
       if(n.fieldClock!==undefined&&(!Array.isArray(n.fieldClock)||n.fieldClock.length!==3||
         !n.fieldClock.every(Number.isInteger)||n.fieldClock[1]<1||n.fieldClock[2]<1))throw Error('Invalid field clock');
+      if(n.type==='particle_rule')continue;
       if(!active(n.type)){if(n.field!==undefined)throw Error('Formula needs a field node');continue;}
       units+=compile(code(n)).work;
     }
@@ -138,17 +143,7 @@ const Fields=(()=>{
     let a=x-i,b=y-j;a*=a*(3-2*a);b*=b*(3-2*b);
     return (1-b)*((1-a)*rand(i,j,s)+a*rand(i+1,j,s))+b*((1-a)*rand(i,j+1,s)+a*rand(i+1,j+1,s));
   }
-  function render(n,w,h,src,reuse,probe){
-    const pr=compile(code(n)),v=pr.initial.slice(),steps=pr.steps,p=n.p;
-    const [frame,frames,fps]=n.fieldClock||[0,24,12];
-    v.set([frame,frames,fps,frame/fps,frame/frames,w,h,p.size,p.width,p.rate,p.amount,p.seed,Math.PI,Math.PI*2],10);
-    const pal=colors.map((_,i)=>[1,3,5].map(j=>parseInt(p['c'+i].slice(j,j+2),16)));
-    const out=probe?null:reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
-    const start=probe?probe.y*w+probe.x:0,end=probe?start+1:w*h;
-    for(let pixel=start;pixel<end;pixel++){
-      const x=pixel%w,y=Math.floor(pixel/w),i=pixel*4;
-      v[0]=x+.5-p.originX;v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;
-      if(src){v[6]=src[i]/255;v[7]=src[i+1]/255;v[8]=src[i+2]/255;v[9]=src[i+3]/255;}
+  function evaluate(steps,v,p,src,w,h){
       for(let j=0;j<steps.length;j++){
         const row=steps[j],a=v[row[2]],b=v[row[3]],c=v[row[4]];let r;
         switch(row[0]){
@@ -168,6 +163,19 @@ const Fields=(()=>{
         }
         v[row[1]]=Number.isFinite(r)?r:0;
       }
+  }
+  function render(n,w,h,src,reuse,probe){
+    const pr=compile(code(n)),v=pr.initial.slice(),steps=pr.steps,p=n.p;
+    const [frame,frames,fps]=n.fieldClock||[0,24,12];
+    v.set([frame,frames,fps,frame/fps,frame/frames,w,h,p.size,p.width,p.rate,p.amount,p.seed,Math.PI,Math.PI*2],10);
+    const pal=colors.map((_,i)=>[1,3,5].map(j=>parseInt(p['c'+i].slice(j,j+2),16)));
+    const out=probe?null:reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const start=probe?probe.y*w+probe.x:0,end=probe?start+1:w*h;
+    for(let pixel=start;pixel<end;pixel++){
+      const x=pixel%w,y=Math.floor(pixel/w),i=pixel*4;
+      v[0]=x+.5-p.originX;v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;
+      if(src){v[6]=src[i]/255;v[7]=src[i+1]/255;v[8]=src[i+2]/255;v[9]=src[i+3]/255;}
+      evaluate(steps,v,p,src,w,h);
       const alpha=pr.alpha===undefined?1:v[pr.alpha];
       if(probe)return {x,y,frame,alpha:Math.max(0,Math.min(1,alpha)),signals:Object.fromEntries(pr.signals.map(([k,i])=>[k,v[i]]))};
       if(alpha<=0)continue;
@@ -190,6 +198,6 @@ const Fields=(()=>{
     body.field=presets['Laser body'];body.label='Tapered plasma';
     return {...d,title:'Laser Bolt · Body study',nodes:[body],frames:15,fps:30,loop:true,points:[{name:'Origin',x:108,y:16}]};
   }
-  return {example,probe,active,code,compile,render,validate,presets,colors,help,slots,ops};
+  return {evaluate,example,probe,active,code,compile,render,validate,presets,colors,help,slots,ops};
 })();
 if(typeof module!=='undefined')module.exports=Fields;

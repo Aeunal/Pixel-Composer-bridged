@@ -11,6 +11,7 @@ test('all node defaults render at odd dimensions', () => {
   for (const [type,spec] of Object.entries(E.types)) {
     const d=E.blank(7,3);
     const n=E.node(2,type,spec.inputs.map(()=>1));
+    if(spec.inputs[0]==='Particles')d.nodes[0]=E.node(1,'particle_emit');
     if(['camera3d','scene3d'].includes(type))d.nodes[0]=E.node(1,'box3d');
     if(type==='smoke_add')d.nodes[0]=E.node(1,'smoke_domain');
     if (type==='image') n.rgba=Buffer.alloc(7*3*4,127).toString('base64');

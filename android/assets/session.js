@@ -109,6 +109,8 @@ const Session = (() => {
       const {target,port,rgba,point}=options;
       const source=options.source??this.selected;
       const inputs=spec.inputs.length===2?[d.output,source]:spec.inputs.length?[source]:[];
+      if(spec.inputs[0]==='Particles'&&!d.nodes.some(n=>n.id===source&&E.particles.active(n.type)&&n.type!=='particle_paint'))
+        throw Error('Select a particle emitter, motion or rule first');
       const node=E.node(id,type,inputs);
       if(type==='scene3d'){
         const objects=d.nodes.filter(n=>['scene3d','box3d','cylinder3d','plane3d'].includes(n.type));

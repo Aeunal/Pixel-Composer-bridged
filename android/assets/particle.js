@@ -1,0 +1,264 @@
+'use strict';
+// Deterministic, age-based particle graph. Schedulers, hash, RNG, flight and
+// dither conventions follow Patch PixelFX (MIT, see pixelfx/LICENSE).
+const Particle=(()=>{
+  const F=typeof module==='undefined'?Fields:require('./fields');
+  const L=typeof module==='undefined'?Lighting:require('./lighting');
+  const active=t=>['particle_emit','particle_motion','particle_rule','particle_paint'].includes(t);
+  const domain={
+    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7'.split(' '),
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow'.split(' ')
+  };
+  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects palette 0..3. Integer knobs size, rate, width, amount are formula inputs. No image sampling.';
+  const presets={
+    'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
+    'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
+    'Fountain':'dx = (r0-0.5)*width*age\ndy = age*(age*amount-size)\nscale = 1-progress\nalpha = 1-progress',
+    'Flicker':'visible = rand(frame, floor(r0*1000)) >= progress*0.5\nglow = 1-progress'
+  };
+  const code=n=>n.field??presets.Sway;
+  const compile=text=>F.compile(text,domain);
+  const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
+  function hash(...ns){
+    let h=0x9e3779b9;
+    for(const n of ns){
+      h=Math.imul(h^(n|0),0x85ebca6b);
+      h=Math.imul(h^(h>>>13),0xc2b2ae35);
+      h^=h>>>16;
+    }
+    return h>>>0;
+  }
+  function rng(...ns){
+    let s=hash(...ns)||1;
+    return ()=>{
+      let t=s=(s+0x6d2b79f5)>>>0;
+      t=Math.imul(t^(t>>>15),t|1);
+      t^=t+Math.imul(t^(t>>>7),t|61);
+      return ((t^(t>>>14))>>>0)/4294967296;
+    };
+  }
+  function register({types,num,color,choice}){
+    function node(title,params,source=false){return {title,params,inputs:source?[]:['Particles']};}
+    const stream=num('Random stream',0,0,999999);
+    types.particle_emit=node('Particle emitter',{
+      mode:choice('Schedule',['Beat','Cycle','Stream','Burst','Array']),
+      count:num('Particles',24,1,512),seed:num('Seed',17,0,999999),
+      origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
+      start:num('Start ms',0,0,120000),period:num('Period ms · 0 = timeline',0,0,120000),
+      rate:num('Stream / second',30,1,1000),life:num('Life ms',600,1,30000),variation:num('Extra life ms',200,0,30000)
+    },true);
+    types.particle_motion=node('Particle motion',{
+      angle:num('Direction °',-90,-360,360),spread:num('Spread °',60,0,360),
+      speed:num('Speed px/s',45,0,2000),variation:num('Extra speed px/s',30,0,2000),
+      gravity:num('Gravity px/s²',80,-4000,4000),drag:num('Drag × 100',0,0,4000),
+      wind:num('Drift X px/s',0,-2000,2000),sway:num('Sway px',0,0,512),cycles:num('Cycles / life',2,0,100),stream
+    });
+    types.particle_rule=node('Particle rule',{size:num('Size',24,-4096,4096),rate:num('Rate',1,-4096,4096),
+      width:num('Width',12,-4096,4096),amount:num('Amount',6,-4096,4096),stream});
+    types.particle_paint=node('Particle paint',{
+      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross']),
+      radius:num('Size px',2,1,32),shrink:num('Shrink %',0),fade:num('Fade %',0),
+      c0:color('Start','#fffde9'),c1:color('Early','#ffe185'),c2:color('Late','#ff8850'),c3:color('End','#d8243a'),
+      radiusLight:num('Light reach px',4,1,32),intensity:num('Light %',0,0,400),lightColor:color('Light color','#ff9551')
+    });
+  }
+  function checkBudget(doc,motion){
+    // Validate animated schedules before admitting a project to playback.
+    // Count the maximum number of overlapping periods per particle.
+    for(const emitter of doc.nodes){
+      if(emitter.type!=='particle_emit'||!['Beat','Cycle'].includes(emitter.p.mode))continue;
+      const count=emitter.keys?.length||emitter.expressions?(doc.frames||24):1;
+      for(let i=0;i<count;i++){
+        const p=count>1||emitter.expressions||emitter.keys?.length?motion.sample({...doc,nodes:[emitter]},i).nodes[0].p:emitter.p;
+        const period=p.period||1000*(doc.frames||24)/(doc.fps||12);
+        if(p.count*Math.ceil((p.life+p.variation)/period)>1024)
+          throw Error('Over 1024 possible particles at frame '+i+'. Shorten life, increase the period or reduce count.');
+      }
+    }
+  }
+  function validate(nodes){
+    const byId=new Map(nodes.map(n=>[n.id,n]));
+    for(const n of nodes){
+      if(!active(n.type))continue;
+      if(n.type==='particle_rule')compile(code(n));
+      if(n.type==='particle_emit')continue;
+      const parent=byId.get(n.inputs[0]);
+      if(!active(parent?.type)||parent.type==='particle_paint')throw Error('Connect an emitter, motion or particle rule before '+n.type);
+    }
+  }
+  // Compile the small upstream chain as data. No particle list or mutable
+  // simulation is retained in a surface, cache entry or saved document.
+  function plan(nodes){
+    const chains=new Map();
+    return nodes.map(n=>{
+      if(!active(n.type))return n;
+      const prior=chains.get(n.inputs[0])||[];
+      const chain=n.bypass&&prior.length?prior:[...prior,n];
+      chains.set(n.id,chain);
+      return {...n,particleChain:chain};
+    });
+  }
+  function spawn(p,time,period){
+    const out=[],t=time-p.start/1000,loop=p.mode==='Beat'||p.mode==='Cycle';
+    if(t<0&&(!loop||p.start))return out;
+    const push=(id,copy,age,life,generation)=>{
+      if(out.length>=1024)throw Error('Over 1024 live particles. Shorten life, increase the period or reduce count.');
+      out.push({id,copy,generation,age,life,progress:age/life,x:0,y:0,vx:0,vy:0,endX:0,endY:0,visible:true,alpha:1,scale:1,glow:1,index:null});
+    };
+    for(let i=0;i<p.count;i++){
+      const r=rng(p.seed,i,911);
+      const born=p.mode==='Cycle'?r()*period:p.mode==='Beat'?i*period/p.count:p.mode==='Stream'?i/p.rate:0;
+      const life=p.life/1000+p.variation/1000*r();
+      if(p.mode==='Array'){push(i,0,t,period,0);continue;}
+      if(!loop){if(t>=born&&t-born<life)push(i,0,t-born,life,0);continue;}
+      const elapsed=t-born+(p.mode==='Beat'?1e-7:0);
+      let age=((elapsed%period)+period)%period;
+      for(let copy=0;age<life;copy++,age+=period)push(i,copy,age,life,Math.floor(elapsed/period)-copy);
+    }
+    return out;
+  }
+  function motion(q,p,seed){
+    const r=rng(seed,q.id,1201,p.stream),t=q.age;
+    const angle=(p.angle+(r()-.5)*p.spread)*Math.PI/180,s=p.speed+r()*p.variation;
+    const vx=q.vx+s*Math.cos(angle),vy=q.vy+s*Math.sin(angle),k=p.drag/100;
+    if(k){
+      const e=Math.exp(-k*t),f=(1-e)/k,terminal=p.gravity/k;
+      q.x+=vx*f;q.y+=terminal*t+(vy-terminal)*f;
+      q.vx=vx*e;q.vy=terminal+(vy-terminal)*e;
+    }else{
+      q.x+=vx*t;q.y+=vy*t+0.5*p.gravity*t*t;q.vx=vx;q.vy=vy+p.gravity*t;
+    }
+    const a=p.cycles*Math.PI*2*q.progress;
+    q.x+=p.wind*t+p.sway*Math.sin(a);
+    q.vx+=p.wind+p.sway*Math.cos(a)*p.cycles*Math.PI*2/q.life;
+  }
+  function calculate(chain,w,h,detail=false){
+    const source=chain[0],p=source.p,[frame,frames,fps]=source.fieldClock||[0,24,12];
+    const time=frame/fps,period=p.period/1000||frames/fps;
+    const ox=p.x+(p.origin==='Canvas center'?Math.floor(w/2):0),oy=p.y+(p.origin==='Canvas center'?Math.floor(h/2):0);
+    const items=spawn(p,time,period);
+    for(const n of chain){
+      if(n.type==='particle_motion')for(const q of items)motion(q,n.p,p.seed);
+      if(n.type!=='particle_rule')continue;
+      const pr=compile(code(n)),v=pr.initial.slice(),params=n.p;
+      for(const q of items){
+        const r=params.stream?rng(p.seed,q.id,2317,params.stream):rng(p.seed,q.id);
+        v.set([q.id,q.copy,p.count,p.seed,q.x,q.y,q.vx,q.vy,q.age,q.life,q.progress,frame,frames,fps,time,frame/frames,w,h,ox,oy,
+          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r()]);
+        F.evaluate(pr.steps,v,p,null,w,h);
+        const a=Object.fromEntries(pr.signals.map(([key,i])=>[key,v[i]]));
+        q.x=clamp(q.x+(a.dx??0),-1e6,1e6);q.y=clamp(q.y+(a.dy??0),-1e6,1e6);
+        q.endX=clamp(a.endX??q.endX,-256,256);q.endY=clamp(a.endY??q.endY,-256,256);
+        q.vx=clamp(a.speedX??q.vx,-1e5,1e5);q.vy=clamp(a.speedY??q.vy,-1e5,1e5);
+        q.visible=q.visible&&!!(a.visible??1);q.alpha=clamp(q.alpha*(a.alpha??1));
+        q.scale=clamp(q.scale*(a.scale??1),0,8);q.glow=clamp(q.glow*(a.glow??1),0,8);
+        if(a.index!==undefined)q.index=clamp(Math.floor(a.index),0,3);
+        if(detail)(q.rules??={})[n.id]=a;
+      }
+    }
+    return {ox,oy,items};
+  }
+  const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  function appearance(q,paint){
+    const k=clamp(q.progress),size=paint?clamp(paint.radius*q.scale*(1-k*paint.shrink/100),0,32):1;
+    const alpha=q.alpha*(1-k*(paint?.fade||0)/100),shape=paint?.shape||'Pixel';
+    const color=paint?paint['c'+(q.index??Math.min(3,Math.floor(k*4))) ]:'#ffffff';
+    let dx=0,dy=0;
+    if(shape==='Line'){dx=q.endX;dy=q.endY;}
+    if(shape==='Streak'){
+      const speed=Math.hypot(q.vx,q.vy)||1;
+      dx=-size*q.vx/speed;dy=-size*q.vy/speed;
+    }
+    return {size,shape,alpha,color,dx,dy,power:q.visible?(paint?.intensity||0)*q.glow/100:0};
+  }
+  function render(n,w,h,reuse){
+    const chain=n.particleChain||[n],{items,ox,oy}=calculate(chain,w,h);
+    const paint=n.type==='particle_paint'?n.p:null;
+    const lit=paint?.intensity>0,light=lit?new Uint8ClampedArray(w*h*4):null;
+    const base=lit||!reuse?new Uint8ClampedArray(w*h*4):reuse.fill(0);
+    const tint=lit?rgb(paint.lightColor):null;
+    for(const q of items){
+      if(!q.visible)continue;
+      const {size,shape,alpha,color,dx,dy,power}=appearance(q,paint);
+      const c=rgb(color),x=ox+q.x,y=oy+q.y;
+      const put=(u,v)=>{
+        if(u<0||v<0||u>=w||v>=h||alpha<=(bayer[(v&3)*4+(u&3)]+.5)/16)return;
+        const j=4*(v*w+u);base[j]=c[0];base[j+1]=c[1];base[j+2]=c[2];base[j+3]=255;
+      };
+      let u=Math.floor(x),v=Math.floor(y);
+      if(shape==='Line'||shape==='Streak'){
+        const ex=Math.floor(x+dx),ey=Math.floor(y+dy);
+        const ax=Math.abs(ex-u),ay=-Math.abs(ey-v),sx=u<ex?1:-1,sy=v<ey?1:-1;
+        let e=ax+ay;
+        for(let step=0;step<=Math.max(ax,-ay);step++){
+          put(u,v);if(u===ex&&v===ey)break;
+          const t=e*2;if(t>=ay){e+=ay;u+=sx;}if(t<=ax){e+=ax;v+=sy;}
+        }
+      }else if(shape==='Disc'&&size>=.6){
+        for(let j=Math.floor(y-size);j<y+size;j++)for(let i=Math.floor(x-size);i<x+size;i++)
+          if((i+.5-x)**2+(j+.5-y)**2<=size*size)put(i,j);
+      }else if(shape==='Cross'){
+        for(let r=-Math.round(size);r<=Math.round(size);r++){put(u+r,v);put(u,v+r);}
+      }else if(size>0)put(u,v);
+      if(lit&&power>0)L.emit(light,w,h,'radial_light',x+dx/2,y+dy/2,paint.radiusLight,tint,power);
+    }
+    return lit?L.pack(base,light,reuse):base;
+  }
+  function inspect(E,doc,nodeId,id,copy=0){
+    const n=doc.nodes.find(n=>n.id===nodeId);
+    if(!n||!active(n.type))throw Error('Choose a particle node ID');
+    const chain=plan(E.order(doc,[nodeId])).at(-1).particleChain;
+    const source=chain[0].p;
+    if(!Number.isInteger(id)||id<0||id>=source.count||!Number.isInteger(copy)||copy<0)throw Error('Choose a particle ID from 0 to '+(source.count-1)+' and nonnegative copy');
+    const {items,ox,oy}=calculate(chain,doc.width,doc.height,true);
+    const q=items.find(v=>v.id===id&&v.copy===copy),last=chain.at(-1);
+    const info={node_id:nodeId,id,copy,alive:!!q,count:source.count,live:items.length,
+      visible:items.filter(v=>v.visible).length,first:items.slice(0,12).map(v=>[v.id,v.copy])};
+    if(q)info.particle={...q,canvasX:ox+q.x,canvasY:oy+q.y,appearance:appearance(q,last.type==='particle_paint'?last.p:null)};
+    return info;
+  }
+  // An ordinary editable graph. The renderer never dispatches on a project
+  // title or PixelFX ID. See pixelfx/NOTICE.md for energy beam attribution.
+  function example(E){
+    const d=L.example(E),node=E.node,get=id=>d.nodes.find(n=>n.id===id);
+    d.title='Laser Bolt · Particle graph';
+    d.variables={beamLength:[40],trailSeed:[2]};
+    get(1).expressions={size:'beamLength'};
+    get(2).expressions={x2:'108-beamLength'};
+    const tail=node(18,'particle_emit',[],{origin:'Top left',x:108,y:16,mode:'Beat',count:14,life:180,variation:120,seed:2});
+    tail.label='Steady trail';tail.expressions={seed:'trailSeed'};
+    const dash=node(19,'particle_rule',[18],{size:40,rate:150,width:80,amount:60});
+    dash.label='Waver and cool';dash.expressions={size:'beamLength'};
+    dash.field=[
+      'dx = -size*0.8 - age*(rate + width*r0)',
+      'endX = -(3 + 4*r1)*(1-progress*0.5)',
+      'dy = 0.5 + sin(dx*0.25 + phase*tau*2)*(0.5 + progress*1.5) + (2*r2-1)*amount/100*progress',
+      'visible = dx+endX >= 2-ox && rand(frame,floor(1000*r3)) >= progress*0.5',
+      'index = if(progress < 0.3,0,if(progress < 0.6,1,2))',
+      'glow = if(progress < 0.4,1-progress,0)'
+    ].join('\n');
+    const trail=node(20,'particle_paint',[19],{shape:'Line',c0:'#ff8a94',c1:'#ff4d5e',c2:'#d8243a',lightColor:'#ff4d5e',intensity:30,radiusLight:4});
+    trail.label='Cooling dashes';
+    const strand=node(21,'particle_emit',[],{origin:'Top left',x:108,y:16,mode:'Array',count:52});
+    strand.label='Two strands';strand.expressions={count:'2*(-floor(-beamLength*0.7)-2)'};
+    const spiral=node(22,'particle_rule',[21],{size:40,rate:3,width:220,amount:45});
+    spiral.expressions={size:'beamLength'};spiral.label='Spiral depth';
+    spiral.field=[
+      'dist = 2 + id%(count/2)',
+      'a = dist*amount/100 - phase*tau*rate + if(id>=count/2,pi,0)',
+      'dx = -dist',
+      'dy = 0.5 + sin(a)*(width/100*(1-dist/size)+0.6)',
+      'visible = cos(a)>0.3',
+      'index = if(cos(a)>0.8,0,1)'
+    ].join('\n');
+    const sparks=node(23,'particle_paint',[22],{c0:'#ffffff',c1:'#ffd0d4'});
+    sparks.label='Spiral sparks';
+    get(16).inputs[0]=25;
+    d.nodes.push(tail,dash,trail,strand,spiral,sparks,node(24,'blend',[20,1]),node(25,'blend',[24,23]));
+    d.nodes=E.order(d);
+    return d;
+  }
+  return {checkBudget,active,domain,help,presets,code,compile,register,validate,plan,spawn,motion,render,inspect,example};
+})();
+if(typeof module!=='undefined')module.exports=Particle;

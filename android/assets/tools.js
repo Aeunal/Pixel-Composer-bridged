@@ -16,6 +16,7 @@ const ComposerTools=(()=>{
     insert:'For a wire from ID 3 to port 1 of ID 4 use [{"op":"add","ref":"fx","type":"invert","inputs":[3]},{"op":"connect","id":4,"port":1,"source":"fx"}]. Ports start at zero. Refs last one batch.',
     animate:'Frames are zero-based. Set {"op":"timing","loop":false} for one pass in playback and GIF. Key integers and #RRGGBB colors with {"op":"key","id":3,"key":"y","frame":0,"value":55}. Interpolation goes from this key to the next. Choices are static. Keys override static values, expressions run last. Check endpoints and middle with sample_frame.',
     inspect:'read_project includes keys, expressions, wiring, static params and output. Use node_id for schema. Use IDs for edits, layer numbers for display. session_status gives live permissions and undo ID. The app confirms committed changes after a complete turn.',
+    particle_graph:'Connect particle_emit to optional particle_motion and particle_rule nodes, then particle_paint. Use field on a rule after reading guide. Check probe_particle and probe_light. Use variable with key and integer value to change shared scalar variables like beamLength. Editing a static parameter driven by an expression will not override it.',
     edit:'Send ordered operations in one batch. add takes type, inputs and optional params, ref or numeric id. set takes id and params. connect takes id, port, source. map takes id, key and source. unmap takes id and key. output takes id. rename takes id and label. bypass takes id and enabled. key takes id, key, frame, value and optional interpolation. remove_key takes id, key and frame. remove takes an unused id. field takes id and formula (or preset). Check guide first. group takes inputs (member IDs) and label. instance takes id (group number), inputs (one RGBA source per input port in read_project order), optional label. point takes label, x, y in whole pixels from top left. Use Origin for the pivot. remove_point takes label. timing takes frames (1–120), fps (1–30) or loop. Validate without writing via validate_edit. Undo only the latest assistant transaction.'
   };
   const M=typeof module==='undefined'?Motion:require('./motion.js');
@@ -33,13 +34,14 @@ const ComposerTools=(()=>{
   }
   function definitions(editable,examples,vision){
     const batch={operations:{type:'array',minItems:1,maxItems:64,items:{type:'object',required:['op'],
-      properties:{op:{type:'string',enum:['add','set','connect','map','unmap','output','rename','bypass','key','remove_key','remove','timing','point','remove_point','field','group','instance']},...props},additionalProperties:false}}};
+      properties:{op:{type:'string',enum:['add','set','connect','map','unmap','output','rename','bypass','key','remove_key','remove','timing','point','remove_point','field','group','instance','variable']},...props},additionalProperties:false}}};
     const tools=[
       tool('search_nodes','Find mobile nodes, techniques and examples by desired effect, e.g. planet, water, static TV, fire.',{query:str},['query']),
       tool('session_status','Live permissions, frame, selection, staged and undoable transaction IDs.',{}),
       tool('guide','List node types and skills or get parameters with type, range, default, keyable and interpolation by node type. Supply node_id for the actual renderer and units.',{topic:str,node_id:int}),
       tool('read_project','Read the graph and actual keys. For one node include schema. Offset and limit page nodes or that node’s keys.',
         {project:{type:'string',enum:['current','reference']},node_id:int,offset:int,limit:int}),
+      tool('probe_particle','Inspect one particle by zero-based particle_id and frame on an emitter, motion, rule or paint node. Lists first live IDs and copies, birth generation, age, local and canvas position, velocity, rule values, visibility and appearance. No image sent.',{node_id:int,particle_id:int,frame:int,copy:int},['node_id','particle_id','frame']),
       tool('probe_light','Read the base RGBA, additive RGB, resolved RGBA and separation status of a draft pixel. Defaults to output.',{node_id:int,frame:int,x:int,y:int},['frame','x','y']),
       tool('probe_field','Inspect intermediate values at an integer canvas pixel of a field, without sending an image.',{node_id:int,frame:int,x:int,y:int},['node_id','frame','x','y']),
       tool('sample_frame','Read evaluated values at a zero-based frame of the current draft.',{frame:int,node_id:int},['frame']),
@@ -76,6 +78,7 @@ const ComposerTools=(()=>{
     if(Object.hasOwn(E.types,topic)){
       const t=E.types[topic];
       return {id:t.id,title:t.title,inputs:t.inputs,...G.info(topic),
+        ...(topic==='particle_rule'?{language:E.particles.help,inputs_numeric:E.particles.domain.slots,outputs:E.particles.domain.outputs,operators:E.fields.ops.filter(k=>k!=='sample'),presets:Object.keys(E.particles.presets),formula:E.particles.code(node||{})}:{}),
         ...(E.fields.active(topic)?{language:E.fields.help,inputs_numeric:E.fields.slots,operators:E.fields.ops,
           presets:Object.keys(E.fields.presets).filter(k=>topic==='field_filter'||k!=='Surface bands'),
           formula:E.fields.code(node||{type:topic})}:{}),
@@ -95,6 +98,7 @@ const ComposerTools=(()=>{
     .sort((a,b)=>a.key.localeCompare(b.key)||a.frame-b.frame);
   function item(n){
     return {id:n.id,type:n.type,label:n.label,part:n.part,
+      ...(n.type==="particle_rule"?{formula:E.particles.code(n)}:{}),
       ...(E.fields.active(n.type)?{formula:E.fields.code(n),groups:E.fields.compile(E.fields.code(n)).groups}:{}),inputs:n.inputs,params:n.p,palette:n.colorRamp,palette_supported:!!E.rampKeys(n),maps:n.renderParams?.maps,bypass:!!n.bypass,
       guidance:G.spacingMode(n)?[G.parameter(n,'scale').hint]:undefined,keys:n.keys?.length||0,keyframes:keys(n),expressions:n.expressions||{}};
   }
@@ -106,7 +110,7 @@ const ComposerTools=(()=>{
       const n=ordered[i],data=item(n);
       return {...data,layer:i+1,keyframes:data.keyframes.slice(offset,offset+limit),schema:guide(n.type,n).params,description:G.info(n.type).description};
     }
-    return {title:d.title,subgraphs:d.parts?parts().describe(d).map(g=>({...g,outputs:[...g.outputs]})):undefined,points:d.points||[],width:d.width,height:d.height,...timeline(d),next_id:nextId(d),total:ordered.length,
+    return {title:d.title,variables:d.variables,subgraphs:d.parts?parts().describe(d).map(g=>({...g,outputs:[...g.outputs]})):undefined,points:d.points||[],width:d.width,height:d.height,...timeline(d),next_id:nextId(d),total:ordered.length,
       nodes:ordered.slice(offset,offset+limit).map((n,i)=>({...item(n),layer:i+1+offset}))};
   }
   function checkFrame(d,f){
@@ -123,6 +127,7 @@ const ComposerTools=(()=>{
     function compare(id,field,a,b){
       if(JSON.stringify(a)!==JSON.stringify(b))out.push({id,field,before:a??null,after:b??null});
     }
+    compare(undefined,'variables',before.variables||{},after.variables||{});
     compare(undefined,'points',before.points||[],after.points||[]);
     const a=timeline(before),b=timeline(after);
     for(const k in a)compare(undefined,k,a[k],b[k]);
@@ -141,7 +146,7 @@ const ComposerTools=(()=>{
   }
   const aliases=Object.fromEntries(Object.entries(methods).map(([k,[v]])=>[k,v]));
   const fields={
-    field:'id formula preset',group:'inputs label',instance:'id inputs label',add:'id type inputs params ref',set:'id params key value',connect:'id port source',map:'id key source',unmap:'id key',
+    variable:'key value',field:'id formula preset',group:'inputs label',instance:'id inputs label',add:'id type inputs params ref',set:'id params key value',connect:'id port source',map:'id key source',unmap:'id key',
     rename:'id label',output:'id',remove:'id',bypass:'id enabled',key:'id key frame value hold interpolation',
     remove_key:'id key frame',timing:'frames fps loop',point:'label x y',remove_point:'label'
   };
@@ -162,7 +167,11 @@ const ComposerTools=(()=>{
         check(n,key,v);
         if(n.colorRamp&&E.rampKeys(n)?.includes(key))throw Error('A custom palette is active. Use ask_palette.');
         if(n.keys?.some(k=>k.key===key))throw Error(key+' is animated. Edit or remove its keys first.');
-        if(n.expressions?.[key])warnings.push(key+' is driven by an expression. Check sample_frame.');
+        if(n.expressions?.[key]){
+          if(Object.hasOwn(d.variables||{},n.expressions[key])&&d.variables[n.expressions[key]].length===1)
+            throw Error(key+' is driven by '+n.expressions[key]+'. Use op variable with that key and an integer value.');
+          warnings.push(key+' is driven by an expression. Check sample_frame.');
+        }
         n.p[key]=v;
       }
     }
@@ -173,6 +182,11 @@ const ComposerTools=(()=>{
       if(!Object.hasOwn(fields,o.op))throw Error('Unsupported operation');
       for(const k of Object.keys(o))if(k!=='op'&&!fields[o.op].split(' ').includes(k))throw Error('Unexpected field '+k);
       let n=find(o.id);
+      if(o.op==='variable'){
+        if(typeof o.key!=='string'||!Object.hasOwn(d.variables||{},o.key)||d.variables[o.key].length!==1||!Number.isSafeInteger(o.value))
+          throw Error('Choose an existing scalar variable and an integer value');
+        d.variables={...d.variables,[o.key]:[o.value]};continue;
+      }
       if(o.op==='point'||o.op==='remove_point'){
         const points=[...(d.points||[])],index=points.findIndex(p=>p.name===o.label);
         if(o.op==='remove_point'){
@@ -216,11 +230,12 @@ const ComposerTools=(()=>{
       }
       switch(o.op){
         case 'field':{
-          if(!E.fields.active(n.type))throw Error('Expected math_field or field_filter');
+          const language=n.type==='particle_rule'?E.particles:E.fields;
+          if(language===E.fields&&!E.fields.active(n.type))throw Error('Expected math_field, field_filter or particle_rule');
           if((o.formula===undefined)===(o.preset===undefined))throw Error('Supply either formula or preset');
           if(o.formula!==undefined&&typeof o.formula!=='string'||o.preset!==undefined&&typeof o.preset!=='string')throw Error('Expected formula or preset text');
-          if(o.preset!==undefined&&(!Object.hasOwn(E.fields.presets,o.preset)||n.type==='math_field'&&o.preset==='Surface bands'))throw Error('Unknown or incompatible field preset');
-          n.field=o.formula??E.fields.presets[o.preset];E.fields.compile(n.field);break;
+          if(o.preset!==undefined&&(!Object.hasOwn(language.presets,o.preset)||n.type==='math_field'&&o.preset==='Surface bands'))throw Error('Unknown or incompatible field preset');
+          n.field=o.formula??language.presets[o.preset];language.compile(n.field);break;
         }
         case 'set':
           if(o.params!==undefined&&(o.key!==undefined||o.value!==undefined))throw Error('Use params or key and value');
@@ -646,6 +661,10 @@ const ComposerTools=(()=>{
             if(!source)throw Error('Share a reference first');
             if(args.project!==undefined&&!['current','reference'].includes(args.project))throw Error('Unknown project');
             result=inspect(source,args.node_id,args);
+          }else if(name==='probe_particle'){
+            checkFrame(draft,args.frame);
+            result=E.particles.inspect(E,M.sample(draft,args.frame),args.node_id,args.particle_id,args.copy);
+            result.frame=args.frame;
           }else if(name==='probe_light'){
             checkFrame(draft,args.frame);
             result=E.lighting.probe(E,M.sample(draft,args.frame),args.node_id??draft.output,args.x,args.y);
@@ -719,7 +738,7 @@ const ComposerTools=(()=>{
               Object.assign(result,{staged:count,transaction_id:transaction,committed:false});
             }
           }
-          if(['read_project','sample_frame','probe_light','probe_field','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
+          if(['read_project','sample_frame','probe_particle','probe_light','probe_field','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
           if(write&&result.valid){
             // Record individually valid operations inside a batch. Some graph
             // operations depend on later ones and only validate together.

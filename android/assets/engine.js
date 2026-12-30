@@ -4,6 +4,7 @@ const Engine = (() => {
   const registry=typeof module==='undefined'?Registry:require('./registry.js');
   const spatial=typeof module==='undefined'?Spatial:require('./spatial.js');
   const lighting=typeof module==='undefined'?Lighting:require('./lighting');
+  const particles=typeof module==='undefined'?Particle:require('./particle');
   const fields=typeof module==='undefined'?Fields:require('./fields');
   const {types,schema}=registry;
   const resources=typeof module==='undefined'?Resources:require('./resources.js');
@@ -98,7 +99,7 @@ const Engine = (() => {
         list[i]={...n,renderParams:{...n.renderParams,body}};
       }
     }
-    const compiled=spatial.compile(list,targets);
+    const compiled=particles.plan(spatial.compile(list,targets));
     if(!compiled.some(n=>n.type==='smoke_domain'))return compiled;
     return (typeof module==='undefined'?fluid:require('./fluid.js')).compile(compiled,targets,doc.frames);
 
@@ -166,6 +167,7 @@ const Engine = (() => {
     }
     if(doc.points!==undefined)validatePoints(doc.points);
     fields.validate(doc,limits.tier);
+    particles.validate(doc.nodes);
     spatial.validate(doc);
     if(doc.parts){
       const parts=typeof module==='undefined'?globalThis.ProjectParts:require('./parts.js');
@@ -174,7 +176,9 @@ const Engine = (() => {
     const peak=resources.liveCount(order(doc));
     if(peak*doc.width*doc.height*4>limits.budget)
       throw Error('Too many simultaneous surfaces for this device. Reduce branches or canvas size.');
-    (typeof module==="undefined"?Motion:require("./motion.js")).validate(doc,types);
+    const clock=typeof module==="undefined"?Motion:require("./motion.js");
+    clock.validate(doc,types);
+    particles.checkBudget(doc,clock);
     if (JSON.stringify(split(doc,()=>null)).length > 2000000) throw Error('Project metadata exceeds 2 million characters');
     return doc;
   }
@@ -201,7 +205,7 @@ const Engine = (() => {
     if (!n || !int(port,0,n.inputs.length-1)) throw Error('Unknown input');
     const old = n.inputs[port];
     n.inputs[port] = target;
-    try { order(doc); spatial.validate(doc); } catch (e) { n.inputs[port] = old; throw e; }
+    try { order(doc); particles.validate(doc.nodes); spatial.validate(doc); } catch (e) { n.inputs[port] = old; throw e; }
   }
   function canConnect(doc,id,port,target) {
     const n = doc.nodes.find(n => n.id === id);
@@ -282,6 +286,7 @@ const Engine = (() => {
     return b;
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(particles.active(n.type))return particles.render(n,w,h,reuse);
     if(lighting.active(n.type)||lighting.has(src)||lighting.has(fg)){
       const out=lighting.process(n,w,h,src,fg,reuse,plain);
       if(out)return out;
@@ -634,6 +639,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {lighting,fields,validatePoints,rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {particles,lighting,fields,validatePoints,rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

@@ -100,7 +100,17 @@ const Cut=(()=>{
     const snapshot=()=>({d:{...d,tracks:d.tracks.map(c=>({...c,options:c.options&&structuredClone(c.options),edits:c.edits&&structuredClone(c.edits)}))},index,frame});
     const clamp=()=>{frame=Math.min(Math.max(frame,0),d.frames-1);index=Math.min(Math.max(index,0),Math.max(0,d.tracks.length-1));};
     function remember(){
-      undo.push(snapshot());if(undo.length>24)undo.shift();redo=[];controls();
+      undo.push(snapshot());if(undo.length>24)undo.shift();
+      // Editing a snapshot can replace a large embedded graph on every
+      // gesture. Count distinct strings once and retain at least one undo.
+      let bytes=0;const seen=new Set();
+      for(let i=undo.length-1;i>=0;i--){
+        for(const clip of undo[i].d.tracks)if(clip.graph&&!seen.has(clip.graph)){
+          bytes+=2*clip.graph.length;seen.add(clip.graph);
+        }
+        if(bytes>Engine.limits.history&&i<undo.length-1){undo.splice(0,i+1);break;}
+      }
+      redo=[];controls();
     }
     function travel(from,to){
       if(!from.length)return;
@@ -275,7 +285,7 @@ const Cut=(()=>{
           const row=await Vault.read(item.id);return item.kind?JSON.parse(row.data):Vault.unpack(item.id,row);
         }));
       }
-      for(const g of [Engine.example(),orbitExample()])button(host,g.title+' · Example',()=>source(()=>g));
+      for(const g of [Engine.example(),orbitExample(),Particle.example(Engine)])button(host,g.title+' · Example',()=>source(()=>g));
     }
     function layers(){
       const bar=el(panelBody,'div','cutAdd');
@@ -409,11 +419,43 @@ const Cut=(()=>{
         el(panelBody,'p','cutHint','Offsets are in stage pixels. This layer follows the selected point while both layers are visible.');
       }
     }
+    function graphInputs(c){
+      const doc=JSON.parse(c.graph);
+      const commit=()=>{
+        try{Particle.checkBudget(doc,Motion);c.graph=JSON.stringify(doc);}
+        catch(e){toast(e.message);fields();}
+      };
+      el(panelBody,'p','cutHint','Edits affect this clip only. Choose Transform to attach its pivot to a moving layer.');
+      for(const [key,values] of Object.entries(doc.variables||{})){
+        if(values.length!==1||!Number.isSafeInteger(values[0]))continue;
+        const label=title(key.replace(/([A-Z])/g,s=>' '+s.toLowerCase()));
+        field(values,0,label,'number',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,1,commit);
+      }
+      const nodes=doc.nodes.filter(n=>!n.outputOf&&!n.bypass&&!n.renderParams&&n.desktopIndex===undefined);
+      const list=el(row('Node'),'select');list.setAttribute('aria-label','Graph node');
+      for(const n of nodes)el(list,'option','','#'+n.id+' · '+(n.label||Engine.types[n.type].title)).value=n.id;
+      if(!nodes.length){el(panelBody,'p','cutHint','No native node controls. Edit desktop inputs in the original graph.');return;}
+      list.value=String(nodes.find(n=>n.id===doc.output)?.id??nodes[0].id);
+      const marker=el(panelBody,'div','cutHint');
+      function showNode(){
+        while(marker.nextSibling)marker.nextSibling.remove();
+        const n=nodes.find(n=>n.id===+list.value),locked=[];
+        for(const [key,param] of Object.entries(Engine.types[n.type].params)){
+          if(n.colorRamp&&Engine.rampKeys(n)?.includes(key))continue;
+          if(n.expressions?.[key]||n.keys?.some(k=>k.key===key)){locked.push(param.label);continue;}
+          const type=param.options||(typeof param.value==='number'?'range':'color');
+          field(n.p,key,param.label,type,param.min,param.max,1,commit);
+        }
+        marker.textContent=locked.length?'Driven by animation or expressions · '+locked.join(', '):'';
+      }
+      list.onchange=showNode;showNode();
+    }
     function fields(){
       controls();tabs.replaceChildren();panelBody.replaceChildren();
       const c=current(),names=rig?[]:['Layers'];
       if(c){
         if(c.kind==='caption')names.push('Text');
+        if(c.kind==='graph')names.push('Graph inputs');
         if(c.kind==='fx'){names.push('Effect');if(lib.fx[c.id].act)names.push('Rig');}
         names.push('Timing','Transform');
       }
@@ -437,6 +479,7 @@ const Cut=(()=>{
         return;
       }
       el(panelBody,'strong','cutSelected',c.kind==='caption'?'Caption':c.name);
+      if(tab==='Graph inputs')return graphInputs(c);
       if(tab==='Text'){
         field(c,'text','Caption text','textarea',0,600);
         field(c,'font','Font',Stage.fonts);

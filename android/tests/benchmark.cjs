@@ -39,7 +39,10 @@ console.log('Laser body 128 x 32 field (ms)',fieldTiming);
 const study=E.lighting.example(E),litRunner=new Execution();
 const lightTiming=timing(i=>litRunner.visit(study,i%15,[study.output],E.limits,()=>{}));
 console.log('Light study at 128 x 32 (ms)',lightTiming);
-const report={lightTiming,fieldTiming,runtime:process.version,cpu:require('node:os').cpus()[0]?.model,units:'ms',results};
+const bolt=E.particles.example(E),boltRunner=new Execution();
+const particleTiming=timing(i=>boltRunner.visit(bolt,i%15,[bolt.output],E.limits,()=>{}),30);
+console.log('Editable particle graph at 128 x 32 (ms)',particleTiming);
+const report={particleTiming,lightTiming,fieldTiming,runtime:process.version,cpu:require('node:os').cpus()[0]?.model,units:'ms',results};
 console.log(JSON.stringify(report,null,2));
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2));
 if(process.env.GITHUB_STEP_SUMMARY) {

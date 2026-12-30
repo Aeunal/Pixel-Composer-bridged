@@ -639,3 +639,12 @@ select[aria-label="Field recipes"] {flex:1;min-width:0}
 .lightPlane {display:grid;gap:6px;padding:6px 0 10px}
 .lightPlane small {font-weight:650;color:var(--mint)}
 .lightPlane canvas {display:block;margin:auto;max-width:100%;max-height:17vh;image-rendering:pixelated;cursor:crosshair;background:repeating-conic-gradient(#28293a 0 25%,#212232 0 50%) 0/16px 16px}
+
+.particleAddress,.particleValues {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.particleAddress .field {display:grid;grid-template-columns:1fr;gap:4px}
+.particleAddress input {min-width:0;width:100%}
+.particleChips {display:flex;gap:6px;overflow-x:auto;padding:6px 0}
+.particleChips button {min-width:40px;flex:none;font-variant-numeric:tabular-nums}
+.particleChips [aria-pressed=true] {background:var(--mint);color:#161823}
+.particleValues {font-size:13px;line-height:1.45;color:var(--dim);margin:10px 0}
+.particleValues code {color:var(--ink);overflow-wrap:anywhere}

@@ -685,6 +685,9 @@ function inspect() {
   if(space==='graph')Parts.settings(inspector,n);
   if(Engine.lighting.active(n.type)||n.id===state.doc.output&&state.doc.nodes.some(v=>Lighting.active(v.type)))
     button(inspector,'Inspect light',()=>inspectLight(n),'tile primary','graph');
+  if(Particle.active(n.type)||n.id===state.doc.output&&state.doc.nodes.some(v=>Particle.active(v.type)))
+    button(inspector,'Inspect particles',()=>inspectParticles(n),'tile primary','graph');
+  if(n.type==='particle_rule')button(inspector,'Edit particle rule',()=>fieldEditor(n),'tile','graph');
   if(Fields.active(n.type))button(inspector,'Edit field',()=>fieldEditor(n),'tile primary','graph');
   if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
     button(inspector,'Original inputs · #'+(n.desktopIndex+1),()=>Archive.inspect(Desktop.patch(state.doc).data,state.doc.title,closePanel,n.desktopIndex,true));
@@ -899,8 +902,66 @@ function inspectLight(n){
   seek.oninput=update;update();
 }
 
+function inspectParticles(n){
+  panel('Inspect particles');
+  const d=state.doc,top=el(sheet,'div','fieldPreview'),cv=el(top,'canvas');
+  cv.width=d.width;cv.height=d.height;
+  cv.style.width='min(100%, '+(20*d.width/d.height)+'vh)';
+  const row=el(top,'div','row'),seek=el(row,'input'),frame=el(row,'small');
+  Object.assign(seek,{type:'range',min:0,max:(d.frames||24)-1,value:state.frame});
+  seek.setAttribute('aria-label','Particle frame');
+  const group=el(sheet,'label','field','Layer'),pick=el(group,'select');
+  pick.setAttribute('aria-label','Particle node');
+  const nodes=d.nodes.filter(v=>Particle.active(v.type));
+  for(const v of nodes)el(pick,'option','',caption(v)).value=v.id;
+  pick.value=Particle.active(n.type)?n.id:(nodes.find(v=>v.type==='particle_paint')||nodes[0]).id;
+  const address=el(sheet,'div','particleAddress');
+  function number(label){
+    const input=el(el(address,'label','field',label),'input');
+    Object.assign(input,{type:'number',min:0,value:0,inputMode:'numeric'});
+    input.setAttribute('aria-label',label);
+    return input;
+  }
+  const id=number('Particle ID'),copy=number('Copy');
+  const summary=el(sheet,'small','fieldReport'),chips=el(sheet,'div','particleChips'),table=el(sheet,'div','particleValues');
+  const job=new Execution();job.device=null;cancelTask=()=>job.clear();
+  const ctx=cv.getContext('2d'),fmt=v=>typeof v==='number'?Number(v.toFixed(4)):v;
+  function update(auto=false){
+    frame.textContent='F '+seek.value;
+    const f=+seek.value,sample=Motion.sample(d,f),node=+pick.value;
+    table.replaceChildren();chips.replaceChildren();ctx.clearRect(0,0,cv.width,cv.height);
+    try{
+      const read=(i,j)=>Particle.inspect(Engine,sample,node,i,j);
+      let info=auto?read(0,0):read(+id.value,+copy.value);
+      if(auto){
+        [id.value,copy.value]=info.first[0]||[0,0];
+        info=read(+id.value,+copy.value);
+      }
+      id.max=info.count-1;
+      job.visit(d,f,[d.output],Engine.limits,(_,v,get)=>ctx.putImageData(new ImageData(get(),d.width,d.height),0,0));
+      for(const [i,j] of info.first){
+        const chip=button(chips,i+(j?'·'+j:''),()=>{id.value=i;copy.value=j;update();},'');
+        chip.setAttribute('aria-pressed',i===info.id&&j===info.copy);
+      }
+      const q=info.particle;
+      summary.textContent=info.live+' alive · '+info.visible+' enabled · '+(!q?'Inactive at this frame':q.visible?'Enabled':'Hidden by rule');
+      if(!q)return;
+      const {appearance:a}=q,xy=(x,y)=>fmt(x)+', '+fmt(y);
+      ctx.strokeStyle='#79ffe2';ctx.lineWidth=1;
+      ctx.strokeRect(Math.floor(q.canvasX)-2.5,Math.floor(q.canvasY)-2.5,6,6);
+      const line=(k,v)=>{el(table,'span','',k);el(table,'code','',String(v));};
+      line('Generation',q.generation);line('Age / life',fmt(q.age)+' / '+fmt(q.life)+' s');
+      line('Canvas px',xy(q.canvasX,q.canvasY));line('Local px',xy(q.x,q.y));
+      line('Velocity px/s',xy(q.vx,q.vy));line('Shape',a.shape+' · '+a.color);
+      line('Light',fmt(a.power));line('Opacity',fmt(a.alpha));
+      for(const [key,signals] of Object.entries(q.rules||{}))for(const [k,v] of Object.entries(signals))line('#'+key+' · '+k,fmt(v));
+    }catch(e){summary.textContent=e.message;}
+  }
+  pick.onchange=()=>update(true);seek.oninput=id.oninput=copy.oninput=()=>update();update(true);
+}
 function fieldEditor(n){
-  panel('Math field');
+  const rule=n.type==='particle_rule',language=rule?Particle:Fields;
+  panel(rule?'Particle rule':'Math field');
   const d=state.doc,top=el(sheet,'div','fieldPreview'),cv=el(top,'canvas');
   cv.width=d.width;cv.height=d.height;
   cv.style.width='min(100%, '+(19*d.width/d.height)+'vh)';
@@ -909,9 +970,9 @@ function fieldEditor(n){
   seek.setAttribute('aria-label','Field frame');
   const bar=el(sheet,'div','row'),recipes=el(bar,'select');
   recipes.setAttribute('aria-label','Field recipes');
-  const menu=[['Current field',Fields.code(n)]];
-  for(const [name,source] of Object.entries(Fields.presets))if(n.inputs.length||name!=='Surface bands')menu.push([name,source]);
-  for(const v of d.nodes)if(v!==n&&Fields.active(v.type)&&v.type===n.type)menu.push([caption(v),Fields.code(v)]);
+  const menu=[['Current field',language.code(n)]];
+  for(const [name,source] of Object.entries(language.presets))if(n.inputs.length||name!=='Surface bands')menu.push([name,source]);
+  for(const v of d.nodes)if(v!==n&&v.type===n.type)menu.push([caption(v),language.code(v)]);
   const stash='field.library.'+n.type;
   let saved=[];
   try{saved=JSON.parse(localStorage.getItem(stash)||'[]');if(!Array.isArray(saved))saved=[];}catch{}
@@ -920,15 +981,15 @@ function fieldEditor(n){
   button(bar,'Load',()=>{area.value=menu[recipes.selectedIndex][1];render();},'');
   const area=el(sheet,'textarea','fieldCode');
   area.maxLength=4096;area.setAttribute('aria-label','Field formula');
-  area.spellcheck=false;area.autocapitalize='off';area.value=Fields.code(n);
+  area.spellcheck=false;area.autocapitalize='off';area.value=language.code(n);
   const note=el(sheet,'small','fieldReport');note.setAttribute('role','status');
   const apply=button(sheet,'Apply field',()=>edit(()=>{n.field=area.value;}),'tile primary');
   const groups=el(sheet,'div','fieldGroups');
   const help=el(sheet,'details','nodeSettings');el(help,'summary','','Inputs and operations');
-  el(help,'p','',Fields.help);
-  el(help,'p','',Fields.slots.join(' · '));
-  el(help,'p','',Fields.ops.filter(v=>v!=='neg').join('  '));
-  el(help,'p','','Use if(test, yes, no), clamp(value, low, high) and mix(a, b, weight). Tap the preview to inspect intermediate values.');
+  el(help,'p','',language.help);
+  el(help,'p','',(rule?Particle.domain.slots:Fields.slots).join(' · '));
+  el(help,'p','',Fields.ops.filter(v=>v!=='neg'&&(!rule||v!=='sample')).join('  '));
+  el(help,'p','',rule?'Use Inspect particles to follow a particle by ID after applying.':'Use if(test, yes, no), clamp(value, low, high) and mix(a, b, weight). Tap the preview to inspect intermediate values.');
   const name=field('Recipe name','text',n.label||'My field');
   const save=button(sheet,'Save formula on device',()=>{
     const label=name.value.trim();
@@ -951,9 +1012,9 @@ function fieldEditor(n){
     clearTimeout(timer);if(!area.isConnected)return;
     groups.replaceChildren();frame.textContent='F '+seek.value;
     const ctx=cv.getContext('2d');ctx.clearRect(0,0,d.width,d.height);
-    status.textContent='Tap a pixel to inspect';currentDoc=null;
+    status.textContent=rule?'Draft point positions · Apply to update the graph':'Tap a pixel to inspect';currentDoc=null;
     try{
-      const program=Fields.compile(area.value);
+      const program=language.compile(area.value);
       const draft={...d,nodes:d.nodes.map(v=>v.id===n.id?{...v,field:area.value,bypass:false}:v)};
       Engine.validate(draft);
       const sampled=Motion.sample(draft,+seek.value);
@@ -961,13 +1022,13 @@ function fieldEditor(n){
         ctx.putImageData(new ImageData(read(),d.width,d.height),0,0);
       });
       currentDoc=sampled;
-      note.textContent=program.steps.length+' operations per pixel · '+program.groups.length+' groups';
+      note.textContent=program.steps.length+' operations per '+(rule?'particle':'pixel')+' · '+program.groups.length+' groups';
       for(const g of program.groups)el(groups,'code','',g.name+'('+g.inputs.join(', ')+') → number');
       apply.disabled=save.disabled=false;
     }catch(e){note.textContent=e.message;apply.disabled=save.disabled=true;}
   }
   cv.onclick=e=>{
-    if(!currentDoc)return;
+    if(!currentDoc||rule)return;
     const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*d.width/r.width),y=Math.floor((e.clientY-r.top)*d.height/r.height);
     if(x<0||y<0||x>=d.width||y>=d.height)return;
     const p=Fields.probe(Engine,currentDoc,n.id,x,y);

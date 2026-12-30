@@ -79,6 +79,24 @@ module.exports=async(page,assert)=>{
     await tap('Undo stage change');await saved();assert.equal((await stored()).tracks[1].parent,0);
     await page.reload();await saved();assert.equal(await output(),start);
     console.log('Named points, animated hand attachment, transform, seek, layer order and restore passed');
+    await page.evaluate(async()=>{
+      const show=Object.assign(Stage.show(),{width:160,height:80,fps:30});
+      show.tracks.push(Stage.graph(show,Particle.example(Engine),0));
+      await Cut.open(show);
+    });
+    await saved();await tap('Graph inputs');
+    const original=await output();
+    await field('Beam length',66);await saved();
+    assert.deepEqual(JSON.parse((await stored()).tracks[0].graph).variables.beamLength,[66]);
+    assert.notEqual(await output(),original);
+    await control('Graph node').selectOption('20');
+    await field('Light % value',70);await saved();
+    await page.screenshot({path:'clip-particles.png'});
+    await tap('Undo stage change');await saved();
+    assert.equal(JSON.parse((await stored()).tracks[0].graph).nodes.find(n=>n.id===20).p.intensity,30);
+    await page.reload();await saved();
+    assert.deepEqual(JSON.parse((await stored()).tracks[0].graph).variables.beamLength,[66]);
+    console.log('Independent clip controls, undo and reload passed');
     console.log('PixelFX gallery, pose edit, undo, slideshow sequence, captions, reload, GIF, VTT and editable round trip passed');
   }catch(e){await page.screenshot({path:'stage-error.png'});throw e;}
 };
