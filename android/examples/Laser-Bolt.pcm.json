@@ -1,0 +1,404 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Laser Bolt · Particle graph",
+  "width": 128,
+  "height": 32,
+  "output": 8,
+  "nodes": [
+    {
+      "id": 18,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "count": 14,
+        "seed": 2,
+        "origin": "Top left",
+        "x": 108,
+        "y": 16,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 180,
+        "variation": 120
+      },
+      "label": "Steady trail",
+      "expressions": {
+        "seed": "trailSeed"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "size": 40,
+        "rate": 150,
+        "width": 80,
+        "amount": 60,
+        "stream": 0
+      },
+      "label": "Waver and cool",
+      "expressions": {
+        "size": "beamLength"
+      },
+      "field": "dx = -size*0.8 - age*(rate + width*r0)\nendX = -(3 + 4*r1)*(1-progress*0.5)\ndy = 0.5 + sin(dx*0.25 + phase*tau*2)*(0.5 + progress*1.5) + (2*r2-1)*amount/100*progress\nvisible = dx+endX >= 2-ox && rand(frame,floor(1000*r3)) >= progress*0.5\nindex = if(progress < 0.3,0,if(progress < 0.6,1,2))\nglow = if(progress < 0.4,1-progress,0)"
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a94",
+        "c1": "#ff4d5e",
+        "c2": "#d8243a",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 30,
+        "lightColor": "#ff4d5e"
+      },
+      "label": "Cooling dashes"
+    },
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 108,
+        "originY": 16,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#2a0610",
+        "c1": "#5c0d1c",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "field": "cap(d) = if(d < 3, sqrt(max(0,1-pow((3-d)/3,2))), 1)\ntaper(q) = width/10*pow(max(0,1-q),0.9) + 0.5\nwave(d,t) = 1 + amount/100*sin(d*0.9 - t*tau*4)\ndist = 3 - x\nalong = dist / (size + 3)\nradius = taper(along)*cap(dist)*wave(dist,phase)\nside = abs(y-0.5) / max(radius,0.000001)\nedge = side <= 1 || (along <= 0.5 && rand(floor(x),frame) <= 0.6)\nalpha = along >= 0 && along <= 1 && side <= 1.2 && edge\npulse = fract(dist*0.05 - phase*rate) < 0.12\nband = if(side < 0.22, if(along < 0.6,7,6), if(side < 0.45,6-(along > 0.5), if(side < 0.72,4,if(side <= 1,3,2))))\nindex = band + if(side < 0.72,pulse,0)",
+      "label": "Tapered plasma",
+      "expressions": {
+        "size": "beamLength"
+      }
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        20,
+        1
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 52,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 16,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Two strands",
+      "expressions": {
+        "count": "2*(-floor(-beamLength*0.7)-2)"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 40,
+        "rate": 3,
+        "width": 220,
+        "amount": 45,
+        "stream": 0
+      },
+      "expressions": {
+        "size": "beamLength"
+      },
+      "label": "Spiral depth",
+      "field": "dist = 2 + id%(count/2)\na = dist*amount/100 - phase*tau*rate + if(id>=count/2,pi,0)\ndx = -dist\ndy = 0.5 + sin(a)*(width/100*(1-dist/size)+0.6)\nvisible = cos(a)>0.3\nindex = if(cos(a)>0.8,0,1)"
+    },
+    {
+      "id": 23,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffd0d4",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Spiral sparks"
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        23
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 14,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 109,
+        "originY": 16,
+        "size": 5,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#2a0610",
+        "c1": "#5c0d1c",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Head glint",
+      "field": "ax = abs(floor(x))\nay = abs(floor(y))\nreach = max(ax,ay)\nalpha = (reach <= size && min(ax,ay) == 0) || (ax == 1 && ay == 1 && size >= 3)\nindex = if(reach == 0,7,if(reach > 0.6*size,4,6))",
+      "expressions": {
+        "size": "3+round(1.5+0.5*sin(frame/15*4*pi))"
+      }
+    },
+    {
+      "id": 16,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 15,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 109,
+        "y": 16,
+        "align": "Row center",
+        "radius": 14,
+        "color": "#ffd0d4",
+        "intensity": 50,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      },
+      "expressions": {
+        "radius": "4+2*(3+round(1.5+0.5*sin(frame/15*4*pi)))"
+      }
+    },
+    {
+      "id": 17,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        16,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 2,
+      "type": "segment_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 109,
+        "y": 16,
+        "align": "Row center",
+        "x2": 68,
+        "y2": 16,
+        "radius": 9,
+        "color": "#d8243a",
+        "intensity": 40,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      },
+      "expressions": {
+        "x2": "108-beamLength"
+      }
+    },
+    {
+      "id": 5,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        17,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 3,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 106,
+        "y": 16,
+        "align": "Row center",
+        "radius": 20,
+        "color": "#d8243a",
+        "intensity": 50,
+        "pulse": 50,
+        "cycles": 2,
+        "phase": 0
+      }
+    },
+    {
+      "id": 6,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        5,
+        3
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 4,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 109,
+        "y": 16,
+        "align": "Row center",
+        "radius": 6,
+        "color": "#ffffff",
+        "intensity": 25,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      }
+    },
+    {
+      "id": 7,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        6,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 8,
+      "type": "light_pass",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "view": "Composite",
+        "gain": 100
+      }
+    }
+  ],
+  "frames": 15,
+  "fps": 30,
+  "loop": true,
+  "points": [
+    {
+      "name": "Origin",
+      "x": 108,
+      "y": 16
+    }
+  ],
+  "variables": {
+    "beamLength": [
+      40
+    ],
+    "trailSeed": [
+      2
+    ]
+  }
+}

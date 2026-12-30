@@ -1,0 +1,56 @@
+# Particle graphs in Preview 0.35.0
+
+## Try a character attack
+
+Open [Attack Lab](examples/Attack-Lab.pcm.json) through **Assets → Open file**. Play once or scrub from the charge to the flash. Lightning call is a bundled PixelFX performance. Storm Hand is a separate native graph. Its origin follows the near hand for the first 54 frames of the 90-frame scene at 30 fps.
+
+1. Select **Storm Hand → Graph inputs**. Change `sparks` for the number of burst particles, `force` for their launch speed and `seed` for a different arrangement. Keep the seed fixed when comparing two speeds.
+2. Choose a node in the same tab to tune its static settings. Try changing the light on **Particle paint**. The clip owns a copy of the graph. Undo or reopen the show to check your saved values.
+3. In **Transform**, inspect the graph's **Pivot**, the layer it follows and the **Near hand** point. The whole effect moves in the hand's coordinate system. Released sparks still move with the hand. World-space trails need a history of past positions.
+4. Open [Storm Hand](examples/Storm-Hand.pcm.json) separately for its complete 15-node graph. Edit keys, expressions and rules there. The clip panel exposes scalar integer variables and supported static native settings. It leaves animated and expression-driven fields under graph control.
+
+## Inspect a moving trail
+
+Open **Assets → Laser Bolt · Particle graph** or [the project file](examples/Laser-Bolt.pcm.json). Select the output or a particle node and tap **Inspect particles**. Pick **Cooling dashes**, frame 1, ID 0. Scrub to see age, local and canvas positions, velocity, color, emitted light and individual rule values. A live particle can be hidden by a rule. Copy 0 is the newest live occurrence of that ID. Older overlapping occurrences have higher copy numbers.
+
+The graph shares `beamLength` and `trailSeed` across nodes. Inspect the painted dashes at node 20 and the spiral sparks at node 23. Select rule 19 and choose **Edit particle rule** to trace the dash endpoints. The body, glint and light sources remain separately editable. The earlier light study is useful to isolate the stationary passes.
+
+## Build an emitter
+
+Start with **Particle emitter → Particle motion → Particle paint**. For a one-shot spray, choose Burst, 32 particles, 350 ms life, 150 ms extra life, a direction of −90°, spread of 80° and a speed of 70 px/s. Set paint to Streak and increase Fade. Add a Light pass after paint to tune the composite. Motion and rules are optional. Chain either between the emitter and paint. Paint produces an image for blending.
+
+| Schedule | Behavior |
+| --- | --- |
+| Beat | Equal birth intervals over a repeating period. |
+| Cycle | Seeded birth offsets over a repeating period. |
+| Stream | One particle at a time at the chosen rate until the count is exhausted. |
+| Burst | All particles start together. |
+| Array | Persistent indexed points after Start. The period supplies the reference lifetime. |
+
+Start, period, life and extra life use milliseconds. Period 0 uses the timeline duration. At Start 0, repeating schedules include particles from prior periods to make a continuous loop. Use a period that divides the timeline for a seamless repeat and check any animated inputs as well. Each emitter supports 1–512 IDs and at most 1,024 simultaneous instances including overlaps.
+
+Motion evaluates the trajectory at the sampled age. Positive Y points down. Drag is linear, with the displayed value divided by 100. Drift adds horizontal speed and Sway adds horizontal oscillation over the lifetime. A jump to a frame gives the same state as sequential playback. Changing a motion parameter recalculates the trajectory at that frame. There is no accumulated simulation.
+
+Paint supports Pixel, Line, Streak, Disc and Cross. Line uses the endpoint offset. Streak points back along velocity. The four colors span successive quarters of a lifetime. Opacity uses ordered dithering. Light is independent of opacity, so fade glow explicitly when needed. Visible cells use integer coordinates while light retains subpixel position.
+
+## Rules and chat
+
+Particle rule uses the bounded [field language](FIELDS.md). Choose a preset or write one assignment per line. For a shrinking wave that fades with age, try
+
+```text
+dy = sin(tau*rate*progress + r0*tau)*amount
+scale = 1-progress*0.6
+alpha = 1-progress
+glow = 1-progress
+```
+
+- Inputs include `id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau` and `r0` through `r7`. Age, life and time use seconds. Progress is age divided by life. Phase is frame divided by frame count.
+- Random values depend on seed, particle ID and stream. Use different streams for independent variation. Repeating copies share their ID's draws.
+- `dx dy` add local displacement. `speedX speedY` replace instantaneous velocity. `endX endY` set line offsets. `visible` gates drawing. `index` selects color 0–3. `alpha scale glow` multiply existing values.
+- Chat can call `probe_particle` with `{"frame":0,"node_id":20,"particle_id":0}`, stage `{"op":"variable","key":"beamLength","value":60}`, then probe the same ID before committing. The `field` operation also edits particle rules. A scripted tool test covers this transaction and undo.
+
+## Verification
+
+Run `node --test android/tests/particle.test.cjs` from the repository root. The [test](tests/particle.test.cjs) renders the bundled PixelFX projectile and the native graph at 128 × 32, origin (108, 16), 30 fps. It compares base RGBA, emission and final RGBA for 15 frames at lengths 20, 40, 56 and 80 with seeds 2, 7 and 42. All 180 cases matched byte for byte. The test also checks seeking. This covers a stationary origin and those inputs. Arbitrary backgrounds, motion paths and the other catalog entries need their own comparisons.
+
+[Roadmap](PIXELFX-ROADMAP.md) · [PixelFX license](assets/pixelfx/LICENSE)
