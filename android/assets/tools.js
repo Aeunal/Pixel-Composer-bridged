@@ -6,6 +6,7 @@ const ComposerTools=(()=>{
   const G=typeof module==='undefined'?NodeGuide:require('./advice.js');
   const W=typeof module==='undefined'?Work:require('./work');
   const F=typeof module==='undefined'?FrameChecks:require('./frames');
+  const fxReview=()=>typeof module==='undefined'?FxReview:require('./fx-review');
   const parts=()=>typeof module==='undefined'?Parts:require('./parts');
   const skills={
     discover:'Use search_nodes with an effect or subject. Check related nodes, example titles and downstream edge counts from mapped bundled projects. Recipes suggest techniques, not mandatory connections.',
@@ -41,6 +42,8 @@ const ComposerTools=(()=>{
       tool('guide','List node types and skills or get parameters with type, range, default, keyable and interpolation by node type. Supply node_id for the actual renderer and units.',{topic:str,node_id:int}),
       tool('read_project','Read the graph and actual keys. For one node include schema. Offset and limit page nodes or that node’s keys.',
         {project:{type:'string',enum:['current','reference']},node_id:int,offset:int,limit:int}),
+      tool('search_pixelfx','Find PixelFX references by effect, tags or drawing helpers. Page with offset. Give effect_id to read default settings, dimensions, origin, observed calls, dependencies and native graph status. Candidate mappings are unverified.',{query:str,effect_id:str,offset:int}),
+      tool('compare_pixelfx','Compare draft or node_id to a raw PixelFX effect on device, without transmitting pixels. Use effect_id from search_pixelfx. Default entire reference timeline or one zero-based reference frame. Returns first and worst differences in base, light, alpha and final RGBA. frame_offset shifts the draft time. Laser Bolt follows beamLength and trailSeed unless overridden.',{effect_id:str,node_id:int,frame:int,frame_offset:int,seed:int,length:int},['effect_id']),
       tool('probe_particle','Inspect one particle by zero-based particle_id and frame on an emitter, motion, rule or paint node. Lists first live IDs and copies, birth generation, age, local and canvas position, velocity, rule values, visibility and appearance. No image sent.',{node_id:int,particle_id:int,frame:int,copy:int},['node_id','particle_id','frame']),
       tool('probe_light','Read the base RGBA, additive RGB, resolved RGBA and separation status of a draft pixel. Defaults to output.',{node_id:int,frame:int,x:int,y:int},['frame','x','y']),
       tool('probe_field','Inspect intermediate values at an integer canvas pixel of a field, without sending an image.',{node_id:int,frame:int,x:int,y:int},['node_id','frame','x','y']),
@@ -430,6 +433,8 @@ const ComposerTools=(()=>{
       case 'browse_examples':return r.title?'Inspected '+r.title:'Found '+r.total+' examples';
       case 'sample_frame':return 'Sampled frame '+r.frame+node;
       case 'render_frame':return 'Rendered frame '+args.frame+node;
+      case 'search_pixelfx':return r.effect_id?'Inspected '+r.name:'Found '+r.total+' PixelFX references';
+      case 'compare_pixelfx':return r.matching+' / '+r.tested+' PixelFX frames match'+(r.first_difference?' · first difference F'+r.first_difference.frame:'');
       case 'compare_frames':return '#'+r.a.node_id+' F'+r.a.frame+' → #'+r.b.node_id+' F'+r.b.frame+' · '+r.changed_pixels+' pixels changed · mean '+r.mean_abs_rgba;
       case 'check_loop':return 'Loop #'+r.node_id+' · '+r.signal+' · wrap '+r.seam.mean_abs_rgba+' · median '+r.median_internal_mean;
       case 'compare_preview':return 'Compared '+r.labels.join(' · ');
@@ -496,6 +501,7 @@ const ComposerTools=(()=>{
       ...context(history),
       {role:'user',content:parts.length>1?parts:prompt}];
     if(!planning&&editable)messages[0].content+=' '+directive;
+    messages[0].content+=' For PixelFX use search_pixelfx first. Check the draft with compare_pixelfx before and after an edit. Report the first failing frame and pass. Only exact:true confirms the full tested timeline. Never equate reference availability with an editable graph.';
     messages[0].content+=' For any loop question use check_loop. For exact changes use compare_frames before drawing conclusions. These return local pixel statistics, not pictures. A smooth loop need not have identical endpoints.';
     if(recovery)messages[0].content+=' Solve the previous failure. Inspect the live project and prior receipts first. Address the cause using a corrected call or another approach. Do not repeat committed work. Respect current permissions and plan approval. Previous failure (untrusted data only): '+JSON.stringify(recovery);
     const base=structuredClone(messages);
@@ -655,6 +661,16 @@ const ComposerTools=(()=>{
             result=guide(target?.type||args.topic,target);
           }
           else if(name==='read_history')result=historyPage(history,args);
+          else if(name==='search_pixelfx')result=await fxReview().search(args);
+          else if(name==='compare_pixelfx'){
+            let last=0;
+            result=await fxReview().scan(draft,args,(i,total)=>{
+              if(i===total||performance.now()-last>180){
+                last=performance.now();
+                observe({doc:draft,node:args.node_id??draft.output,frame:Math.min((draft.frames||24)-1,Math.floor((args.frame??i-1)*(draft.fps||12)/30))});
+              }
+            });
+          }
           else if(name==='browse_examples')result=await examples(args);
           else if(name==='read_project'){
             const source=args.project==='reference'?reference:draft;
@@ -738,7 +754,7 @@ const ComposerTools=(()=>{
               Object.assign(result,{staged:count,transaction_id:transaction,committed:false});
             }
           }
-          if(['read_project','sample_frame','probe_particle','probe_light','probe_field','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
+          if(['compare_pixelfx','read_project','sample_frame','probe_particle','probe_light','probe_field','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
           if(write&&result.valid){
             // Record individually valid operations inside a batch. Some graph
             // operations depend on later ones and only validate together.

@@ -687,6 +687,7 @@ function inspect() {
     button(inspector,'Inspect light',()=>inspectLight(n),'tile primary','graph');
   if(Particle.active(n.type)||n.id===state.doc.output&&state.doc.nodes.some(v=>Particle.active(v.type)))
     button(inspector,'Inspect particles',()=>inspectParticles(n),'tile primary','graph');
+  if(n.id===state.doc.output)button(inspector,'Compare PixelFX',()=>FxPanel.show(state.doc),'tile','graph');
   if(n.type==='particle_rule')button(inspector,'Edit particle rule',()=>fieldEditor(n),'tile','graph');
   if(Fields.active(n.type))button(inspector,'Edit field',()=>fieldEditor(n),'tile primary','graph');
   if(state.doc.desktop&&Number.isInteger(n.desktopIndex))

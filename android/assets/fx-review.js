@@ -1,0 +1,204 @@
+'use strict';
+// Compare reference pixels and native draft surfaces without sending images.
+// A tested example is distinct from a match measured on the user's draft.
+const FxReview=(()=>{
+  const S=typeof module==='undefined'?Stage:require('./stage');
+  const E=typeof module==='undefined'?Engine:require('./engine');
+  const R=typeof module==='undefined'?Execution:require('./execution');
+  const index=typeof module==='undefined'?FxIndex:require('./fx-index');
+  const factories={'projectiles/laser-bolt':()=>E.particles.example(E)};
+  const verified={'projectiles/laser-bolt':{example:'Laser Bolt · Particle graph',inputs:{length:'beamLength',seed:'trailSeed'},
+    evidence:'15 frames at 30 fps, lengths 20/40/56/80, seeds 2/7/42, transparent. Base, emission and composite.'}};
+  const channels=['base','light','alpha','final'];
+  const keyFor=doc=>Object.keys(verified).find(id=>Object.values(verified[id].inputs).every(k=>doc.variables?.[k]));
+  const round=n=>Math.round(n*100000)/100000;
+  function record(id){
+    if(!Object.hasOwn(index.records,id))throw Error('Unknown effect. Use search_pixelfx for an effect_id.');
+    return index.records[id];
+  }
+  function matches(id,m,query){
+    const item=record(id);
+    const hay=[id,m.meta.name,m.meta.desc,...(m.meta.tags||[]),...item.helpers,...item.children,...Object.keys(item.calls),
+      ...Object.keys(m.meta.options||{}),verified[id]?'verified editable':'',m.act?'rig':''].join(' ').toLowerCase();
+    return query.trim().toLowerCase().split(/\s+/).every(t=>hay.includes(t));
+  }
+  function detail(id,m){
+    const row=record(id),q=m.meta;
+    return {effect_id:id,name:q.name,description:q.desc,size:q.size,origin:q.origin,loop:!!q.loop,frames:row.frames,fps:index.hz,
+      rig:!!m.act,factory:!!m.create,back:row.back,options:q.options||{},drawing_calls:row.calls,helpers:row.helpers,
+      children:row.children,mapping:map(id),coverage:verified[id]||'Reference only',source:index.revision};
+  }
+  async function search({query='',effect_id,offset=0}={}){
+    const {fx}=await S.ready();
+    if(effect_id)return detail(effect_id,fx[effect_id]);
+    if(!Number.isInteger(offset)||offset<0||typeof query!=='string')throw Error('Use a text query and nonnegative offset.');
+    const ids=Object.keys(fx).filter(id=>matches(id,fx[id],query));
+    return {total:ids.length,offset,results:ids.slice(offset,offset+8).map(id=>({effect_id:id,name:fx[id].meta.name,
+      rig:!!fx[id].act,verified_example:!!verified[id],size:fx[id].meta.size}))};
+  }
+  // Raw channel errors include hidden RGB. The alpha pass isolates silhouette errors.
+  function diff(a,b,w,pass){
+    let left=w,right=-1,top=Infinity,bottom=-1,changed=0,sum=0,max=0,at=-1;
+    const first=pass==='alpha'?3:0,last=pass==='light'?3:4;
+    for(let j=0;j<a.length;j+=4){
+      let delta=0;
+      for(let k=first;k<last;k++){
+        const v=Math.abs(a[j+k]-b[j+k]);sum+=v;delta=Math.max(delta,v);
+      }
+      if(!delta)continue;
+      if(delta>max){max=delta;at=j;}
+      changed++;
+      const x=(j/4)%w,y=Math.floor(j/4/w);
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    const r={changed,mae:round(sum*4/(a.length*(last-first))),peak:max};
+    if(changed)Object.assign(r,{bounds_xywh:[left,top,right-left+1,bottom-top+1],
+      peak_xy:[at/4%w,Math.floor(at/4/w)],reference:[...a.slice(at+first,at+last)],draft:[...b.slice(at+first,at+last)]});
+    return r;
+  }
+  function picture({reference,draft},pass){
+    const a=reference[pass],b=draft[pass],left=a.slice(),right=b.slice(),heat=new Uint8ClampedArray(a.length);
+    for(let i=0;i<a.length;i+=4){
+      if(pass==='alpha'){
+        left.fill(a[i+3],i,i+3);right.fill(b[i+3],i,i+3);
+      }
+      if(pass==='light'||pass==='alpha')left[i+3]=right[i+3]=255;
+      let delta=0;
+      for(let k=0;k<4;k++)delta=Math.max(delta,Math.abs(left[i+k]-right[i+k]));
+      if(!delta)continue;
+      const v=Math.max(80,delta);
+      const missing=pass==='alpha'?a[i+3]>b[i+3]:left[i+3]>right[i+3];
+      const extra=pass==='alpha'?a[i+3]<b[i+3]:left[i+3]<right[i+3];
+      heat[i]=extra?29:v;heat[i+1]=missing?53:v;heat[i+2]=extra?v:61;heat[i+3]=255;
+    }
+    return [left,right,heat];
+  }
+  function place(data,w,h,W,H,dx,dy){
+    if(!dx&&!dy&&w===W&&h===H)return data;
+    const result=new Uint8ClampedArray(W*H*4),x=Math.max(0,-dx),end=Math.min(w,W-dx);
+    if(x<end)for(let y=Math.max(0,-dy);y<Math.min(h,H-dy);y++)
+      result.set(data.subarray((y*w+x)*4,(y*w+end)*4),((y+dy)*W+x+dx)*4);
+    return result;
+  }
+  async function open(doc,{effect_id=keyFor(doc),node_id=doc.output,frame_offset=0,seed,length}={}){
+    const row=record(effect_id),{fx,core}=await S.ready(),m=fx[effect_id],meta=m.meta;
+    if(!Number.isInteger(frame_offset)||Math.abs(frame_offset)>360)throw Error('Use an integer frame offset from −360 to 360.');
+    if(!doc.nodes.some(n=>n.id===node_id))throw Error('Unknown node. Read the project for node IDs.');
+    const [W,H]=meta.size,[x,y]=meta.origin,w=doc.width,h=doc.height,frames=doc.frames||24,fps=doc.fps||12;
+    const origin=doc.points?.find(p=>p.name==='Origin'),dx=origin?x-origin.x:0,dy=origin?y-origin.y:0;
+    const options={},binding=verified[effect_id]?.inputs||{};
+    for(const [key,value] of Object.entries({length,seed})){
+      const v=value??(binding[key]?doc.variables?.[binding[key]]?.[0]:undefined);
+      if(v===undefined)continue;
+      if(!Number.isSafeInteger(v)||typeof meta.options?.[key]!=='number'||v<(key==='seed'?0:1)||v>(key==='seed'?999999:512))
+        throw Error('Unsupported reference '+key+' or value outside '+(key==='seed'?'0–999999':'1–512')+'. Check search_pixelfx defaults.');
+      options[key]=v;
+    }
+    const warnings=[];
+    if(W!==w||H!==h)warnings.push('Canvas mismatch. Comparing only the reference viewport.');
+    if(!origin)warnings.push('No Origin point. Using the top left.');
+    else if(dx||dy)warnings.push('Origin differs. Aligned by the named Origin point.');
+    if(frames!==row.frames||fps!==30||!!meta.loop!==(doc.loop!==false))warnings.push('Timeline differs. Sampling draft at reference times, wrapping loops or holding the last frame.');
+    if(frame_offset)warnings.push('A draft time offset is active.');
+    const info={effect_id,node_id,reference_size:[W,H],reference_origin:[x,y],draft_shift:[dx,dy],frame_offset,options,
+      reference_frames:row.frames,loop:!!meta.loop,fps:30,warnings};
+    const f=core.createFrame(W,H),empty=new Uint8ClampedArray(w*h*4);
+    const run=new R();run.device=null;
+    const budget={...E.limits,cache:Math.min(E.limits.cache,8*1024*1024)};
+    let instance,last=-1;
+    function read(frame){
+      if(!Number.isInteger(frame)||frame<0||frame>=row.frames)throw Error('Use a PixelFX frame from 0 to '+(row.frames-1));
+      if(last<0||frame<=last){instance=core.createFx(m,{...options,x,y});last=0;}
+      while(last<frame){instance.update(1/30);last++;}
+      core.clearFrame(f);instance.draw(f);
+      const reference={base:new Uint8ClampedArray(f.color.buffer).slice(),light:new Uint8ClampedArray(f.light.buffer).slice(),
+        final:core.composite(f,new Uint8ClampedArray(W*H*4))};
+      reference.alpha=reference.final;
+      const n=Math.floor(frame*fps/30)+frame_offset;
+      const at=doc.loop===false?Math.max(0,Math.min(frames-1,n)):(n%frames+frames)%frames;
+      let draft;
+      run.visit(doc,at,[node_id],budget,(_,version,get)=>{
+        const data=get(),pair=E.lighting.split(data);
+        const aligned=a=>place(a,w,h,W,H,dx,dy).slice();
+        draft={base:aligned(pair?.base||data),light:aligned(pair?.light||empty),final:aligned(data),separated:!!pair};
+        draft.alpha=draft.final;
+      });
+      const errors=Object.fromEntries(channels.map(k=>[k,diff(reference[k],draft[k],W,k)]));
+      return {frame,draft_frame:at,errors,reference,draft};
+    }
+    return {info,read,close:()=>run.clear()};
+  }
+  async function scan(doc,args={},onProgress=()=>{},cancelled=()=>false){
+    const job=await open(doc,args);
+    const {info}=job,one=args.frame!==undefined,from=one?args.frame:0,end=one?from+1:info.reference_frames;
+    const stats=Object.fromEntries(channels.map(k=>[k,{changed_frames:0,changed_pixels:0,first:null,worst:null}]));
+    const report={...info,scope:one?'single frame':'complete reference timeline',tested:0,matching:0,first_difference:null,passes:stats};
+    let previous,initial,then=performance.now(),worstTime=0,work=0;
+    const [W,H]=info.reference_size;
+    const jump=(a,b)=>({reference:diff(a.a,b.a,W,'final').mae,draft:diff(a.b,b.b,W,'final').mae});
+    if(one&&!Number.isInteger(from)){job.close();throw Error('Use an integer reference frame.');}
+    try{
+      for(let i=from;i<end;i++){
+        if(cancelled())throw Error('Comparison cancelled');
+        const start=performance.now(),{reference,draft,errors,draft_frame}=job.read(i);
+        const passes=channels.filter(k=>errors[k].changed>0);
+        report.tested++;
+        if(!passes.length)report.matching++;
+        else report.first_difference??={frame:i,draft_frame,passes};
+        for(const k of passes){
+          const r=stats[k],q=errors[k];
+          r.changed_frames++;r.changed_pixels+=q.changed;r.first??=i;
+          if(!r.worst||r.worst.mae<q.mae)r.worst={frame:i,draft_frame,...q};
+        }
+        if(!draft.separated&&info.warnings.every(s=>!s.startsWith('Flat output')))
+          info.warnings.push('Flat output on one or more frames. Measuring as base with zero separate light.');
+        if(!one){
+          const cur={a:reference.final.slice(),b:draft.final.slice()};
+          if(previous){
+            const q=jump(previous,cur),gap=Math.abs(q.reference-q.draft);
+            if(!report.motion||report.motion.gap<gap)report.motion={to_frame:i,...q,gap:round(gap)};
+          }
+          initial??=cur;previous=cur;
+        }
+        const ms=performance.now()-start;work+=ms;worstTime=Math.max(worstTime,ms);
+        if(performance.now()-then>14||i===end-1){
+          onProgress(report.tested,end-from);
+          if(i!==end-1)await new Promise(resolve=>setTimeout(resolve,0));
+          then=performance.now();
+        }
+      }
+      if(!one&&info.loop&&previous)report.seam=jump(previous,initial);
+      report.exact=!one&&!info.warnings.some(w=>!w.startsWith('Flat output'))&&report.matching===info.reference_frames;
+      report.timing_ms={mean:round(work/report.tested),max:round(worstTime)};
+      report.guidance=[];
+      if(report.first_difference){
+        const {frame,passes}=report.first_difference;
+        report.guidance.push('First difference F'+frame+' · '+passes.join(', ')+'. '+(passes.includes('base')?
+          'Inspect shape, palette, pivot and particle visibility.':passes.includes('light')?
+          'Inspect light strength, falloff and subpixel placement with probe_light.':'Inspect opacity and compositing.'));
+      }
+      if(report.seam)report.guidance.push('Wrap MAE compares last to first. Compare to reference motion before treating a jump as a defect.');
+      return report;
+    }finally{job.close();}
+  }
+  // Mapping candidates are leads for reconstruction. Only fixtures can
+  // promote a recipe to verified. An imported helper may cover multiple calls.
+  const routes={
+    line:'pixel_line',px:'pixel_shape',dot:'particle_paint',disc:'particle_paint',shade:'math_field',
+    glow:'radial_light',glowLine:'segment_light',glowRing:'ring_light',light:'radial_light',
+    add:'light_pass',each:'math_field',put:'math_field',circle:'pixel_shape',rect:'pixel_shape',
+    ellipse:'math_field',ring:'math_field',polyline:'pixel_line',beam:'math_field',
+    blend:'blend',blendPx:'blend',arc:'math_field',tri:'math_field',poly:'math_field'
+  };
+  function map(id){
+    const r=record(id),ops=Object.keys(r.calls),out={};
+    for(const name of ops)out[name]=routes[name]||null;
+    // A passing graph only proves its recorded recipe and parameter sweep.
+    // No general operator equivalence follows from that fixture.
+    const blocked=r.helpers.filter(k=>['Particles','Blazes','Lights','Bits','chain'].includes(k));
+    return {candidates:out,unmapped:ops.filter(k=>!out[k]),needs_runtime:blocked,
+      helpers_to_review:r.helpers.filter(k=>k.includes('#')||['Particles','Blazes','Lights','Bits','chain'].includes(k))};
+  }
+  return {example:id=>factories[id](),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
+})();
+if(typeof module!=='undefined')module.exports=FxReview;

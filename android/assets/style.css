@@ -653,3 +653,18 @@ select[aria-label="Field recipes"] {flex:1;min-width:0}
 .cutPreview.tracing canvas{cursor:crosshair}
 .pathStats{font-variant-numeric:tabular-nums;font-size:12px;line-height:1.6;color:var(--mint);background:#101920;border-radius:9px;padding:8px 10px;margin-bottom:6px}
 .cutAdd.pathBar{gap:6px}
+.fxReview,.fxFindings{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.fxPick,.fxDesc,.fxPasses{display:flex;align-items:center;gap:7px}
+.fxPick>*{flex:1;min-width:0}.fxPick small{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.fxPick input,.fxPick select,.fxReview>select{font-size:13px;width:100%;min-height:38px}
+.fxPick input[type=range]{padding:0;accent-color:var(--mint)}
+.fxDesc{font-size:12px;color:var(--mint);justify-content:space-between}
+.fxDesc button,.fxPasses button,.fxFindings button{font-size:13px;min-height:36px;padding:5px 9px}
+.fxTriplet{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fxTriplet>div{min-width:0;display:grid;gap:5px}
+.fxTriplet>div:last-child{grid-column:1/3}
+.fxTriplet canvas{width:100%;height:clamp(58px,11vh,130px);object-fit:contain;image-rendering:pixelated;background:repeating-conic-gradient(#181924 0 25%,#10111c 0 50%) 0 / 12px 12px;border-radius:7px}
+.fxTriplet small,.fxSummary,.fxLegend,.fxFindings small{font-size:12px;line-height:1.4;color:var(--dim)}
+.fxPasses button{flex:1;background:var(--tile)}.fxPasses [aria-pressed=true]{color:var(--mint);background:#244440}
+.fxMetric,.fxFindings strong{color:var(--mint);font-size:13px}.fxMetric.warn{color:#ffbc86}
+.fxReview button.tile{margin:0}.fxAudit{font-size:13px;line-height:1.55}.fxAudit summary{padding:10px 0}

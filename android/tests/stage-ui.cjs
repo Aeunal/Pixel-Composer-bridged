@@ -16,6 +16,10 @@ module.exports=async(page,assert)=>{
     await page.tap('#project');await page.tap('#openFX');
     await page.waitForFunction(()=>document.querySelectorAll('.fxCard').length===244,null,{timeout:25000});
     await page.waitForTimeout(900);await page.screenshot({path:'pixelfx-gallery.png'});
+    const category=page.getByLabel('Effect category',{exact:true});
+    await category.selectOption('verified');assert.equal(await page.locator('.fxCard').count(),1);
+    await category.selectOption('reference');assert.equal(await page.locator('.fxCard').count(),243);
+    await category.selectOption({index:0});
     await page.getByLabel('Search PixelFX').fill('fireball throw');
     await page.locator('[data-id="moves/fireball-throw"]').tap();
     await saved();

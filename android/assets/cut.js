@@ -20,6 +20,8 @@ const Cut=(()=>{
       const all=Object.entries(lib.fx);
       el(filter,'option','','All effects').value='';
       el(filter,'option','','With rig').value='rig';
+      el(filter,'option','','Verified graphs').value='verified';
+      el(filter,'option','','Reference only').value='reference';
       for(const cat of lib.categories)el(filter,'option','',title(cat.name)).value=cat.id;
       function renderNext(){
         queued=0;if(!grid.isConnected||!visible.size)return;
@@ -43,15 +45,16 @@ const Cut=(()=>{
       },{root:sheet});
       function list(){
         watcher.disconnect();visible.clear();grid.replaceChildren();
-        const words=search.value.toLowerCase().trim().split(/\s+/);
+
         for(const [id,m] of all){
-          if(filter.value&&!(filter.value==='rig'?m.act:id.startsWith(filter.value+'/')))continue;
-          const desc=[id,m.meta.name,m.meta.desc,...(m.meta.tags||[])].join(' ').toLowerCase();
-          if(!words.every(w=>desc.includes(w)))continue;
+          const verified=!!FxReview.verified[id];
+          if(filter.value&&!(filter.value==='rig'?m.act:filter.value==='verified'?verified:
+            filter.value==='reference'?!verified:id.startsWith(filter.value+'/')))continue;
+          if(!FxReview.matches(id,m,search.value))continue;
           const card=button(grid,'',()=>{closePanel();choose(id);},'fxCard');
           card.dataset.id=id;
           const cv=el(card,'canvas');cv.width=176;cv.height=98;
-          el(card,'strong','',m.meta.name);el(card,'small','',id.split('/')[0]+(m.act?'  ·  Rig':''));
+          el(card,'strong','',m.meta.name);el(card,'small','',id.split('/')[0]+(m.act?'  ·  Rig':'')+(verified?' · Graph verified':''));
           watcher.observe(card);
         }
         note.textContent=grid.childElementCount+' effects · PixelFX by Patch · MIT';

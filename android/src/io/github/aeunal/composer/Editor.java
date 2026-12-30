@@ -74,6 +74,7 @@ public final class Editor extends Activity {
                     switch (name) {
                         case "index.html": type = "text/html"; break;
                         case "style.css": type = "text/css"; break;
+                        case "fx-index.js": case "fx-review.js": case "fx-panel.js":
                         case "cut.js": case "paths.js": case "stage.js": case "compositor.js": case "worker.js": case "pipeline.js": case "scheduler.js":
                         case "streams.js": case "gpu.js": case "resources.js": case "fluid.js": case "volume.js": case "kernels.js": case "registry.js": case "session.js": case "execution.js": case "vault.js":
                         case "cards.js": case "frames.js": case "work.js": case "advice.js": case "tools.js": case "chat.js": case "studio.js": case "parts.js": case "graph.js": case "projects.js": case "archive.js": case "library.js":
