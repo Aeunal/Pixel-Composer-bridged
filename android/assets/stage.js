@@ -252,13 +252,36 @@ const Stage=(()=>{
     const [x,y]=core.skeleton(pose).joints[sockets[name]];
     return [ox+(c.flip?-1:1)*(x+(pose.x||0)),oy+y+(pose.y||0)];
   }
+  function moving(c){
+    return !!(c.path||c.flight||c.parent!==undefined||['Rise','Slide left','Drift'].includes(c.motion));
+  }
+  function canFlow(c){
+    return c.kind==='graph'||c.kind==='fx'&&!c.actor&&!c.target&&c.backdrop==='none'&&!['ground','backdrop'].includes(c.role);
+  }
+  // Auto-select only for a newly recorded or newly guided projectile with
+  // an authored forward pivot. Older projects remain fixed until edited.
+  function setFlow(c,mode){
+    if(!canFlow(c))return;
+    const m=c.kind==='fx'?spec(c):null,tags=m?.tags||[];
+    if(!mode){
+      if(c.flow||!tags.includes('directional')||!tags.includes('projectile')||m.origin[0]<.6*m.size[0])return;
+      mode=tags.includes('arrow')||tags.includes('lance')?'Face travel':'Bend trail';
+    }
+    if(!paths.orientations.includes(mode)||c.world&&mode==='Bend trail')return;
+    c.flow={...(c.flow||paths.flow(mode,tags.includes('rocket')?17:7)),mode};
+    if(mode!=='Fixed'&&(!c.pivot||c.pivot==='Center')){
+      const names=pointNames(c);
+      c.pivot=names.includes('Cue')?'Cue':names.includes('Origin')?'Origin':'Center';
+    }
+  }
   function world(placement,name){
     const {c,state,px,py,x,y,time}=placement,[sx,sy]=point(c,name,state),[dx,dy]=state.shift||[0,0];
-    const a=c.rotation*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
+    if(placement.spine)return paths.warpedPoint(placement,sx,sy);
+    const a=placement.angle??c.rotation*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
     const u=(sx+dx-px)*time.scale,v=(sy+dy-py)*time.scale;
     return [x+u*co-v*si,y+u*si+v*co];
   }
-  function placements(d,frame,fetchLayer,target,past){
+  function placements(d,frame,fetchLayer,target,past,pivotOnly=false){
     const result=new Map(),pending=new Set();
     function resolve(c){
       if(result.has(c))return result.get(c);
@@ -289,8 +312,12 @@ const Stage=(()=>{
             x+=Math.round(target[0])-Math.round(d.width/2);
             y+=Math.round(target[1])-Math.round(d.height/2);
           }
-          const state=fetchLayer(c,time),[px,py]=point(c,c.pivot,state);
-          pos={c,state,time,px,py,x,y,route};
+          if(pivotOnly&&c===target)pos={x,y};
+          else{
+            const state=fetchLayer(c,time),[px,py]=point(c,c.pivot,state);
+            pos={c,state,time,px,py,x,y,route};
+            if(c.flow&&c.flow.mode!=='Fixed')(past??=history(d)).orient(pos,frame);
+          }
         }
       }
       pending.delete(c);result.set(c,pos);return pos;
@@ -513,9 +540,67 @@ const Stage=(()=>{
       if(!values.has(f))values.set(f,where(c,f));
       return values.get(f);
     }
-    const where=(c,f)=>placements(d,f,geometry,c,{fixed}).get(c);
+    // Geometry-only history never seeks the visible effect or caches its
+    // rendered pixels. A tracked target is sampled at each historical tick.
+    const pivots=new Map();
+    function pivotAt(c,f){
+      if(!pivots.has(c))pivots.set(c,new Map());
+      const cache=pivots.get(c);
+      if(!cache.has(f)){
+        if(cache.size>=256)cache.delete(cache.keys().next().value);
+        const pos=placements(d,f,geometry,c,api,true).get(c);
+        cache.set(f,pos&&{x:pos.x,y:pos.y,p:1,t:f*1000/d.fps});
+      }
+      return cache.get(f);
+    }
+    function orient(pos,frame){
+      const {c,time,route}=pos,{flow}=c;
+      if(!moving(c))return;
+      const span=(c.length-1)*1000/d.fps,elapsed=(frame-c.start)*1000/d.fps;
+      let pts=[],angle=0;
+      if(c.path&&c.parent===undefined&&['Still','Zoom','Fade','Pop'].includes(c.motion)){
+        const table=prepared.get(c.path);
+        const clock=paths.live.get(c.path)===frame?table.ms:elapsed;
+        pts=paths.recorded(c.path,table,clock,span);
+        angle=pathAt(c,d,frame).direction*Math.PI/180;
+      }else if(route&&!c.flight.track&&['Still','Zoom','Fade','Pop'].includes(c.motion)){
+        const at=t=>route(span?t/span:0);
+        const a=at(elapsed),b=at(elapsed+1);
+        angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+        // Substeps keep a low-FPS parabola smooth, including the first turn.
+        const start=Math.max(0,elapsed-flow.life);
+        const steps=Math.ceil((elapsed-start)*.12);
+        for(let i=0;i<=steps;i++){
+          const t=i===steps?elapsed:start+i*(elapsed-start)/steps,[x,y]=at(t);
+          pts.push({x,y,p:1,t});
+        }
+      }else{
+        const first=Math.max(c.start,frame-Math.ceil(flow.life*d.fps/1000)-1);
+        for(let f=first;f<frame;f++){
+          const p=pivotAt(c,f);
+          if(p)pts.push(p);else pts.length=0;
+        }
+        pts.push({x:pos.x,y:pos.y,p:1,t:frame*1000/d.fps});
+        if(pts.length===1){
+          const next=frame+1<c.start+c.length&&pivotAt(c,frame+1);
+          if(next)angle=Math.atan2(next.y-pos.y,next.x-pos.x);
+        }
+      }
+      const r=paths.spine(pts,flow,time.scale,angle);
+      pos.angle=r.angle+c.rotation*Math.PI/180+(c.flip?Math.PI:0);
+      if(flow.mode==='Bend trail')pos.spine=r;
+    }
+    const where=(c,f)=>placements(d,f,geometry,c,api).get(c);
     function trace(c,frame,point,ms){
       const out=[];
+      if(c.path&&point==='Pivot'&&paths.live.get(c.path)===frame){
+        const pos=where(c,frame);
+        if(!pos)return out;
+        const table=prepared.get(c.path),end=table.pts.at(-1);
+        const samples=paths.recorded(c.path,table,table.ms,table.ms);
+        const now=frame*1000/d.fps;
+        return samples.map(v=>({x:v.x+pos.x-end.x,y:v.y+pos.y-end.y,p:v.p,t:v.t+now-table.ms}));
+      }
       // Sample in chronological order to share the character's tick clock.
       const first=Math.max(c.start,frame-Math.ceil(ms*d.fps/1000));
       for(let f=first;f<=frame;f++){
@@ -548,7 +633,7 @@ const Stage=(()=>{
       return out;
     }
     function births(c,frame,doc){
-      const now=where(c,frame),angle=c.rotation*Math.PI/180,co=Math.cos(angle),si=Math.sin(angle);
+      const now=where(c,frame),angle=now.angle??c.rotation*Math.PI/180,co=Math.cos(angle),si=Math.sin(angle);
       const factor=c.flip?-1:1,fps=doc.fps||12;
       const clock=(frame-c.start)*c.speed/100*fps/d.fps;
       const shown=Math.floor(clock+1e-8);
@@ -560,7 +645,8 @@ const Stage=(()=>{
       }
       function anchor(pos,x,y){
         const u=((c.flip?doc.width-x:x)-pos.px)*pos.time.scale,v=(y-pos.py)*pos.time.scale;
-        return [pos.x+co*u-si*v,pos.y+si*u+co*v];
+        const a=pos.angle??angle;
+        return [pos.x+Math.cos(a)*u-Math.sin(a)*v,pos.y+Math.sin(a)*u+Math.cos(a)*v];
       }
       return {frame,offset(age,x,y){
         const start=Math.max(0,tick/fps-age)*100/c.speed*d.fps+c.start;
@@ -570,7 +656,8 @@ const Stage=(()=>{
         return [factor*(co*dx+si*dy)/now.time.scale,(-si*dx+co*dy)/now.time.scale];
       }};
     }
-    return {where,trace,births,fixed};
+    const api={where,trace,births,fixed,orient};
+    return api;
   }
   function vtt(d){
     const time=f=>new Date(Math.round(f*1000/d.fps)).toISOString().slice(11,23);
@@ -578,6 +665,6 @@ const Stage=(()=>{
       .map(c=>time(c.start)+' --> '+time(Math.min(d.frames,c.start+c.length))+'\n'+
         c.text.trim().replace(/\r/g,'').replace(/\n\s*\n/g,'\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'\n\n').join('');
   }
-  return {flightPoint,bodyPlanes,layersFor,template,spec,zAt,keyDepth,limbs,history,paths,pathAt,pointNames,point,world,placements,moveLayer,canAttach,ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
+  return {moving,canFlow,setFlow,flightPoint,bodyPlanes,layersFor,template,spec,zAt,keyDepth,limbs,history,paths,pathAt,pointNames,point,world,placements,moveLayer,canAttach,ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
 })();
 if(typeof module!=='undefined')module.exports=Stage;

@@ -108,7 +108,7 @@ for attempt in range(6):
 else:
     raise SystemExit('Missing Android preview or layer thumbnail')
 PIXELS
-echo 'The 11-node draft survived the 0.22.0 to 0.38.0 update and the background renderer started.'
+echo 'The 11-node draft survived the 0.22.0 to 0.39.0 update and the background renderer started.'
 adb shell dumpsys meminfo "$app" | grep -E 'TOTAL|Graphics'
 echo "Android 15 launched the editor and exposed the node and export controls."
 

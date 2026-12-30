@@ -101,7 +101,7 @@ const Cut=(()=>{
     const repeat=action(playbar,'Loop playback',()=>change(()=>d.loop=!d.loop),'loop');
     const tabs=el(root,'div','cutTabs'),panelBody=el(root,'div','cutFields');
     const current=()=>d.tracks[index];
-    const snapshot=()=>({d:{...d,tracks:d.tracks.map(c=>({...c,flight:c.flight&&{...c.flight},limbs:c.limbs&&{...c.limbs},path:c.path&&{...c.path},trail:c.trail&&{...c.trail},options:c.options&&structuredClone(c.options),edits:c.edits&&structuredClone(c.edits)}))},index,frame});
+    const snapshot=()=>({d:{...d,tracks:d.tracks.map(c=>({...c,flow:c.flow&&{...c.flow},flight:c.flight&&{...c.flight},limbs:c.limbs&&{...c.limbs},path:c.path&&{...c.path},trail:c.trail&&{...c.trail},options:c.options&&structuredClone(c.options),edits:c.edits&&structuredClone(c.edits)}))},index,frame});
     const clamp=()=>{frame=Math.min(Math.max(frame,0),d.frames-1);index=Math.min(Math.max(index,0),Math.max(0,d.tracks.length-1));};
     function remember(){
       undo.push(snapshot());if(undo.length>24)undo.shift();
@@ -237,7 +237,7 @@ const Cut=(()=>{
       const ms=path.samples.at(-1)[0];
       if(ms>(c.length-1)*1000/d.fps)path.mode='Fit clip';
       change(()=>{
-        Object.assign(current(),{path,x:0,y:0});
+        delete current().flight;Object.assign(current(),{path,x:0,y:0});Stage.setFlow(current());
         frame=Math.min(end,c.start+Math.round(ms*d.fps/1000));
       });
     }
@@ -248,6 +248,7 @@ const Cut=(()=>{
         const path=Stage.paths.stroke();
         take={old:d,c,path,rect:display.getBoundingClientRect(),stamp:e.timeStamp,id:e.pointerId,start:frame};
         d={...d,tracks:d.tracks.slice()};d.tracks[index]={...c,x:0,y:0,path};
+        delete current().flight;Stage.setFlow(current());
         scene?.clear();scene=null;lock(true);record.textContent='Recording…';
         collect(e);return;
       }
@@ -276,13 +277,28 @@ const Cut=(()=>{
       if(drag?.id!==e.pointerId)return;
       if(drag.moved){fields();persist();}drag=null;
     };
+    function flowPanel(c){
+      if(!Stage.canFlow(c))return;
+      const modes=Stage.paths.orientations.filter(m=>m!=='Bend trail'||!c.world);
+      field({v:c.flow?.mode||'Fixed'},'v','Path response',modes,0,0,1,v=>Stage.setFlow(c,v));
+      if(c.flow?.mode==='Bend trail'){
+        field(c.flow,'head','Rigid head px','range',1,256);
+        field(c.flow,'life','Tail memory ms','range',16,2000);
+        field(c.flow,'pressure','Tail pressure','checkbox');
+        el(panelBody,'p','cutHint','The head stays solid. Pixels behind the pivot follow the travelled path. Set Pivot in Transform at the nose of your effect.');
+      }else if(c.world){
+        el(panelBody,'p','cutHint','Turn off World particles to bend the painted trail.');
+      }else if(c.flow?.mode==='Face travel'){
+        el(panelBody,'p','cutHint','Turns the whole layer along its path. Use Rotation in Transform to align the nose.');
+      }
+    }
     function pathPanel(c){
       const P=Stage.paths;
       const bar=el(panelBody,'div','cutAdd pathBar');
-      record=button(bar,armed?'Cancel':c.path?'Redraw':'Record path',()=>{
+      record=button(bar,armed?'Cancel':c.flight?'Draw flight':c.path?'Redraw':'Record path',()=>{
         pause();armed=!armed;fields();render();
       },'primary');
-      record.disabled=!!c.flight||c.parent!==undefined||c.hidden||c.start>=d.frames;
+      record.disabled=c.parent!==undefined||c.hidden||c.start>=d.frames;
       if(record.disabled){armed=false;record.textContent='Record path';}
       button(bar,'Replay',()=>{pause();frame=c.start;start();},'','play').disabled=c.start>=d.frames;
       button(bar,'Clear',()=>change(()=>{delete c.path;armed=false;}),'').disabled=!c.path;
@@ -295,14 +311,18 @@ const Cut=(()=>{
       const b=button(tools,'Guide',()=>{guidePath=!guidePath;fields();render();},'');
       b.setAttribute('aria-pressed',guidePath);
       el(panelBody,'p','cutHint',record.disabled?'Record on a visible, independent layer. Use Trail point to follow a joint.':
+        c.flight?'Drawing a new path replaces the guided flight on release. Undo restores its launch and target.':
         armed?'Draw on the preview. Lift to save one take. This replaces X and Y offsets.':
         'Record from clip start with touch or pen. Drag to pan when zoomed. Long takes fit the clip.');
       if(c.path){
         field(c.path,'mode','Path timing',P.modes);
         field(c.path,'smooth','Smoothing','range',0,8);
       }
+      flowPanel(c);
       if(c.kind==='graph'&&JSON.parse(c.graph).nodes.some(n=>n.type==='particle_emit')){
-        field(c,'world','World particles','checkbox');
+        const world=field(c,'world','World particles','checkbox');
+        world.disabled=c.flow?.mode==='Bend trail';
+        world.addEventListener('change',()=>fields());
         el(panelBody,'p','cutHint','Keep emitted particles at their birth positions inside the graph canvas. Arrays stay local.');
       }
       field({trail:c.trail?'On':'Off'},'trail','World trail',['Off','On'],0,0,1,v=>{
@@ -419,7 +439,7 @@ const Cut=(()=>{
           delete c.parent;delete c.socket;c.x=c.y=0;
           if(c.cue!==undefined)c.pivot='Cue';
           else if(!c.pivot&&Stage.pointNames(c).includes('Origin'))c.pivot='Origin';
-          frame=c.start;
+          Stage.setFlow(c);frame=c.start;
         }),'tile primary');
         return;
       }
@@ -434,6 +454,7 @@ const Cut=(()=>{
       field(f,'arc','Arc height px','range',-2048,2048);
       field(f,'bend','Side bend px','range',-2048,2048);
       field(f,'gravity','Gravity px/s²','range',-4000,4000);
+      flowPanel(c);
       el(panelBody,'p','cutHint','Positive gravity adds upward launch speed to reach the same target. Transform offsets shift the whole path.');
       button(panelBody,'Remove flight',()=>change(()=>delete c.flight));
     }

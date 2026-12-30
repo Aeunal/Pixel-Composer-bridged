@@ -105,6 +105,15 @@ const Compositor=(()=>{
       // A layer shader deliberately consumes the flattened appearance. Without
       // one, transform both planes using the same nearest-neighbor matrix.
       const pair=!(c.shader!=='None'&&c.strength)&&Engine.lighting.split(data);
+      if(c.flow?.mode==='Bend trail'&&Stage.moving(c)){
+        state.base=pair?.base||data;state.light=pair?.light;
+        if(c.shader!=='None'&&c.strength){
+          ctx.putImageData(new ImageData(data,width,height),0,0);
+          shader(ctx,c);state.base=ctx.getImageData(0,0,width,height).data;
+        }
+        state.frame=n;state.guide=guide;
+        return state;
+      }
       if(pair){
         state.emission??=canvas(width,height);
         state.emission.putImageData(new ImageData(pair.light,width,height),0,0);
@@ -158,6 +167,20 @@ const Compositor=(()=>{
       }
       output.restore();
     }
+    let strip;
+    function bend(pos){
+      const tile=Stage.paths.warp(pos,pos.state.base,pos.state.light,d.width,d.height);
+      if(!tile)return;
+      const {width:w,height:h,x,y}=tile;
+      if(!strip||strip.canvas.width!==w||strip.canvas.height!==h)strip=canvas(w,h);
+      output.translate(x,y);
+      strip.putImageData(new ImageData(tile.base,w,h),0,0);
+      output.drawImage(strip.canvas,0,0);
+      if(tile.light){
+        strip.putImageData(new ImageData(tile.light,w,h),0,0);
+        illuminate(strip.canvas,pos.time.alpha);
+      }
+    }
     function draw(frame,guide=false){
       output.clearRect(0,0,d.width,d.height);
       if(!d.transparent){output.fillStyle=d.bg;output.fillRect(0,0,d.width,d.height);}
@@ -178,7 +201,8 @@ const Compositor=(()=>{
         if(!part&&c.trail&&!foreground)trail(c,frame,time);
         output.save();output.imageSmoothingEnabled=false;
         output.globalAlpha=time.alpha;output.globalCompositeOperation=c.blend;
-        output.translate(x,y);output.rotate(c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
+        if(pos.spine){bend(pos);output.restore();continue;}
+        output.translate(x,y);output.rotate(pos.angle??c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
         output.translate(shift[0]-px,shift[1]-py);
         if(c.kind==='graph'&&c.flip){output.translate(ctx.canvas.width,0);output.scale(-1,1);}
         if(part)output.drawImage(part.ctx.canvas,part.x,part.y);
