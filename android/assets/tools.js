@@ -15,7 +15,7 @@ const ComposerTools=(()=>{
     insert:'For a wire from ID 3 to port 1 of ID 4 use [{"op":"add","ref":"fx","type":"invert","inputs":[3]},{"op":"connect","id":4,"port":1,"source":"fx"}]. Ports start at zero. Refs last one batch.',
     animate:'Frames are zero-based. Set {"op":"timing","loop":false} for one pass in playback and GIF. Key integers and #RRGGBB colors with {"op":"key","id":3,"key":"y","frame":0,"value":55}. Interpolation goes from this key to the next. Choices are static. Keys override static values, expressions run last. Check endpoints and middle with sample_frame.',
     inspect:'read_project includes keys, expressions, wiring, static params and output. Use node_id for schema. Use IDs for edits, layer numbers for display. session_status gives live permissions and undo ID. The app confirms committed changes after a complete turn.',
-    edit:'Send ordered operations in one batch. add takes type, inputs and optional params, ref or numeric id. set takes id and params. connect takes id, port, source. map takes id, key and source. unmap takes id and key. output takes id. rename takes id and label. bypass takes id and enabled. key takes id, key, frame, value and optional interpolation. remove_key takes id, key and frame. remove takes an unused id. timing takes frames (1–120), fps (1–30) or loop. Validate without writing via validate_edit. Undo only the latest assistant transaction.'
+    edit:'Send ordered operations in one batch. add takes type, inputs and optional params, ref or numeric id. set takes id and params. connect takes id, port, source. map takes id, key and source. unmap takes id and key. output takes id. rename takes id and label. bypass takes id and enabled. key takes id, key, frame, value and optional interpolation. remove_key takes id, key and frame. remove takes an unused id. point takes label, x, y in whole pixels from top left. Use Origin for the pivot. remove_point takes label. timing takes frames (1–120), fps (1–30) or loop. Validate without writing via validate_edit. Undo only the latest assistant transaction.'
   };
   const M=typeof module==='undefined'?Motion:require('./motion.js');
   const str={type:'string'},int={type:'integer'},bool={type:'boolean'},id={anyOf:[int,str]},value={anyOf:[int,str]};
@@ -24,7 +24,7 @@ const ComposerTools=(()=>{
     connect:['connect','id','port','source'],add_key:['key','id','key','frame','value','interpolation?'],
     remove_node:['remove','id'],remove_key:['remove_key','id','key','frame'],set_timing:['timing','frames?','fps?','loop?']
   };
-  const props={id,type:str,ref:str,inputs:{type:'array',items:id},params:{type:'object'},source:id,port:int,
+  const props={x:int,y:int,id,type:str,ref:str,inputs:{type:'array',items:id},params:{type:'object'},source:id,port:int,
     label:str,enabled:bool,key:str,param:str,frame:int,value,hold:bool,frames:int,fps:int,loop:bool,
     interpolation:{type:'string',enum:M.schema({value:0}).interpolation}};
   function tool(name,description,properties,required=[]){
@@ -32,7 +32,7 @@ const ComposerTools=(()=>{
   }
   function definitions(editable,examples,vision){
     const batch={operations:{type:'array',minItems:1,maxItems:64,items:{type:'object',required:['op'],
-      properties:{op:{type:'string',enum:['add','set','connect','map','unmap','output','rename','bypass','key','remove_key','remove','timing']},...props},additionalProperties:false}}};
+      properties:{op:{type:'string',enum:['add','set','connect','map','unmap','output','rename','bypass','key','remove_key','remove','timing','point','remove_point']},...props},additionalProperties:false}}};
     const tools=[
       tool('search_nodes','Find mobile nodes, techniques and examples by desired effect, e.g. planet, water, static TV, fire.',{query:str},['query']),
       tool('session_status','Live permissions, frame, selection, staged and undoable transaction IDs.',{}),
@@ -99,7 +99,7 @@ const ComposerTools=(()=>{
       const n=ordered[i],data=item(n);
       return {...data,layer:i+1,keyframes:data.keyframes.slice(offset,offset+limit),schema:guide(n.type,n).params,description:G.info(n.type).description};
     }
-    return {title:d.title,width:d.width,height:d.height,...timeline(d),next_id:nextId(d),total:ordered.length,
+    return {title:d.title,points:d.points||[],width:d.width,height:d.height,...timeline(d),next_id:nextId(d),total:ordered.length,
       nodes:ordered.slice(offset,offset+limit).map((n,i)=>({...item(n),layer:i+1+offset}))};
   }
   function checkFrame(d,f){
@@ -116,6 +116,7 @@ const ComposerTools=(()=>{
     function compare(id,field,a,b){
       if(JSON.stringify(a)!==JSON.stringify(b))out.push({id,field,before:a??null,after:b??null});
     }
+    compare(undefined,'points',before.points||[],after.points||[]);
     const a=timeline(before),b=timeline(after);
     for(const k in a)compare(undefined,k,a[k],b[k]);
     const old=new Map(before.nodes.map(n=>[n.id,item(n)]));
@@ -135,7 +136,7 @@ const ComposerTools=(()=>{
   const fields={
     add:'id type inputs params ref',set:'id params key value',connect:'id port source',map:'id key source',unmap:'id key',
     rename:'id label',output:'id',remove:'id',bypass:'id enabled',key:'id key frame value hold interpolation',
-    remove_key:'id key frame',timing:'frames fps loop'
+    remove_key:'id key frame',timing:'frames fps loop',point:'label x y',remove_point:'label'
   };
   function stage(original,operations){
     if(!Array.isArray(operations)||!operations.length||operations.length>64)throw Error('Expected 1 to 64 edits');
@@ -165,6 +166,14 @@ const ComposerTools=(()=>{
       if(!Object.hasOwn(fields,o.op))throw Error('Unsupported operation');
       for(const k of Object.keys(o))if(k!=='op'&&!fields[o.op].split(' ').includes(k))throw Error('Unexpected field '+k);
       let n=find(o.id);
+      if(o.op==='point'||o.op==='remove_point'){
+        const points=[...(d.points||[])],index=points.findIndex(p=>p.name===o.label);
+        if(o.op==='remove_point'){
+          if(index<0)throw Error('Unknown attachment point');
+          points.splice(index,1);
+        }else points[index<0?points.length:index]={name:o.label,x:o.x,y:o.y};
+        d.points=E.validatePoints(points);continue;
+      }
       if(o.op==='timing'){
         if(Object.keys(o).length===1)throw Error('Missing frames, fps or loop');
         for(const k of ['frames','fps','loop'])if(Object.hasOwn(o,k))d[k]=o[k];

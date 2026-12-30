@@ -96,24 +96,109 @@ const Stage=(()=>{
       }
     }
   }
+  // Points live in source pixel coordinates. Attachments inherit the position
+  // of a transformed point. Their own offsets and rotation remain independent.
+  const sockets={'Near hand':'handN','Far hand':'handF','Near ankle':'ankleN','Far ankle':'ankleF',
+    Head:'head',Chest:'chest',Pelvis:'pelvis'};
+  function pointNames(c,doc){
+    if(c.kind==='caption')return ['Center'];
+    if(c.kind==='fx')return ['Center','Origin',...(fx[c.id].act?Object.keys(sockets):[])];
+    return ['Center',...(doc||JSON.parse(c.graph)).points?.map(p=>p.name)||[]];
+  }
+  function point(c,name,state){
+    const {width:w,height:h}=state.ctx.canvas,center=[Math.round(w/2),Math.round(h/2)];
+    if(!name||name==='Center')return center;
+    if(name==='Custom')return [c.flip?w-c.pivotX:c.pivotX,c.pivotY];
+    if(c.kind==='graph'){
+      const p=state.doc.points.find(p=>p.name===name);
+      return [c.flip?w-p.x:p.x,p.y];
+    }
+    const {ox,oy,pose}=state.image;
+    if(name==='Origin'||!pose)return [ox,oy];
+    const [x,y]=core.skeleton(pose).joints[sockets[name]];
+    return [ox+(c.flip?-1:1)*(x+(pose.x||0)),oy+y+(pose.y||0)];
+  }
+  function world(placement,name){
+    const {c,state,px,py,x,y,time}=placement,[sx,sy]=point(c,name,state),[dx,dy]=state.shift||[0,0];
+    const a=c.rotation*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
+    const u=(sx+dx-px)*time.scale,v=(sy+dy-py)*time.scale;
+    return [x+u*co-v*si,y+u*si+v*co];
+  }
+  function placements(d,frame,fetchLayer){
+    const result=new Map(),pending=new Set();
+    function resolve(c){
+      if(result.has(c))return result.get(c);
+      if(pending.has(c))throw Error('Circular layer attachment');
+      pending.add(c);
+      const time=timing(c,d,frame);
+      let pos=null;
+      if(time){
+        const parent=c.parent===undefined?null:resolve(d.tracks[c.parent]);
+        if(c.parent===undefined||parent){
+          let {x,y}=time;
+          if(parent){
+            const target=world(parent,c.socket);
+            x+=Math.round(target[0])-Math.round(d.width/2);
+            y+=Math.round(target[1])-Math.round(d.height/2);
+          }
+          const state=fetchLayer(c,time),[px,py]=point(c,c.pivot,state);
+          pos={c,state,time,px,py,x,y};
+        }
+      }
+      pending.delete(c);result.set(c,pos);return pos;
+    }
+    d.tracks.forEach(resolve);
+    return result;
+  }
+  function canAttach(d,c,parent){
+    for(let i=parent;i!==undefined;i=d.tracks[i].parent){
+      if(d.tracks[i]===c)return false;
+    }
+    return true;
+  }
+  function moveLayer(d,from,to){
+    const old=d.tracks.slice(),[moved]=d.tracks.splice(from,1);
+    if(to!==undefined)d.tracks.splice(to,0,moved);
+    for(const c of d.tracks)if(c.parent!==undefined){
+      const i=d.tracks.indexOf(old[c.parent]);
+      if(i<0){delete c.parent;delete c.socket;}else c.parent=i;
+    }
+  }
   function validate(d){
     valid(d.format===format&&['show','rig'].includes(d.kind));text(d.title,60);
     range(d.width,1,E.limits.edge);range(d.height,1,E.limits.edge);range(d.frames,1,maxFrames);range(d.fps,1,60);
     colors(d.bg);valid(shaders.includes(d.shader));range(d.strength,0,100);
     valid(Array.isArray(d.tracks)&&d.tracks.length<=40);
     if(d.kind==='rig')valid(d.tracks.length===1&&d.tracks[0].kind==='fx');
+    const names=[];
     let size=0;
     for(const c of d.tracks){
       text(c.name,80);range(c.start,0,maxFrames-1);range(c.length,1,maxFrames);range(c.offset,0,maxFrames);
       range(c.x,-2048,2048);range(c.y,-2048,2048);range(c.scale,1,102400);range(c.speed,10,400);
       range(c.rotation,-360,360);range(c.opacity,0,100);range(c.fade,0,600);
       valid(motions.includes(c.motion)&&blends.includes(c.blend)&&shaders.includes(c.shader));range(c.strength,0,100);
+      let graphDoc;
       if(c.kind==='fx')validateFx(c);
       else if(c.kind==='graph'){
-        text(c.graph,34000000);size+=c.graph.length;valid(size<=34000000);E.validate(JSON.parse(c.graph));
+        text(c.graph,34000000);size+=c.graph.length;valid(size<=34000000);graphDoc=E.validate(JSON.parse(c.graph));
       }else if(c.kind==='caption'){
         text(c.text,600);range(c.size,4,180);colors(c.ink,c.fill,c.border);range(c.stroke,0,12);range(c.plate,0,100);valid(fonts.includes(c.font));
       }else valid(false);
+      const points=pointNames(c,graphDoc);names.push(points);
+      if(c.kind==='graph'&&c.flip!==undefined)valid(typeof c.flip==='boolean');
+      if(c.pivot==='Custom'){
+        valid(c.kind!=='caption');range(c.pivotX,-2048,2048);range(c.pivotY,-2048,2048);
+      }else if(c.pivot!==undefined)valid(points.includes(c.pivot));
+      if(c.parent!==undefined)range(c.parent,0,d.tracks.length-1);
+      else valid(c.socket===undefined);
+    }
+    for(const c of d.tracks)if(c.parent!==undefined){
+      valid(names[c.parent].includes(c.socket));
+      const seen=new Set([c]);
+      for(let target=d.tracks[c.parent];target;target=d.tracks[target.parent]){
+        if(seen.has(target))throw Error('Circular layer attachment');
+        seen.add(target);
+      }
     }
     return d;
   }
@@ -166,6 +251,6 @@ const Stage=(()=>{
       .map(c=>time(c.start)+' --> '+time(Math.min(d.frames,c.start+c.length))+'\n'+
         c.text.trim().replace(/\r/g,'').replace(/\n\s*\n/g,'\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'\n\n').join('');
   }
-  return {ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
+  return {pointNames,point,world,placements,moveLayer,canAttach,ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
 })();
 if(typeof module!=='undefined')module.exports=Stage;

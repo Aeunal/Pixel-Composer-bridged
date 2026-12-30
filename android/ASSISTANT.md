@@ -193,3 +193,9 @@ SEALED_ASSISTANT="$private_dir/assistant.pca" bash android/build.sh
 ```
 
 Use a higher BUILD_CODE and the same Android signing identity. The envelope uses Android Keystore RSA-OAEP to wrap a random AES-GCM key for this installation. Keep private builds and their outputs private. A connection set in the native form takes precedence over a bundled configuration. Reinstalling the app or clearing its data loses the device key and local drafts.
+
+## Graph points and geometry
+
+Use read_project to inspect points. In validate_edit or edit_project, use `{"op":"point","label":"Origin","x":108,"y":16}` to create or move a point and `{"op":"remove_point","label":"Origin"}` to delete it. Coordinates are whole pixels, positive right/down, −2048 to 2048. Center and Custom are reserved. The graph stores up to 32 unique labels. These edits change placement metadata. Verify them by reading points. They leave the standalone image unchanged. Stage follow controls are manual.
+
+Use pixel_line with inclusive x1, y1, x2, y2 and pixel_shape with top-left x, y and size w, h in pixels. The older line_2points uses percentages.

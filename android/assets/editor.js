@@ -853,10 +853,35 @@ function newProject() {
     const d=Engine.blank(+w.value,+h.value);d.title=name.value.trim()||'Untitled';loadProject(d);
   },'tile primary');
 }
+function projectPoints(){
+  panel('Attachment points');
+  const doc=state.doc,points=doc.points||[];
+  el(sheet,'p','',doc.width+' × '+doc.height+' px · Coordinates start at the top left. Set Origin to rotate a slideshow layer around that point. Other layers can follow any named point.');
+  function form(index){
+    panel(index<0?'Add point':'Edit point');
+    const p=points[index]||{name:points.some(a=>a.name==='Origin')?'':'Origin',x:Math.round(doc.width/2),y:Math.round(doc.height/2)};
+    const name=field('Name','text',p.name),x=field('X px','number',p.x),y=field('Y px','number',p.y);
+    name.maxLength=32;
+    for(const input of [x,y]){input.min=-2048;input.max=2048;}
+    function save(remove){
+      const next=points.slice();
+      if(remove)next.splice(index,1);
+      else next[index<0?points.length:index]={name:name.value.trim(),x:x.valueAsNumber,y:y.valueAsNumber};
+      try{Engine.validatePoints(next);}catch(e){return toast(e.message);}
+      if(edit(()=>{doc.points=next;}))projectPoints();
+    }
+    button(sheet,'Save point',()=>save(false),'tile primary');
+    if(index>=0)button(sheet,'Remove point',()=>save(true),'tile danger');
+    button(sheet,'Back',projectPoints);
+  }
+  button(sheet,'Add point',()=>form(-1),'tile primary','plus').disabled=points.length>=32;
+  points.forEach((p,i)=>button(sheet,p.name+' · '+p.x+', '+p.y+' px',()=>form(i),'tile'));
+}
 $('projectSettings').onclick=()=>{
   panel('Project settings');
   button(sheet,'Export',exportOptions,'tile primary','save').id='export';
   el(sheet,'h3','','Project');
+  button(sheet,'Attachment points',projectPoints);
   button(sheet,'Project variables',variables);
   const name=field('Title','text',state.doc.title);
   button(sheet,'Rename',()=>edit(()=>{state.doc.title=name.value.trim()||'Untitled';}));

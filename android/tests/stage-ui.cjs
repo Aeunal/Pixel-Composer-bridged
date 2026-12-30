@@ -8,6 +8,11 @@ module.exports=async(page,assert)=>{
   const saved=()=>page.waitForFunction(()=>document.querySelector('.cutName small')?.textContent.includes('Saved'));
   const stored=()=>page.evaluate(async()=>JSON.parse((await Vault.read(await Vault.currentStage())).data));
   try{
+    await page.tap('#projectSettings');await tap('Attachment points');await tap('Add point');
+    await page.locator('#sheet input[type=number]').first().fill('93');await tap('Save point');
+    assert.equal(await page.evaluate(()=>state.doc.points[0].x),93);
+    await page.tap('#close');await page.tap('#undo');
+    assert.equal(await page.evaluate(()=>state.doc.points),undefined);
     await page.tap('#project');await page.tap('#openFX');
     await page.waitForFunction(()=>document.querySelectorAll('.fxCard').length===244,null,{timeout:25000});
     await page.waitForTimeout(900);await page.screenshot({path:'pixelfx-gallery.png'});
@@ -51,6 +56,28 @@ module.exports=async(page,assert)=>{
     await tap('Return to assets');await page.waitForSelector('#openFX');
     await page.locator('#jsonFile').setInputFiles({name:'show.pcm.json',mimeType:'application/json',buffer:file});
     await saved();assert.deepEqual(await stored(),JSON.parse(file));
+    await tap('Return to assets');
+    await page.evaluate(async()=>{
+      const show=Stage.show();show.fps=30;
+      const actor=Stage.effect('moves/fireball-throw'),laser=Stage.effect('projectiles/laser-bolt');
+      laser.length=actor.length;show.tracks.push(actor,laser);
+      await Cut.open(show);
+    });
+    await saved();await page.locator('.cutClip').first().tap();await tap('Transform');
+    await control('Pivot').selectOption('Origin');await saved();
+    await control('Follow layer').selectOption({index:1});await saved();
+    await control('Follow point').selectOption('Near hand');await saved();
+    await field('Rotation ° value',-35);await saved();
+    const attached=(await stored()).tracks[1];
+    assert.deepEqual([attached.pivot,attached.parent,attached.socket,attached.rotation],['Origin',0,'Near hand',-35]);
+    await tap('Show pivot');await page.screenshot({path:'attachment.png'});await tap('Hide pivot');
+    const start=await output();
+    await control('Stage frame').fill('7');assert.notEqual(await output(),start);
+    await control('Stage frame').fill('0');assert.equal(await output(),start);
+    await tap('Layers');await tap('Lower');await saved();assert.equal((await stored()).tracks[0].parent,1);
+    await tap('Undo stage change');await saved();assert.equal((await stored()).tracks[1].parent,0);
+    await page.reload();await saved();assert.equal(await output(),start);
+    console.log('Named points, animated hand attachment, transform, seek, layer order and restore passed');
     console.log('PixelFX gallery, pose edit, undo, slideshow sequence, captions, reload, GIF, VTT and editable round trip passed');
   }catch(e){await page.screenshot({path:'stage-error.png'});throw e;}
 };

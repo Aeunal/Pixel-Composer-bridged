@@ -90,23 +90,27 @@ const Compositor=(()=>{
       state.frame=n;state.guide=guide;
       return state;
     }
+    let placed=new Map();
     function draw(frame,guide=false){
       output.clearRect(0,0,d.width,d.height);
       if(!d.transparent){output.fillStyle=d.bg;output.fillRect(0,0,d.width,d.height);}
+      placed=Stage.placements(d,frame,(c,t)=>layer(c,t,guide));
       for(const c of d.tracks){
-        const time=Stage.timing(c,d,frame);
-        if(!time){release(c);continue;}
-        const {ctx,shift=[0,0]}=layer(c,time,guide);
+        const pos=placed.get(c);
+        if(!pos){release(c);continue;}
+        const {time,x,y,px,py,state:{ctx,shift=[0,0]}}=pos;
         output.save();output.imageSmoothingEnabled=false;
         output.globalAlpha=time.alpha;output.globalCompositeOperation=c.blend;
-        output.translate(time.x,time.y);output.rotate(c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
-        output.drawImage(ctx.canvas,shift[0]-Math.round(ctx.canvas.width/2),shift[1]-Math.round(ctx.canvas.height/2));
+        output.translate(x,y);output.rotate(c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
+        output.translate(shift[0]-px,shift[1]-py);
+        if(c.kind==='graph'&&c.flip){output.translate(ctx.canvas.width,0);output.scale(-1,1);}
+        output.drawImage(ctx.canvas,0,0);
         output.restore();
       }
       shader(output,d);
       return output.canvas;
     }
-    return {draw,clear:()=>{for(const c of cache.keys())release(c);}};
+    return {draw,placement:c=>placed.get(c),clear:()=>{placed.clear();for(const c of cache.keys())release(c);}};
   }
   return {create};
 })();

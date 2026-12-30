@@ -80,6 +80,7 @@ const Cut=(()=>{
     const rig=doc.kind==='rig',root=el(document.body,'section','cut');
     root.id='cutRoom';
     let d=doc,index=0,frame=0,tab=rig?'Effect':'Layers',playing=false,animation,scene,raf,dirty=false;
+    let markPivot=false;
     let undo=[],redo=[],guide=false,pose=0,revision=0,saving=Promise.resolve(true),closed=false,exporting=false;
     const top=el(root,'div','cutTop');
     action(top,'Return to assets',exit,'folder');
@@ -125,6 +126,12 @@ const Cut=(()=>{
         const canvas=scene.draw(frame,guide);
         if(display.width!==d.width||display.height!==d.height){display.width=d.width;display.height=d.height;}
         const ctx=display.getContext('2d');ctx.clearRect(0,0,d.width,d.height);ctx.drawImage(canvas,0,0);
+        const pivot=markPivot&&tab==='Transform'&&scene.placement(current());
+        if(pivot){
+          const {x,y}=pivot;
+          ctx.fillStyle='#081821';ctx.fillRect(x-4,y-1,9,3);ctx.fillRect(x-1,y-4,3,9);
+          ctx.fillStyle='#64ffe4';ctx.fillRect(x-3,y,7,1);ctx.fillRect(x,y-3,1,7);
+        }
         seek.value=frame;time.textContent=(frame+1)+' / '+d.frames;
         root.style.setProperty('--playhead',100*frame/d.frames+'%');
       }catch(e){pause();toast('Render failed. '+e.message);}
@@ -141,7 +148,7 @@ const Cut=(()=>{
         if(new Blob([json]).size>36000000)throw Error('Project exceeds 36 MB. Remove or replace a layer.');
         const thumb=document.createElement('canvas');thumb.width=144;thumb.height=88;
         const r=Math.min(144/d.width,88/d.height);
-        thumb.getContext('2d').drawImage(display,(144-d.width*r)/2,(88-d.height*r)/2,d.width*r,d.height*r);
+        thumb.getContext('2d').drawImage(scene.draw(frame,false),(144-d.width*r)/2,(88-d.height*r)/2,d.width*r,d.height*r);
         status.textContent='Saving…';dirty=false;
         saving=Vault.save(id,json,{name:d.title,dimensions:d.width+' × '+d.height,nodes:d.tracks.length,kind:d.kind,thumb:thumb.toDataURL()}).then(()=>{
           if(generation===revision)status.textContent=(rig?'PixelFX rig':'Slideshow')+' · Saved';
@@ -196,7 +203,7 @@ const Cut=(()=>{
       dirty=true;if(!raf)raf=requestAnimationFrame(render);
     };
     display.onpointercancel=display.onpointerup=()=>{if(drag?.moved){fields();persist();}drag=null;};
-    function switchTab(k){tab=k;fields();panelBody.scrollTop=0;}
+    function switchTab(k){tab=k;fields();render();panelBody.scrollTop=0;}
     function row(label){
       const host=el(panelBody,'label','cutRow');el(host,'span','',label);return host;
     }
@@ -286,11 +293,11 @@ const Cut=(()=>{
         action(host,c.hidden?'Show layer':'Hide layer',()=>change(()=>c.hidden=!c.hidden),'eye',c.hidden?'muted':'');
       }
       const c=current(),ops=el(panelBody,'div','cutAdd');
-      function shift(n){change(()=>{d.tracks.splice(index,1);index+=n;d.tracks.splice(index,0,c);});}
+      function shift(n){change(()=>{Stage.moveLayer(d,index,index+n);index+=n;});}
       button(ops,'Raise',()=>shift(1),'').disabled=index===d.tracks.length-1;
       button(ops,'Lower',()=>shift(-1),'').disabled=!index;
       button(ops,'Copy',()=>add(structuredClone(c),false),'').disabled=d.tracks.length>=40;
-      action(ops,'Remove layer',()=>change(()=>d.tracks.splice(index,1)),'trash','danger');
+      action(ops,'Remove layer',()=>change(()=>Stage.moveLayer(d,index)),'trash','danger');
     }
     function fxOptions(c){
       const mod=lib.fx[c.id],opts=mod.meta.options||{},limits=Stage.numbers(opts);
@@ -356,6 +363,51 @@ const Cut=(()=>{
       }
       el(panelBody,'p','cutHint','Joint guides are visible in the editor only. Moving a joint changes the selected pose and its neighboring transitions.');
     }
+    function attachments(c){
+      const constrain=v=>Math.max(-2048,Math.min(2048,Math.round(v)));
+      if(c.kind!=='caption'){
+        const options=[...Stage.pointNames(c),'Custom'];
+        field({key:c.pivot||'Center'},'key','Pivot',options,0,0,1,key=>{
+          const pos=scene?.placement(c);
+          if(key==='Custom'){
+            const w=pos?.state.ctx.canvas.width;
+            c.pivotX=constrain(pos?(c.flip?w-pos.px:pos.px):0);c.pivotY=constrain(pos?.py||0);
+          }
+          // Changing pivot on an unbound layer keeps the picture in place.
+          if(pos&&c.parent===undefined){
+            const [x,y]=Stage.world({...pos,state:{...pos.state,shift:[0,0]}},key);
+            c.x=constrain(c.x+x-pos.x);c.y=constrain(c.y+y-pos.y);
+          }
+          c.pivot=key;
+        });
+        if(c.pivot==='Custom'){
+          field(c,'pivotX','Pivot X px','number',-2048,2048);
+          field(c,'pivotY','Pivot Y px','number',-2048,2048);
+        }
+        if(c.kind==='graph')field(c,'flip','Mirror','checkbox');
+        const b=button(panelBody,markPivot?'Hide pivot':'Show pivot',()=>{markPivot=!markPivot;render();fields();},'');
+        b.setAttribute('aria-pressed',markPivot);
+      }
+      if(rig||d.tracks.length<2)return;
+      const targets=new Map([['None',undefined]]);
+      for(const [i,target] of d.tracks.entries())if(Stage.canAttach(d,c,i))targets.set((i+1)+' · '+target.name,i);
+      const active=[...targets].find(([,i])=>i===c.parent)?.[0];
+      field({active},'active','Follow layer',[...targets.keys()],0,0,1,label=>{
+        const i=targets.get(label);
+        if(i===undefined){
+          const pos=scene?.placement(c);
+          if(pos){c.x=constrain(c.x+pos.x-pos.time.x);c.y=constrain(c.y+pos.y-pos.time.y);}
+          delete c.parent;delete c.socket;
+        }else{
+          c.parent=i;c.socket=Stage.pointNames(d.tracks[i]).includes('Origin')?'Origin':'Center';
+          c.x=c.y=0;
+        }
+      });
+      if(c.parent!==undefined){
+        field(c,'socket','Follow point',Stage.pointNames(d.tracks[c.parent]));
+        el(panelBody,'p','cutHint','Offsets are in stage pixels. This layer follows the selected point while both layers are visible.');
+      }
+    }
     function fields(){
       controls();tabs.replaceChildren();panelBody.replaceChildren();
       const c=current(),names=rig?[]:['Layers'];
@@ -408,6 +460,7 @@ const Cut=(()=>{
         el(panelBody,'p','cutHint','Drag the preview to position this layer.');
         field(c,'x','Offset X','range',-Math.max(d.width,Math.abs(c.x)),Math.max(d.width,Math.abs(c.x)));
         field(c,'y','Offset Y','range',-Math.max(d.height,Math.abs(c.y)),Math.max(d.height,Math.abs(c.y)));
+        attachments(c);
         field(c,'scale','Scale %','range',1,Math.max(500,c.scale));
         field(c,'rotation','Rotation °','range',-360,360);
         field(c,'opacity','Opacity %','range',0,100);

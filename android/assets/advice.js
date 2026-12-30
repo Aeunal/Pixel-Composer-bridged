@@ -152,6 +152,9 @@ const NodeGuide=(()=>{
     let hint='';
     const rule=numeric[id+'.'+key];
     if(rule)[unit,hint]=rule;
+    else if(['pixel_line','pixel_shape'].includes(id)&&s.type==='integer'){
+      unit='px';hint=['w','h'].includes(key)?'Size in whole pixels.':('Zero-based from top left. Higher moves '+(key[0]==='x'?'right':'down')+'. Line endpoints are inclusive.');
+    }
     else if(id==='convolution'){unit='weight';hint='Changes the contribution of this sample in the 3 × 3 kernel. Weights are normalized together.';}
     else if(id==='warp'||id==='line_2points'&&key!=='width'){unit='%';hint='Higher moves the point '+(/x/i.test(key)?'right.':'down.');}
     else if(key==='rise'){unit='%';hint='Positive values move smoke upward. Higher increases the rise.';}

@@ -108,6 +108,18 @@ const Engine = (() => {
   function validRamp(v){
     return Array.isArray(v)&&v.length>=2&&v.length<=12&&v.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c));
   }
+  function validatePoints(points){
+    if(!Array.isArray(points)||points.length>32)throw Error('Use up to 32 attachment points');
+    const names=new Set(['center','custom']);
+    for(const p of points){
+      if(!p||typeof p.name!=='string'||!/^[-a-zA-Z0-9_ ]{1,32}$/.test(p.name)||p.name.trim()!==p.name||
+        names.has(p.name.toLowerCase())||p.name.toLowerCase()==='origin'&&p.name!=='Origin')
+        throw Error('Use a unique point name. Center and Custom are reserved. Use Origin for the project pivot.');
+      names.add(p.name.toLowerCase());
+      if(!int(p.x,-2048,2048)||!int(p.y,-2048,2048))throw Error('Use whole pixel coordinates from −2048 to 2048');
+    }
+    return points;
+  }
   function validate(doc) {
     doc=registry.migrate(doc);
     if(doc.width>limits.edge||doc.height>limits.edge||doc.nodes.length>limits.nodes)
@@ -149,6 +161,7 @@ const Engine = (() => {
         else if(typeof n.rgba!=='string'||n.rgba.length!==4*Math.ceil(length/3)||atob(n.rgba).length!==length)fail();
       }
     }
+    if(doc.points!==undefined)validatePoints(doc.points);
     spatial.validate(doc);
     if(doc.parts){
       const parts=typeof module==='undefined'?globalThis.ProjectParts:require('./parts.js');
@@ -609,6 +622,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {validatePoints,rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

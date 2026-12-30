@@ -170,6 +170,29 @@ const Kernels=(()=>{
       const t=clamp((a*dx+b*dy)/(dx*dx+dy*dy||1));
       if(Math.hypot(a-dx*t,b-dy*t)<=p.width*.5)c.paint(c.color);else c.out[c.i+3]=0;
     },[],{},'Line between points');
+    // Integer pixel indices. Walk only the segment, including both endpoints.
+    const px=(label,v)=>num(label+' px',v,-2048,2048);
+    add('Geometry','Pixel_Line',{x1:px('Start X',0),y1:px('Start Y',0),x2:px('End X',15),y2:px('End Y',15),color:ink},
+      (out,w,h,p,rgba)=>{
+        let x=p.x1,y=p.y1;
+        const dx=Math.abs(p.x2-x),dy=-Math.abs(p.y2-y),sx=x<p.x2?1:-1,sy=y<p.y2?1:-1;
+        let error=dx+dy;
+        // Also bound malformed calls that bypass project validation.
+        for(let i=0;i<=4096;i++){
+          if(x>=0&&x<w&&y>=0&&y<h)out.set(rgba,4*(y*w+x));
+          if(x===p.x2&&y===p.y2)break;
+          const e=2*error;
+          if(e>=dy){error+=dy;x+=sx;}
+          if(e<=dx){error+=dx;y+=sy;}
+        }
+        return out;
+      },[],{},'Pixel line');
+    add('Geometry','Pixel_Shape',{x:px('Left',0),y:px('Top',0),w:num('Width px',8,1,2048),h:num('Height px',8,1,2048),
+      shape:choice('Shape',['Rectangle','Ellipse','Diamond']),color:ink},c=>{
+      const p=c.p,a=Math.abs(2*(c.X-p.x)+1-p.w)/p.w,b=Math.abs(2*(c.Y-p.y)+1-p.h)/p.h;
+      if(p.shape==='Rectangle'?Math.max(a,b)<=1:p.shape==='Ellipse'?a*a+b*b<=1:a+b<=1)c.paint(c.color);
+      else c.out[c.i+3]=0;
+    },[],{},'Pixel shape');
     mappings.node_line=mappings.node_pb_draw_line=['line_2points',{}];
     const fx=(name,params,op,fields)=>add('Filters',name,params,op,['Surface'],fields);
     const toneOp=(name,params,op,fields)=>add('Channels',name,params,op,['Surface'],fields);
@@ -575,6 +598,7 @@ const Kernels=(()=>{
     const center=type==='gradient_stops'?n.renderParams:null;
     const ox=w*(center?.centerX??p.x??50)/100,oy=h*(center?.centerY??p.y??50)/100,low=rgb(p.a),high=rgb(p.b);
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    if(type==='pixel_line')return op(out,w,h,p,[...rgb(p.color),255]);
     if(type==='flip_group_inline'||type==='3d_particle')return op(out,w,h,p,rgb(p.color),hash,n.renderParams);
     const c={p,w,h,src,fg,out,rad,co,si,color:rgb(p.color),target:rgb(p.target),
       ch:['Red','Green','Blue','Alpha'].indexOf(p.channel),
