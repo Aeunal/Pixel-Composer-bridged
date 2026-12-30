@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.aeunal.composer.mobile" android:versionCode="30073" android:versionName="0.30.0">
+    package="io.github.aeunal.composer.mobile" android:versionCode="31074" android:versionName="0.31.0">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

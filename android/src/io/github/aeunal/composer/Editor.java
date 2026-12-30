@@ -74,11 +74,12 @@ public final class Editor extends Activity {
                     switch (name) {
                         case "index.html": type = "text/html"; break;
                         case "style.css": type = "text/css"; break;
-                        case "worker.js": case "pipeline.js": case "scheduler.js":
+                        case "cut.js": case "stage.js": case "compositor.js": case "worker.js": case "pipeline.js": case "scheduler.js":
                         case "streams.js": case "gpu.js": case "resources.js": case "fluid.js": case "volume.js": case "kernels.js": case "registry.js": case "session.js": case "execution.js": case "vault.js":
                         case "cards.js": case "frames.js": case "work.js": case "advice.js": case "tools.js": case "chat.js": case "studio.js": case "parts.js": case "graph.js": case "projects.js": case "archive.js": case "library.js":
                         case "effects.js": case "values.js": case "desktop.js": case "motion.js": case "raster.js": case "fidelity.js": case "spatial.js": case "engine.js": case "editor.js": type = "text/javascript"; break;
                     }
+                    if (name.matches("pixelfx/src/(core|fx)(/[a-z0-9_-]+){1,2}[.]js")) type="text/javascript";
                     if (type != null) {
                         try {
                             return new WebResourceResponse(type, "utf-8", getAssets().open(name));
@@ -180,7 +181,7 @@ public final class Editor extends Activity {
 
         @JavascriptInterface public synchronized boolean begin(String kind) {
             if (pending != null || stream != null || !("gif".equals(kind) || "png".equals(kind)
-                    || "pxc".equals(kind) || "json".equals(kind))) return false;
+                    || "pxc".equals(kind) || "vtt".equals(kind) || "json".equals(kind))) return false;
             try {
                 staged = File.createTempFile("pcm-export-", ".part", getCacheDir());
                 stream = new BufferedOutputStream(new FileOutputStream(staged));
@@ -217,8 +218,8 @@ public final class Editor extends Activity {
             final String kind = format;
             runOnUiThread(() -> {
                 boolean pxc = "pxc".equals(kind), gif = "gif".equals(kind), png = "png".equals(kind);
-                Intent intent = document(Intent.ACTION_CREATE_DOCUMENT, pxc ? "application/octet-stream" : gif ? "image/gif" : png ? "image/png" : "application/json");
-                intent.putExtra(Intent.EXTRA_TITLE, pxc ? "desktop-copy.pxc" : gif ? "composition.gif" : png ? "composition.png" : "composition.pcm.json");
+                Intent intent = document(Intent.ACTION_CREATE_DOCUMENT, pxc ? "application/octet-stream" : gif ? "image/gif" : png ? "image/png" : "vtt".equals(kind) ? "text/vtt" : "application/json");
+                intent.putExtra(Intent.EXTRA_TITLE, pxc ? "desktop-copy.pxc" : gif ? "composition.gif" : png ? "composition.png" : "vtt".equals(kind) ? "captions.vtt" : "composition.pcm.json");
                 try {
                     startActivityForResult(intent, SAVE);
                 } catch (ActivityNotFoundException e) {

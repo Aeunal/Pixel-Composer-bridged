@@ -75,13 +75,18 @@ async function launch() {
   projectId=projectId||uuid();
   document.body.classList.remove('loading');
   workspace('canvas');await autosave();
-  window.startAssistant?.();
+  if(!await Cut.resume().catch(()=>false))window.startAssistant?.();
 }
 async function openStored(id,mode='open') {
   try {
     const row=await Vault.read(id);
     const data=mode==='recover'?row.previous:row.data;
     if(!data)return toast('No previous revision yet');
+    const raw=JSON.parse(data);
+    if(raw.format===Stage.format){
+      if(mode!=='open')raw.title=raw.title.slice(0,45)+(mode==='recover'?' · recovered':' · copy');
+      return Cut.open(raw,mode==='open'?id:uuid());
+    }
     const d=await Vault.unpack(id,row,mode==='recover');
     if(mode!=='open')d.title=(d.title.slice(0,27)+(mode==='recover'?' · recovered':' · copy'));
     await loadProject(d,mode==='open'?id:uuid());
@@ -109,9 +114,11 @@ async function showShelf() {
   const actions=el(bar,'div','row');
   button(actions,'New',newProject,'primary','plus');
   button(actions,'Open file',()=>$('jsonFile').click(),'tile','folder');
+  button(list,'Master slideshow',()=>Cut.open(),'tile cutLaunch','time');
   el(list,'h3','','Saved on device');
   const gallery=el(list,'div','gallery');
   el(list,'h3','','Examples');
+  button(list,'PixelFX · 244 effects',Cut.gallery,'tile cutLaunch','star').id='openFX';
   button(list,'Desktop examples and collections',()=>Archive.gallery(),'tile','folder');
   const examples=el(list,'div','gallery');
   for(const doc of [Engine.example(),orbitExample()]){
@@ -132,7 +139,7 @@ async function showShelf() {
       const b=button(card,'',()=>item.id===projectId?workspace('canvas'):openStored(item.id),'openSaved');
       const img=el(b,'img');img.alt='';if(item.thumb)img.src=item.thumb;
       el(b,'strong','',item.name);
-      el(b,'small','',item.dimensions+' · '+item.nodes+' nodes');
+      el(b,'small','',item.dimensions+' · '+(item.kind==='rig'?'PixelFX':item.kind==='show'?'Slideshow':item.nodes+' nodes'));
       const menu=button(card,'',()=>projectMenu(item),'manage','more');
       menu.setAttribute('aria-label','Manage '+item.name);
     }

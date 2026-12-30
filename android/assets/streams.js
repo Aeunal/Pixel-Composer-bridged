@@ -53,7 +53,7 @@ const Streams=(()=>{
       await send(chunk('IEND'));
     }finally{await reader.cancel().catch(()=>{});}
   }
-  async function render({doc,kind,frame,profile},progress,cancelled,send){
+  async function render({doc,kind,frame,profile,readPixels},progress,cancelled,send){
     const Runner=typeof module==='undefined'?Execution:require('./execution.js');
     const motion=typeof module==='undefined'?Motion:require('./motion.js');
     const w=doc.width,h=doc.height,count=kind==='still'?1:doc.frames||24;
@@ -64,6 +64,7 @@ const Streams=(()=>{
       if(cancelled())throw Error('Cancelled');
       progress(i+1,count);
       if(typeof document!=='undefined')await new Promise(resolve=>setTimeout(resolve,0));
+      if(readPixels)return readPixels(kind==='still'?frame:i);
       let pixels;
       runner.visit(doc,kind==='still'?frame:i,[doc.output],profile,(_,version,read)=>{pixels=read();});
       return pixels;

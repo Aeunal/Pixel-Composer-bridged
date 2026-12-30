@@ -671,7 +671,7 @@
         el(ref,'option','','No reference').value='';
         ref.onchange=()=>persist('reference',ref.value);
         Vault.list().then(items=>{
-          for(const v of items)if(v.id!==id)el(ref,'option','',v.name+' · '+v.dimensions).value=v.id;
+          for(const v of items)if(!v.kind&&v.id!==id)el(ref,'option','',v.name+' · '+v.dimensions).value=v.id;
           ref.value=prefs.reference;
         }).catch(()=>toast('Unable to load projects'));
         el(sheet,'p','','The model can inspect this project and your selected reference graph. These choices stay on across sessions until changed. Attached files are shared once.');

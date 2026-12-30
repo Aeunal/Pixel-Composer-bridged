@@ -107,6 +107,7 @@ function panel(text) {
   $('toast').hidden=true;
   stopPlayback();
   $('heading').textContent=text;
+  if($('cutRoom'))$('cutRoom').inert=true;
   $('chatRoom').inert=true;
   $('tabs').inert=true;
   $('board').inert=true;
@@ -137,6 +138,7 @@ function closePanel() {
 }
 function back(){
   if(closePanel())return true;
+  if(Cut.back())return true;
   if(window.closeChat){window.closeChat();return true;}
   if(space==='graph'&&Graph.cancel())return true;
   if(space!=='canvas'){workspace('canvas');return true;}
@@ -836,6 +838,9 @@ function field(name,type,value) {
 }
 function newProject() {
   panel('New project');
+  button(sheet,'Master slideshow',()=>Cut.open(),'tile','time');
+  button(sheet,'PixelFX studio',Cut.gallery,'tile','star');
+  el(sheet,'h3','','Node graph');
   const edge=Engine.limits.edge;
   el(sheet,'p','','Up to '+edge+' × '+edge+' pixels and '+Engine.maxNodes+' nodes on this device.');
   const name=field('Name','text','Untitled');
@@ -878,7 +883,7 @@ function fileSink(kind){
     finish(){
       if(native){if(!native.finish())throw Error('Unable to finish saving');return;}
       const a=document.createElement('a');
-      a.download=kind==='pxc'?'desktop-copy.pxc':kind==='gif'?'composition.gif':kind==='png'?'composition.png':'composition.pcm.json';
+      a.download=kind==='vtt'?'captions.vtt':kind==='pxc'?'desktop-copy.pxc':kind==='gif'?'composition.gif':kind==='png'?'composition.png':'composition.pcm.json';
       a.href=URL.createObjectURL(new Blob(parts,{type:kind==='json'?'application/json':'application/octet-stream'}));
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
     }
@@ -929,7 +934,8 @@ $('jsonFile').onchange=async e=>{
   try {
     if (file.size>36000000) throw Error('Project exceeds 36 MB');
     const parsed=await Desktop.read(new Uint8Array(await file.arrayBuffer()));
-    if(parsed?.format==='pcm-1')await loadProject(Vault.binary(parsed));
+    if(parsed?.format===Stage.format)await Cut.open(parsed);
+    else if(parsed?.format==='pcm-1')await loadProject(Vault.binary(parsed));
     else desktopReport(Desktop.convert(parsed).doc,true);
   } catch(err) {toast('Cannot open project. '+err.message);}
 };

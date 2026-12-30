@@ -365,6 +365,10 @@ const ComposerTools=(()=>{
       throw Error('Use two or three distinct values');
     return values.map(value=>({label:key+' '+value,doc:apply(doc,[{op:'set',id,key,value}])}));
   }
+  function messagesForLog(value,limit){
+    const list=Array.isArray(value)?value:[value];
+    return list.filter(item=>typeof item==='string'&&item.trim()).slice(0,limit);
+  }
   function toolLine(name,args,r){
     const node=args.node_id?' #'+args.node_id:'';
     switch(name){
@@ -690,8 +694,8 @@ const ComposerTools=(()=>{
           }else if(['sample_frame','read_project','guide'].includes(name)&&args.project!=='reference')
             observe({doc:draft,node:args.node_id,frame:args.frame});
           log(toolLine(name,args,result));
-          for(const note of (result.guidance||[]).slice(0,4))log(note,'hint');
-          for(const warning of (result.warnings||[]).slice(0,2))log(warning,'hint');
+          for(const note of messagesForLog(result.guidance,4))log(note,'hint');
+          for(const warning of messagesForLog(result.warnings,2))log(warning,'hint');
           payload=JSON.stringify(result);
           if(payload.length>64000){
             if(write||name==='validate_edit')payload=JSON.stringify({...result,changes:undefined,summary:'Large edit. Inspect modified nodes by node_id.'});

@@ -139,6 +139,7 @@ const assert=require('node:assert/strict');
     await page.tap('#undo');
     assert.equal(await page.evaluate(()=>current().p.cull),'CW');
     console.log('Canvas card loading, playback and typed 3D input editing passed');
+    await require('./stage-ui.cjs')(page,assert);
     assert.deepEqual(errors,[]);
     console.log('Offline gallery, original graphs, preview editing and catalog passed');
   }finally{await browser.close();}

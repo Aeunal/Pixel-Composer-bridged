@@ -64,3 +64,9 @@ test('explicit explained no-op advances without inspection or undo, never masks 
   }
   await a.rejects(run([call('finish_step',{success:true,no_op:true,summary:' '})],{step}));
 });
+test('check_loop emits its sentence once instead of the letters C, o, m, p',async()=>{
+  const lines=[];
+  await run([call('check_loop',{}),{content:'Checked.'}],{activity:text=>lines.push(text)});
+  a.equal(lines.filter(s=>s.startsWith('Compare wrap')).length,1);
+  a.ok(lines.every(s=>s.length>1));
+});

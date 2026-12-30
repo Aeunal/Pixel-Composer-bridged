@@ -74,7 +74,7 @@ const Vault=(()=>{
           if(info.thumb)update(info.thumb);
           else index.get(id).onsuccess=e=>update(e.target.result?.thumb||null);
         }
-        tx.objectStore('meta').put(id,'current');
+        tx.objectStore('meta').put(id,info.kind?'currentStage':'current');
       };
     });
   }
@@ -126,5 +126,9 @@ const Vault=(()=>{
       tx.objectStore('meta').put(session,['chats',id]);
     });
   }
-  return {open,read,list,save,thumbnail,remove,unpack,binary,chats,editAccess,chatSettings};
+  async function currentStage(value){
+    if(value===undefined)return request(database.transaction('meta').objectStore('meta').get('currentStage'));
+    return request(database.transaction('meta','readwrite').objectStore('meta').delete('currentStage'));
+  }
+  return {currentStage,open,read,list,save,thumbnail,remove,unpack,binary,chats,editAccess,chatSettings};
 })();

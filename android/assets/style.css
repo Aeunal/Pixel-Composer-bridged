@@ -571,3 +571,59 @@ body.chatOpen :is(#workspace,#board,main,#shelf,#tabs){display:none}
  .transport{gap:4px}
 }
 @media(max-height:550px){.planList{max-height:23dvh}.chat .plan>summary{min-height:36px}}
+
+/* Slideshow and PixelFX workspaces */
+.cutLaunch{width:100%;justify-content:flex-start;background:#242937;color:var(--mint);margin:4px 0 8px}
+.fxSearch,.cutTop,.cutTransport,.cutTabs,.cutAdd,.cutTrack,.cutRow,.cutPalette{display:flex;align-items:center;gap:6px}
+.fxSearch{position:sticky;top:0;background:var(--panel);z-index:1;padding:4px 0 10px}
+.fxSearch input,.fxSearch select,.cutRow input,.cutRow select,.cutRow textarea,.cutPlace{width:100%;min-width:0;background:var(--tile);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:40px;font:inherit;color:inherit}
+.fxSearch select{max-width:40%}
+.fxNote,.cutHint{font-size:13px;line-height:1.45;color:var(--dim)}
+.fxGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(142px,46%),1fr));gap:9px;margin-top:12px}
+.fxCard{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:0 0 9px;overflow:hidden;text-align:left;background:var(--tile);font-size:13px}
+.fxCard canvas{width:100%;height:auto;image-rendering:pixelated;background:#11131d}
+.fxCard strong,.fxCard small{padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fxCard small{color:var(--mint);font-weight:500;text-transform:capitalize}
+.cut{position:fixed;inset:0;z-index:2;background:var(--bg);display:grid;grid-template-rows:52px minmax(86px,34vh) 50px 49px minmax(0,1fr);grid-template-columns:minmax(0,1fr);font-size:14px}
+.cutTop,.cutTransport,.cutTabs{padding:3px 8px;gap:3px;background:var(--panel);border-bottom:1px solid var(--line)}
+.cut button{font-size:14px;min-height:40px;flex-shrink:0}
+.cut button:disabled{opacity:.36}
+.cutName{display:grid;flex:1!important;min-width:0;gap:1px;justify-items:start;text-align:left;grid-template-columns:minmax(0,1fr);padding:0 3px}
+.cutName strong,.cutClip strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:100%;text-align:left}
+.cutName small,.cutTrack small,.cutTransport small{font-size:11px;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
+.cutPreview{min-width:0;min-height:0;padding:7px;background:repeating-conic-gradient(#171922 0 25%,#10121a 0 50%) 0 / 16px 16px}
+.cutPreview canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;touch-action:none}
+.cutTransport input,.cutRow input[type=range]{min-width:30px;flex:1;accent-color:var(--accent);padding:0;background:none;border:none}
+.cutTransport button,.cutTop button:not(.cutName){min-width:38px;padding:0 8px}
+.cut [aria-pressed=true]{background:#27443f;color:var(--mint)}
+.cutTabs,.cutAdd{overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+.cutTabs{color:var(--dim)}
+.cutTabs button{flex-grow:1}
+.cutFields{min-height:0;overflow:auto;padding:10px 14px 48px;overscroll-behavior:contain}
+.cutAdd{justify-content:space-between;gap:2px;padding:3px 0 9px}
+.cutAdd button{flex-grow:1;padding:0 6px;gap:3px;min-width:35px}
+.cutAdd svg{max-width:17px}
+.cutSelected{display:block;margin:4px 0 11px;color:var(--mint)}
+.cutRow{margin-bottom:8px;min-height:43px;justify-content:space-between}
+.cutRow>span{width:32%;flex:none;color:var(--dim)}
+.cutRow textarea{resize:vertical;min-height:64px;user-select:text}
+.cutRow input[type=checkbox]{width:24px;accent-color:var(--mint)}
+.cutRow input[type=color],.cutPalette input{padding:2px;height:42px}
+.cutRow .cutValue{width:70px;font-variant-numeric:tabular-nums}
+.cutTrack{padding:5px;margin-bottom:6px;border:1px solid transparent;background:var(--panel);border-radius:12px}
+.cutTrack.chosen{border-color:var(--mint)}
+.cutTrack .muted{opacity:.4}
+.cutClip{flex:1!important;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;padding:3px 6px}
+.cutRail{display:block;height:12px;width:100%;background:var(--line);position:relative;overflow:hidden;border-radius:4px}
+.cutRail span{height:100%;position:absolute;top:0;background:var(--mint);border-radius:3px}
+.cutRail .caption{background:var(--accent)}
+.cutRail .fx{background:#ad9efa}
+.cutRail:after{position:absolute;left:var(--playhead);top:0;bottom:0;width:2px;background:white;content:""}
+.cutPalette{overflow:auto;padding-bottom:10px}
+.cutPalette input{min-width:44px;width:44px;flex:none}
+.cutSources{display:grid;gap:6px;margin-top:12px}
+@media(min-aspect-ratio:5/4),(min-width:840px){
+  .cut{grid-template-columns:54% 46%;grid-template-rows:52px minmax(0,1fr) 50px}
+  .cutTop{grid-column:1;grid-row:1}.cutPreview{grid-column:1;grid-row:2}.cutTransport{grid-column:1;grid-row:3}
+  .cutTabs{grid-column:2;grid-row:1}.cutFields{grid-column:2;grid-row:2/4}
+}

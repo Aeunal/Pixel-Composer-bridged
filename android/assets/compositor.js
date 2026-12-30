@@ -1,0 +1,112 @@
+'use strict';
+// The editor and export use the same pixel path. Limit live graph caches to
+// the active clips and divide the device cache allowance between them.
+const Compositor=(()=>{
+  function canvas(w,h){
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    return c.getContext('2d',{willReadFrequently:true});
+  }
+  function shader(ctx,c){
+    if(c.shader==='None'||!c.strength)return;
+    const {width:w,height:h}=ctx.canvas;
+    const bytes=Effects.render('shader',w,h,{mode:c.shader,strength:c.strength},ctx.getImageData(0,0,w,h).data);
+    ctx.putImageData(new ImageData(bytes,w,h),0,0);
+  }
+  function caption(c,t,d){
+    const font=(c.bold?'bold ':'')+c.size+'px '+c.font,measure=canvas(1,1);
+    measure.font=font;
+    const lines=[],width=Math.max(c.size,d.width*.92);
+    for(const line of c.text.split('\n')){
+      let row='';
+      for(const word of line.split(/(\s+)/)){
+        if(row&&measure.measureText(row+word).width>width){lines.push(row.trim());row='';}
+        for(const letter of word){
+          if(row&&measure.measureText(row+letter).width>width){lines.push(row.trim());row='';}
+          row+=letter;
+        }
+      }
+      lines.push(row.trim());
+    }
+    const step=Math.ceil(c.size*1.28),pad=Math.ceil(c.size*.25)+c.stroke;
+    const w=Math.ceil(Math.max(...lines.map(l=>measure.measureText(l).width)))+pad*2;
+    const h=Math.min(d.height*2,step*lines.length+2*pad),ctx=canvas(w,h);
+    ctx.fillStyle=c.fill;ctx.globalAlpha=c.plate/100;ctx.fillRect(0,0,w,h);
+    ctx.font=font;ctx.fillStyle=c.ink;ctx.globalAlpha=1;
+    ctx.strokeStyle=c.border;ctx.lineWidth=c.stroke*2;ctx.lineJoin='round';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    let left=c.motion==='Typewriter'?Math.ceil((t.t+.01)*Array.from(c.text).length):Infinity;
+    lines.forEach((row,i)=>{
+      const letters=Array.from(row),s=letters.slice(0,Math.max(0,left)).join(''),y=pad+(i+.5)*step;
+      const x=(w-ctx.measureText(row).width+ctx.measureText(s).width)/2;
+      if(c.stroke)ctx.strokeText(s,x,y);
+      ctx.fillText(s,x,y);left-=letters.length;
+    });
+    return ctx;
+  }
+  function bones(ctx,image,c,core){
+    const q=image.pose;if(!q)return;
+    const {joints, bones}=core.skeleton(q),dir=c.flip?-1:1;
+    const point=key=>[image.ox+dir*(joints[key][0]+(q.x||0)),image.oy+joints[key][1]+(q.y||0)];
+    ctx.strokeStyle='#61ffd2';ctx.lineWidth=1;
+    for(const [a,b] of bones){ctx.beginPath();ctx.moveTo(...point(a));ctx.lineTo(...point(b));ctx.stroke();}
+    ctx.fillStyle='#ff923e';
+    for(const k of Object.keys(joints)){const [x,y]=point(k);ctx.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
+  }
+  function create(d,core){
+    const cache=new Map(),output=canvas(d.width,d.height);
+    const count=d.tracks.filter(c=>c.kind==='graph').length;
+    const budget={...Engine.limits,cache:Math.floor(Engine.limits.cache/Math.max(1,count))};
+    function release(c){cache.get(c)?.runner?.clear();cache.delete(c);}
+    function layer(c,t,guide){
+      let state=cache.get(c);
+      if(!state){
+        if(c.kind==='graph'){
+          const doc=Vault.binary(JSON.parse(c.graph));
+          state={doc,runner:new Execution(),ctx:canvas(doc.width,doc.height)};
+        }else if(c.kind==='fx'){
+          const g=Stage.layout(c.id);
+          state={player:Stage.fxPlayer(c),ctx:canvas(g.w,g.h)};
+        }else state={};
+        cache.set(c,state);
+      }
+      if(c.kind==='caption'){
+        if(!state.ctx||c.motion==='Typewriter'){state.ctx=caption(c,t,d);shader(state.ctx,c);}
+        return state;
+      }
+      const {doc,ctx}=state;
+      const n=doc?Stage.sourceFrame(c,t,doc.fps||12,doc.frames||24):Stage.sourceFrame(c,t,30,Stage.layout(c.id).ticks);
+      if(n===state.frame&&state.guide===guide)return state;
+      let data;
+      if(doc){
+        state.runner.visit(doc,n,[doc.output],budget,(_,version,read)=>{data=read();});
+      }else{
+        const image=state.player.read(n);
+        data=image.pixels;state.shift=image.shift;state.image=image;
+      }
+      const {width,height}=ctx.canvas;
+      ctx.putImageData(new ImageData(data,width,height),0,0);
+      shader(ctx,c);
+      if(guide&&state.image)bones(ctx,state.image,c,core);
+      state.frame=n;state.guide=guide;
+      return state;
+    }
+    function draw(frame,guide=false){
+      output.clearRect(0,0,d.width,d.height);
+      if(!d.transparent){output.fillStyle=d.bg;output.fillRect(0,0,d.width,d.height);}
+      for(const c of d.tracks){
+        const time=Stage.timing(c,d,frame);
+        if(!time){release(c);continue;}
+        const {ctx,shift=[0,0]}=layer(c,time,guide);
+        output.save();output.imageSmoothingEnabled=false;
+        output.globalAlpha=time.alpha;output.globalCompositeOperation=c.blend;
+        output.translate(time.x,time.y);output.rotate(c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
+        output.drawImage(ctx.canvas,shift[0]-Math.round(ctx.canvas.width/2),shift[1]-Math.round(ctx.canvas.height/2));
+        output.restore();
+      }
+      shader(output,d);
+      return output.canvas;
+    }
+    return {draw,clear:()=>{for(const c of cache.keys())release(c);}};
+  }
+  return {create};
+})();
