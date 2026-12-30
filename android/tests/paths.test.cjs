@@ -91,3 +91,19 @@ test('stage import rejects ambiguous clocks, out-of-range brush settings and mal
     const altered=structuredClone(d);edit(altered.tracks[0]);a.throws(()=>S.validate(altered),/motion path/);
   }
 });
+test('streamed GIFs preserve the recorded duration to within half a centisecond at every frame',()=>{
+  const Motion=require('../assets/motion');
+  for(const fps of [1,12,24,30,48,60]){
+    const gif=Motion.gif(1,1,fps,false);
+    gif.drain();
+    let ticks=0;
+    for(let i=1;i<=fps*3;i++){
+      gif.add(new Uint8Array([1,2,3,255]));
+      const data=gif.drain();
+      a.deepEqual([...data.slice(0,4)],[33,249,4,9]);
+      ticks+=data[4]+256*data[5];
+      a.equal(ticks,Math.round(i*100/fps));
+    }
+    a.equal(ticks,300);
+  }
+});

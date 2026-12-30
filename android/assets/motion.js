@@ -155,6 +155,7 @@ const Motion=(()=>{
     const text=s=>{for(const c of s) out.push(c.charCodeAt(0));};
     text('GIF89a');word(w);word(h);out.push(0xf0,0,0,0,0,0,255,255,255);
     if(loop){out.push(33,255,11);text('NETSCAPE2.0');out.push(3,1,0,0,0);}
+    let index=0,ticks=0;
     function add(buf) {
       const palette=new Map();
       const pixels=new Uint8Array(w*h);
@@ -166,7 +167,11 @@ const Motion=(()=>{
         if(palette.size>255)break;
         pixels[i]=palette.get(color);
       }
-      out.push(33,249,4,9);word(Math.round(100/fps));out.push(0,0);
+      // GIF delays are centiseconds. Round the running timestamp, so
+      // exporting long strokes at 24 or 30 fps preserves their duration.
+      const next=Math.round(++index*100/fps);
+      out.push(33,249,4,9);word(next-ticks);out.push(0,0);
+      ticks=next;
       out.push(44);word(0);word(0);word(w);word(h);out.push(135,0,0,0);
       if(palette.size<=255) {
         for(const c of palette.keys())out.push(c>>16,(c>>8)&255,c&255);
