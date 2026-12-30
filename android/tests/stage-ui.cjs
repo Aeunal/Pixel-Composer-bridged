@@ -58,6 +58,7 @@ module.exports=async(page,assert)=>{
     await saved();assert.deepEqual(await stored(),JSON.parse(file));
     await tap('Return to assets');
     await page.evaluate(async()=>{
+      await Stage.ready();
       const show=Stage.show();show.fps=30;
       const actor=Stage.effect('moves/fireball-throw'),laser=Stage.effect('projectiles/laser-bolt');
       laser.length=actor.length;show.tracks.push(actor,laser);
