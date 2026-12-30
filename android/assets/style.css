@@ -668,3 +668,4 @@ select[aria-label="Field recipes"] {flex:1;min-width:0}
 .fxPasses button{flex:1;background:var(--tile)}.fxPasses [aria-pressed=true]{color:var(--mint);background:#244440}
 .fxMetric,.fxFindings strong{color:var(--mint);font-size:13px}.fxMetric.warn{color:#ffbc86}
 .fxReview button.tile{margin:0}.fxAudit{font-size:13px;line-height:1.55}.fxAudit summary{padding:10px 0}
+.cutAdd.cutKeys{flex-wrap:wrap;gap:5px}.cutKeys button[aria-pressed=true]{color:var(--mint)}

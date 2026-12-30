@@ -52,6 +52,24 @@ const Compositor=(()=>{
     ctx.fillStyle='#ff923e';
     for(const k of Object.keys(joints)){const [x,y]=point(k);ctx.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
   }
+  function splitActor(state,c){
+    const {ctx,image}=state,w=image.width;
+    const groups=Stage.bodyPlanes(c,image);
+    const raster=ctx.getImageData(0,0,w,image.height),src=new Uint32Array(raster.data.buffer);
+    const parts=groups.map(({z,x,y,right,bottom,indices},i)=>{
+      const width=right-x+1,height=bottom-y+1;
+      let plane=state.parts?.[i]?.ctx;
+      if(!plane||plane.canvas.width!==width||plane.canvas.height!==height)plane=canvas(width,height);
+      const tile=plane.createImageData(width,height),dst=new Uint32Array(tile.data.buffer);
+      for(const j of indices){
+        dst[(Math.floor(j/w)-y)*width+j%w-x]=src[j];src[j]=0;
+      }
+      plane.putImageData(tile,0,0);
+      return {ctx:plane,z,x,y};
+    });
+    ctx.putImageData(raster,0,0);
+    return parts;
+  }
   function create(d,core){
     const past=Stage.history(d),cache=new Map(),output=canvas(d.width,d.height);
     const count=d.tracks.filter(c=>c.kind==='graph').length;
@@ -86,7 +104,7 @@ const Compositor=(()=>{
       const {width,height}=ctx.canvas;
       // A layer shader deliberately consumes the flattened appearance. Without
       // one, transform both planes using the same nearest-neighbor matrix.
-      const pair=doc&&!(c.shader!=='None'&&c.strength)&&Engine.lighting.split(data);
+      const pair=!(c.shader!=='None'&&c.strength)&&Engine.lighting.split(data);
       if(pair){
         state.emission??=canvas(width,height);
         state.emission.putImageData(new ImageData(pair.light,width,height),0,0);
@@ -95,6 +113,7 @@ const Compositor=(()=>{
       ctx.putImageData(new ImageData(data,width,height),0,0);
       shader(ctx,c);
       if(guide&&state.image)bones(ctx,state.image,c,core);
+      if(c.role==='actor')state.parts=splitActor(state,c);
       state.frame=n;state.guide=guide;
       return state;
     }
@@ -142,22 +161,31 @@ const Compositor=(()=>{
     function draw(frame,guide=false){
       output.clearRect(0,0,d.width,d.height);
       if(!d.transparent){output.fillStyle=d.bg;output.fillRect(0,0,d.width,d.height);}
-      placed=Stage.placements(d,frame,(c,t)=>layer(c,t,guide,frame));
+      placed=Stage.placements(d,frame,(c,t)=>layer(c,t,guide,frame),null,past);
+      const queue=[];
       for(const c of d.tracks){
         const pos=placed.get(c);
         if(!pos){release(c);continue;}
-        const {time,x,y,px,py,state:{ctx,shift=[0,0]}}=pos;
+        const z=Stage.zAt(c,frame);
+        queue.push({pos,z});
+        for(const part of pos.state.parts||[])queue.push({pos,z:z+part.z,part});
+      }
+      // Stable ties retain track order. Attachments still refer to the
+      // original indices regardless of which plane is currently closest.
+      for(const {pos,part} of queue.sort((a,b)=>a.z-b.z)){
+        const {c,time,x,y,px,py,state:{ctx,shift=[0,0]}}=pos;
         const foreground=c.kind==='fx'&&c.backdrop!=='none';
-        if(c.trail&&!foreground)trail(c,frame,time);
+        if(!part&&c.trail&&!foreground)trail(c,frame,time);
         output.save();output.imageSmoothingEnabled=false;
         output.globalAlpha=time.alpha;output.globalCompositeOperation=c.blend;
         output.translate(x,y);output.rotate(c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
         output.translate(shift[0]-px,shift[1]-py);
         if(c.kind==='graph'&&c.flip){output.translate(ctx.canvas.width,0);output.scale(-1,1);}
-        output.drawImage(ctx.canvas,0,0);
-        if(pos.state.emission)illuminate(pos.state.emission.canvas,time.alpha);
+        if(part)output.drawImage(part.ctx.canvas,part.x,part.y);
+        else output.drawImage(ctx.canvas,0,0);
+        if(!part&&pos.state.emission)illuminate(pos.state.emission.canvas,time.alpha);
         output.restore();
-        if(c.trail&&foreground)trail(c,frame,time);
+        if(!part&&c.trail&&foreground)trail(c,frame,time);
       }
       shader(output,d);
       return output.canvas;

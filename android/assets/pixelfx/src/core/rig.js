@@ -402,7 +402,7 @@ function finish(S, restFrames) {
   // the outline, and everything into a small list of pixels
   const list = touched.slice(), ring = new Map();
   for (const i of list) for (const d of [-1, 1, -BW, BW]) { const j = i + d; if (Part[j] === 0 && !ring.has(j)) ring.set(j, i); }
-  const n = list.length + ring.size, out = { n, xs: new Int16Array(n), ys: new Int16Array(n), color: new Uint32Array(n), src: new Int16Array(n), ink: new Uint8Array(n), x0: 0, y0: 0, x1: 0, y1: 0 };
+  const n = list.length + ring.size, out = { n, xs: new Int16Array(n), ys: new Int16Array(n), color: new Uint32Array(n), src: new Int16Array(n), ink: new Uint8Array(n), part: new Uint8Array(n), x0: 0, y0: 0, x1: 0, y1: 0 };
   const srcFor = (i) => {
     const f = Fr[i];
     if (f < 0 || !restFrames) return -1;
@@ -411,14 +411,15 @@ function finish(S, restFrames) {
     return c < 0 || r < 0 || c >= W0 || r >= H0 ? -1 : r * W0 + c;
   };
   let k = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  const push = (i, c, s, isInk) => {
+  const push = (i, c, s, isInk, owner = i) => {
+    out.part[k] = Part[owner];
     const x = (i % BW) - OX, y = ((i / BW) | 0) - OY;
     out.xs[k] = x; out.ys[k] = y; out.color[k] = c; out.src[k] = s; out.ink[k] = isInk ? 1 : 0;
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     k++;
   };
   for (const i of list) push(i, Col[i], srcFor(i), Col[i] === INK);
-  for (const [j, i] of ring) push(j, INK, srcFor(i), true);
+  for (const [j, i] of ring) push(j, INK, srcFor(i), true, i);
   let zs = 0;
   for (const i of list) zs += Zb[i];
   Object.assign(out, { x0, y0, x1, y1, z: list.length ? zs / list.length : 0 });

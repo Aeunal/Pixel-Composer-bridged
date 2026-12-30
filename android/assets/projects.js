@@ -119,6 +119,7 @@ async function showShelf() {
   const gallery=el(list,'div','gallery');
   el(list,'h3','','Examples');
   button(list,'PixelFX · 244 effects',Cut.gallery,'tile cutLaunch','star').id='openFX';
+  button(list,'PixelFX templates',Cut.templates,'tile cutLaunch','graph').id='openFXTemplates';
   button(list,'Compare PixelFX',()=>FxPanel.show(state.doc),'tile','graph').id='compareFX';
   button(list,'Desktop examples and collections',()=>Archive.gallery(),'tile','folder');
   const examples=el(list,'div','gallery');

@@ -300,7 +300,7 @@ export function createAct(mod, o = {}) {
       while (ghosts.length && ghosts[0].age > GHOST_LIFE) ghosts.shift();
     },
     /** Paint it. { body: false } leaves the character out, { target: false } the target. */
-    draw(frame, { body = true, target: showTarget = true } = {}) {
+    draw(frame, { body = true, target: showTarget = true, pass } = {}) {
       const W = frame.w, H = frame.h, q = last ?? poseNow(), active = t >= 0;
       const tgt = showTarget ? targets : [];
       const drawTargets = () => tgt.forEach((g) => g.draw(frame.color, W, H, FX, FY, flip));
@@ -401,19 +401,20 @@ export function createAct(mod, o = {}) {
           C[i] = (Math.max(s >>> 24, d >>> 24) << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
         }
       };
+      // Optional slideshow passes retain posed color carry without baking the body into the spell.
       drawTargets();
-      shadow();
-      for (let sy = 0; sy < H; sy++)
+      if (!pass || pass === "actor") shadow();
+      if (!pass || pass === "back") for (let sy = 0; sy < H; sy++)
         for (let sx = 0; sx < W; sx++) {
           const c = A.color[sy * W + sx];
           if (c) copy(C, sx, sy, c);
         }
-      drawGhosts();
+      if (!pass || pass === "actor") drawGhosts();
       const restIndex = (s) => {
         const c = s % 24, r0 = (s / 24) | 0, sx = flip ? FX - (c - 12) - 1 : FX + c - 12, sy = FY + r0 - 38;
         return sx >= 0 && sy >= 0 && sx < W && sy < H ? sy * W + sx : -1;
       };
-      for (let i = 0; i < r.n; i++) {
+      if (!pass || pass === "actor") for (let i = 0; i < r.n; i++) {
         const s = r.src[i] >= 0 ? NEAREST[r.src[i]] : -1;
         if (s < 0) {
           if (alpha > 0.5) paint(i, r.color[i]);
@@ -424,14 +425,14 @@ export function createAct(mod, o = {}) {
         // the effect left this bit of body alone, or changed it: carry the change, on top of this pixel's own shading
         paint(i, v === REST_PX[s] ? r.color[i] : carry(v, REST_PX[s], r.color[i]));
       }
-      for (let sy = 0; sy < H; sy++)
+      if (!pass || pass === "front") for (let sy = 0; sy < H; sy++)
         for (let sx = 0; sx < W; sx++) {
           const j = sy * W + sx;
           if (B.color[j] && B.color[j] !== A.color[j] && !rest(sx, sy)) copy(C, sx, sy, B.color[j]);
           if (B.light[j] & 0xffffff) copy(Ls, sx, sy, B.light[j]);
         }
       drawStraw();
-      drawDust();
+      if (!pass || pass === "actor") drawDust();
     },
     /** Let a loop end: it fades out and done() goes true. */
     stop() {

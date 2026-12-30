@@ -5,9 +5,9 @@ const Cut=(()=>{
   const action=(host,label,fn,symbol,cls='')=>{
     const b=button(host,'',fn,cls,symbol);b.title=label;b.setAttribute('aria-label',label);return b;
   };
-  function fxMenu(choose){
+  function fxMenu(choose,heading='PixelFX'){
     active?.pause();
-    panel('PixelFX');
+    panel(heading);
     const bar=el(sheet,'div','fxSearch');
     const search=el(bar,'input');search.type='search';search.placeholder='Search 244 effects';search.setAttribute('aria-label','Search PixelFX');
     const filter=el(bar,'select');filter.setAttribute('aria-label','Effect category');
@@ -62,6 +62,7 @@ const Cut=(()=>{
       search.oninput=filter.onchange=list;list();
     }).catch(()=>note.textContent='PixelFX could not load. Check the installed WebView.');
   }
+  function templates(){fxMenu(id=>open(Stage.template(id)),'PixelFX templates');}
   function gallery(){fxMenu(id=>open(Stage.rig(id)));}
   async function open(d=Stage.show(),id=uuid()){
     try{
@@ -100,7 +101,7 @@ const Cut=(()=>{
     const repeat=action(playbar,'Loop playback',()=>change(()=>d.loop=!d.loop),'loop');
     const tabs=el(root,'div','cutTabs'),panelBody=el(root,'div','cutFields');
     const current=()=>d.tracks[index];
-    const snapshot=()=>({d:{...d,tracks:d.tracks.map(c=>({...c,path:c.path&&{...c.path},trail:c.trail&&{...c.trail},options:c.options&&structuredClone(c.options),edits:c.edits&&structuredClone(c.edits)}))},index,frame});
+    const snapshot=()=>({d:{...d,tracks:d.tracks.map(c=>({...c,flight:c.flight&&{...c.flight},limbs:c.limbs&&{...c.limbs},path:c.path&&{...c.path},trail:c.trail&&{...c.trail},options:c.options&&structuredClone(c.options),edits:c.edits&&structuredClone(c.edits)}))},index,frame});
     const clamp=()=>{frame=Math.min(Math.max(frame,0),d.frames-1);index=Math.min(Math.max(index,0),Math.max(0,d.tracks.length-1));};
     function remember(){
       undo.push(snapshot());if(undo.length>24)undo.shift();
@@ -139,6 +140,7 @@ const Cut=(()=>{
         const canvas=scene.draw(frame,guide);
         if(display.width!==d.width||display.height!==d.height){display.width=d.width;display.height=d.height;}
         const ctx=display.getContext('2d');ctx.clearRect(0,0,d.width,d.height);ctx.drawImage(canvas,0,0);
+        if(tab==='Flight'&&current())flightGuide(ctx,current());
         if(tab==='Path'&&current())pathGuide(ctx,current());
         const pivot=markPivot&&tab==='Transform'&&scene.placement(current());
         if(pivot){
@@ -173,6 +175,7 @@ const Cut=(()=>{
     }
     function pause(){playing=false;cancelAnimationFrame(animation);controls();}
     function start(){
+      if(tab==='Depth')switchTab('Layers');
       if(frame===d.frames-1)frame=0;
       playing=true;controls();let prior=performance.now(),acc=0;
       function tick(now){
@@ -202,7 +205,7 @@ const Cut=(()=>{
       destroy();active=null;workspace('assets');
     }
     // pause() refreshes the transport, so capture the requested frame first.
-    seek.oninput=()=>{frame=+seek.value;pause();render();};
+    seek.oninput=()=>{frame=+seek.value;pause();render();if(tab==='Depth')fields();};
     let drag,take,armed=false,readout,record,zoom=1,panX=0,panY=0,guidePath=true;
     function viewport(){
       const limit=(n,size)=>Math.max(-size*(zoom-1)/2,Math.min(size*(zoom-1)/2,n));
@@ -279,7 +282,7 @@ const Cut=(()=>{
       record=button(bar,armed?'Cancel':c.path?'Redraw':'Record path',()=>{
         pause();armed=!armed;fields();render();
       },'primary');
-      record.disabled=c.parent!==undefined||c.hidden||c.start>=d.frames;
+      record.disabled=!!c.flight||c.parent!==undefined||c.hidden||c.start>=d.frames;
       if(record.disabled){armed=false;record.textContent='Record path';}
       button(bar,'Replay',()=>{pause();frame=c.start;start();},'','play').disabled=c.start>=d.frames;
       button(bar,'Clear',()=>change(()=>{delete c.path;armed=false;}),'').disabled=!c.path;
@@ -334,7 +337,7 @@ const Cut=(()=>{
       const [x,y]=c.trail&&c.trail.point!=='Pivot'?Stage.world(pos,c.trail.point):[pos.x,pos.y];
       ctx.strokeStyle='#65ffe2';ctx.strokeRect(Math.round(x)-3.5,Math.round(y)-3.5,7,7);
     }
-    function switchTab(k){tab=k;fields();render();panelBody.scrollTop=0;}
+    function switchTab(k){if(k==='Flight'||k==='Depth')pause();tab=k;fields();render();panelBody.scrollTop=0;}
     function row(label){
       const host=el(panelBody,'label','cutRow');el(host,'span','',label);return host;
     }
@@ -382,6 +385,106 @@ const Cut=(()=>{
         tab=c.kind==='caption'?'Text':c.kind==='fx'?'Effect':'Transform';
       });
     }
+    function insertFX(id,source,after=false,only){
+      const start=after?Math.max(0,...d.tracks.map(c=>c.start+c.length)):frame;
+      const list=Stage.layersFor(id,d.fps,start,!!only,source).filter(c=>!only||only===c.role);
+      if(!list.length)return toast('No matching clips in this time range.');
+      if(d.tracks.length+list.length>40)return toast('This needs '+list.length+' free layers. The stage holds 40.');
+      const end=Math.max(...list.map(c=>c.start+c.length));
+      if(end>Stage.maxFrames)return toast('Move the playhead earlier to fit this effect.');
+      change(()=>{
+        index=d.tracks.length;d.tracks.push(...list);
+        d.frames=Math.max(d.frames,end);frame=Math.min(...list.map(c=>c.start));
+        pose=0;tab='Layers';
+      });
+    }
+    function flightPanel(c){
+      const labels=new Map();
+      for(const [i,t] of d.tracks.entries())if(Stage.canAttach(d,c,i))labels.set(i,(i+1)+' · '+t.name);
+      const pick=(i,preferred)=>{
+        const points=Stage.pointNames(d.tracks[i]);
+        return preferred.find(k=>points.includes(k))||'Center';
+      };
+      const f=c.flight;
+      if(!f){
+        el(panelBody,'p','cutHint','Launch from a named point on one layer and land on another. Timing sets the travel duration. The flight replaces Follow and resets X and Y.');
+        if(c.path||!labels.size){
+          el(panelBody,'p','cutHint',c.path?'Clear the recorded path first.':'Add a layer with a launch or target point first.');return;
+        }
+        button(panelBody,'Set up flight',()=>change(()=>{
+          const ids=[...labels.keys()],find=k=>ids.find(i=>Stage.pointNames(d.tracks[i]).includes(k));
+          const from=c.parent??find('Gem')??find('Near hand')??ids[0];
+          const to=find('Bullseye')??ids.find(i=>i!==from)??from;
+          c.flight={from,to,launch:c.socket??pick(from,['Gem','Near hand','Origin']),hit:pick(to,['Bullseye','Chest','Origin']),arc:0,bend:0,gravity:0,track:false};
+          delete c.parent;delete c.socket;c.x=c.y=0;
+          if(c.cue!==undefined)c.pivot='Cue';
+          else if(!c.pivot&&Stage.pointNames(c).includes('Origin'))c.pivot='Origin';
+          frame=c.start;
+        }),'tile primary');
+        return;
+      }
+      for(const [key,point,label,preferred] of [['from','launch','Launch',['Gem','Near hand','Origin']],['to','hit','Target',['Bullseye','Chest','Origin']]]){
+        field({v:labels.get(f[key])},'v',label+' layer',[...labels.values()],0,0,1,v=>{
+          f[key]=parseInt(v,10)-1;f[point]=pick(f[key],preferred);
+        });
+        field(f,point,label+' point',Stage.pointNames(d.tracks[f[key]]));
+      }
+      field(f,'track','Track live target','checkbox');
+      el(panelBody,'p','cutHint','Launch is fixed at clip start. By default the target is sampled at impact. Live tracking uses its current position. Keep those layers visible at the sampled times.');
+      field(f,'arc','Arc height px','range',-2048,2048);
+      field(f,'bend','Side bend px','range',-2048,2048);
+      field(f,'gravity','Gravity px/s²','range',-4000,4000);
+      el(panelBody,'p','cutHint','Positive gravity adds upward launch speed to reach the same target. Transform offsets shift the whole path.');
+      button(panelBody,'Remove flight',()=>change(()=>delete c.flight));
+    }
+    function flightGuide(ctx,c){
+      const pos=scene.placement(c);
+      if(!pos?.route)return;
+      ctx.fillStyle='#89e5ff';
+      for(let i=0;i<=32;i++){
+        const [x,y]=pos.route(i/32);
+        ctx.fillRect(Math.round(x)+c.x,Math.round(y)+c.y,1,1);
+      }
+      for(const t of [0,1]){
+        const [x,y]=pos.route(t);
+        ctx.strokeStyle=t?'#ffb972':'#64ffe4';
+        ctx.strokeRect(Math.round(x)+c.x-3.5,Math.round(y)+c.y-3.5,7,7);
+      }
+    }
+    function depthPanel(c){
+      const local=frame-c.start,inside=local>=0&&local<c.length;
+      const value=Math.round(Stage.zAt(c,frame)),model={value};
+      el(panelBody,'p','cutHint','Larger Z comes forward. Equal depths follow layer order. A held prop at +5 sits between a character at 0 and the near hand at +10.');
+      const keyed=!!c.zKeys?.length,has=c.zKeys?.some(k=>k.frame===local);
+      const bar=el(panelBody,'div','cutAdd');
+      const set=v=>{
+        if(!Stage.keyDepth(c,frame,v))toast('Up to 120 depth keys per clip.');
+      };
+      button(bar,has?'Remove depth key':'Add depth key',()=>change(()=>set(has?undefined:Math.round(Stage.zAt(c,frame))))).disabled=!inside;
+      button(bar,'Clear keys',()=>change(()=>{c.z=Math.round(Stage.zAt(c,frame));delete c.zKeys;})).disabled=!keyed;
+      if(inside||!keyed){
+        const slider=field(model,'value','Z offset','range',-200,200,1,v=>{
+          if(keyed)set(v);else c.z=v;
+        });
+        if(keyed)slider.parentNode.addEventListener('change',()=>fields());
+      }else el(panelBody,'p','cutHint','Move inside the clip to key this frame.');
+      if(keyed){
+        el(panelBody,'p','cutHint','Z interpolates between keys. Moving the slider sets a key at the playhead.');
+        const keys=el(panelBody,'div','cutAdd cutKeys');
+        for(const k of c.zKeys){
+          const f=c.start+k.frame;
+          const b=button(keys,'F'+f+' · '+k.z,()=>{pause();frame=f;render();fields();});
+          b.disabled=f>=d.frames;b.setAttribute('aria-pressed',f===frame);
+        }
+      }
+      if(c.role==='actor'){
+        el(panelBody,'p','cutHint','Limb offsets are relative to the head, chest and pelvis.');
+        for(const [k,label] of Object.entries({nearArm:'Near arm',farArm:'Far arm',nearLeg:'Near leg',farLeg:'Far leg'})){
+          field({[k]:(c.limbs||Stage.limbs)[k]},k,label,'range',-100,100,1,v=>(c.limbs??={...Stage.limbs})[k]=v);
+        }
+        button(panelBody,'Reset limb offsets',()=>change(()=>c.limbs={...Stage.limbs}));
+      }
+    }
     async function graphMenu(){
       pause();panel('Add a source');
       el(sheet,'p','','Embed an independent copy. Overlap layers at this frame or append after the last clip.');
@@ -393,7 +496,8 @@ const Cut=(()=>{
           const c=src.format===Stage.format?src.tracks[0]:Stage.graph(d,src,frame);
           if(src.format===Stage.format){
             lib=await Stage.ready();Stage.validate(src);
-            c.start=frame;c.length=Math.ceil(src.frames*d.fps/src.fps);c.backdrop='none';
+            c.length=Math.ceil(src.frames*d.fps/src.fps);
+            closePanel();return insertFX(c.id,c,after);
           }
           closePanel();add(c,after);
         }catch(e){toast(e.message);}
@@ -411,7 +515,17 @@ const Cut=(()=>{
       const bar=el(panelBody,'div','cutAdd');
       button(bar,'Graph',graphMenu,'primary','plus');
       button(bar,'Caption',()=>add(Stage.caption(d,frame)),'','plus');
-      button(bar,'PixelFX',()=>fxMenu(id=>add(Stage.effect(id,d.fps,frame))),'','plus');
+      button(bar,'PixelFX',()=>fxMenu(id=>insertFX(id),'Add effect only'),'','plus');
+      const selected=current();
+      if(selected?.role){
+        const extra=el(panelBody,'div','cutAdd');
+        const addRole=(role,label)=>button(extra,label,()=>insertFX(selected.id,undefined,false,role),'','plus');
+        const mod=lib.fx[selected.id];
+        if(mod.act)addRole('actor','Character');
+        if(mod.act&&lib.core.actTiming(mod).targets.length)addRole('target','Dummy');
+        if(mod.meta.bg==='ground')addRole('ground','Ground');
+        addRole('backdrop','Backdrop');
+      }
       if(d.tracks.length>=40)for(const b of bar.children)b.disabled=true;
       if(!d.tracks.length){el(panelBody,'p','cutHint','Start with a saved graph or a PixelFX effect. Add captions and stack clips above it.');return;}
       for(let i=d.tracks.length-1;i>=0;i--){
@@ -420,7 +534,7 @@ const Cut=(()=>{
         el(b,'strong','',c.kind==='caption'?c.text||'Caption':c.name);
         const rail=el(b,'span','cutRail'),block=el(rail,'span',c.kind);
         block.style.left=c.start/d.frames*100+'%';block.style.width=c.length/d.frames*100+'%';
-        el(host,'small','',c.start+'–'+(c.start+c.length-1));
+        el(host,'small','',c.start+'–'+(c.start+c.length-1)+(c.z!==undefined||c.zKeys?' · Z '+Math.round(Stage.zAt(c,frame)):''));
         action(host,c.hidden?'Show layer':'Hide layer',()=>change(()=>c.hidden=!c.hidden),'eye',c.hidden?'muted':'');
       }
       const c=current(),ops=el(panelBody,'div','cutAdd');
@@ -431,12 +545,22 @@ const Cut=(()=>{
       action(ops,'Remove layer',()=>change(()=>Stage.moveLayer(d,index)),'trash','danger');
     }
     function fxOptions(c){
-      const mod=lib.fx[c.id],opts=mod.meta.options||{},limits=Stage.numbers(opts);
+      const mod={meta:Stage.spec(c)},opts=mod.meta.options||{},limits=Stage.numbers(opts);
+      if(rig)button(panelBody,'Open as slideshow',()=>open(Stage.template(c.id,d)),'tile','graph');
+      if(c.role==='backdrop'){field(c,'backdrop','Backdrop',lib.core.BACKDROPS.filter(x=>x!=='ground'));return;}
+      if(c.role==='ground'){el(panelBody,'p','cutHint','Move or scale the floor independently in Transform.');return;}
+      if(c.role)field(c,'shake','Camera shake','checkbox');
+      if(c.reaction!==undefined)field(c,'reaction',c.actor?'Body reaction':'Follow pose','checkbox');
+      if(c.role==='actor'||c.role==='target'){
+        field(c,'flip','Mirror','checkbox');
+        if(c.actor)button(panelBody,'Edit poses',()=>switchTab('Rig'));
+        return;
+      }
       el(panelBody,'p','cutHint',mod.meta.desc);
       if(rig)button(panelBody,'Change effect',()=>fxMenu(id=>{
         change(()=>{d=Stage.rig(id);frame=pose=0;guide=false;});
       }),'tile','star');
-      field(c,'backdrop','Backdrop',['none',...lib.core.BACKDROPS]);
+      if(!c.role)field(c,'backdrop','Backdrop',['none',...lib.core.BACKDROPS]);
       field(c,'flip','Mirror','checkbox');
       field(c,'light','Light %','range',0,300);
       for(const [key,value] of Object.entries(opts)){
@@ -473,8 +597,8 @@ const Cut=(()=>{
       const show=button(bar,'Skeleton',()=>{guide=!guide;render();fields();},'','graph');
       show.setAttribute('aria-pressed',guide);
       button(bar,'Reset pose',()=>change(()=>delete c.edits[pose]),'');
-      field(c,'actor','Show player','checkbox');
-      if(timing.targets.length)field(c,'target','Show target','checkbox');
+      if(!c.role)field(c,'actor','Show player','checkbox');
+      if(!c.role&&timing.targets.length)field(c,'target','Show target','checkbox');
       field(c,'shake','Camera shake','checkbox');
       const key=el(row('Pose'),'select');key.setAttribute('aria-label','Pose');
       keys.forEach(([t],i)=>el(key,'option','',(i+1)+' · '+t.toFixed(2)+' s'+(c.edits[i]?' *':'')).value=i);
@@ -505,7 +629,7 @@ const Cut=(()=>{
             c.pivotX=constrain(pos?(c.flip?w-pos.px:pos.px):0);c.pivotY=constrain(pos?.py||0);
           }
           // Changing pivot on an unbound layer keeps the picture in place.
-          if(pos&&c.parent===undefined){
+          if(pos&&!c.flight&&c.parent===undefined){
             const [x,y]=Stage.world({...pos,state:{...pos.state,shift:[0,0]}},key);
             c.x=constrain(c.x+x-pos.x);c.y=constrain(c.y+y-pos.y);
           }
@@ -519,6 +643,7 @@ const Cut=(()=>{
         const b=button(panelBody,markPivot?'Hide pivot':'Show pivot',()=>{markPivot=!markPivot;render();fields();},'');
         b.setAttribute('aria-pressed',markPivot);
       }
+      if(c.flight){button(panelBody,'Edit flight',()=>switchTab('Flight'));return;}
       if(rig||d.tracks.length<2)return;
       const targets=new Map([['None',undefined]]);
       for(const [i,target] of d.tracks.entries())if(Stage.canAttach(d,c,i))targets.set((i+1)+' · '+target.name,i);
@@ -576,7 +701,8 @@ const Cut=(()=>{
       if(c){
         if(c.kind==='caption')names.push('Text');
         if(c.kind==='graph')names.push('Graph inputs');
-        if(c.kind==='fx'){names.push('Effect');if(lib.fx[c.id].act)names.push('Rig');}
+        if(c.kind==='fx'){names.push('Effect');if(lib.fx[c.id].act&&(!c.role||c.actor))names.push('Rig');}
+        if(!rig)names.push('Depth','Flight');
         names.push('Path','Timing','Transform');
       }
       names.push('Project');
@@ -600,6 +726,8 @@ const Cut=(()=>{
         return;
       }
       el(panelBody,'strong','cutSelected',c.kind==='caption'?'Caption':c.name);
+      if(tab==='Flight')return flightPanel(c);
+      if(tab==='Depth')return depthPanel(c);
       if(tab==='Path')return pathPanel(c);
       if(tab==='Graph inputs')return graphInputs(c);
       if(tab==='Text'){
@@ -667,5 +795,5 @@ const Cut=(()=>{
     if(rig)start();
     return {destroy,exit,pause};
   }
-  return {open,resume,gallery,back:()=>{if(!active)return false;active.exit();return true;}};
+  return {open,resume,gallery,templates,back:()=>{if(!active)return false;active.exit();return true;}};
 })();

@@ -8,7 +8,7 @@ import { createFx } from "./fx.js";
  * functions of the move's time, local space), flip, ...any of that effect's options }.
  */
 export function chain(cues) {
-  return (o) => {
+  const create = (o) => {
     const list = cues.map(({ fx, t, until, x, y, flip, ...opts }, i) => ({ fx, t: t ?? 0, until: until ?? Infinity, x: x ?? 0, y: y ?? 0, flip: !!flip, opts: { ...opts, seed: (o.seed ?? 1) + i }, inst: null, over: false }));
     let t = 0;
     const at = (v) => (typeof v === "function" ? v(t) : v);
@@ -25,6 +25,8 @@ export function chain(cues) {
       Object.assign(p, { tx, ty, fx: sign, cs, sn, fade, lightK });
     };
     return {
+      position: (i) => [at(list[i].x), at(list[i].y)],
+      active: (i) => !!list[i].inst && !list[i].over,
       update(dt) {
         t += dt;
         for (const c of list) {
@@ -38,6 +40,8 @@ export function chain(cues) {
       draw: (p) => each(p, "front"),
     };
   };
+  // Stage can isolate cues while keeping the source clock and travel functions.
+  return Object.defineProperty(create, "cues", { value: cues });
 }
 
 /** Reuse an act's keys in a longer move: later by dt, moved along by dx, with anything else laid over each pose. */
