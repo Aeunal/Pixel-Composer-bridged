@@ -73,7 +73,7 @@ module.exports=async(page,assert)=>{
     assert.deepEqual([attached.pivot,attached.parent,attached.socket,attached.rotation],['Origin',0,'Near hand',-35]);
     await tap('Show pivot');await page.screenshot({path:'attachment.png'});await tap('Hide pivot');
     const start=await output();
-    await control('Stage frame').fill('7');assert.notEqual(await output(),start);
+    await control('Stage frame').fill('7');assert.equal(await control('Stage frame').inputValue(),'7');assert.notEqual(await output(),start);
     await control('Stage frame').fill('0');assert.equal(await output(),start);
     await tap('Layers');await tap('Lower');await saved();assert.equal((await stored()).tracks[0].parent,1);
     await tap('Undo stage change');await saved();assert.equal((await stored()).tracks[1].parent,0);

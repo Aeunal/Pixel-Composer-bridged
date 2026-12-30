@@ -186,7 +186,8 @@ const Cut=(()=>{
       await Vault.currentStage(null);
       destroy();active=null;workspace('assets');
     }
-    seek.oninput=()=>{pause();frame=+seek.value;render();};
+    // pause() refreshes the transport, so capture the requested frame first.
+    seek.oninput=()=>{frame=+seek.value;pause();render();};
     let drag;
     display.onpointerdown=e=>{
       const c=current();if(!c)return;
