@@ -50,3 +50,7 @@ Each milestone targets a separately testable APK on the mobile branch. The deskt
 - Provision protected signing secrets for automated release builds and retain a secure independent key backup.
 
 Desktop-specific extensions, native plugins, scripting and GPU-dependent effects require individual feasibility checks.
+
+## Editable effects
+
+Track the [PixelFX curriculum, milestones and verification criteria](PIXELFX-ROADMAP.md).
