@@ -627,3 +627,11 @@ body.chatOpen :is(#workspace,#board,main,#shelf,#tabs){display:none}
   .cutTop{grid-column:1;grid-row:1}.cutPreview{grid-column:1;grid-row:2}.cutTransport{grid-column:1;grid-row:3}
   .cutTabs{grid-column:2;grid-row:1}.cutFields{grid-column:2;grid-row:2/4}
 }
+
+.fieldPreview {position:sticky;top:0;background:var(--panel);padding:4px 0 8px;z-index:1}
+.fieldPreview canvas {display:block;margin:auto;max-height:19vh;max-width:100%;width:auto;height:auto;image-rendering:pixelated;background:repeating-conic-gradient(#28293a 0 25%,#212232 0 50%) 0/16px 16px;cursor:crosshair}
+.fieldPreview input {flex:1;min-width:60px}
+.fieldProbe,.fieldReport {display:block;color:var(--mint);max-height:58px;overflow:auto;line-height:1.5}
+.fieldCode {width:100%;margin:10px 0;min-height:150px;height:24vh;font:14px/1.55 monospace;resize:vertical;user-select:text;color:#e3efff;background:#10111b;border:1px solid var(--line);border-radius:10px;padding:10px}
+.fieldGroups code {display:block;padding:4px;color:#c5d5ee}
+select[aria-label="Field recipes"] {flex:1;min-width:0}

@@ -3,6 +3,7 @@
 const Engine = (() => {
   const registry=typeof module==='undefined'?Registry:require('./registry.js');
   const spatial=typeof module==='undefined'?Spatial:require('./spatial.js');
+  const fields=typeof module==='undefined'?Fields:require('./fields');
   const {types,schema}=registry;
   const resources=typeof module==='undefined'?Resources:require('./resources.js');
   const limits=resources.profile,maxNodes=limits.nodes;
@@ -138,6 +139,7 @@ const Engine = (() => {
           !n.position.every(v=>Number.isFinite(v)&&Math.abs(v)<=50000))) fail();
       if(n.label!==undefined && (typeof n.label!=="string"||n.label.length>40))fail();
       if(n.renderParams!==undefined&&(!n.renderParams||typeof n.renderParams!=='object'||Array.isArray(n.renderParams)))fail();
+      if(n.expose!==undefined&&typeof n.expose!=='boolean')fail();
       if(n.cacheOutput!==undefined&&typeof n.cacheOutput!=='boolean')fail();
       if(n.part!==undefined&&(!int(n.part,1,maxNodes)||typeof doc.parts?.[n.part]!=='string'||doc.parts[n.part].length>40))fail();
       if(n.bypass!==undefined&&typeof n.bypass!=='boolean')fail();
@@ -162,6 +164,7 @@ const Engine = (() => {
       }
     }
     if(doc.points!==undefined)validatePoints(doc.points);
+    fields.validate(doc,limits.tier);
     spatial.validate(doc);
     if(doc.parts){
       const parts=typeof module==='undefined'?globalThis.ProjectParts:require('./parts.js');
@@ -278,6 +281,7 @@ const Engine = (() => {
     return b;
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(fields.active(n.type))return fields.render(n,w,h,src,reuse);
     if(n.colorRamp){
       // Sample the generator as a scalar field. Preserve its mapping, seed,
       // animation and alpha while replacing only the two endpoint colors.
@@ -606,7 +610,7 @@ const Engine = (() => {
     const results = new Map(),versions=new Map();
     for (const n of plan(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
-      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.colorRamp,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
+      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.field,n.fieldClock,n.colorRamp,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
       // Keep dependency identities, never retain old upstream pixel arrays
       // via a downstream cache entry that is currently out of view.
       const deps=n.inputs.map(id=>versions.get(id));
@@ -622,6 +626,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {validatePoints,rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {fields,validatePoints,rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

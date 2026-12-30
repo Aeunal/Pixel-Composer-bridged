@@ -1,0 +1,195 @@
+'use strict';
+// The field language is data. No scripts, property access, loops or recursion.
+// Named scalar subgraphs compile to a bounded sequence of register operations.
+const Fields=(()=>{
+  const presets={
+    'Ripple':'wave(r,t) = 0.5 + 0.5*cos(r - t)\nindex = 7*wave(hypot(x,y)/max(1,width), phase*tau*rate)',
+    'Clouds':'cloud(a,b) = noise(a,b)*0.7 + noise(a*2,b*2)*0.3\nindex = 7*cloud(x/max(1,size), y/max(1,size))',
+    'Surface bands':'luma(r,g,b) = r*0.21 + g*0.72 + b*0.07\nindex = floor(7*luma(red,green,blue) + 0.5)\nalpha = opacity',
+    // Banded energy body adapted from Patch PixelFX, projectiles/laser-bolt.js.
+    // See pixelfx/LICENSE and pixelfx/NOTICE.md for MIT credits.
+    'Laser body':[
+      'cap(d) = if(d < 3, sqrt(max(0,1-pow((3-d)/3,2))), 1)',
+      'taper(q) = width/10*pow(max(0,1-q),0.9) + 0.5',
+      'wave(d,t) = 1 + amount/100*sin(d*0.9 - t*tau*4)',
+      'dist = 3 - x',
+      'along = dist / (size + 3)',
+      'radius = taper(along)*cap(dist)*wave(dist,phase)',
+      'side = abs(y-0.5) / max(radius,0.000001)',
+      'edge = side <= 1 || (along <= 0.5 && rand(floor(x),frame) <= 0.6)',
+      'alpha = along >= 0 && along <= 1 && side <= 1.2 && edge',
+      'pulse = fract(dist*0.05 - phase*rate) < 0.12',
+      'band = if(side < 0.22, if(along < 0.6,7,6), if(side < 0.45,6-(along > 0.5), if(side < 0.72,4,if(side <= 1,3,2))))',
+      'index = band + if(side < 0.72,pulse,0)'
+    ].join('\n')
+  };
+  const colors=['#2a0610','#5c0d1c','#9a1428','#d8243a','#ff4d5e','#ff8a94','#ffd0d4','#ffffff'];
+  const active=t=>t==='math_field'||t==='field_filter';
+  const code=n=>n.field===undefined?presets[n.type==='field_filter'?'Surface bands':'Ripple']:n.field;
+  const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau'];
+  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample'];
+  const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
+  const cache=new Map();
+  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, u,v normalized. time in seconds, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
+  function compile(source){
+    if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
+    if(cache.has(source))return cache.get(source);
+    const lines=source.split(/\r?\n/);
+    if(lines.length>48)throw Error('Use at most 48 field lines');
+    const names=new Map(slots.map((s,i)=>[s,i])),groups=new Map(),values=new Array(slots.length).fill(0),steps=[];
+    let work=0,visits=0;
+    function emit(ast,env,nesting=0){
+      if(++visits>1200)throw Error('Group expansion too large');
+      if(typeof ast==='number')return values.push(ast)-1;
+      if(typeof ast==='string')return env.get(ast);
+      const [op,...args]=ast,ids=args.map(v=>emit(v,env,nesting));
+      if(groups.has(op)){
+        if(nesting>=4)throw Error('Nest at most four groups');
+        const g=groups.get(op),scope=new Map(g.env);
+        g.ports.forEach((key,i)=>scope.set(key,ids[i]));
+        return emit(g.body,scope,nesting+1);
+      }
+      if(steps.length>=192)throw Error('Use at most 192 expanded operations');
+      const dest=values.push(0)-1;
+      steps.push([ops.indexOf(op),dest,ids[0],ids[1]??0,ids[2]??0]);
+      work+=op==='noise'?10:op==='sample'?4:1;
+      return dest;
+    }
+    for(const [lineNo,raw] of lines.entries()){
+      const line=raw.trim();if(!line)continue;
+      try{
+        const parts=line.match(/[A-Za-z_]\w*|(?:\d+\.?\d*|\.\d+)|<=|>=|==|!=|&&|\|\||\S/g);
+        if(parts.length>180)throw Error('Split this expression into shorter lines');
+        let pos=0;
+        const take=t=>{if(parts[pos]!==t)throw Error('Expected '+t);pos++;};
+        function identifier(){
+          const id=parts[pos++];
+          if(!id||!/^[a-zA-Z_]\w{0,30}$/.test(id)||ops.includes(id)||groups.has(id)||Object.hasOwn(Object.prototype,id))
+            throw Error('Invalid or reserved name '+id);
+          return id;
+        }
+        const name=identifier();
+        if(names.has(name))throw Error('Name already defined '+name);
+        const ports=[],scope=new Map(names),isGroup=parts[pos]==='(';
+        if(isGroup){
+          if(['index','alpha'].includes(name))throw Error('Output must be a value');
+          take('(');
+          do{
+            const port=identifier();
+            if(ports.includes(port)||ports.length===8)throw Error('Use 1–8 unique ports');
+            ports.push(port);scope.set(port,-1);
+            if(parts[pos]!==',')break;
+            pos++;
+          }while(true);
+          take(')');
+        }
+        take('=');
+        function expr(min=1,depth=0){
+          if(depth>20)throw Error('Expression too deep');
+          const t=parts[pos++];let a;
+          if(!t)throw Error('Expected a number or name');
+          if(t==='-')a=['neg',expr(7,depth+1)];
+          else if(t==='('){a=expr(1,depth+1);take(')');}
+          else if(Number.isFinite(Number(t)))a=Number(t);
+          else if(parts[pos]==='('){
+            const k=ops.indexOf(t);
+            const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:3);
+            if(!count)throw Error('Unknown group or function '+t);
+            pos++;a=[t];
+            for(let i=0;i<count;i++){if(i)take(',');a.push(expr(1,depth+1));}
+            take(')');
+          }else if(scope.has(t))a=t;
+          else throw Error('Unknown input '+t);
+          while(Object.hasOwn(precedence,parts[pos])&&precedence[parts[pos]]>=min){
+            const op=parts[pos++];a=[op,a,expr(precedence[op]+1,depth+1)];
+          }
+          return a;
+        }
+        const body=expr();
+        if(pos!==parts.length)throw Error('Unexpected token '+parts[pos]);
+        if(isGroup)groups.set(name,{ports,body,env:new Map(names)});
+        else names.set(name,emit(body,names));
+      }catch(e){throw Error('Field line '+(lineNo+1)+' · '+e.message);}
+    }
+    if(!names.has('index'))throw Error('Field needs an output line for index = 0..7');
+    const program={initial:Float64Array.from(values),steps,index:names.get('index'),alpha:names.get('alpha'),
+      signals:[...names].slice(slots.length),work:work+4,groups:[...groups].map(([name,g])=>({name,inputs:g.ports,output:'number'}))};
+    if(cache.size>=32)cache.delete(cache.keys().next().value);
+    cache.set(source,program);return program;
+  }
+  function validate(doc,tier){
+    let units=0;
+    for(const n of doc.nodes){
+      if(n.fieldClock!==undefined&&(!Array.isArray(n.fieldClock)||n.fieldClock.length!==3||
+        !n.fieldClock.every(Number.isInteger)||n.fieldClock[1]<1||n.fieldClock[2]<1))throw Error('Invalid field clock');
+      if(!active(n.type)){if(n.field!==undefined)throw Error('Formula needs a field node');continue;}
+      units+=compile(code(n)).work;
+    }
+    if(units*doc.width*doc.height>([6000000,12000000,22000000][tier]||6000000))throw Error('Field work exceeds device budget. Reduce canvas dimensions or simplify the formulas.');
+  }
+  // Integer hash compatible with vendored PixelFX core/math.js (MIT).
+  function hash(h,n){
+    h=Math.imul(h^(n|0),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);
+    return (h^(h>>>16))>>>0;
+  }
+  const rand=(x,y,s=0x9e3779b9)=>hash(hash(s,x),y)/4294967296;
+  function noise(x,y,seed){
+    const i=Math.floor(x),j=Math.floor(y),s=hash(0x9e3779b9,seed);
+    let a=x-i,b=y-j;a*=a*(3-2*a);b*=b*(3-2*b);
+    return (1-b)*((1-a)*rand(i,j,s)+a*rand(i+1,j,s))+b*((1-a)*rand(i,j+1,s)+a*rand(i+1,j+1,s));
+  }
+  function render(n,w,h,src,reuse,probe){
+    const pr=compile(code(n)),v=pr.initial.slice(),steps=pr.steps,p=n.p;
+    const [frame,frames,fps]=n.fieldClock||[0,24,12];
+    v.set([frame,frames,fps,frame/fps,frame/frames,w,h,p.size,p.width,p.rate,p.amount,p.seed,Math.PI,Math.PI*2],10);
+    const pal=colors.map((_,i)=>[1,3,5].map(j=>parseInt(p['c'+i].slice(j,j+2),16)));
+    const out=probe?null:reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const start=probe?probe.y*w+probe.x:0,end=probe?start+1:w*h;
+    for(let pixel=start;pixel<end;pixel++){
+      const x=pixel%w,y=Math.floor(pixel/w),i=pixel*4;
+      v[0]=x+.5-p.originX;v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;
+      if(src){v[6]=src[i]/255;v[7]=src[i+1]/255;v[8]=src[i+2]/255;v[9]=src[i+3]/255;}
+      for(let j=0;j<steps.length;j++){
+        const row=steps[j],a=v[row[2]],b=v[row[3]],c=v[row[4]];let r;
+        switch(row[0]){
+          case 0:r=a+b;break;case 1:r=a-b;break;case 2:r=a*b;break;
+          case 3:r=b?a/b:0;break;case 4:r=b?a%b:0;break;
+          case 5:r=+(a<b);break;case 6:r=+(a<=b);break;case 7:r=+(a>b);break;
+          case 8:r=+(a>=b);break;case 9:r=+(a===b);break;case 10:r=+(a!==b);break;
+          case 11:r=+(a&&b?1:0);break;case 12:r=+(a||b?1:0);break;
+          case 13:r=-a;break;case 14:r=Math.sin(a);break;case 15:r=Math.cos(a);break;
+          case 16:r=Math.abs(a);break;case 17:r=Math.floor(a);break;case 18:r=Math.ceil(a);break;
+          case 19:r=Math.round(a);break;case 20:r=Math.sqrt(a);break;case 21:r=a-Math.floor(a);break;
+          case 22:r=Math.min(a,b);break;case 23:r=Math.max(a,b);break;case 24:r=Math.pow(a,b);break;
+          case 25:r=Math.hypot(a,b);break;case 26:r=Math.atan2(a,b);break;
+          case 27:r=rand(a,b);break;case 28:r=noise(a,b,p.seed);break;
+          case 29:r=a?b:c;break;case 30:r=a+(b-a)*c;break;case 31:r=Math.max(b,Math.min(c,a));break;
+          case 32:r=src&&a>=0&&b>=0&&a<w&&b<h&&c>=0&&c<4?src[(Math.floor(b)*w+Math.floor(a))*4+Math.floor(c)]/255:0;break;
+        }
+        v[row[1]]=Number.isFinite(r)?r:0;
+      }
+      const alpha=pr.alpha===undefined?1:v[pr.alpha];
+      if(probe)return {x,y,frame,alpha:Math.max(0,Math.min(1,alpha)),signals:Object.fromEntries(pr.signals.map(([k,i])=>[k,v[i]]))};
+      if(alpha<=0)continue;
+      const t=Math.max(0,Math.min(7,v[pr.index])),k=Math.floor(t),a=pal[k],b=pal[Math.min(7,k+1)];
+      for(let ch=0;ch<3;ch++)out[i+ch]=a[ch]+(b[ch]-a[ch])*(t-k);
+      out[i+3]=alpha*255;
+    }
+    return out;
+  }
+  function probe(E,doc,id,x,y){
+    const n=doc.nodes.find(t=>t.id===id);
+    if(!n||!active(n.type)||n.bypass)throw Error('Select an enabled Math field or Field filter');
+    if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=doc.width||y>=doc.height)throw Error('Use a pixel inside the canvas');
+    const src=n.inputs.length?E.render(doc,new Map(),[n.inputs[0]]).get(n.inputs[0]):null;
+    return render(n,doc.width,doc.height,src,null,{x,y});
+  }
+  function example(E){
+    const d=E.blank(128,32);
+    const body=E.node(1,'math_field',[],{originX:108,originY:16});
+    body.field=presets['Laser body'];body.label='Tapered plasma';
+    return {...d,title:'Laser Bolt · Body study',nodes:[body],frames:15,fps:30,loop:true,points:[{name:'Origin',x:108,y:16}]};
+  }
+  return {example,probe,active,code,compile,render,validate,presets,colors,help,slots,ops};
+})();
+if(typeof module!=='undefined')module.exports=Fields;

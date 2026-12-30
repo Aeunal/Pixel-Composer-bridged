@@ -6,6 +6,7 @@ const ComposerTools=(()=>{
   const G=typeof module==='undefined'?NodeGuide:require('./advice.js');
   const W=typeof module==='undefined'?Work:require('./work');
   const F=typeof module==='undefined'?FrameChecks:require('./frames');
+  const parts=()=>typeof module==='undefined'?Parts:require('./parts');
   const skills={
     discover:'Use search_nodes with an effect or subject. Check related nodes, example titles and downstream edge counts from mapped bundled projects. Recipes suggest techniques, not mandatory connections.',
     controls:'When the user wants sliders, toggles or hands-on tuning, or their taste matters for a visual decision, call request_controls instead of guessing a value. Inspect the node first. Use one small related set, e.g. {"question":"How large should the sun be?","controls":[{"node_id":3,"key":"radius"}]}. Use key enabled to switch an effect on/off. For an animated field specify an existing key frame. Staged setup is included. Optionally specify recommended on each field for a safe default. This pauses for the user to commit or discard. Call last, without a final answer. After confirmation respect their choices. Finish, take the next requested step or offer different controls.',
@@ -15,7 +16,7 @@ const ComposerTools=(()=>{
     insert:'For a wire from ID 3 to port 1 of ID 4 use [{"op":"add","ref":"fx","type":"invert","inputs":[3]},{"op":"connect","id":4,"port":1,"source":"fx"}]. Ports start at zero. Refs last one batch.',
     animate:'Frames are zero-based. Set {"op":"timing","loop":false} for one pass in playback and GIF. Key integers and #RRGGBB colors with {"op":"key","id":3,"key":"y","frame":0,"value":55}. Interpolation goes from this key to the next. Choices are static. Keys override static values, expressions run last. Check endpoints and middle with sample_frame.',
     inspect:'read_project includes keys, expressions, wiring, static params and output. Use node_id for schema. Use IDs for edits, layer numbers for display. session_status gives live permissions and undo ID. The app confirms committed changes after a complete turn.',
-    edit:'Send ordered operations in one batch. add takes type, inputs and optional params, ref or numeric id. set takes id and params. connect takes id, port, source. map takes id, key and source. unmap takes id and key. output takes id. rename takes id and label. bypass takes id and enabled. key takes id, key, frame, value and optional interpolation. remove_key takes id, key and frame. remove takes an unused id. point takes label, x, y in whole pixels from top left. Use Origin for the pivot. remove_point takes label. timing takes frames (1–120), fps (1–30) or loop. Validate without writing via validate_edit. Undo only the latest assistant transaction.'
+    edit:'Send ordered operations in one batch. add takes type, inputs and optional params, ref or numeric id. set takes id and params. connect takes id, port, source. map takes id, key and source. unmap takes id and key. output takes id. rename takes id and label. bypass takes id and enabled. key takes id, key, frame, value and optional interpolation. remove_key takes id, key and frame. remove takes an unused id. field takes id and formula (or preset). Check guide first. group takes inputs (member IDs) and label. instance takes id (group number), inputs (one RGBA source per input port in read_project order), optional label. point takes label, x, y in whole pixels from top left. Use Origin for the pivot. remove_point takes label. timing takes frames (1–120), fps (1–30) or loop. Validate without writing via validate_edit. Undo only the latest assistant transaction.'
   };
   const M=typeof module==='undefined'?Motion:require('./motion.js');
   const str={type:'string'},int={type:'integer'},bool={type:'boolean'},id={anyOf:[int,str]},value={anyOf:[int,str]};
@@ -24,7 +25,7 @@ const ComposerTools=(()=>{
     connect:['connect','id','port','source'],add_key:['key','id','key','frame','value','interpolation?'],
     remove_node:['remove','id'],remove_key:['remove_key','id','key','frame'],set_timing:['timing','frames?','fps?','loop?']
   };
-  const props={x:int,y:int,id,type:str,ref:str,inputs:{type:'array',items:id},params:{type:'object'},source:id,port:int,
+  const props={formula:str,preset:str,x:int,y:int,id,type:str,ref:str,inputs:{type:'array',items:id},params:{type:'object'},source:id,port:int,
     label:str,enabled:bool,key:str,param:str,frame:int,value,hold:bool,frames:int,fps:int,loop:bool,
     interpolation:{type:'string',enum:M.schema({value:0}).interpolation}};
   function tool(name,description,properties,required=[]){
@@ -32,13 +33,14 @@ const ComposerTools=(()=>{
   }
   function definitions(editable,examples,vision){
     const batch={operations:{type:'array',minItems:1,maxItems:64,items:{type:'object',required:['op'],
-      properties:{op:{type:'string',enum:['add','set','connect','map','unmap','output','rename','bypass','key','remove_key','remove','timing','point','remove_point']},...props},additionalProperties:false}}};
+      properties:{op:{type:'string',enum:['add','set','connect','map','unmap','output','rename','bypass','key','remove_key','remove','timing','point','remove_point','field','group','instance']},...props},additionalProperties:false}}};
     const tools=[
       tool('search_nodes','Find mobile nodes, techniques and examples by desired effect, e.g. planet, water, static TV, fire.',{query:str},['query']),
       tool('session_status','Live permissions, frame, selection, staged and undoable transaction IDs.',{}),
       tool('guide','List node types and skills or get parameters with type, range, default, keyable and interpolation by node type. Supply node_id for the actual renderer and units.',{topic:str,node_id:int}),
       tool('read_project','Read the graph and actual keys. For one node include schema. Offset and limit page nodes or that node’s keys.',
         {project:{type:'string',enum:['current','reference']},node_id:int,offset:int,limit:int}),
+      tool('probe_field','Inspect intermediate values at an integer canvas pixel of a field, without sending an image.',{node_id:int,frame:int,x:int,y:int},['node_id','frame','x','y']),
       tool('sample_frame','Read evaluated values at a zero-based frame of the current draft.',{frame:int,node_id:int},['frame']),
       tool('compare_frames','Measure full resolution pixel differences on the draft, no images sent. Defaults to first vs last output. Use frame_a and frame_b for any pair, node_id for one layer, or node_a and node_b for different layers at frame (or independent frames).',
         {frame_a:int,frame_b:int,frame:int,node_id:int,node_a:int,node_b:int}),
@@ -73,6 +75,9 @@ const ComposerTools=(()=>{
     if(Object.hasOwn(E.types,topic)){
       const t=E.types[topic];
       return {id:t.id,title:t.title,inputs:t.inputs,...G.info(topic),
+        ...(E.fields.active(topic)?{language:E.fields.help,inputs_numeric:E.fields.slots,operators:E.fields.ops,
+          presets:Object.keys(E.fields.presets).filter(k=>topic==='field_filter'||k!=='Surface bands'),
+          formula:E.fields.code(node||{type:topic})}:{}),
         params:Object.fromEntries(Object.keys(t.params).map(k=>[k,G.parameter(node||{type:topic},k)]))};
     }
     if(topic)return G.search(topic);
@@ -88,7 +93,8 @@ const ComposerTools=(()=>{
   const keys=n=>(n.keys||[]).map(k=>({key:k.key,frame:k.frame,value:k.value,interpolation:M.interpolation(k)}))
     .sort((a,b)=>a.key.localeCompare(b.key)||a.frame-b.frame);
   function item(n){
-    return {id:n.id,type:n.type,label:n.label,inputs:n.inputs,params:n.p,palette:n.colorRamp,palette_supported:!!E.rampKeys(n),maps:n.renderParams?.maps,bypass:!!n.bypass,
+    return {id:n.id,type:n.type,label:n.label,part:n.part,
+      ...(E.fields.active(n.type)?{formula:E.fields.code(n),groups:E.fields.compile(E.fields.code(n)).groups}:{}),inputs:n.inputs,params:n.p,palette:n.colorRamp,palette_supported:!!E.rampKeys(n),maps:n.renderParams?.maps,bypass:!!n.bypass,
       guidance:G.spacingMode(n)?[G.parameter(n,'scale').hint]:undefined,keys:n.keys?.length||0,keyframes:keys(n),expressions:n.expressions||{}};
   }
   function inspect(d,id,{offset=0,limit=Infinity}={}){
@@ -99,7 +105,7 @@ const ComposerTools=(()=>{
       const n=ordered[i],data=item(n);
       return {...data,layer:i+1,keyframes:data.keyframes.slice(offset,offset+limit),schema:guide(n.type,n).params,description:G.info(n.type).description};
     }
-    return {title:d.title,points:d.points||[],width:d.width,height:d.height,...timeline(d),next_id:nextId(d),total:ordered.length,
+    return {title:d.title,subgraphs:d.parts?parts().describe(d).map(g=>({...g,outputs:[...g.outputs]})):undefined,points:d.points||[],width:d.width,height:d.height,...timeline(d),next_id:nextId(d),total:ordered.length,
       nodes:ordered.slice(offset,offset+limit).map((n,i)=>({...item(n),layer:i+1+offset}))};
   }
   function checkFrame(d,f){
@@ -123,7 +129,7 @@ const ComposerTools=(()=>{
     for(const n of after.nodes){
       const x=old.get(n.id),y=item(n);old.delete(n.id);
       if(!x){compare(n.id,'added',null,y);continue;}
-      for(const key of ['inputs','label','bypass','maps','palette'])compare(n.id,key,x[key],y[key]);
+      for(const key of ['inputs','label','bypass','maps','palette','formula','part'])compare(n.id,key,x[key],y[key]);
       for(const k in y.params)compare(n.id,k,x.params[k],y.params[k]);
       const index=list=>new Map(list.map(k=>[k.key+' @ '+k.frame,k]));
       const left=index(x.keyframes),right=index(y.keyframes);
@@ -134,7 +140,7 @@ const ComposerTools=(()=>{
   }
   const aliases=Object.fromEntries(Object.entries(methods).map(([k,[v]])=>[k,v]));
   const fields={
-    add:'id type inputs params ref',set:'id params key value',connect:'id port source',map:'id key source',unmap:'id key',
+    field:'id formula preset',group:'inputs label',instance:'id inputs label',add:'id type inputs params ref',set:'id params key value',connect:'id port source',map:'id key source',unmap:'id key',
     rename:'id label',output:'id',remove:'id',bypass:'id enabled',key:'id key frame value hold interpolation',
     remove_key:'id key frame',timing:'frames fps loop',point:'label x y',remove_point:'label'
   };
@@ -174,6 +180,17 @@ const ComposerTools=(()=>{
         }else points[index<0?points.length:index]={name:o.label,x:o.x,y:o.y};
         d.points=E.validatePoints(points);continue;
       }
+      if(o.op==='group'||o.op==='instance'){
+        if(!Array.isArray(o.inputs)||o.label!==undefined&&typeof o.label!=='string')throw Error('Expected an array of node IDs and optional name');
+        const ids=o.inputs.map(resolve);
+        if(ids.some(id=>!find(id)))throw Error('Missing subgraph input');
+        if(o.op==='group'){
+          if(ids.some(id=>find(id).part))throw Error('Select ungrouped nodes');
+          const part=parts().partition(d,ids,o.label||'Group');
+          allocated.push({part});
+        }else allocated.push(parts().instance(d,o.id,ids,o.label));
+        continue;
+      }
       if(o.op==='timing'){
         if(Object.keys(o).length===1)throw Error('Missing frames, fps or loop');
         for(const k of ['frames','fps','loop'])if(Object.hasOwn(o,k))d[k]=o[k];
@@ -197,6 +214,13 @@ const ComposerTools=(()=>{
         if(!['output','rename'].includes(o.op))throw Error('Edit the source node of this auxiliary output');
       }
       switch(o.op){
+        case 'field':{
+          if(!E.fields.active(n.type))throw Error('Expected math_field or field_filter');
+          if((o.formula===undefined)===(o.preset===undefined))throw Error('Supply either formula or preset');
+          if(o.formula!==undefined&&typeof o.formula!=='string'||o.preset!==undefined&&typeof o.preset!=='string')throw Error('Expected formula or preset text');
+          if(o.preset!==undefined&&(!Object.hasOwn(E.fields.presets,o.preset)||n.type==='math_field'&&o.preset==='Surface bands'))throw Error('Unknown or incompatible field preset');
+          n.field=o.formula??E.fields.presets[o.preset];E.fields.compile(n.field);break;
+        }
         case 'set':
           if(o.params!==undefined&&(o.key!==undefined||o.value!==undefined))throw Error('Use params or key and value');
           params(n,o.params??{[o.key]:o.value});break;
@@ -344,6 +368,7 @@ const ComposerTools=(()=>{
       if(!n)continue;
       if(change.field==='added'){notes.push('#'+n.id+' '+G.info(n.type).description);
         if(G.spacingMode(n))notes.push(G.parameter(n,'scale').hint);}
+      if(E.fields.active(n.type)&&change.field==='formula')notes.push('Use probe_field on #'+n.id+' to read the formulas at a canvas pixel.');
       const key=change.field.split(' @ ')[0];
       if(!Object.hasOwn(E.types[n.type].params,key))continue;
       const p=G.parameter(n,key),label='#'+n.id+' '+key;
@@ -620,6 +645,8 @@ const ComposerTools=(()=>{
             if(!source)throw Error('Share a reference first');
             if(args.project!==undefined&&!['current','reference'].includes(args.project))throw Error('Unknown project');
             result=inspect(source,args.node_id,args);
+          }else if(name==='probe_field'){
+            checkFrame(draft,args.frame);result=E.fields.probe(E,M.sample(draft,args.frame),args.node_id,args.x,args.y);
           }else if(name==='sample_frame')result=sample(draft,args.frame,args.node_id);
           else if(name==='compare_frames'||name==='check_loop'){
             result=await measure(draft,name,args,point=>observe({doc:draft,node:point.node_id,frame:point.frame}));
@@ -687,7 +714,7 @@ const ComposerTools=(()=>{
               Object.assign(result,{staged:count,transaction_id:transaction,committed:false});
             }
           }
-          if(['read_project','sample_frame','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
+          if(['read_project','sample_frame','probe_field','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
           if(write&&result.valid){
             // Record individually valid operations inside a batch. Some graph
             // operations depend on later ones and only validate together.

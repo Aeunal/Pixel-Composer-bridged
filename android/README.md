@@ -2,9 +2,13 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.32.0
+## Composer Preview 0.33.0
 
 **Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile 0.23.1, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
+
+### Math fields and reusable graphs
+
+Open **Assets → Laser Bolt · Body study** to inspect the animated shade pass. Try **Edit field** to preview formulas and tap pixels for intermediate values. **Graph → Master → Reuse subgraph** creates an independently editable copy with remapped ports. See the [field guide](FIELDS.md) for formulas, AI operations, examples and device limits.
 
 ### Pixel geometry and attachment points
 
@@ -18,7 +22,7 @@ The activity log now treats a single diagnostic sentence as one line. Previously
 
 ### Start with chat or Canvas
 
-Install the signed Preview APK over Preview 0.31.0. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
+Install the signed Preview APK over Preview 0.32.0. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
 
 Chat uses the space below the project title. Tap the pencil to edit on Canvas. Pinch and pan the pixel preview during playback, tap the zoom percentage to fit, and use the repeat icon to switch looping on or off. Viewport zoom is disabled in Android's WebView. Artwork and graph controls handle their own gestures.
 

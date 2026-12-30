@@ -115,6 +115,7 @@ const Motion=(()=>{
   }
   function sample(d,f) {
     return {...d,nodes:d.nodes.map(n=>{
+      if(n.type==='math_field'||n.type==='field_filter')n={...n,fieldClock:[f,d.frames||24,d.fps||12]};
       if(n.renderParams?.tracks)n={...n,renderParams:sampleSettings(n.renderParams,f)};
       if(!n.keys?.length&&!n.expressions)return n;
       const p={...n.p};

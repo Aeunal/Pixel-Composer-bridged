@@ -32,7 +32,9 @@ const Pipeline=(()=>{
   // scale distances in pixels and sample the animation before scaling.
   function reduced(doc,frame,edge,images){
     const ratio=edge/Math.max(doc.width,doc.height);
-    if(ratio>=1)return doc;
+    // Pixel indices and arbitrary field equations must see the original
+    // coordinate system. Scaling individual controls would change the math.
+    if(ratio>=1||doc.nodes.some(n=>['math_field','field_filter','pixel_shape','pixel_line'].includes(n.type)))return doc;
     const motion=typeof module==='undefined'?Motion:require('./motion.js');
     const engine=typeof module==='undefined'?Engine:require('./engine.js');
     const width=Math.max(1,Math.round(doc.width*ratio)),height=Math.max(1,Math.round(doc.height*ratio));

@@ -33,7 +33,10 @@ for(const size of [128,256,512]){
   assert.deepEqual(last,new Execution().evaluate(d,0));
   results.push({size,liveSurfaces:last.size,outputBytes:[...last.values()].reduce((s,b)=>s+b.byteLength,0),cold,same,edit});
 }
-const report={runtime:process.version,cpu:require('node:os').cpus()[0]?.model,units:'ms',results};
+const field=E.fields.example(E),fieldRunner=new Execution();
+const fieldTiming=timing(i=>fieldRunner.visit(field,i%15,[1],E.limits,()=>{}));
+console.log('Laser body 128 x 32 field (ms)',fieldTiming);
+const report={fieldTiming,runtime:process.version,cpu:require('node:os').cpus()[0]?.model,units:'ms',results};
 console.log(JSON.stringify(report,null,2));
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2));
 if(process.env.GITHUB_STEP_SUMMARY) {

@@ -115,10 +115,19 @@ const Registry=(()=>{
     mosaic: effect('Pixelate', {size: num('Block size', 3,1,32)}),
     outline: effect('Outline', {position:choice('Position',['Outside','Inside','Middle']),color: color('Edge', '#181524'), width: num('Width',1,1,31)})
   };
+  const fields=typeof module==='undefined'?Fields:require('./fields');
+  const ports={
+    originX:num('Origin X px',0,-2048,2048),originY:num('Origin Y px',0,-2048,2048),
+    size:num('Size',40,1,2048),width:num('Width',34,1,2048),rate:num('Rate',3,-100,100),
+    amount:num('Amount',8,-1000,1000),seed:num('Noise seed',2,0,999999),
+    ...Object.fromEntries(fields.colors.map((c,i)=>['c'+i,color('Palette '+i,c)]))
+  };
+  types.math_field=source('Math field',ports);
+  types.field_filter=effect('Field filter',ports);
   const categories={
-    'Generate':['strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
+    'Generate':['math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
-    'Color':['combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
+    'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
     '3D & light':['material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
     'Simulation':['smoke_domain','smoke_add','cache_frames','feedback_in','life','smoke_density','frame_history']

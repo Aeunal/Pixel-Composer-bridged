@@ -683,6 +683,7 @@ function inspect() {
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
   if(space==='graph')Parts.settings(inspector,n);
+  if(Fields.active(n.type))button(inspector,'Edit field',()=>fieldEditor(n),'tile primary','graph');
   if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
     button(inspector,'Original inputs · #'+(n.desktopIndex+1),()=>Archive.inspect(Desktop.patch(state.doc).data,state.doc.title,closePanel,n.desktopIndex,true));
   if(n.type==='outline'&&!n.outputOf){
@@ -852,6 +853,83 @@ function newProject() {
     if (!w.value || !h.value || !w.checkValidity() || !h.checkValidity()) return toast('Use whole numbers from 1 to '+edge);
     const d=Engine.blank(+w.value,+h.value);d.title=name.value.trim()||'Untitled';loadProject(d);
   },'tile primary');
+}
+function fieldEditor(n){
+  panel('Math field');
+  const d=state.doc,top=el(sheet,'div','fieldPreview'),cv=el(top,'canvas');
+  cv.width=d.width;cv.height=d.height;
+  cv.style.width='min(100%, '+(19*d.width/d.height)+'vh)';
+  const controls=el(top,'div','row'),seek=el(controls,'input'),frame=el(controls,'small');
+  Object.assign(seek,{type:'range',min:0,max:(d.frames||24)-1,value:state.frame});
+  seek.setAttribute('aria-label','Field frame');
+  const bar=el(sheet,'div','row'),recipes=el(bar,'select');
+  recipes.setAttribute('aria-label','Field recipes');
+  const menu=[['Current field',Fields.code(n)]];
+  for(const [name,source] of Object.entries(Fields.presets))if(n.inputs.length||name!=='Surface bands')menu.push([name,source]);
+  for(const v of d.nodes)if(v!==n&&Fields.active(v.type)&&v.type===n.type)menu.push([caption(v),Fields.code(v)]);
+  const stash='field.library.'+n.type;
+  let saved=[];
+  try{saved=JSON.parse(localStorage.getItem(stash)||'[]');if(!Array.isArray(saved))saved=[];}catch{}
+  for(const f of saved)menu.push(['Saved · '+f.name,f.source]);
+  for(const [i,[name]] of menu.entries())el(recipes,'option','',name).value=i;
+  button(bar,'Load',()=>{area.value=menu[recipes.selectedIndex][1];render();},'');
+  const area=el(sheet,'textarea','fieldCode');
+  area.maxLength=4096;area.setAttribute('aria-label','Field formula');
+  area.spellcheck=false;area.autocapitalize='off';area.value=Fields.code(n);
+  const note=el(sheet,'small','fieldReport');note.setAttribute('role','status');
+  const apply=button(sheet,'Apply field',()=>edit(()=>{n.field=area.value;}),'tile primary');
+  const groups=el(sheet,'div','fieldGroups');
+  const help=el(sheet,'details','nodeSettings');el(help,'summary','','Inputs and operations');
+  el(help,'p','',Fields.help);
+  el(help,'p','',Fields.slots.join(' · '));
+  el(help,'p','',Fields.ops.filter(v=>v!=='neg').join('  '));
+  el(help,'p','','Use if(test, yes, no), clamp(value, low, high) and mix(a, b, weight). Tap the preview to inspect intermediate values.');
+  const name=field('Recipe name','text',n.label||'My field');
+  const save=button(sheet,'Save formula on device',()=>{
+    const label=name.value.trim();
+    if(!label)return toast('Enter a recipe name');
+    try{
+      const entry={name:label,source:area.value};
+      localStorage.setItem(stash,JSON.stringify([entry,...saved.filter(x=>x.name!==label)].slice(0,16)));
+      const old=menu.findIndex(([key])=>key==='Saved · '+label);
+      if(old<0)el(recipes,'option','','Saved · '+label).value=menu.length;
+      menu[old<0?menu.length:old]=['Saved · '+label,area.value];
+      saved=JSON.parse(localStorage.getItem(stash));
+      toast('Formula saved. The latest 16 recipes are kept.');
+    }catch{toast('No space for recipe');}
+  });
+  let timer,currentDoc;
+  const previewJob=new Execution(),status=el(top,'small','fieldProbe','Tap a pixel to inspect');
+  previewJob.device=null;
+  cancelTask=()=>{clearTimeout(timer);previewJob.clear();};
+  function render(){
+    clearTimeout(timer);if(!area.isConnected)return;
+    groups.replaceChildren();frame.textContent='F '+seek.value;
+    const ctx=cv.getContext('2d');ctx.clearRect(0,0,d.width,d.height);
+    status.textContent='Tap a pixel to inspect';currentDoc=null;
+    try{
+      const program=Fields.compile(area.value);
+      const draft={...d,nodes:d.nodes.map(v=>v.id===n.id?{...v,field:area.value,bypass:false}:v)};
+      Engine.validate(draft);
+      const sampled=Motion.sample(draft,+seek.value);
+      previewJob.visit(draft,+seek.value,[n.id],Engine.limits,(_,version,read)=>{
+        ctx.putImageData(new ImageData(read(),d.width,d.height),0,0);
+      });
+      currentDoc=sampled;
+      note.textContent=program.steps.length+' operations per pixel · '+program.groups.length+' groups';
+      for(const g of program.groups)el(groups,'code','',g.name+'('+g.inputs.join(', ')+') → number');
+      apply.disabled=save.disabled=false;
+    }catch(e){note.textContent=e.message;apply.disabled=save.disabled=true;}
+  }
+  cv.onclick=e=>{
+    if(!currentDoc)return;
+    const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*d.width/r.width),y=Math.floor((e.clientY-r.top)*d.height/r.height);
+    if(x<0||y<0||x>=d.width||y>=d.height)return;
+    const p=Fields.probe(Engine,currentDoc,n.id,x,y);
+    status.textContent=x+', '+y+' · '+Object.entries(p.signals).map(([k,v])=>k+' '+Number(v.toFixed(3))).join(' · ');
+  };
+  area.oninput=()=>{clearTimeout(timer);currentDoc=null;apply.disabled=save.disabled=true;timer=setTimeout(render,160);};
+  seek.oninput=render;render();
 }
 function projectPoints(){
   panel('Attachment points');

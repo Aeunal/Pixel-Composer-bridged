@@ -10,7 +10,7 @@ const Parts=(()=>{
       const id=key(n);
       if(!groups.has(id))groups.set(id,{id,name:d.parts?.[id]||'Composition',members:[],inputs:[],outputs:new Set()});
       const g=groups.get(id);g.members.push(n.id);
-      if(n.id===d.output)g.outputs.add(n.id);
+      if(n.id===d.output||n.expose===true)g.outputs.add(n.id);
     }
     for(const n of d.nodes){
       const g=groups.get(key(n));
@@ -52,6 +52,37 @@ const Parts=(()=>{
     describe(next);
     d.parts=next.parts;d.nodes=next.nodes;
     return part;
+  }
+  // Expand an independent instance into editable nodes. Keep external inputs
+  // explicit and remap internal IDs even for out-of-order project files.
+  function instance(d,id,inputs,label){
+    const g=describe(d).find(x=>x.id===id);
+    if(!g||!id)throw Error('Select a named subgraph');
+    const nodes=d.nodes.filter(n=>key(n)===id);
+    if(nodes.some(n=>n.outputOf||n.renderParams&&!(n.type==='perlin'&&n.renderParams.directScale&&!n.renderParams.maps&&!n.renderParams.sourceId)||n.desktopIndex!==undefined||n.type==='image'))
+      throw Error('Only standalone native nodes can be reused. Keep images and imported nodes outside as inputs.');
+    if(d.nodes.length+nodes.length>E.maxNodes)throw Error('Not enough nodes for this group');
+    const used=new Set(d.nodes.map(n=>n.id)),remap=new Map();
+    if(!Array.isArray(inputs)||inputs.length!==g.inputs.length||inputs.some(i=>!used.has(i)))
+      throw Error('Supply '+g.inputs.length+' existing RGBA inputs in port order');
+    let fresh=1,part=1;
+    while(d.nodes.some(n=>n.part===part))part++;
+    for(const n of nodes){
+      while(used.has(fresh))fresh++;
+      remap.set(n.id,fresh++);
+    }
+    const copy=nodes.map(n=>{
+      const v=E.copyNode(n);
+      v.id=remap.get(n.id);v.part=part;delete v.position;
+      if(g.outputs.has(n.id))v.expose=true;
+      v.inputs=n.inputs.map((src,i)=>remap.get(src)??inputs[g.inputs.findIndex(link=>link.target===n.id&&link.port===i)]);
+      return v;
+    });
+    const name=(label?.trim()||g.name.slice(0,34)+' copy').slice(0,40);
+    const next={...d,parts:{...d.parts,[part]:name},nodes:[...d.nodes,...copy]};
+    E.validate(next);describe(next);
+    d.nodes=next.nodes;d.parts=next.parts;
+    return {part,outputs:[...g.outputs].map(k=>remap.get(k)),members:copy.map(n=>n.id)};
   }
   function local(d,g,surfaces){
     const own=d.nodes.filter(n=>g.members.includes(n.id));
@@ -137,6 +168,24 @@ const Parts=(()=>{
     button(sheet,'Cancel',()=>{closePanel();master();});next();
   }
   function previewCanvas(){return $('preview');}
+  function reuse(g){
+    panel('Reuse '+g.name);
+    const d=state.doc,name=field('Copy name','text',g.name.slice(0,34)+' copy');
+    el(sheet,'p','',g.members.length+' nodes · '+g.inputs.length+' RGBA inputs · '+g.outputs.size+' outputs. Changes to this copy stay independent.');
+    const ports=g.inputs.map(link=>{
+      const dest=get(link.target),label=caption(dest)+' / '+E.inputLabels(dest)[link.port];
+      const row=el(sheet,'label','field',label),sel=el(row,'select');
+      for(const n of layers())el(sel,'option','',caption(n)).value=n.id;
+      sel.value=link.source;return sel;
+    });
+    button(sheet,'Create copy',()=>{
+      if(edit(()=>{
+        const result=instance(d,g.id,ports.map(s=>+s.value),name.value);
+        state.selected=result.outputs[0];scope=null;state.solo=false;
+      }))master();
+    },'tile primary','plus');
+    button(sheet,'Cancel',master);
+  }
   function master(){
     panel('Master graph');
     const d=state.doc,groups=describe(d),ready=frames.get(state.frame);
@@ -186,8 +235,9 @@ const Parts=(()=>{
         }).disabled=!dest.value||!src.value;
       }
       el(card,'small','','Outputs · '+[...g.outputs].map(id=>caption(get(id))).join(', '));
+      if(g.id)button(card,'Reuse subgraph',()=>reuse(g));
       if(g.id)button(card,'Merge into composition',()=>{
-        if(edit(()=>{scope=null;for(const n of d.nodes)if(n.part===g.id)delete n.part;delete d.parts[g.id];describe(d);}))master();
+        if(edit(()=>{scope=null;for(const n of d.nodes)if(n.part===g.id){delete n.part;delete n.expose;}delete d.parts[g.id];describe(d);}))master();
       });
     }
     button(sheet,'Edit complete graph',()=>{leave();closePanel();workspace('graph');});
@@ -261,7 +311,7 @@ const Parts=(()=>{
   if(typeof module==='undefined'){
     $('partsButton').onclick=master;$('sourceButton').onclick=()=>source();
   }
-  return {describe,partition,local,invalidate,reset,leave,split,master,toolbar,visible,adopt,preview,output,settings,source};
+  return {describe,partition,instance,local,invalidate,reset,leave,split,master,toolbar,visible,adopt,preview,output,settings,source};
 })();
 if(typeof module!=='undefined')module.exports=Parts;
 else globalThis.ProjectParts=Parts;

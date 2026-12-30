@@ -25,6 +25,8 @@ const NodeGuide=(()=>{
     ['Spinning object','rotation spinning rotating turntable sphere ball planet cube orbit','sphere cube transform','Sphere rotates the surface itself. Use Transform for a flat image.']
   ].map(([name,tags,chain,tip])=>({name,tags,nodes:chain.split(' '),tip}));
   const descriptions={
+    math_field:'Per-pixel equations, distance fields, noise and animated palette bands. Define reusable numeric groups and output index and alpha. Good for procedural beams and ripples.',
+    field_filter:'Process an image with per-pixel math, color channels, palette indexing and neighbor sampling. Use a Field filter for custom masks and shading.',
     perlin:'Smooth layered noise for terrain and clouds. Size controls the base pattern and octaves add detail.',
     noise_simplex:'Organic noise for rolling hills and distortion maps.',
     ridge_noise:'Turns noise into connected crests for mountains, energy arcs or veins.',
@@ -151,7 +153,13 @@ const NodeGuide=(()=>{
     let unit=s.type==='integer'?'value':s.type==='color'?'#RRGGBB':'option';
     let hint='';
     const rule=numeric[id+'.'+key];
-    if(rule)[unit,hint]=rule;
+    if(E.fields.active(id)&&s.type==='integer'){
+      const origin=key==='originX'||key==='originY';
+      unit=origin?'px':key==='seed'?'seed':'number';
+      hint=origin?'Local zero in pixels from the top left. Higher shifts the field '+(key==='originX'?'right.':'down.'):
+        key==='seed'?'Controls noise(x,y). Explicit rand(a,b) only uses its arguments.':'Numeric input. Inspect the current formula before changing it. Unused inputs have no effect.';
+    }
+    else if(rule)[unit,hint]=rule;
     else if(['pixel_line','pixel_shape'].includes(id)&&s.type==='integer'){
       unit='px';hint=['w','h'].includes(key)?'Size in whole pixels.':('Zero-based from top left. Higher moves '+(key[0]==='x'?'right':'down')+'. Line endpoints are inclusive.');
     }
