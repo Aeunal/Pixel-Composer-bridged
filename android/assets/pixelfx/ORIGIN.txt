@@ -1,0 +1,3 @@
+Pixelfx by Patch • https://github.com/patch-gg/pixelfx
+Revision 5294518ce7c72e48b6100a744596e0acf57f2826
+Unmodified src/ modules, LICENSE and NOTICE.md. Gallery assets and fonts excluded.
