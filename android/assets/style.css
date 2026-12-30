@@ -648,3 +648,8 @@ select[aria-label="Field recipes"] {flex:1;min-width:0}
 .particleChips [aria-pressed=true] {background:var(--mint);color:#161823}
 .particleValues {font-size:13px;line-height:1.45;color:var(--dim);margin:10px 0}
 .particleValues code {color:var(--ink);overflow-wrap:anywhere}
+.cutPreview{overflow:hidden;position:relative}
+.cutPreview.tracing{box-shadow:inset 0 0 0 2px var(--accent)}
+.cutPreview.tracing canvas{cursor:crosshair}
+.pathStats{font-variant-numeric:tabular-nums;font-size:12px;line-height:1.6;color:var(--mint);background:#101920;border-radius:9px;padding:8px 10px;margin-bottom:6px}
+.cutAdd.pathBar{gap:6px}

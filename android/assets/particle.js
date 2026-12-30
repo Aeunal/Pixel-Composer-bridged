@@ -174,7 +174,18 @@ const Particle=(()=>{
   }
   function render(n,w,h,reuse){
     const chain=n.particleChain||[n],{items,ox,oy}=calculate(chain,w,h);
-    const paint=n.type==='particle_paint'?n.p:null;
+    const source=chain[0];
+    // Domain rules stay local. Only the completed flight is moved back to
+    // the source transform at birth. Indexed arrays have no birth event.
+    if(typeof source.atBirth==='function'&&source.p.mode!=='Array'){
+      for(const q of items){
+        const [dx,dy]=source.atBirth(q.age,ox,oy);
+        q.x+=dx;q.y+=dy;
+      }
+    }
+    return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse);
+  }
+  function paintItems(w,h,paint,items,ox=0,oy=0,reuse){
     const lit=paint?.intensity>0,light=lit?new Uint8ClampedArray(w*h*4):null;
     const base=lit||!reuse?new Uint8ClampedArray(w*h*4):reuse.fill(0);
     const tint=lit?rgb(paint.lightColor):null;
@@ -259,6 +270,6 @@ const Particle=(()=>{
     d.nodes=E.order(d);
     return d;
   }
-  return {checkBudget,active,domain,help,presets,code,compile,register,validate,plan,spawn,motion,render,inspect,example};
+  return {paintItems,checkBudget,active,domain,help,presets,code,compile,register,validate,plan,spawn,motion,render,inspect,example};
 })();
 if(typeof module!=='undefined')module.exports=Particle;

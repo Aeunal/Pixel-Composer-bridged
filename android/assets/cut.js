@@ -97,7 +97,7 @@ const Cut=(()=>{
     const repeat=action(playbar,'Loop playback',()=>change(()=>d.loop=!d.loop),'loop');
     const tabs=el(root,'div','cutTabs'),panelBody=el(root,'div','cutFields');
     const current=()=>d.tracks[index];
-    const snapshot=()=>({d:{...d,tracks:d.tracks.map(c=>({...c,options:c.options&&structuredClone(c.options),edits:c.edits&&structuredClone(c.edits)}))},index,frame});
+    const snapshot=()=>({d:{...d,tracks:d.tracks.map(c=>({...c,path:c.path&&{...c.path},trail:c.trail&&{...c.trail},options:c.options&&structuredClone(c.options),edits:c.edits&&structuredClone(c.edits)}))},index,frame});
     const clamp=()=>{frame=Math.min(Math.max(frame,0),d.frames-1);index=Math.min(Math.max(index,0),Math.max(0,d.tracks.length-1));};
     function remember(){
       undo.push(snapshot());if(undo.length>24)undo.shift();
@@ -136,6 +136,7 @@ const Cut=(()=>{
         const canvas=scene.draw(frame,guide);
         if(display.width!==d.width||display.height!==d.height){display.width=d.width;display.height=d.height;}
         const ctx=display.getContext('2d');ctx.clearRect(0,0,d.width,d.height);ctx.drawImage(canvas,0,0);
+        if(tab==='Path'&&current())pathGuide(ctx,current());
         const pivot=markPivot&&tab==='Transform'&&scene.placement(current());
         if(pivot){
           const {x,y}=pivot;
@@ -183,13 +184,14 @@ const Cut=(()=>{
       }
       render();animation=requestAnimationFrame(tick);
     }
-    function hidden(){if(document.hidden){pause();persist();}}
+    function hidden(){if(document.hidden){settle(false);pause();persist();}}
     document.addEventListener('visibilitychange',hidden);
     function destroy(){
       closed=true;pause();cancelAnimationFrame(raf);scene?.clear();
       document.removeEventListener('visibilitychange',hidden);root.remove();
     }
     async function exit(){
+      if(take){settle(false);return;}
       if(exporting||closed)return;
       pause();root.inert=true;
       if(!await persist()){root.inert=false;return;}
@@ -198,22 +200,137 @@ const Cut=(()=>{
     }
     // pause() refreshes the transport, so capture the requested frame first.
     seek.oninput=()=>{frame=+seek.value;pause();render();};
-    let drag;
+    let drag,take,armed=false,readout,record,zoom=1,panX=0,panY=0,guidePath=true;
+    function viewport(){
+      const limit=(n,size)=>Math.max(-size*(zoom-1)/2,Math.min(size*(zoom-1)/2,n));
+      panX=limit(panX,display.clientWidth);panY=limit(panY,display.clientHeight);
+      display.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
+    }
+    function lock(value){
+      for(const box of [top,playbar,tabs,panelBody])box.inert=value;
+      preview.classList.toggle('tracing',value);
+    }
+    function collect(e){
+      const {path,rect,stamp,c}=take;
+      const [x,y]=Stage.paths.project(rect,d.width,d.height,e.clientX,e.clientY);
+      const p=e.pointerType==='pen'&&e.pressure>0?e.pressure:
+        e.pointerType==='pen'?path.samples.at(-1)?.[3]??1:1;
+      Stage.paths.append(path,e.timeStamp-stamp,x,y,p);
+      frame=Math.min(d.frames-1,c.start+c.length-1,c.start+Math.round(path.samples.at(-1)[0]*d.fps/1000));
+      Stage.paths.live.set(path,frame);
+      if(!raf)raf=requestAnimationFrame(render);
+    }
+    function settle(keep){
+      if(!take)return;
+      const {old,start,path,c}=take;
+      Stage.paths.live.delete(path);
+      d=old;frame=start;take=null;armed=false;lock(false);
+      scene?.clear();scene=null;
+      if(!keep){fields();render();return;}
+      const end=Math.min(d.frames-1,c.start+c.length-1);
+      const ms=path.samples.at(-1)[0];
+      if(ms>(c.length-1)*1000/d.fps)path.mode='Fit clip';
+      change(()=>{
+        Object.assign(current(),{path,x:0,y:0});
+        frame=Math.min(end,c.start+Math.round(ms*d.fps/1000));
+      });
+    }
     display.onpointerdown=e=>{
-      const c=current();if(!c)return;
+      const c=current();if(!c||take||drag||e.button!==0)return;
       pause();display.setPointerCapture(e.pointerId);
-      drag={x:e.clientX,y:e.clientY,a:c.x,b:c.y,c};
+      if(tab==='Path'&&armed){
+        const path=Stage.paths.stroke();
+        take={old:d,c,path,rect:display.getBoundingClientRect(),stamp:e.timeStamp,id:e.pointerId,start:frame};
+        d={...d,tracks:d.tracks.slice()};d.tracks[index]={...c,x:0,y:0,path};
+        scene?.clear();scene=null;lock(true);record.textContent='Recording…';
+        collect(e);return;
+      }
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:c.x,b:c.y,c,px:panX,py:panY};
     };
     display.onpointermove=e=>{
-      if(!drag)return;
+      if(take?.id===e.pointerId){
+        const events=e.getCoalescedEvents?.()||[];
+        for(const v of events)collect(v);
+        collect(e);return;
+      }
+      if(drag?.id!==e.pointerId)return;
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(tab==='Path'){panX=drag.px+dx;panY=drag.py+dy;viewport();return;}
       if(!drag.moved){if(Math.hypot(dx,dy)<3)return;remember();drag.moved=true;}
       const r=Math.max(d.width/display.clientWidth,d.height/display.clientHeight);
       drag.c.x=Math.max(-2048,Math.min(2048,Math.round(drag.a+dx*r)));
       drag.c.y=Math.max(-2048,Math.min(2048,Math.round(drag.b+dy*r)));
       dirty=true;if(!raf)raf=requestAnimationFrame(render);
     };
-    display.onpointercancel=display.onpointerup=()=>{if(drag?.moved){fields();persist();}drag=null;};
+    display.onlostpointercapture=display.onpointercancel=display.onpointerup=e=>{
+      if(take?.id===e.pointerId){
+        if(e.type==='pointerup')collect(e);
+        settle(e.type==='pointerup');
+      }
+      if(drag?.id!==e.pointerId)return;
+      if(drag.moved){fields();persist();}drag=null;
+    };
+    function pathPanel(c){
+      const P=Stage.paths;
+      const bar=el(panelBody,'div','cutAdd pathBar');
+      record=button(bar,armed?'Cancel':c.path?'Redraw':'Record path',()=>{
+        pause();armed=!armed;fields();render();
+      },'primary');
+      record.disabled=c.parent!==undefined||c.hidden||c.start>=d.frames;
+      if(record.disabled){armed=false;record.textContent='Record path';}
+      button(bar,'Replay',()=>{pause();frame=c.start;start();},'','play').disabled=c.start>=d.frames;
+      button(bar,'Clear',()=>change(()=>{delete c.path;armed=false;}),'').disabled=!c.path;
+      readout=el(panelBody,'div','pathStats');
+      const tools=el(panelBody,'div','cutAdd');
+      for(const z of [1,2,4]){
+        const b=button(tools,z===1?'Fit':z+'×',()=>{zoom=z;viewport();fields();render();},'');
+        b.setAttribute('aria-pressed',zoom===z);
+      }
+      const b=button(tools,'Guide',()=>{guidePath=!guidePath;fields();render();},'');
+      b.setAttribute('aria-pressed',guidePath);
+      el(panelBody,'p','cutHint',record.disabled?'Record on a visible, independent layer. Use Trail point to follow a joint.':
+        armed?'Draw on the preview. Lift to save one take. This replaces X and Y offsets.':
+        'Record from clip start with touch or pen. Drag to pan when zoomed. Long takes fit the clip.');
+      if(c.path){
+        field(c.path,'mode','Path timing',P.modes);
+        field(c.path,'smooth','Smoothing','range',0,8);
+      }
+      if(c.kind==='graph'&&JSON.parse(c.graph).nodes.some(n=>n.type==='particle_emit')){
+        field(c,'world','World particles','checkbox');
+        el(panelBody,'p','cutHint','Keep emitted particles at their birth positions inside the graph canvas. Arrays stay local.');
+      }
+      field({trail:c.trail?'On':'Off'},'trail','World trail',['Off','On'],0,0,1,v=>{
+        if(v==='Off')delete c.trail;else c.trail=P.brush();
+      });
+      if(c.trail){
+        const t=c.trail;
+        field(t,'point','Trail point',['Pivot',...Stage.pointNames(c)]);
+        field(t,'shape','Stamp',['Disc','Cross','Pixel']);
+        field(t,'pressure','Pen pressure','checkbox');
+        field(t,'life','Lifetime ms','range',16,1500);
+        field(t,'spacing','Spacing px','range',1,48);
+        field(t,'size','Radius px','range',1,24);
+        field(t,'spread','Scatter px/s','range',0,160);
+        field(t,'glow','Trail light %','range',0,100);
+        field(t,'start','Head color','color');field(t,'end','Tail color','color');
+      }
+      render();
+    }
+    function pathGuide(ctx,c){
+      const path=c.path,pos=scene.placement(c);
+      const q=Stage.pathAt(c,d,frame);
+      if(readout)readout.textContent=q?path.samples.length+' pts  ·  '+(path.samples.at(-1)[0]/1000).toFixed(2)+' s  ·  '+
+        Math.round(q.speed)+' px/s  ·  '+Math.round(q.direction)+'°  ·  '+Math.round(q.pressure*100)+'%':'No path recorded';
+      if(!pos||!guidePath)return;
+      if(path){
+        ctx.beginPath();
+        const offsetX=pos.x-q.x,offsetY=pos.y-q.y;
+        for(const p of Stage.paths.prepare(path).pts)ctx.lineTo(p.x+offsetX,p.y+offsetY);
+        ctx.strokeStyle='#83ffe499';ctx.lineWidth=.65;ctx.stroke();
+      }
+      const [x,y]=c.trail&&c.trail.point!=='Pivot'?Stage.world(pos,c.trail.point):[pos.x,pos.y];
+      ctx.strokeStyle='#65ffe2';ctx.strokeRect(Math.round(x)-3.5,Math.round(y)-3.5,7,7);
+    }
     function switchTab(k){tab=k;fields();render();panelBody.scrollTop=0;}
     function row(label){
       const host=el(panelBody,'label','cutRow');el(host,'span','',label);return host;
@@ -457,10 +574,11 @@ const Cut=(()=>{
         if(c.kind==='caption')names.push('Text');
         if(c.kind==='graph')names.push('Graph inputs');
         if(c.kind==='fx'){names.push('Effect');if(lib.fx[c.id].act)names.push('Rig');}
-        names.push('Timing','Transform');
+        names.push('Path','Timing','Transform');
       }
       names.push('Project');
       if(!names.includes(tab))tab=names[0];
+      if(tab!=='Path'){armed=false;zoom=1;viewport();}
       if(tab!=='Rig'&&guide){guide=false;render();}
       for(const k of names){
         const b=button(tabs,k,()=>switchTab(k),'');b.setAttribute('aria-pressed',tab===k);
@@ -479,6 +597,7 @@ const Cut=(()=>{
         return;
       }
       el(panelBody,'strong','cutSelected',c.kind==='caption'?'Caption':c.name);
+      if(tab==='Path')return pathPanel(c);
       if(tab==='Graph inputs')return graphInputs(c);
       if(tab==='Text'){
         field(c,'text','Caption text','textarea',0,600);

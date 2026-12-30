@@ -15,10 +15,14 @@ class Execution {
     this.cache.clear();this.versions.clear();this.pool.length=0;
     this.device?.dispose();this.device=null;
   }
-  visit(doc,frame,targets,limits,accept){
+  visit(doc,frame,targets,limits,accept,placement){
     const E=typeof module==='undefined'?Engine:require('./engine.js');
     const M=typeof module==='undefined'?Motion:require('./motion.js');
     const sampled=M.sample(doc,frame);
+    if(placement){
+      sampled.nodes=sampled.nodes.map(n=>n.type==='particle_emit'?
+        {...n,atBirth:placement.offset,birthFrame:placement.frame}:n);
+    }
     if(this.device===undefined&&typeof TextureGraph!=='undefined'){
       try{this.device=new TextureGraph();}
       catch(error){this.device=null;this.metrics.fallback=error.message;}
@@ -53,7 +57,7 @@ class Execution {
     for(const id of this.versions.keys())if(!present.has(id)){drop(id);this.versions.delete(id);}
     for(const n of order){
       if(n.cacheOutput===false)drop(n.id);
-      const key=JSON.stringify([w,h,n.type,n.p,n.field,n.fieldClock,n.colorRamp,n.renderParams,n.keys,n.expressions,E.temporal(n)?doc.variables:null,!!n.bypass]);
+      const key=JSON.stringify([w,h,n.type,n.p,n.field,n.fieldClock,n.birthFrame,n.colorRamp,n.renderParams,n.keys,n.expressions,E.temporal(n)?doc.variables:null,!!n.bypass]);
       const deps=n.inputs.map(id=>this.versions.get(id).version);
       const old=this.versions.get(n.id);
       if(!old||old.key!==key||old.image!==n.rgba||deps.length!==old.deps.length||deps.some((v,i)=>v!==old.deps[i])){

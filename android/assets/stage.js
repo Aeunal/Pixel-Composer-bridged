@@ -3,6 +3,18 @@
 const Stage=(()=>{
   const E=typeof module==='undefined'?Engine:require('./engine');
   const P=typeof module==='undefined'?Pipeline:require('./pipeline');
+  const paths=typeof module==='undefined'?Paths:require('./paths');
+  const prepared=new WeakMap();
+  function pathAt(c,d,frame){
+    const p=c.path;
+    if(!p)return null;
+    let table=prepared.get(p);
+    if(!table||table.count!==p.samples.length||table.tail!==p.samples.at(-1)||table.smooth!==p.smooth){
+      table={...paths.prepare(p),tail:p.samples.at(-1),count:p.samples.length,smooth:p.smooth};
+      prepared.set(p,table);
+    }
+    return paths.sample(p,paths.live.get(p)===frame?table.ms:(frame-c.start)*1000/d.fps,(c.length-1)*1000/d.fps,table);
+  }
   const maxFrames=3600,format='pcm-stage-1',color=/^#[0-9a-f]{6}$/i;
   const shaders=['None','Vignette','Scanlines','RGB split'];
   const motions=['Still','Fade','Rise','Slide left','Pop','Typewriter','Drift','Zoom'];
@@ -124,7 +136,7 @@ const Stage=(()=>{
     const u=(sx+dx-px)*time.scale,v=(sy+dy-py)*time.scale;
     return [x+u*co-v*si,y+u*si+v*co];
   }
-  function placements(d,frame,fetchLayer){
+  function placements(d,frame,fetchLayer,target){
     const result=new Map(),pending=new Set();
     function resolve(c){
       if(result.has(c))return result.get(c);
@@ -147,7 +159,7 @@ const Stage=(()=>{
       }
       pending.delete(c);result.set(c,pos);return pos;
     }
-    d.tracks.forEach(resolve);
+    if(target)resolve(target);else d.tracks.forEach(resolve);
     return result;
   }
   function canAttach(d,c,parent){
@@ -185,6 +197,7 @@ const Stage=(()=>{
         text(c.text,600);range(c.size,4,180);colors(c.ink,c.fill,c.border);range(c.stroke,0,12);range(c.plate,0,100);valid(fonts.includes(c.font));
       }else valid(false);
       const points=pointNames(c,graphDoc);names.push(points);
+      paths.validate(c,points);
       if(c.kind==='graph'&&c.flip!==undefined)valid(typeof c.flip==='boolean');
       if(c.pivot==='Custom'){
         valid(c.kind!=='caption');range(c.pivotX,-2048,2048);range(c.pivotY,-2048,2048);
@@ -213,6 +226,8 @@ const Stage=(()=>{
     if(c.motion==='Pop')scale*=1-(1-enter)**3;
     if(c.motion==='Zoom')scale*=1+t*.3;
     if(c.motion==='Drift')x+=(t-.5)*d.width*.4;
+    const sample=pathAt(c,d,frame);
+    if(sample){x+=sample.x-d.width/2;y+=sample.y-d.height/2;}
     return {alpha,x:Math.round(x+d.width/2),y:Math.round(y+d.height/2),scale,t,seconds:elapsed*c.speed/100/d.fps};
   }
   function sourceFrame(c,t,fps,frames){
@@ -245,12 +260,98 @@ const Stage=(()=>{
       return {pixels,width:w,height:h,shift:c.shake&&mod.act?instance.shake:[0,0],pose:instance.pose,ox:options.x,oy};
     }};
   }
+  // Historical queries use geometry only. Do not seek the visible player,
+  // retain its pixel buffers or recursively render a graph to find a pivot.
+  function history(d){
+    const layers=new Map();
+    function geometry(c,t){
+      let info=layers.get(c);
+      if(!info){
+        if(c.kind==='fx'){
+          const g=layout(c.id);
+          info={ctx:{canvas:{width:g.w,height:g.h}},poses:new Map(),g};
+        }else if(c.kind==='graph'){
+          const {width,height,points}=JSON.parse(c.graph);
+          info={ctx:{canvas:{width,height}},doc:{points}};
+        }else info={ctx:{canvas:{width:0,height:0}}};
+        layers.set(c,info);
+      }
+      if(!info.g)return info;
+      const {w,ox,oy,ticks}=info.g;
+      if(!fx[c.id].act)return {ctx:info.ctx,image:{ox:c.flip?w-ox:ox,oy}};
+      const n=sourceFrame(c,t,30,ticks);
+      if(!info.poses.has(n)){
+        info.player??=fxPlayer(c);
+        const {pose,ox,oy,shift}=info.player.read(n);
+        info.poses.set(n,{ctx:info.ctx,shift,image:{pose,ox,oy}});
+      }
+      return info.poses.get(n);
+    }
+    const where=(c,f)=>placements(d,f,geometry,c).get(c);
+    function trace(c,frame,point,ms){
+      const out=[];
+      // Sample in chronological order to share the character's tick clock.
+      const first=Math.max(c.start,frame-Math.ceil(ms*d.fps/1000));
+      for(let f=first;f<=frame;f++){
+        const pos=where(c,f);
+        if(!pos){out.length=0;continue;}
+        const [x,y]=point==='Pivot'?[pos.x,pos.y]:world(pos,point);
+        let p=1;
+        for(let layer=c;layer;layer=d.tracks[layer.parent]){
+          if(layer.path){p=pathAt(layer,d,f).pressure;break;}
+          if(layer.parent===undefined)break;
+        }
+        out.push({x,y,p,t:f*1000/d.fps});
+      }
+      // Preserve corners drawn between stage frames. Rig poses are sampled
+      // at stage ticks, while an independent stroke has its own timestamps.
+      if(c.path&&c.parent===undefined&&out.length>=2){
+        const table=prepared.get(c.path),start=c.start*1000/d.fps,span=(c.length-1)*1000/d.fps;
+        const extra=[];
+        for(const v of table.pts){
+          const u=c.path.mode==='Even speed'&&table.length?v.s/table.length:v.t/(table.ms||1);
+          const t=start+(c.path.mode==='Recorded'?v.t:u*span);
+          if(t<=out[0].t||t>=out.at(-1).t)continue;
+          const pos=where(c,t*d.fps/1000);
+          if(!pos)continue;
+          const [x,y]=point==='Pivot'?[pos.x,pos.y]:world(pos,point);
+          extra.push({t,x,y,p:v.p});
+        }
+        if(extra.length)return out.concat(extra).sort((a,b)=>a.t-b.t);
+      }
+      return out;
+    }
+    function births(c,frame,doc){
+      const now=where(c,frame),angle=c.rotation*Math.PI/180,co=Math.cos(angle),si=Math.sin(angle);
+      const factor=c.flip?-1:1,fps=doc.fps||12;
+      const clock=(frame-c.start)*c.speed/100*fps/d.fps;
+      const shown=Math.floor(clock+1e-8);
+      const tick=c.repeat?shown:Math.min(shown,Math.max(0,(doc.frames||24)-1-c.offset));
+      const cache=new Map();
+      function at(f){
+        if(!cache.has(f))cache.set(f,where(c,f)||now);
+        return cache.get(f);
+      }
+      function anchor(pos,x,y){
+        const u=((c.flip?doc.width-x:x)-pos.px)*pos.time.scale,v=(y-pos.py)*pos.time.scale;
+        return [pos.x+co*u-si*v,pos.y+si*u+co*v];
+      }
+      return {frame,offset(age,x,y){
+        const start=Math.max(0,tick/fps-age)*100/c.speed*d.fps+c.start;
+        const f=Math.floor(start),u=start-f;
+        const a=anchor(at(f),x,y),b=anchor(at(Math.min(frame,f+1)),x,y),here=anchor(now,x,y);
+        const dx=a[0]+(b[0]-a[0])*u-here[0],dy=a[1]+(b[1]-a[1])*u-here[1];
+        return [factor*(co*dx+si*dy)/now.time.scale,(-si*dx+co*dy)/now.time.scale];
+      }};
+    }
+    return {where,trace,births};
+  }
   function vtt(d){
     const time=f=>new Date(Math.round(f*1000/d.fps)).toISOString().slice(11,23);
     return 'WEBVTT\n\n'+d.tracks.filter(c=>c.kind==='caption'&&!c.hidden&&c.start<d.frames&&c.text.trim()).sort((a,b)=>a.start-b.start)
       .map(c=>time(c.start)+' --> '+time(Math.min(d.frames,c.start+c.length))+'\n'+
         c.text.trim().replace(/\r/g,'').replace(/\n\s*\n/g,'\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'\n\n').join('');
   }
-  return {pointNames,point,world,placements,moveLayer,canAttach,ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
+  return {history,paths,pathAt,pointNames,point,world,placements,moveLayer,canAttach,ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
 })();
 if(typeof module!=='undefined')module.exports=Stage;

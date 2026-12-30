@@ -53,11 +53,11 @@ const Compositor=(()=>{
     for(const k of Object.keys(joints)){const [x,y]=point(k);ctx.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
   }
   function create(d,core){
-    const cache=new Map(),output=canvas(d.width,d.height);
+    const past=Stage.history(d),cache=new Map(),output=canvas(d.width,d.height);
     const count=d.tracks.filter(c=>c.kind==='graph').length;
     const budget={...Engine.limits,cache:Math.floor(Engine.limits.cache/Math.max(1,count))};
     function release(c){cache.get(c)?.runner?.clear();cache.delete(c);}
-    function layer(c,t,guide){
+    function layer(c,t,guide,frame){
       let state=cache.get(c);
       if(!state){
         if(c.kind==='graph'){
@@ -75,10 +75,10 @@ const Compositor=(()=>{
       }
       const {doc,ctx}=state;
       const n=doc?Stage.sourceFrame(c,t,doc.fps||12,doc.frames||24):Stage.sourceFrame(c,t,30,Stage.layout(c.id).ticks);
-      if(n===state.frame&&state.guide===guide)return state;
+      if(!c.world&&n===state.frame&&state.guide===guide)return state;
       let data;
       if(doc){
-        state.runner.visit(doc,n,[doc.output],budget,(_,version,read)=>{data=read();});
+        state.runner.visit(doc,n,[doc.output],budget,(_,version,read)=>{data=read();},c.world?past.births(c,frame,doc):null);
       }else{
         const image=state.player.read(n);
         data=image.pixels;state.shift=image.shift;state.image=image;
@@ -118,14 +118,37 @@ const Compositor=(()=>{
       Engine.lighting.resolve(base.data,light,base.data);
       output.putImageData(base,0,0);
     }
+    let brushCanvas;
+    function trail(c,frame,time){
+      const b=c.trail;
+      const points=past.trace(c,frame,b.point,b.life);
+      const items=Stage.paths.stamps(points,b,frame*1000/d.fps);
+      if(!items.length)return;
+      const {width:w,height:h}=d;
+      brushCanvas??=canvas(w,h);
+      const paint={shape:b.shape,radius:b.size,shrink:0,fade:0,c0:b.start,c1:b.start,c2:b.end,c3:b.end,
+        intensity:b.glow,radiusLight:Math.min(32,b.size*2),lightColor:b.end};
+      const result=Engine.particles.paintItems(w,h,paint,items.reverse());
+      const pair=Engine.lighting.split(result);
+      brushCanvas.putImageData(new ImageData(pair?.base||result,w,h),0,0);
+      output.save();output.globalAlpha=time.alpha;output.globalCompositeOperation=c.blend;
+      output.drawImage(brushCanvas.canvas,0,0);
+      if(pair){
+        brushCanvas.putImageData(new ImageData(pair.light,w,h),0,0);
+        illuminate(brushCanvas.canvas,time.alpha);
+      }
+      output.restore();
+    }
     function draw(frame,guide=false){
       output.clearRect(0,0,d.width,d.height);
       if(!d.transparent){output.fillStyle=d.bg;output.fillRect(0,0,d.width,d.height);}
-      placed=Stage.placements(d,frame,(c,t)=>layer(c,t,guide));
+      placed=Stage.placements(d,frame,(c,t)=>layer(c,t,guide,frame));
       for(const c of d.tracks){
         const pos=placed.get(c);
         if(!pos){release(c);continue;}
         const {time,x,y,px,py,state:{ctx,shift=[0,0]}}=pos;
+        const foreground=c.kind==='fx'&&c.backdrop!=='none';
+        if(c.trail&&!foreground)trail(c,frame,time);
         output.save();output.imageSmoothingEnabled=false;
         output.globalAlpha=time.alpha;output.globalCompositeOperation=c.blend;
         output.translate(x,y);output.rotate(c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
@@ -134,6 +157,7 @@ const Compositor=(()=>{
         output.drawImage(ctx.canvas,0,0);
         if(pos.state.emission)illuminate(pos.state.emission.canvas,time.alpha);
         output.restore();
+        if(c.trail&&foreground)trail(c,frame,time);
       }
       shader(output,d);
       return output.canvas;
