@@ -1,0 +1,387 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Syzygy · Orbital lights",
+  "width": 160,
+  "height": 100,
+  "output": 20,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 80,
+        "originY": 50,
+        "size": 24,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 85,
+        "c0": "#030414",
+        "c1": "#08091b",
+        "c2": "#171338",
+        "c3": "#312154",
+        "c4": "#725397",
+        "c5": "#bbc7dc",
+        "c6": "#d4ffff",
+        "c7": "#ffffff"
+      },
+      "label": "Star curtain",
+      "field": "stars = rand(floor(x),floor(y))\nt = phase*tau\nd = hypot(x,y)\nmist(a,b) = noise(a,b) + 0.5*noise(a*3,b*3)\nsky = 0.4 + mist(x/size,y/size) + 1.4*max(0,1-abs(y+x*0.37)/22)\nspark = if(stars>0.994, 4+2*sin(t+stars*1800), sky)\nangle = atan2(y,x)\nshadow = 0.7+0.5*cos(angle-t*2)\nindex = if(d<29,shadow*pow(d/29,7),spark)"
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 80,
+        "originY": 50,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141326",
+        "c1": "#094050",
+        "c2": "#216781",
+        "c3": "#5fa7d6",
+        "c4": "#9bd7dc",
+        "c5": "#e4ffff",
+        "c6": "#ffab66",
+        "c7": "#fff4cc"
+      },
+      "label": "Broken corona",
+      "field": "d = hypot(x,y)\nt = phase*tau\na = atan2(y,x)\nwave = sin(12*a+2*t)\nrim = abs(d-29)<0.65\narc = abs(d-33)<0.48 && cos(3*a+t)>0.1\nticks = abs(d-37)<1.3 && cos(36*a-3*t)>0.96\nalpha = rim || arc || ticks\nindex = if(rim,4+wave,if(arc,2,6))"
+    },
+    {
+      "id": 3,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 4,
+      "type": "ring_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": 0,
+        "y": 0,
+        "align": "Corner",
+        "ring": 29,
+        "radius": 13,
+        "color": "#167ee9",
+        "intensity": 65,
+        "pulse": 36,
+        "cycles": 2,
+        "phase": 0
+      },
+      "label": "Cold plasma"
+    },
+    {
+      "id": 5,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 6,
+      "type": "ring_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": 0,
+        "y": 0,
+        "align": "Corner",
+        "ring": 29,
+        "radius": 3,
+        "color": "#61e4ff",
+        "intensity": 50,
+        "pulse": 25,
+        "cycles": 3,
+        "phase": 0
+      },
+      "label": "Inner line"
+    },
+    {
+      "id": 7,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        5,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 8,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": 0,
+        "y": 0,
+        "align": "Pixel center",
+        "radius": 20,
+        "color": "#ffa039",
+        "intensity": 160,
+        "pulse": 27,
+        "cycles": 4,
+        "phase": 0
+      },
+      "label": "Amber fire",
+      "expressions": {
+        "x": "round(29*cos((frame/24+0)*pi))",
+        "y": "round(29*sin((frame/24+0)*pi))"
+      }
+    },
+    {
+      "id": 9,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        7,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 10,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": 0,
+        "y": 0,
+        "align": "Pixel center",
+        "radius": 4,
+        "color": "#fffaf4",
+        "intensity": 220,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      },
+      "label": "Star core",
+      "expressions": {
+        "x": "round(29*cos((frame/24+0)*pi))",
+        "y": "round(29*sin((frame/24+0)*pi))"
+      }
+    },
+    {
+      "id": 11,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        9,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 12,
+      "type": "segment_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": -15,
+        "y": 0,
+        "align": "Pixel center",
+        "x2": 15,
+        "y2": 0,
+        "radius": 2,
+        "color": "#ffa039",
+        "intensity": 78,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      },
+      "label": "Lens streak",
+      "expressions": {
+        "x": "round(29*cos((frame/24+0)*pi))-12",
+        "x2": "round(29*cos((frame/24+0)*pi))+12",
+        "y": "round(29*sin((frame/24+0)*pi))",
+        "y2": "round(29*sin((frame/24+0)*pi))"
+      }
+    },
+    {
+      "id": 13,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        11,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 14,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": 0,
+        "y": 0,
+        "align": "Pixel center",
+        "radius": 20,
+        "color": "#14dfff",
+        "intensity": 160,
+        "pulse": 27,
+        "cycles": 4,
+        "phase": 0
+      },
+      "label": "Blue fire",
+      "expressions": {
+        "x": "round(29*cos((frame/24+1)*pi))",
+        "y": "round(29*sin((frame/24+1)*pi))"
+      }
+    },
+    {
+      "id": 15,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        13,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 16,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": 0,
+        "y": 0,
+        "align": "Pixel center",
+        "radius": 4,
+        "color": "#fffaf4",
+        "intensity": 220,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      },
+      "label": "Star core",
+      "expressions": {
+        "x": "round(29*cos((frame/24+1)*pi))",
+        "y": "round(29*sin((frame/24+1)*pi))"
+      }
+    },
+    {
+      "id": 17,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        15,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 18,
+      "type": "segment_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Canvas center",
+        "x": -15,
+        "y": 0,
+        "align": "Pixel center",
+        "x2": 15,
+        "y2": 0,
+        "radius": 2,
+        "color": "#14dfff",
+        "intensity": 78,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      },
+      "label": "Lens streak",
+      "expressions": {
+        "x": "round(29*cos((frame/24+1)*pi))-12",
+        "x2": "round(29*cos((frame/24+1)*pi))+12",
+        "y": "round(29*sin((frame/24+1)*pi))",
+        "y2": "round(29*sin((frame/24+1)*pi))"
+      }
+    },
+    {
+      "id": 19,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        17,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 20,
+      "type": "light_pass",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "view": "Composite",
+        "gain": 100
+      }
+    }
+  ],
+  "frames": 48,
+  "fps": 24,
+  "loop": true
+}
