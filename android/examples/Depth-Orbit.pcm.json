@@ -1,0 +1,593 @@
+{
+  "format": "pcm-stage-1",
+  "kind": "show",
+  "title": "Astral staff · Depth orbit",
+  "width": 112,
+  "height": 84,
+  "frames": 60,
+  "fps": 30,
+  "bg": "#111421",
+  "transparent": true,
+  "loop": true,
+  "captions": true,
+  "shader": "None",
+  "strength": 35,
+  "tracks": [
+    {
+      "kind": "fx",
+      "name": "Background",
+      "start": 0,
+      "length": 60,
+      "offset": 0,
+      "x": 0,
+      "y": 0,
+      "scale": 100,
+      "opacity": 100,
+      "rotation": 0,
+      "speed": 100,
+      "repeat": true,
+      "hidden": false,
+      "blend": "source-over",
+      "motion": "Still",
+      "fade": 6,
+      "shader": "None",
+      "strength": 35,
+      "id": "arcane/spell-charge",
+      "options": {},
+      "edits": {},
+      "actor": false,
+      "target": false,
+      "flip": false,
+      "shake": false,
+      "light": 100,
+      "backdrop": "sky",
+      "role": "backdrop",
+      "z": -50
+    },
+    {
+      "kind": "fx",
+      "name": "Ground",
+      "start": 0,
+      "length": 60,
+      "offset": 0,
+      "x": 0,
+      "y": -51,
+      "scale": 100,
+      "opacity": 100,
+      "rotation": 0,
+      "speed": 100,
+      "repeat": true,
+      "hidden": false,
+      "blend": "source-over",
+      "motion": "Still",
+      "fade": 6,
+      "shader": "None",
+      "strength": 35,
+      "id": "moves/fireball-throw",
+      "options": {},
+      "edits": {},
+      "actor": false,
+      "target": false,
+      "flip": false,
+      "shake": false,
+      "light": 100,
+      "backdrop": "none",
+      "role": "ground",
+      "z": -40
+    },
+    {
+      "kind": "fx",
+      "name": "Character",
+      "start": 0,
+      "length": 60,
+      "offset": 0,
+      "x": 16,
+      "y": -12,
+      "scale": 100,
+      "opacity": 100,
+      "rotation": 0,
+      "speed": 100,
+      "repeat": true,
+      "hidden": false,
+      "blend": "source-over",
+      "motion": "Still",
+      "fade": 6,
+      "shader": "None",
+      "strength": 35,
+      "id": "arcane/spell-charge",
+      "options": {},
+      "edits": {},
+      "actor": true,
+      "target": false,
+      "flip": false,
+      "shake": false,
+      "light": 100,
+      "backdrop": "none",
+      "role": "actor",
+      "z": 0,
+      "limbs": {
+        "nearArm": 10,
+        "farArm": -10,
+        "nearLeg": 10,
+        "farLeg": -10
+      }
+    },
+    {
+      "kind": "graph",
+      "name": "Astral staff",
+      "start": 0,
+      "length": 60,
+      "offset": 0,
+      "x": 0,
+      "y": 0,
+      "scale": 110,
+      "opacity": 100,
+      "rotation": -26,
+      "speed": 100,
+      "repeat": true,
+      "hidden": false,
+      "blend": "source-over",
+      "motion": "Still",
+      "fade": 6,
+      "shader": "None",
+      "strength": 35,
+      "graph": "{\"format\":\"pcm-1\",\"schema\":2,\"title\":\"Astral staff\",\"width\":24,\"height\":48,\"output\":23,\"points\":[{\"name\":\"Handle\",\"x\":12,\"y\":30},{\"name\":\"Gem\",\"x\":12,\"y\":8}],\"frames\":24,\"fps\":24,\"loop\":true,\"nodes\":[{\"id\":1,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":10,\"y\":15,\"w\":4,\"h\":31,\"shape\":\"Rectangle\",\"color\":\"#250e35\"},\"label\":\"Staff\"},{\"id\":2,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":11,\"y\":16,\"w\":2,\"h\":29,\"shape\":\"Rectangle\",\"color\":\"#ed9456\"},\"label\":\"Gold shaft\"},{\"id\":3,\"type\":\"blend\",\"version\":1,\"inputs\":[1,2],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Gold shaft\"},{\"id\":4,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":12,\"y1\":17,\"x2\":12,\"y2\":42,\"color\":\"#ffe49b\"},\"label\":\"Reflected light\"},{\"id\":5,\"type\":\"blend\",\"version\":1,\"inputs\":[3,4],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Reflected light\"},{\"id\":6,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":10,\"y\":27,\"w\":4,\"h\":7,\"shape\":\"Rectangle\",\"color\":\"#804264\"},\"label\":\"Grip\"},{\"id\":7,\"type\":\"blend\",\"version\":1,\"inputs\":[5,6],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Grip\"},{\"id\":8,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":10,\"y\":42,\"w\":4,\"h\":5,\"shape\":\"Diamond\",\"color\":\"#ffd988\"},\"label\":\"Pommel\"},{\"id\":9,\"type\":\"blend\",\"version\":1,\"inputs\":[7,8],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Pommel\"},{\"id\":10,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":11,\"y1\":17,\"x2\":5,\"y2\":9,\"color\":\"#ffc458\"},\"label\":\"West prong\"},{\"id\":11,\"type\":\"blend\",\"version\":1,\"inputs\":[9,10],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · West prong\"},{\"id\":12,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":12,\"y1\":17,\"x2\":18,\"y2\":9,\"color\":\"#ffde7b\"},\"label\":\"East prong\"},{\"id\":13,\"type\":\"blend\",\"version\":1,\"inputs\":[11,12],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · East prong\"},{\"id\":14,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":8,\"y\":15,\"w\":8,\"h\":3,\"shape\":\"Rectangle\",\"color\":\"#ffc664\"},\"label\":\"Setting\"},{\"id\":15,\"type\":\"blend\",\"version\":1,\"inputs\":[13,14],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Setting\"},{\"id\":16,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":6,\"y\":0,\"w\":12,\"h\":16,\"shape\":\"Diamond\",\"color\":\"#f8a965\"},\"label\":\"Crown\"},{\"id\":17,\"type\":\"blend\",\"version\":1,\"inputs\":[15,16],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Crown\"},{\"id\":18,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":7,\"y\":1,\"w\":10,\"h\":14,\"shape\":\"Diamond\",\"color\":\"#6935cd\"},\"label\":\"Amethyst\"},{\"id\":19,\"type\":\"blend\",\"version\":1,\"inputs\":[17,18],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Amethyst\"},{\"id\":20,\"type\":\"pixel_shape\",\"version\":1,\"inputs\":[],\"p\":{\"x\":9,\"y\":3,\"w\":6,\"h\":9,\"shape\":\"Diamond\",\"color\":\"#69e4ff\"},\"label\":\"Bright plane\"},{\"id\":21,\"type\":\"blend\",\"version\":1,\"inputs\":[19,20],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Bright plane\"},{\"id\":22,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":12,\"y1\":4,\"x2\":14,\"y2\":8,\"color\":\"#ffffff\"},\"label\":\"Facet\"},{\"id\":23,\"type\":\"blend\",\"version\":1,\"inputs\":[21,22],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"},\"label\":\"Layer · Facet\"}]}",
+      "pivot": "Handle",
+      "parent": 2,
+      "socket": "Near hand",
+      "z": 5
+    },
+    {
+      "kind": "graph",
+      "name": "Gem spark",
+      "start": 0,
+      "length": 60,
+      "offset": 0,
+      "x": 0,
+      "y": 0,
+      "scale": 100,
+      "opacity": 100,
+      "rotation": 0,
+      "speed": 100,
+      "repeat": true,
+      "hidden": false,
+      "blend": "source-over",
+      "motion": "Still",
+      "fade": 6,
+      "shader": "None",
+      "strength": 35,
+      "graph": "{\"format\":\"pcm-1\",\"schema\":2,\"title\":\"Astral staff · Glint\",\"width\":16,\"height\":16,\"output\":3,\"points\":[{\"name\":\"Origin\",\"x\":8,\"y\":8}],\"frames\":12,\"fps\":24,\"loop\":true,\"nodes\":[{\"id\":1,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":8,\"y1\":2,\"x2\":8,\"y2\":14,\"color\":\"#dbfffe\"},\"keys\":[{\"key\":\"y1\",\"frame\":0,\"value\":7},{\"key\":\"y1\",\"frame\":5,\"value\":2},{\"key\":\"y1\",\"frame\":11,\"value\":7},{\"key\":\"y2\",\"frame\":0,\"value\":9},{\"key\":\"y2\",\"frame\":5,\"value\":14},{\"key\":\"y2\",\"frame\":11,\"value\":9}]},{\"id\":2,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":2,\"y1\":8,\"x2\":14,\"y2\":8,\"color\":\"#ffffff\"},\"keys\":[{\"key\":\"x1\",\"frame\":0,\"value\":7},{\"key\":\"x1\",\"frame\":5,\"value\":2},{\"key\":\"x1\",\"frame\":11,\"value\":7},{\"key\":\"x2\",\"frame\":0,\"value\":9},{\"key\":\"x2\",\"frame\":5,\"value\":14},{\"key\":\"x2\",\"frame\":11,\"value\":9}]},{\"id\":3,\"type\":\"blend\",\"version\":1,\"inputs\":[1,2],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"}}]}",
+      "pivot": "Origin",
+      "parent": 3,
+      "socket": "Gem",
+      "z": 16
+    },
+    {
+      "kind": "graph",
+      "name": "Passing light",
+      "start": 0,
+      "length": 60,
+      "offset": 0,
+      "x": 0,
+      "y": 0,
+      "scale": 150,
+      "opacity": 100,
+      "rotation": 0,
+      "speed": 100,
+      "repeat": true,
+      "hidden": false,
+      "blend": "source-over",
+      "motion": "Still",
+      "fade": 6,
+      "shader": "None",
+      "strength": 35,
+      "graph": "{\"format\":\"pcm-1\",\"schema\":2,\"title\":\"Astral staff · Glint\",\"width\":16,\"height\":16,\"output\":3,\"points\":[{\"name\":\"Origin\",\"x\":8,\"y\":8}],\"frames\":12,\"fps\":24,\"loop\":true,\"nodes\":[{\"id\":1,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":8,\"y1\":2,\"x2\":8,\"y2\":14,\"color\":\"#dbfffe\"},\"keys\":[{\"key\":\"y1\",\"frame\":0,\"value\":7},{\"key\":\"y1\",\"frame\":5,\"value\":2},{\"key\":\"y1\",\"frame\":11,\"value\":7},{\"key\":\"y2\",\"frame\":0,\"value\":9},{\"key\":\"y2\",\"frame\":5,\"value\":14},{\"key\":\"y2\",\"frame\":11,\"value\":9}]},{\"id\":2,\"type\":\"pixel_line\",\"version\":1,\"inputs\":[],\"p\":{\"x1\":2,\"y1\":8,\"x2\":14,\"y2\":8,\"color\":\"#ffffff\"},\"keys\":[{\"key\":\"x1\",\"frame\":0,\"value\":7},{\"key\":\"x1\",\"frame\":5,\"value\":2},{\"key\":\"x1\",\"frame\":11,\"value\":7},{\"key\":\"x2\",\"frame\":0,\"value\":9},{\"key\":\"x2\",\"frame\":5,\"value\":14},{\"key\":\"x2\",\"frame\":11,\"value\":9}]},{\"id\":3,\"type\":\"blend\",\"version\":1,\"inputs\":[1,2],\"p\":{\"mode\":\"Normal\",\"opacity\":100,\"alpha\":\"Composite\"}}]}",
+      "pivot": "Origin",
+      "z": -22,
+      "path": {
+        "samples": [
+          [
+            0,
+            54.29,
+            39.89,
+            1
+          ],
+          [
+            30,
+            57.11,
+            39.91,
+            1
+          ],
+          [
+            60,
+            59.91,
+            40,
+            1
+          ],
+          [
+            90,
+            62.64,
+            40.13,
+            1
+          ],
+          [
+            120,
+            65.27,
+            40.32,
+            1
+          ],
+          [
+            150,
+            67.79,
+            40.56,
+            1
+          ],
+          [
+            180,
+            70.16,
+            40.84,
+            1
+          ],
+          [
+            210,
+            72.36,
+            41.17,
+            1
+          ],
+          [
+            240,
+            74.36,
+            41.54,
+            1
+          ],
+          [
+            270,
+            76.14,
+            41.95,
+            1
+          ],
+          [
+            300,
+            77.67,
+            42.39,
+            1
+          ],
+          [
+            330,
+            78.96,
+            42.85,
+            1
+          ],
+          [
+            360,
+            79.97,
+            43.34,
+            1
+          ],
+          [
+            390,
+            80.7,
+            43.85,
+            1
+          ],
+          [
+            420,
+            81.14,
+            44.36,
+            1
+          ],
+          [
+            450,
+            81.29,
+            44.89,
+            1
+          ],
+          [
+            480,
+            81.14,
+            45.41,
+            1
+          ],
+          [
+            510,
+            80.7,
+            45.93,
+            1
+          ],
+          [
+            540,
+            79.97,
+            46.43,
+            1
+          ],
+          [
+            570,
+            78.96,
+            46.92,
+            1
+          ],
+          [
+            600,
+            77.67,
+            47.39,
+            1
+          ],
+          [
+            630,
+            76.14,
+            47.82,
+            1
+          ],
+          [
+            660,
+            74.36,
+            48.23,
+            1
+          ],
+          [
+            690,
+            72.36,
+            48.6,
+            1
+          ],
+          [
+            720,
+            70.16,
+            48.93,
+            1
+          ],
+          [
+            750,
+            67.79,
+            49.22,
+            1
+          ],
+          [
+            780,
+            65.27,
+            49.45,
+            1
+          ],
+          [
+            810,
+            62.64,
+            49.64,
+            1
+          ],
+          [
+            840,
+            59.91,
+            49.78,
+            1
+          ],
+          [
+            870,
+            57.11,
+            49.86,
+            1
+          ],
+          [
+            900,
+            54.29,
+            49.89,
+            1
+          ],
+          [
+            930,
+            51.47,
+            49.86,
+            1
+          ],
+          [
+            960,
+            48.68,
+            49.78,
+            1
+          ],
+          [
+            990,
+            45.95,
+            49.64,
+            1
+          ],
+          [
+            1020,
+            43.31,
+            49.45,
+            1
+          ],
+          [
+            1050,
+            40.79,
+            49.22,
+            1
+          ],
+          [
+            1080,
+            38.42,
+            48.93,
+            1
+          ],
+          [
+            1110,
+            36.23,
+            48.6,
+            1
+          ],
+          [
+            1140,
+            34.23,
+            48.23,
+            1
+          ],
+          [
+            1170,
+            32.45,
+            47.82,
+            1
+          ],
+          [
+            1200,
+            30.91,
+            47.39,
+            1
+          ],
+          [
+            1230,
+            29.63,
+            46.92,
+            1
+          ],
+          [
+            1260,
+            28.61,
+            46.43,
+            1
+          ],
+          [
+            1290,
+            27.88,
+            45.93,
+            1
+          ],
+          [
+            1320,
+            27.44,
+            45.41,
+            1
+          ],
+          [
+            1350,
+            27.29,
+            44.89,
+            1
+          ],
+          [
+            1380,
+            27.44,
+            44.36,
+            1
+          ],
+          [
+            1410,
+            27.88,
+            43.85,
+            1
+          ],
+          [
+            1440,
+            28.61,
+            43.34,
+            1
+          ],
+          [
+            1470,
+            29.63,
+            42.85,
+            1
+          ],
+          [
+            1500,
+            30.91,
+            42.39,
+            1
+          ],
+          [
+            1530,
+            32.45,
+            41.95,
+            1
+          ],
+          [
+            1560,
+            34.23,
+            41.54,
+            1
+          ],
+          [
+            1590,
+            36.23,
+            41.17,
+            1
+          ],
+          [
+            1620,
+            38.42,
+            40.84,
+            1
+          ],
+          [
+            1650,
+            40.79,
+            40.56,
+            1
+          ],
+          [
+            1680,
+            43.31,
+            40.32,
+            1
+          ],
+          [
+            1710,
+            45.95,
+            40.13,
+            1
+          ],
+          [
+            1740,
+            48.68,
+            40,
+            1
+          ],
+          [
+            1770,
+            51.47,
+            39.91,
+            1
+          ]
+        ],
+        "mode": "Fit clip",
+        "smooth": 0
+      },
+      "trail": {
+        "point": "Pivot",
+        "life": 130,
+        "spacing": 1,
+        "size": 2,
+        "pressure": true,
+        "glow": 100,
+        "spread": 0,
+        "start": "#ecffff",
+        "end": "#227bdd",
+        "shape": "Disc"
+      },
+      "zKeys": [
+        {
+          "frame": 0,
+          "z": -22
+        },
+        {
+          "frame": 12,
+          "z": -22
+        },
+        {
+          "frame": 18,
+          "z": 22
+        },
+        {
+          "frame": 42,
+          "z": 22
+        },
+        {
+          "frame": 48,
+          "z": -22
+        },
+        {
+          "frame": 59,
+          "z": -22
+        }
+      ]
+    }
+  ]
+}
