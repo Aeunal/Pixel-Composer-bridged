@@ -25,6 +25,10 @@ const NodeGuide=(()=>{
     ['Spinning object','rotation spinning rotating turntable sphere ball planet cube orbit','sphere cube transform','Sphere rotates the surface itself. Use Transform for a flat image.']
   ].map(([name,tags,chain,tip])=>({name,tags,nodes:chain.split(' '),tip}));
   const descriptions={
+    radial_light:'Additive soft glow around a point. Blend over a surface, then inspect with probe_light. Useful for halos, sparks and flares.',
+    segment_light:'Beam glow along a finite line, with round ends. Blend with a pixel line or math field to illuminate a laser or trail.',
+    ring_light:'Circular additive light with independent ring radius and falloff. Good for shockwaves and portals.',
+    light_pass:'Inspect separate base and emitted light. Composite retains emission. Light shows emission on black. Flatten bakes the result into RGBA. Use after Blend or Transform, before color filters.',
     math_field:'Per-pixel equations, distance fields, noise and animated palette bands. Define reusable numeric groups and output index and alpha. Good for procedural beams and ripples.',
     field_filter:'Process an image with per-pixel math, color channels, palette indexing and neighbor sampling. Use a Field filter for custom masks and shading.',
     perlin:'Smooth layered noise for terrain and clouds. Size controls the base pattern and octaves add detail.',
@@ -158,6 +162,18 @@ const NodeGuide=(()=>{
       unit=origin?'px':key==='seed'?'seed':'number';
       hint=origin?'Local zero in pixels from the top left. Higher shifts the field '+(key==='originX'?'right.':'down.'):
         key==='seed'?'Controls noise(x,y). Explicit rand(a,b) only uses its arguments.':'Numeric input. Inspect the current formula before changing it. Unused inputs have no effect.';
+    }
+    else if(E.lighting.active(id)&&s.type==='integer'){
+      const tips={
+        radius:['px','Reach of squared falloff, measured from the point, segment or ring edge. Higher spreads light.'],
+        ring:['px','Distance from center to the brightest circle.'],
+        gain:['%','Multiplies just the emission after accumulation. Base view ignores it.'],
+        intensity:['%','Peak brightness before clipping, independent of the radius.'],
+        pulse:['%','Zero is steady. At 100 the light reaches zero at its dimmest.'],
+        cycles:['cycles','Oscillations per timeline. Requires pulse depth above zero.'],
+        phase:['°','Offset of the sinusoidal pulse. At 90 degrees the light starts at its peak.']
+      };
+      [unit,hint]=tips[key]||['px','Offset in pixels from Origin (canvas center or top left). Check Align for half-pixel offsets.'];
     }
     else if(rule)[unit,hint]=rule;
     else if(['pixel_line','pixel_shape'].includes(id)&&s.type==='integer'){

@@ -47,7 +47,7 @@ class Execution {
       if(!entry)return;
       const surface=entry.surface;
       if(surface.texture)device.release(surface);
-      else if(surface.byteLength===size&&this.pool.length<2)this.pool.push(surface);
+      else if(!E.lighting.has(surface)&&surface.byteLength===size&&this.pool.length<2)this.pool.push(surface);
     };
     const present=new Set(doc.nodes.map(n=>n.id));
     for(const id of this.versions.keys())if(!present.has(id)){drop(id);this.versions.delete(id);}
@@ -91,8 +91,8 @@ class Execution {
         const inputs=n.inputs.map(src=>live.get(src));
         let surface;
         if(n.bypass&&inputs.length){
-          surface=read(inputs[0]).slice();
-        }else if(device&&!n.colorRamp&&!n.renderParams&&device.supports(n)){
+          surface=E.lighting.clone(read(inputs[0]));
+        }else if(device&&!inputs.some(E.lighting.has)&&!n.colorRamp&&!n.renderParams&&device.supports(n)){
           surface=device.run(n,inputs);stats.gpu++;
         }else{
           const spare=this.pool.pop();
@@ -120,8 +120,9 @@ class Execution {
     stats.evaluated=order.length;
   }
   get cached(){
+    const lights=typeof module==="undefined"?Lighting:require("./lighting");
     let bytes=0;
-    for(const {surface} of this.cache.values())bytes+=surface.byteLength;
+    for(const {surface} of this.cache.values())bytes+=lights.bytes(surface);
     return bytes;
   }
 }

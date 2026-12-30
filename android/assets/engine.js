@@ -3,6 +3,7 @@
 const Engine = (() => {
   const registry=typeof module==='undefined'?Registry:require('./registry.js');
   const spatial=typeof module==='undefined'?Spatial:require('./spatial.js');
+  const lighting=typeof module==='undefined'?Lighting:require('./lighting');
   const fields=typeof module==='undefined'?Fields:require('./fields');
   const {types,schema}=registry;
   const resources=typeof module==='undefined'?Resources:require('./resources.js');
@@ -281,6 +282,13 @@ const Engine = (() => {
     return b;
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
+    if(lighting.active(n.type)||lighting.has(src)||lighting.has(fg)){
+      const out=lighting.process(n,w,h,src,fg,reuse,plain);
+      if(out)return out;
+    }
+    return plain(n,w,h,src,fg,reuse,extra);
+  }
+  function plain(n,w,h,src,fg,reuse,extra=[]) {
     if(fields.active(n.type))return fields.render(n,w,h,src,reuse);
     if(n.colorRamp){
       // Sample the generator as a scalar field. Preserve its mapping, seed,
@@ -626,6 +634,6 @@ const Engine = (() => {
     for (const id of cache.keys()) if (!doc.nodes.some(n=>n.id===id)) cache.delete(id);
     return results;
   }
-  return {fields,validatePoints,rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
+  return {lighting,fields,validatePoints,rampKeys,validRamp,plan,inputLabels,setMap,temporal,history,process,types,maxNodes,limits,bytes,split,copyNode,node,blank,example,order,validate,connect,canConnect,render};
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

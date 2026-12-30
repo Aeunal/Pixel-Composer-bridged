@@ -23,15 +23,22 @@ const Resources=(()=>{
   function liveCount(order){
     const refs=new Map();
     for(const n of order)for(const id of n.inputs)refs.set(id,(refs.get(id)||0)+1);
+    // A deferred light surface keeps a preview plus two independent planes.
+    const weights=new Map();
     let live=0,peak=0;
     for(const n of order){
-      live++;
+      const lit=['radial_light','segment_light','ring_light','light_pass'].includes(n.type)||
+        (n.bypass||['transform','tile','wave','sheet','offset','mosaic','mirror','blend','mask'].includes(n.type))
+          &&n.inputs.some(id=>weights.get(id)===3);
+      const weight=lit?3:1;
+      weights.set(n.id,weight);
+      live+=weight;
       peak=Math.max(peak,live+(['blur','blobify','high_pass','deblur','bloom','glow','blur_contrast'].includes(n.type)?6:['gaussian','3d_particle','bevel','sdf','region_fill','blur_simple','erode','dilate'].includes(n.type)?1:0));
       for(const id of n.inputs){
         refs.set(id,refs.get(id)-1);
-        if(!refs.get(id))live--;
+        if(!refs.get(id))live-=weights.get(id);
       }
-      if(!refs.get(n.id))live--;
+      if(!refs.get(n.id))live-=weight;
     }
     return peak;
   }

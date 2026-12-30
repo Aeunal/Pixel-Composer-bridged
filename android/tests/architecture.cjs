@@ -104,6 +104,33 @@ const fs=require('node:fs/promises');
     await page.tap('#undo');await ready();
     assert.equal(await page.evaluate(()=>current().field),original);
     console.log('Field probe, invalid formula, apply, undo and editable subgraph reuse passed');
+    await page.tap('#project');
+    await page.locator('.example').filter({hasText:'Light study'}).tap();
+    await ready();
+    await page.getByText('Inspect light',{exact:true}).tap();
+    await page.getByLabel('Light frame',{exact:true}).fill('7');
+    await page.locator('.lightPlane canvas').last().tap();
+    await page.waitForFunction(()=>document.querySelector('.fieldProbe').textContent.includes('Result'));
+    assert.equal(await page.locator('.lightPlane canvas').count(),3);
+    await page.screenshot({path:'light-passes.png'});
+    await page.tap('#close');
+    const checks=await page.evaluate(async()=>{
+      const {core}=await Stage.ready();
+      const g=Lighting.example(Engine),d=Object.assign(Stage.show(),{width:128,height:32,fps:30,bg:'#ebe8f0'});
+      d.tracks.push(Stage.graph(d,g,0));
+      const show=Compositor.create(d,core);
+      const result=[];
+      for(const i of [0,7,14,3]){
+        const img=show.draw(i).getContext('2d').getImageData(0,0,128,32).data;
+        const graph={...g,nodes:[...g.nodes,Engine.node(20,'flat',[],{color:d.bg}),Engine.node(21,'blend',[20,g.output])],output:21};
+        const target=Engine.render(Motion.sample(graph,i)).get(21);
+        result.push(img.every((v,j)=>v===target[j]));
+      }
+      show.clear();
+      return result;
+    });
+    assert.deepEqual(checks,[true,true,true,true]);
+    console.log('Light inspector, worker preview and additive stage composition passed');
     await page.evaluate(()=>loadProject(Engine.blank(24,24)));
     await ready();
     await page.addInitScript(()=>{window.Worker=class{constructor(){throw Error('Worker unavailable');}};});

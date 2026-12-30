@@ -124,12 +124,20 @@ const Registry=(()=>{
   };
   types.math_field=source('Math field',ports);
   types.field_filter=effect('Field filter',ports);
+  const location={origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
+    align:choice('Align',['Pixel center','Corner','Row center','Column center'])};
+  const lamp={radius:num('Falloff px',16,1,2048),color:color('Color','#ff6245'),
+    intensity:num('Peak %',80,0,400),pulse:num('Pulse depth %',0),cycles:num('Cycles',1,0,30),phase:num('Phase °',0,-360,360)};
+  types.radial_light=source('Radial light',{...location,...lamp});
+  types.segment_light=source('Segment light',{...location,x2:num('End X px',24,-2048,2048),y2:num('End Y px',0,-2048,2048),...lamp});
+  types.ring_light=source('Ring light',{...location,ring:num('Ring radius px',10,0,2048),...lamp});
+  types.light_pass=effect('Light pass',{view:choice('View',['Composite','Base','Light','Flatten']),gain:num('Light gain %',100,0,400)});
   const categories={
     'Generate':['math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
-    '3D & light':['material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
+    '3D & light':['radial_light','segment_light','ring_light','light_pass','material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
     'Simulation':['smoke_domain','smoke_add','cache_frames','feedback_in','life','smoke_density','frame_history']
   };
   const mappings={

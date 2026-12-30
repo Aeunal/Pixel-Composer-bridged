@@ -90,7 +90,9 @@ const Parts=(()=>{
     const imports=[...new Set(g.inputs.map(l=>l.source))];
     // A temporal consumer may ask for a different source frame on each tap.
     // Never substitute a still for those inputs.
-    if(imports.length&&(own.some(E.temporal)||imports.some(id=>!surfaces?.has(id))))return {...d,output};
+    // The compiled RGBA preview crosses a worker boundary and cannot carry
+    // deferred light. Re-evaluate the original graph when it may be needed.
+    if(imports.length&&(d.nodes.some(n=>E.lighting.active(n.type))||own.some(E.temporal)||imports.some(id=>!surfaces?.has(id))))return {...d,output};
     const external=imports.map(id=>({...E.node(id,'image'),rgba:surfaces.get(id)}));
     return {...d,output,nodes:[...external,...own]};
   }

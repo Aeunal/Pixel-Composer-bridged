@@ -683,6 +683,8 @@ function inspect() {
     button(row,caption(get(n.inputs[i])),()=>pickInput(n,i),'','graph');
   });
   if(space==='graph')Parts.settings(inspector,n);
+  if(Engine.lighting.active(n.type)||n.id===state.doc.output&&state.doc.nodes.some(v=>Lighting.active(v.type)))
+    button(inspector,'Inspect light',()=>inspectLight(n),'tile primary','graph');
   if(Fields.active(n.type))button(inspector,'Edit field',()=>fieldEditor(n),'tile primary','graph');
   if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
     button(inspector,'Original inputs · #'+(n.desktopIndex+1),()=>Archive.inspect(Desktop.patch(state.doc).data,state.doc.title,closePanel,n.desktopIndex,true));
@@ -854,6 +856,49 @@ function newProject() {
     const d=Engine.blank(+w.value,+h.value);d.title=name.value.trim()||'Untitled';loadProject(d);
   },'tile primary');
 }
+function inspectLight(n){
+  panel('Inspect light');
+  const d=state.doc,job=new Execution(),w=d.width,h=d.height;
+  job.device=null;
+  cancelTask=()=>job.clear();
+  const top=el(sheet,'div','fieldPreview'),controls=el(top,'div','row');
+  const seek=el(controls,'input'),frame=el(controls,'small');
+  Object.assign(seek,{type:'range',min:0,max:(d.frames||24)-1,value:state.frame});
+  seek.setAttribute('aria-label','Light frame');
+  const status=el(top,'small','fieldProbe','Tap a preview to inspect a pixel');
+  const rows=['Composite','Base color','Emitted light'].map((title,i)=>{
+    const row=el(sheet,'div','lightPlane');
+    el(row,'small','',title);
+    const cv=el(row,'canvas');cv.width=w;cv.height=h;
+    cv.style.width='min(100%, '+(17*w/h)+'vh)';
+    cv.onclick=e=>{
+      const r=cv.getBoundingClientRect();
+      point=[Math.min(w-1,Math.max(0,Math.floor((e.clientX-r.left)*w/r.width))),
+             Math.min(h-1,Math.max(0,Math.floor((e.clientY-r.top)*h/r.height)))];
+      update();
+    };
+    return cv.getContext('2d');
+  });
+  const note=el(sheet,'small','fieldReport');
+  let point;
+  function update(){
+    frame.textContent='F '+seek.value;
+    job.visit(d,+seek.value,[n.id],Engine.limits,(_,version,read)=>{
+      const out=read(),planes=Lighting.split(out),base=planes?.base||out;
+      const rgb=planes?planes.light.slice():new Uint8ClampedArray(out.length);
+      for(let j=3;j<rgb.length;j+=4)rgb[j]=255;
+      [out,base,rgb].forEach((data,i)=>rows[i].putImageData(new ImageData(data,w,h),0,0));
+      note.textContent=planes?'Light is shown on black. Scrub to compare all three passes.':'No separate emission here. Inspect a layer before flattening or color filters.';
+      if(point){
+        const [x,y]=point,j=(y*w+x)*4;
+        const tuple=(data,count=4)=>data.subarray(j,j+count).join(', ');
+        status.textContent='('+x+', '+y+') · Base '+tuple(base)+' · Light '+tuple(rgb,3)+' · Result '+tuple(out);
+      }
+    });
+  }
+  seek.oninput=update;update();
+}
+
 function fieldEditor(n){
   panel('Math field');
   const d=state.doc,top=el(sheet,'div','fieldPreview'),cv=el(top,'canvas');

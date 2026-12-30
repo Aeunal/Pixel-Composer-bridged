@@ -84,13 +84,40 @@ const Compositor=(()=>{
         data=image.pixels;state.shift=image.shift;state.image=image;
       }
       const {width,height}=ctx.canvas;
+      // A layer shader deliberately consumes the flattened appearance. Without
+      // one, transform both planes using the same nearest-neighbor matrix.
+      const pair=doc&&!(c.shader!=='None'&&c.strength)&&Engine.lighting.split(data);
+      if(pair){
+        state.emission??=canvas(width,height);
+        state.emission.putImageData(new ImageData(pair.light,width,height),0,0);
+        data=pair.base;
+      }else state.emission=null;
       ctx.putImageData(new ImageData(data,width,height),0,0);
       shader(ctx,c);
       if(guide&&state.image)bones(ctx,state.image,c,core);
       state.frame=n;state.guide=guide;
       return state;
     }
-    let placed=new Map();
+    let placed=new Map(),scratch;
+    function illuminate(source,alpha){
+      if(!d.transparent){
+        output.globalCompositeOperation='lighter';
+        output.drawImage(source,0,0);
+        return;
+      }
+      // Canvas lighter sums alpha too. Use the reference alpha rule for
+      // transparent stages and preserve the underlying color plane.
+      const w=d.width,h=d.height;
+      scratch??=canvas(w,h);
+      scratch.resetTransform();scratch.clearRect(0,0,w,h);
+      scratch.setTransform(output.getTransform());scratch.imageSmoothingEnabled=false;
+      scratch.drawImage(source,0,0);
+      const light=scratch.getImageData(0,0,w,h).data;
+      if(alpha!==1)for(let i=0;i<light.length;i++)light[i]*=alpha;
+      const base=output.getImageData(0,0,w,h);
+      Engine.lighting.resolve(base.data,light,base.data);
+      output.putImageData(base,0,0);
+    }
     function draw(frame,guide=false){
       output.clearRect(0,0,d.width,d.height);
       if(!d.transparent){output.fillStyle=d.bg;output.fillRect(0,0,d.width,d.height);}
@@ -105,6 +132,7 @@ const Compositor=(()=>{
         output.translate(shift[0]-px,shift[1]-py);
         if(c.kind==='graph'&&c.flip){output.translate(ctx.canvas.width,0);output.scale(-1,1);}
         output.drawImage(ctx.canvas,0,0);
+        if(pos.state.emission)illuminate(pos.state.emission.canvas,time.alpha);
         output.restore();
       }
       shader(output,d);

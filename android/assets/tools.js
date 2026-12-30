@@ -40,6 +40,7 @@ const ComposerTools=(()=>{
       tool('guide','List node types and skills or get parameters with type, range, default, keyable and interpolation by node type. Supply node_id for the actual renderer and units.',{topic:str,node_id:int}),
       tool('read_project','Read the graph and actual keys. For one node include schema. Offset and limit page nodes or that node’s keys.',
         {project:{type:'string',enum:['current','reference']},node_id:int,offset:int,limit:int}),
+      tool('probe_light','Read the base RGBA, additive RGB, resolved RGBA and separation status of a draft pixel. Defaults to output.',{node_id:int,frame:int,x:int,y:int},['frame','x','y']),
       tool('probe_field','Inspect intermediate values at an integer canvas pixel of a field, without sending an image.',{node_id:int,frame:int,x:int,y:int},['node_id','frame','x','y']),
       tool('sample_frame','Read evaluated values at a zero-based frame of the current draft.',{frame:int,node_id:int},['frame']),
       tool('compare_frames','Measure full resolution pixel differences on the draft, no images sent. Defaults to first vs last output. Use frame_a and frame_b for any pair, node_id for one layer, or node_a and node_b for different layers at frame (or independent frames).',
@@ -645,6 +646,10 @@ const ComposerTools=(()=>{
             if(!source)throw Error('Share a reference first');
             if(args.project!==undefined&&!['current','reference'].includes(args.project))throw Error('Unknown project');
             result=inspect(source,args.node_id,args);
+          }else if(name==='probe_light'){
+            checkFrame(draft,args.frame);
+            result=E.lighting.probe(E,M.sample(draft,args.frame),args.node_id??draft.output,args.x,args.y);
+            result.frame=args.frame;
           }else if(name==='probe_field'){
             checkFrame(draft,args.frame);result=E.fields.probe(E,M.sample(draft,args.frame),args.node_id,args.x,args.y);
           }else if(name==='sample_frame')result=sample(draft,args.frame,args.node_id);
@@ -714,7 +719,7 @@ const ComposerTools=(()=>{
               Object.assign(result,{staged:count,transaction_id:transaction,committed:false});
             }
           }
-          if(['read_project','sample_frame','probe_field','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
+          if(['read_project','sample_frame','probe_light','probe_field','compare_frames','check_loop','compare_preview','render_frame'].includes(name))inspected=true;
           if(write&&result.valid){
             // Record individually valid operations inside a batch. Some graph
             // operations depend on later ones and only validate together.

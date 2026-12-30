@@ -36,7 +36,10 @@ for(const size of [128,256,512]){
 const field=E.fields.example(E),fieldRunner=new Execution();
 const fieldTiming=timing(i=>fieldRunner.visit(field,i%15,[1],E.limits,()=>{}));
 console.log('Laser body 128 x 32 field (ms)',fieldTiming);
-const report={fieldTiming,runtime:process.version,cpu:require('node:os').cpus()[0]?.model,units:'ms',results};
+const study=E.lighting.example(E),litRunner=new Execution();
+const lightTiming=timing(i=>litRunner.visit(study,i%15,[study.output],E.limits,()=>{}));
+console.log('Light study at 128 x 32 (ms)',lightTiming);
+const report={lightTiming,fieldTiming,runtime:process.version,cpu:require('node:os').cpus()[0]?.model,units:'ms',results};
 console.log(JSON.stringify(report,null,2));
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2));
 if(process.env.GITHUB_STEP_SUMMARY) {
