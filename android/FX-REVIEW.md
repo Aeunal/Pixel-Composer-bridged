@@ -1,0 +1,65 @@
+# PixelFX comparison
+
+## Inspect a draft on a phone
+
+Open **Assets → Compare PixelFX** or choose **Compare PixelFX** on the output node. Search for **Laser bolt** and use **Open editable copy** to start from the verified example. Reopen the comparison to check any change. The PixelFX gallery still opens performances and has separate **Verified graphs** and **Reference only** filters.
+
+1. Choose an effect by name, category, tag, painter operation or imported helper. The reference is the bundled raw effect at its authored size and 30 fps. The reference excludes the rig performance, stage backdrop and camera shake. **Source and coverage** lists the observed operations, imports, child effects and potential graph nodes.
+2. Choose the graph output or an intermediate layer. A layer is compared to the complete reference, which helps isolate its contribution. Scrub the synchronized views and switch among Final, Base, Light and Alpha. The difference view uses pink for less coverage, cyan for more coverage and yellow for color differences at equal coverage. The Light view compares RGB on black.
+3. Tap **Check all frames**. Tap a failing pass to jump to its worst frame by mean absolute channel error (MAE). The peak coordinate points to the largest single-channel error at the current frame. An animated effect can have a visible transition at the loop boundary. Compare the graph's last-to-first change with the reference's change before diagnosing a broken loop.
+4. Close the comparison and adjust one parameter. Repeat on the same node and frame. The scan and scrubber leave the project and its undo history untouched. Opening a copy creates a separate project.
+
+A verified example badge applies to the shipped recipe and tested parameters. Each comparison measures the current draft independently. A single still, a visually similar final composite with different light, or a matching crop is insufficient to certify a graph.
+
+## What the checks mean
+
+| Pass | Measured data |
+| --- | --- |
+| Base | Straight RGBA before adding light, including transparent pixels |
+| Light | Separate additive RGB |
+| Alpha | Final coverage alone |
+| Final | Resolved straight RGBA over transparency |
+
+The inspector aligns named Origin points at integer coordinates. If a point is absent, it aligns the upper left corners. It pads or clips to the reference viewport. It samples at the original effect's frame times, repeating a looping draft or holding the final frame of a one-shot. An incompatible size, origin, timeline, or manual time offset produces a warning and prevents a full exact result. For a flat surface the base is the rendered image and separate light is zero. A flat surface cannot recover discarded light.
+
+The scan uses the CPU graph renderer. It releases the runner on completion or cancellation and limits its cache to the smaller of the device allowance and 8 MiB. It tracks consecutive transitions and the first and previous composite pairs without retaining a filmstrip. Timing includes CPU comparison work. It is not a phone playback benchmark.
+
+## In-app assistant
+
+Both tools are read-only and available with image sharing disabled. They return metadata and numeric measurements. The configured model receives this information when it calls the tools.
+
+- `search_pixelfx` takes `query` and optional `offset` for pages of eight entries. Pass `effect_id` for defaults, dimensions, origin, rig and factory flags, helper imports, drawing counts and graph candidates. For example, search for `weather/_lib#rows` to find direct row renderers.
+- `compare_pixelfx` takes `effect_id` and optional `frame`, `node_id`, `frame_offset`, `seed` and `length`. Omitting the frame checks the full reference timeline. It reads the current staged graph. A positive offset advances the draft by that many draft frames. Reference seed and length overrides apply only where supported. Laser Bolt binds `beamLength` and `trailSeed` automatically. Other reference options currently use defaults.
+
+An example request is “Compare my Laser Bolt with the original, tell me the first pass that differs, and inspect the worst pixel before editing.” The response can name the reference frame, corresponding draft frame, affected rectangle, peak pixel, channel values, error magnitude and worst motion discrepancy. A simulated model turn checks that it can measure, edit, verify and correct a staged light change.
+
+## Coverage and reproducibility
+
+The source is the [bundled MIT reference](assets/pixelfx/ORIGIN.txt). Its files remain unmodified. Regenerate or verify the inventory from the repository root with Node 22 or newer.
+
+```sh
+node android/tests/audit-fx.cjs --check
+node android/tests/fx-coverage.cjs > PixelFX-Coverage.csv
+node --test android/tests/fx-review.test.cjs
+```
+
+Run the audit without `--check` to regenerate [the index](assets/fx-index.js) after updating the reference. It instruments the painter in an isolated process and counts outer drawing calls over one full default timeline. Methods called inside another painter method are excluded to avoid counting implementation details twice. Import names are static dependencies. They include constants and functions that may be conditional. The inventory does not measure every branch or option combination. Weather helpers can write buffers directly. Fog has no counted painter calls and uses the rows helper.
+
+| Inventory item | Count |
+| --- | ---: |
+| Reference effects | 244 |
+| Default frames | 21,912 |
+| Distinct observed painter operations | 28 |
+| Effects with a separate back pass | 161 |
+| Effect factories | 132 |
+| Loops | 108 |
+| Character performances | 73 |
+| Effects with a child effect import | 12 |
+| Effects with an unmapped painter operation | 26 |
+| Full native examples verified | 1 |
+
+A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
+
+The Laser Bolt regression suite checks 15 frames, four lengths and three seeds. Intentional faults remove the spiral sparks, disable one light, shift the pivot by one pixel and advance the draft by one frame. The first changes base and final output. The second changes light, alpha and final output. The spatial and timing changes affect all four passes.
+
+The optional [transform test](tests/fx-transform.cjs) needs `@napi-rs/canvas` available to Node. Run `node android/tests/fx-transform.cjs` to compare the saved graph to independently placed source frames over a dark backdrop. Its 64 cases combine a moving Origin, two mirror states, four right-angle rotations, two scales and four non-sequential frames. The stage trail brush is disabled for this rigid projectile check.

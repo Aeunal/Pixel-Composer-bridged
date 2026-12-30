@@ -2,9 +2,13 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.36.0
+## Composer Preview 0.37.0
 
 **Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile 0.23.1, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
+
+### Compare an editable graph with PixelFX
+
+Open **Assets → Compare PixelFX**, choose **Laser bolt**, then **Open editable copy**. Reopen the comparison and tap **Check all frames**. Inspect the original, current graph and difference for color, light, alpha and final output. Tap a failing pass to jump to its worst frame. Chat can also search the audit and compare a staged edit locally. The [comparison guide](FX-REVIEW.md) explains what has been verified, how to interpret the measurements and how to regenerate the coverage inventory.
 
 ### Motion paths and world trails
 
@@ -34,7 +38,7 @@ The activity log now treats a single diagnostic sentence as one line. Previously
 
 ### Start with chat or Canvas
 
-Install the signed Preview APK over Preview 0.35.0. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
+Install the signed Preview APK over Preview 0.36.0. Keep the existing installation in place. The bottom bar contains **Graph**, **Canvas**, **Chat**, **Timeline** and **Settings**. Tap the project title for **Assets** and **Settings → Export** for output formats. The top-bar plus adds nodes while editing.
 
 Chat uses the space below the project title. Tap the pencil to edit on Canvas. Pinch and pan the pixel preview during playback, tap the zoom percentage to fit, and use the repeat icon to switch looping on or off. Viewport zoom is disabled in Android's WebView. Artwork and graph controls handle their own gestures.
 
@@ -72,9 +76,9 @@ Combine RGB and Combine HSV use optional color-channel connections under **Surfa
 
 ### Verification
 
-[Build 82](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52754184688) uses [1894347](https://github.com/Aeunal/Pixel-Composer-bridged/commit/189434727aa75a6935de871c1c61a1f2aef73fcc). All 194 tests passed. All 59 desktop GL fixtures matched exactly. Android 15 preserved the 11-node upgrade fixture, exported a decodable 24-frame GIF through Settings, opened native model settings and ran Mobile and Preview side by side.
+[Build 83](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52758663591) uses [ee858ad](https://github.com/Aeunal/Pixel-Composer-bridged/commit/ee858ad697d9234bd51cdf13504a7b2275b66fa4). All 199 tests passed. All 59 desktop GL fixtures matched exactly. Android 15 preserved the 11-node upgrade fixture, exported a decodable 24-frame GIF through Settings, opened native model settings and ran Mobile and Preview side by side.
 
-The phone layout test covered zoomed recording, interruption, guide isolation and editable export. GIF timing preserves the total duration within half a centisecond. The phone layout test also exercised particle inspection, rule validation, clip variables, paint settings, undo and reload. The signed renderer matched the full Laser Bolt on 180 samples, including base color, illumination and final RGBA. The light inspector and graph clip composition passed the phone layout test. The signed renderer matched 180 isolated Laser Bolt shade, glint and lighting samples. The phone layout test also exercised a reusable group, a field probe, validation, apply and undo. The signed renderer matched all 60 isolated shader frames at four lengths. Read the [PixelFX milestone notes](PIXELFX-ROADMAP.md) for scope and remaining layers.
+The phone tests exercised reference filtering, full timeline checks, difference views, mismatched layers, frame navigation and opening an editable copy. The packaged reference reader matched the first frame of each of 244 original effects. The phone layout test also covered zoomed recording, interruption, guide isolation and editable export. GIF timing preserves the total duration within half a centisecond. The phone layout test also exercised particle inspection, rule validation, clip variables, paint settings, undo and reload. The signed renderer matched the full Laser Bolt on 180 samples, including base color, illumination and final RGBA. The light inspector and graph clip composition passed the phone layout test. The signed renderer matched 180 isolated Laser Bolt shade, glint and lighting samples. The phone layout test also exercised a reusable group, a field probe, validation, apply and undo. The signed renderer matched all 60 isolated shader frames at four lengths. Read the [PixelFX milestone notes](PIXELFX-ROADMAP.md) for scope and remaining layers.
 
 The slideshow phone layout test verified graph point creation, hand attachments, scrubbing, rig editing, layer order, captions, persistence, WebVTT, animated GIF and reimport. An additional release check compared 976 RGBA samples with the upstream PixelFX checkout at matching native sizes and pose initialization. Four frames per effect matched, including camera shake offsets where applicable. This does not measure every frame, preview scaling, arbitrary parameter combinations or playback speed.
 
@@ -82,7 +86,7 @@ The frame tests compare layer outputs, verify visible differences with transpare
 
 The planning test uses simulated model calls. It verifies approval and revisions, the editor lock, palette choices, RGB synchronization, custom text, failed-step gating, stop and continue, automatic selection, checkpoint restore and reload. A separate offline Android 15 test runs the production foreground service and decision timer in a test-only application. It checks that the callback is ineligible initially, eligible after more than a minute in the background with a posted notification, and ineligible on return. No live model, provider connection or user credentials are used in this check.
 
-The live control test stages two keyframes for the sun in Dusk ridge. It checks a numeric field, slider, reset and shape choice, plays and scrubs the animation, and compares the displayed RGBA values to a direct render at frame 12. It hands off the confirmed radius to a second simulated turn, switches Dither off and back on, commits a new strength, checks undo, discards a separate draft and verifies the saved project after reload. The signed package passed 70 assistant, animation and stage tests. The control schema check constructed descriptors for 576 integer fields, 68 choices and 138 colors, plus 128 effect switches. These counts cover the mobile registry and do not establish desktop parity.
+The live control test stages two keyframes for the sun in Dusk ridge. It checks a numeric field, slider, reset and shape choice, plays and scrubs the animation, and compares the displayed RGBA values to a direct render at frame 12. It hands off the confirmed radius to a second simulated turn, switches Dither off and back on, commits a new strength, checks undo, discards a separate draft and verifies the saved project after reload. The signed package passed 75 assistant, animation and stage tests. The control schema check constructed descriptors for 576 integer fields, 68 choices and 138 colors, plus 128 effect switches. These counts cover the mobile registry and do not establish desktop parity.
 
 The node index counts mapped connections in 115 bundled examples across 117 mapped types. To verify the generated data after packing the archive, run `node android/tests/usage.cjs --check` at repository root. To refresh it, omit `--check`. The catalog includes 16 hand-written techniques. Search ranks local keywords. Suggestions require checking the live graph.
 
@@ -92,7 +96,7 @@ The Orbit tests simulate a failed follow-up and repair a later tool call without
 
 The browser tests sent an image and text to a simulated model, verified an edit receipt and undo, and checked preferences across relaunch. The preview kept its zoom and position during playback while the page scale stayed at 1. The tests also exercised sessions, the offline guide, a reduced viewport and stopping on the final frame. A live Qwen deployment, physical camera capture and on-device keyboard interaction remain unverified.
 
-The signed Preview APK uses the 0.35.0 Preview certificate and retained all 332 payload entries from CI. The two Android packages use separate private photo providers. Neither requests a camera or storage permission. Its registry contained 782 parameters across 192 mobile types. Endpoint and midpoint sampling passed for all 714 keyable parameters, including 138 colors. The 68 choices remain static. This checks interpolation and schema agreement. It does not guarantee that every imported desktop setting drives an identical render.
+The signed Preview APK uses the 0.36.0 Preview certificate and retained all 335 payload entries from CI. The two Android packages use separate private photo providers. Neither requests a camera or storage permission. Its registry contained 782 parameters across 192 mobile types. Endpoint and midpoint sampling passed for all 714 keyable parameters, including 138 colors. The 68 choices remain static. This checks interpolation and schema agreement. It does not guarantee that every imported desktop setting drives an identical render.
 
 The packaged example browser could inspect 115 examples. CPU renders reproduced the 0.23.1 sample frames, the separate Box particle camera output and all 70 Hex Hole output and camera frames. At frame 24, removing the plane changed 186 pixels. These are regression checks against the accepted mobile outputs. The sample set has limited desktop references.
 
