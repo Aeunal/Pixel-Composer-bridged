@@ -1,0 +1,45 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Ion · Body study",
+  "width": 128,
+  "height": 32,
+  "output": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 108,
+        "originY": 16,
+        "size": 59,
+        "width": 44,
+        "rate": 4,
+        "amount": 13,
+        "seed": 2,
+        "c0": "#0e0b2b",
+        "c1": "#1a1755",
+        "c2": "#3430ad",
+        "c3": "#216bea",
+        "c4": "#00bcfa",
+        "c5": "#5aeeff",
+        "c6": "#bcfaff",
+        "c7": "#ffffff"
+      },
+      "field": "cap(d) = if(d < 3, sqrt(max(0,1-pow((3-d)/3,2))), 1)\ntaper(q) = width/10*pow(max(0,1-q),0.9) + 0.5\nwave(d,t) = 1 + amount/100*sin(d*0.9 - t*tau*4)\ndist = 3 - x\nalong = dist / (size + 3)\nradius = taper(along)*cap(dist)*wave(dist,phase)\nside = abs(y-0.5) / max(radius,0.000001)\nedge = side <= 1 || (along <= 0.5 && rand(floor(x),frame) <= 0.6)\nalpha = along >= 0 && along <= 1 && side <= 1.2 && edge\npulse = fract(dist*0.05 - phase*rate) < 0.12\nband = if(side < 0.22, if(along < 0.6,7,6), if(side < 0.45,6-(along > 0.5), if(side < 0.72,4,if(side <= 1,3,2))))\nindex = band + if(side < 0.72,pulse,0)",
+      "label": "Tapered plasma"
+    }
+  ],
+  "frames": 15,
+  "fps": 30,
+  "loop": true,
+  "points": [
+    {
+      "name": "Origin",
+      "x": 108,
+      "y": 16
+    }
+  ]
+}

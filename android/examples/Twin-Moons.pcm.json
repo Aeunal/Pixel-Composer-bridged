@@ -1,0 +1,180 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Twin moons",
+  "width": 144,
+  "height": 80,
+  "output": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 0,
+        "originY": 0,
+        "size": 12,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 47,
+        "c0": "#000000",
+        "c1": "#242424",
+        "c2": "#494949",
+        "c3": "#6d6d6d",
+        "c4": "#929292",
+        "c5": "#b6b6b6",
+        "c6": "#dbdbdb",
+        "c7": "#ffffff"
+      },
+      "label": "Islands",
+      "field": "t = phase * tau\nq = x/size + 1.7*cos(t)\nr = y/size + 0.7*sin(t)\nlevel = noise(q,r) + 0.25*noise(q*3,r*3)\nindex = if(level > 0.64, 5 + 2*level, 1 + 3*level)",
+      "part": 1
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 0,
+        "originY": 0,
+        "size": 15,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 7,
+        "c0": "#000000",
+        "c1": "#242424",
+        "c2": "#494949",
+        "c3": "#6d6d6d",
+        "c4": "#929292",
+        "c5": "#b6b6b6",
+        "c6": "#dbdbdb",
+        "c7": "#ffffff"
+      },
+      "label": "Cloud belts",
+      "field": "t = phase*tau\nq = noise(x/size+2*cos(t),y/size+1.2*sin(t))\nindex = 3 + 2*sin(y*0.6 + q*6) + 2*q",
+      "part": 1
+    },
+    {
+      "id": 3,
+      "type": "field_filter",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "originX": 40,
+        "originY": 40,
+        "size": 26,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#100e29",
+        "c1": "#1b224f",
+        "c2": "#253880",
+        "c3": "#2454ad",
+        "c4": "#1992c7",
+        "c5": "#5cd4cb",
+        "c6": "#c2f4db",
+        "c7": "#fcfff2"
+      },
+      "label": "Curved surface",
+      "field": "r = hypot(x,y)/size\nz = sqrt(max(0,1-r*r))\nlight = clamp(0.56*z - 0.65*x/size - 0.52*y/size,0,1)\ns = sample(px + 0.6*x*(1-z), py + 0.4*y*(1-z), 0)\nindex = if(r > 0.94, 3+4*floor(light+0.5),floor(1+light*(2.3+4*s)))\nalpha = r<1",
+      "part": 2
+    },
+    {
+      "id": 4,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 0,
+        "originY": 0,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#080922",
+        "c1": "#100f2e",
+        "c2": "#1b1443",
+        "c3": "#2a1a4d",
+        "c4": "#41265e",
+        "c5": "#604576",
+        "c6": "#936c94",
+        "c7": "#e9d3d3"
+      },
+      "label": "Twilight",
+      "field": "star = rand(floor(x),floor(y))\nindex = if(star>0.993,5 + 2*sin(phase*tau+star*2000), 2*v + 0.8*noise(x/22,y/10))"
+    },
+    {
+      "id": 5,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        4,
+        3
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    },
+    {
+      "id": 6,
+      "type": "field_filter",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "originX": 105,
+        "originY": 40,
+        "size": 22,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#150c2a",
+        "c1": "#381845",
+        "c2": "#5d2152",
+        "c3": "#993359",
+        "c4": "#e05950",
+        "c5": "#fa985d",
+        "c6": "#ffce85",
+        "c7": "#fffadd"
+      },
+      "label": "Curved surface",
+      "field": "r = hypot(x,y)/size\nz = sqrt(max(0,1-r*r))\nlight = clamp(0.56*z - 0.65*x/size - 0.52*y/size,0,1)\ns = sample(px + 0.6*x*(1-z), py + 0.4*y*(1-z), 0)\nindex = if(r > 0.94, 3+4*floor(light+0.5),floor(1+light*(2.3+4*s)))\nalpha = r<1",
+      "part": 3,
+      "expose": true
+    },
+    {
+      "id": 7,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        5,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      }
+    }
+  ],
+  "fps": 18,
+  "frames": 72,
+  "loop": true,
+  "parts": {
+    "1": "Animated maps",
+    "2": "Ocean moon",
+    "3": "Ember moon"
+  }
+}

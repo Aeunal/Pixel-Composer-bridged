@@ -6,6 +6,13 @@ Open **Assets → Laser Bolt · Body study**. The 128 × 32 graph renders the sh
 
 The study uses Size for length, Width in tenths of a pixel for the taper, Rate for travelling pulse cycles and Amount for width modulation in percent. Origin X/Y locate the field in pixels. The project attachment named Origin is independent. The edge uses a hash of local X and frame, so changing the noise seed has no effect on this particular recipe. Change any palette entry with the inspector. Integer and color controls support animation.
 
+## Import the example graphs
+
+Download a project and open it through **Assets → Open file**. Both are editable and contain no pre-rendered frames.
+
+- [Ion-Body.pcm.json](examples/Ion-Body.pcm.json) changes the palette and the beam's width, length, pulse rate and modulation. It uses the same field as the reference study.
+- [Twin-Moons.pcm.json](examples/Twin-Moons.pcm.json) feeds animated island and cloud maps into copies of the same curved surface filter. Open **Graph → Master** to inspect the two input cables. In **Animated maps**, raise Size on Islands to enlarge the features. Change one moon's palette to confirm that the copies can be edited independently. To swap textures, reconnect the source in Master.
+
 ## Write a field
 
 Choose **Generate → Math field** for a source or **Color → Field filter** to use an upstream image. One numerical assignment per line defines a directed graph. Earlier values can feed later expressions. A named group takes one to eight scalar inputs and returns a number. The same group can be used repeatedly.
