@@ -25,12 +25,39 @@ Open [Astral-Flight.pcm.json](examples/Astral-Flight.pcm.json). Select **2 · Fi
 
 - **Set up flight** replaces ordinary follow and clears X/Y offsets. Clear any recorded path first. Choose launch and destination layers and their points. Both points can belong to one object. Change the flying object's own pivot under **Transform**. For chained shots the **Cue** pivot cancels the built-in flight before applying the guided path.
 - **Timing** controls start and duration. Release is fixed at the first frame. The destination is sampled at the last frame, or at each current frame with **Track live target** enabled. Keep the endpoint layers and their parents visible at the sampled frames. A one-frame clip only displays the release. Deleting either endpoint removes the flight. Circular attachments are rejected.
-- **Arc height** raises the midpoint and **Side bend** shifts it horizontally. Gravity adds a midpoint lift of gravity × duration² / 8 with duration in seconds. The initial velocity compensates for gravity to keep the same impact point. Turning the projectile and adjusting the angle of its painted trail are manual. A world trail can trace the actual curved path. Use Still motion with zero offsets for exact endpoints.
+- **Arc height** raises the midpoint and **Side bend** shifts it horizontally. Gravity adds a midpoint lift of gravity × duration² / 8 with duration in seconds. The initial velocity compensates for gravity to keep the same impact point. For orientation and curved tails, use Path response. Use Still motion with zero offsets for exact endpoints.
 - The dotted guide belongs to the editor. The project export uses the same placements without the guide. Depth keys are independent of motion.
+
+## Turn and bend trails
+
+In a slideshow, select a graph or a separate PixelFX layer. Open **Path → Path response**. The same setting appears in **Flight** once a guided shot exists. To work with an original PixelFX rig, open it as a slideshow first and select just the projectile.
+
+| Path response | Result |
+| --- | --- |
+| Fixed | Keeps the authored rotation. This is the default for existing files without motion settings. |
+| Face travel | Turns the whole layer to follow the direction of movement. Use it for arrows, spears and other solid objects. |
+| Bend trail | Keeps the head straight and curves its painted tail and light along the path behind it. Use it for fireballs, exhaust and energy bolts. |
+
+The first time you record a stroke or set up a flight, the editor recognizes forward-facing projectiles by their source tags and origin. Arrows and lances turn as a unit. Other recognized projectiles start with a bending trail. Your explicit choice overrides this default. For an older shot such as [Astral Flight](examples/Astral-Flight.pcm.json), select **2 · Fireball** and choose **Bend trail** yourself.
+
+### Two examples
+
+- [Pen fireball](examples/Pen-Fireball.pcm.json) uses a synthetic figure eight with pressure variation and a short pause at the end. Tap **Path → Redraw**, then trace your own curve on the preview. Choose **Fit clip** to spread the gesture across the clip or **Even speed** to travel by distance. Select **Replay**. The optional **World trail** brush adds independent stamps. Leave it off to see only the original flame and smoke.
+- [Curved flight](examples/Curved-Flight.pcm.json) uses the staff's gem and dummy's bullseye. Scrub frames 42–54 and switch between all three modes. For a freehand variation choose **Path → Draw flight**. Lifting the pen replaces the two-point motion with the recording and resets X/Y offsets. One Undo restores the original anchors and playhead. Cancelled strokes preserve the original flight.
+
+### Tuning
+
+Put the pivot at the head, with the tail extending left in source space. The editor selects **Cue** for chained shots and **Origin** where available when switching from a centered pivot. Use **Transform** for custom pivots, mirror and a rotation correction if the art faces another way. A positive rotation turns the artwork clockwise relative to the direction of travel.
+
+**Rigid head px** is the straight portion behind the pivot in source pixels. Raise it to protect a longer solid body. **Tail memory ms** bounds how much previous travel is available. Pausing makes the plume recede to the head. Extra memory cannot extend the original artwork. **Tail pressure** scales the tail width with recorded pen pressure. Finger input uses full pressure. Increasing path smoothing helps with stylus jitter.
+
+This renderer maps existing animated pixels along the travelled curve. It preserves the effect's original timing and uses nearest-neighbor sampling. It does not change the birth or velocity of individual simulated particles. For graph particles that need to stay where they were emitted, use **World particles** with **Fixed** or **Face travel**. A sharp reversal can fold a broad plume over itself. Reduce the head length, smooth the stroke or switch to rigid turning. Export excludes the editor's guides.
 
 ## Verification and limits
 
-Run `node --test android/tests/layers.test.cjs` from the repository root. The tests cover all 244 templates, scene-free inserts, all 12 cue lists, four destination frame rates, reverse seeks, mirrored limb masks, depth interpolation, named points, moving targets, cycles and reordering. The phone layout test also exercises the editor and undo. Neither test measures sustained phone frame rates.
+Run `node --test android/tests/layers.test.cjs android/tests/curves.test.cjs` from the repository root. The tests cover all 244 templates, scene-free inserts, all 12 cue lists, four destination frame rates, reverse seeks, mirrored limb masks, depth interpolation, named points, moving targets, cycles and reordering. The phone layout test also exercises the editor and undo. The curve tests check subframe turns, pen pressure, expiry, glow alignment, rotation, moving attachment points, guided shots and validation. The phone test changes the response on an existing shot, records over it, changes the memory and restores the original preview pixel for pixel. These tests do not measure sustained phone frame rates.
+
+With the canvas dependency below, run `node android/tests/curve-export.cjs` to compare GIF and sprite sheet exports of both trail examples before and after out-of-order seeks. The optional first argument points to an alternative assets folder, for example the extracted APK assets.
 
 For a visual baseline, install `@napi-rs/canvas@0.1.100` in a temporary Node environment. Run `node android/tests/template-compare.cjs android/assets template-errors.json` with that dependency on NODE_PATH. This compares each template to the combined rig at floor(0.35 × frame count) in native resolution with shake disabled. On 0.38.0, 65 of 244 samples matched byte for byte. Mean absolute RGBA error averaged across the 244 images was 0.104 on a 0–255 scale. The largest averages were Divine Shield (3.379), Black Hole (1.701) and Water Orb (1.029). The average includes empty pixels and is not a full-timeline fidelity score.
 
