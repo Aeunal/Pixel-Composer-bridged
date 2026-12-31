@@ -8,6 +8,7 @@ const FxReview=(()=>{
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   const factories={
+    'projectiles/bullet-tracer':(_,palette,tints)=>G.tracer(E,palette,tints),
     'projectiles/energy-disc':(part,palette)=>G.disc(E,part,palette),
     'projectiles/arrow':(_,palette,tints)=>G.arrow(E,palette,tints),
     'impacts/impact-frame':(part,palette)=>G.impact(E,part,palette),
@@ -20,6 +21,8 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'projectiles/bullet-tracer':{example:'Bullet Tracer · Smoke and heat',inputs:{length:'traceLength',seed:'tracerSeed',speed:'traceSpeed'},
+      colors:{palette:9,smoke:5},evidence:'18 frames at 30 fps. Smoke, heat, trace, streaks, sparks and lights.'},
     'projectiles/energy-disc':{example:'Energy Disc · Tangent sparks',inputs:{seed:'discSeed',size:'discRadius',teeth:'discTeeth',speed:'discSpeed'},
       colors:{palette:7},evidence:'15 frames at 30 fps. Wake, teeth, filament paths, sparks and illumination.'},
     'projectiles/arrow':{example:'Arrow · Feather poses',inputs:{seed:'arrowSeed'},
@@ -123,8 +126,9 @@ const FxReview=(()=>{
       const value=key==='length'?length:key==='seed'?seed:undefined;
       const v=value??(binding[key]?doc.variables?.[binding[key]]?.[0]:undefined);
       if(v===undefined)continue;
-      if(!Number.isSafeInteger(v)||typeof meta.options?.[key]!=='number'||v<(key==='seed'?0:1)||v>(key==='seed'?999999:512))
-        throw Error('Unsupported reference '+key+' or value outside '+(key==='seed'?'0–999999':'1–512')+'. Check search_pixelfx defaults.');
+      const max=key==='seed'?999999:key==='speed'?Math.max(512,Math.ceil(meta.options?.speed*1.75)):512;
+      if(!Number.isSafeInteger(v)||typeof meta.options?.[key]!=='number'||v<(key==='seed'?0:1)||v>max)
+        throw Error('Unsupported reference '+key+' or value outside '+(key==='seed'?'0–999999':'1–'+max)+'. Check search_pixelfx defaults.');
       options[key]=v;
     }
     if(effect_id===keyFor(doc)){

@@ -27,6 +27,8 @@ const NodeGuide=(()=>{
   const descriptions={
     pixel_stamp:'Paint independent small indexed shapes with eight editable colors. Use a fixed pose, cycle, or choose a pose by frame and seed.',
     facet_map:'Orthographic convex cut. Red is the light level times 32, green identifies each plane and blue flags lower facets. Connect a Field filter to color the result.',
+    particle_ink:'Draw a pixel per particle using rule index 0 through 7. Alpha controls screen-space dithering.',
+    particle_volume:'Merge particle density into a softly shaded surface. Adjust the radius, palette steps, opacity ceiling and blur for a wisp or a dense plume.',
     particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
@@ -205,7 +207,10 @@ const NodeGuide=(()=>{
         speed:['px/s','Minimum launch speed.'],gravity:['px/s²','Positive accelerates downward.'],
         drag:['1/s × 100','Larger values slow motion faster. Zero gives free flight.'],wind:['px/s','Constant horizontal drift. Negative moves left.'],
         sway:['px','Amplitude of sideways oscillation.'],cycles:['cycles','Sideways oscillations per lifetime.'],
-        radius:['px','Disc radius, cross arm or streak length. Lines use rule endX/endY.'],
+        density:['%','How strongly overlapping puffs absorb light.'],opacity:['%','Upper limit on the merged opacity.'],
+        steps:['colors','How many palette colors are used, starting at zero.'],blur:['px','Smooth the lighting gradient across nearby puffs.'],
+        lit:['%','Strength of the surface shading. Zero gives uniform lighting.'],
+        radius:id==='particle_volume'?['px × 10','Base radius in tenths of a pixel before scale. Capped at 32 px after scaling.']:['px','Disc radius, cross arm or streak length. Lines use rule endX/endY.'],
         shrink:['%','Reduces size over life.'],fade:['%','Dither fades pixels with age.'],
         radiusLight:['px','Reach of radial illumination.'],intensity:['%','Peak emission multiplied by the rule glow value. Zero disables light.']
       };

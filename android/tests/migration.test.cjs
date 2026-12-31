@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,7,42]){
@@ -73,6 +73,7 @@ for(const id of Object.keys(V.verified)){
     const palette=['#122334','#f65501','#926fc2','#21f299','#eb87e5'];
     const opts={seed:93,palette};
     if(id==='projectiles/laser-bolt')opts.length=53;
+    if(id==='projectiles/bullet-tracer')Object.assign(opts,{length:137,speed:729,smoke:palette.slice(0,3)});
     if(id==='impacts/impact-frame')opts.lines=91;
     if(id==='projectiles/energy-disc')Object.assign(opts,{size:13,teeth:11,speed:320});
     if(id==='projectiles/arrow')Object.assign(opts,{wood:palette.slice(0,2),steel:palette.slice(1),wind:'#55aabb'});
@@ -189,5 +190,18 @@ test('pixel stamp edits survive reload, invalidate cached frames and reject inva
   run.clear();
   for(const invalid of ['','1\n22','1x','.'.repeat(65),'3\n\n'.repeat(33)]){
     node.field=invalid;a.throws(()=>E.validate(d),/rows|poses/);
+  }
+});
+test('tracer smoke and dashed taper stay aligned at length and speed limits',async()=>{
+  for(const opts of [{length:60,speed:260,seed:0},{length:210,speed:910,seed:99999},
+    {length:163,speed:531,seed:93,smoke:['#000011','#855566','#fbc666'],palette:['#aaaaaa','#ffffdd']}]){
+    const d=V.recipe('projectiles/bullet-tracer',opts),job=await V.open(E.validate(d));
+    try{
+      for(let i=0;i<d.frames;i++){
+        const f=(i*7)%d.frames;
+        for(const [channel,error] of Object.entries(job.read(f).errors))
+          a.equal(error.changed,0,channel+' frame '+f+' '+JSON.stringify(opts)+' '+JSON.stringify(error));
+      }
+    }finally{job.close();}
   }
 });

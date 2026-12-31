@@ -1,0 +1,567 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Bullet Tracer · Smoke and heat",
+  "width": 200,
+  "height": 40,
+  "output": 27,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "count": 18,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 184,
+        "y": 18,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 500,
+        "variation": 200
+      },
+      "label": "Plume births",
+      "expressions": {
+        "seed": "tracerSeed+7"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 120,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Rising puffs",
+      "field": "dx = -size*(.45+.35*r0)-age*90\ndy = .5+sin(age*6+r1*tau)*age*3-age*age*8\nscale = 1.2+age*4\nvisible = dx>=8-ox\nalpha = .55*(1-progress)*min(1,age*8)*smooth(2-ox,32-ox,dx)\nbrightness = .95-progress*.4",
+      "expressions": {
+        "size": "traceLength"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_volume",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "radius": 10,
+        "density": 120,
+        "opacity": 60,
+        "lit": 100,
+        "blur": 2,
+        "steps": 5,
+        "c0": "#2e2a36",
+        "c1": "#46404f",
+        "c2": "#625b6b",
+        "c3": "#817a8a",
+        "c4": "#a39caa",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Merge smoke and light crowns"
+    },
+    {
+      "id": 4,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 184,
+        "originY": 18,
+        "size": 120,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#8a1f17",
+        "c1": "#c9281f",
+        "c2": "#f2561d",
+        "c3": "#ff8a2a",
+        "c4": "#ffc23d",
+        "c5": "#ffe26b",
+        "c6": "#fff3a6",
+        "c7": "#ffffff"
+      },
+      "label": "Banded heat field",
+      "field": "d = -x\nph = tau*stepTime/(frames/fps)\nu0 = d/size\npos = d*.12-stepTime*40\ni = floor(pos)\nf = fract(pos)\nh0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1\ntemp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)\nlevel = .5+sin(d*.09+ph*2)*u0*.8\nhot = d/(size*.32)\nspan = .7+2.3*pow(max(0,1-hot),1.4)*(.9+.1*sin(d*.8-ph*12))\nv0 = abs(y-level)/span\nindex = if(v0<.38,if(temp>.8,7,6),if(v0<.7,if(temp>.75,6,if(temp>.6,5,4)),if(hot<.5,4,3)))\nalpha = hot>=0 && hot<=1 && v0<=1",
+      "expressions": {
+        "size": "traceLength",
+        "seed": "tracerSeed"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 288,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 184,
+        "y": 18,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1,
+        "variation": 0
+      },
+      "label": "Half-pixel samples",
+      "expressions": {
+        "seed": "tracerSeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 120,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Cooling and sputter",
+      "field": "d = size*.32+id*.5\nph = tau*stepTime/(frames/fps)\nu0 = d/size\npos = d*.12-stepTime*40\ni = floor(pos)\nf = fract(pos)\nh0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1\ntemp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)\nlevel = .5+sin(d*.09+ph*2)*u0*.8\ndx = -d\ndy = level\nvisible = d<=size && (u0<=.55 || hash3(floor(d/3),frame,seed)>=(u0-.55)*1.6)\nindex = if(temp>.55,5,if(temp>.42,4,if(temp>.3,3,if(temp>.18,2,if(temp>.08,1,0)))))\nalpha = if(u0<.85,1,(1-u0)/.15)",
+      "expressions": {
+        "size": "traceLength"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_ink",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "c0": "#8a1f17",
+        "c1": "#c9281f",
+        "c2": "#f2561d",
+        "c3": "#ff8a2a",
+        "c4": "#ffc23d",
+        "c5": "#ffe26b",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Burning dashes",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 184,
+        "y": 18,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Trace lights · spawn",
+      "expressions": {
+        "seed": "tracerSeed"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 120,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Trace lights · path",
+      "field": "dx = -2\ndy = 1\nendX = 2-size*if(id,.2,.45)\nindex = id\nglow = if(id,.3,.35)\nscale = if(id,.5,1)",
+      "expressions": {
+        "size": "traceLength"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#fff3a6",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 6,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Trace lights",
+      "screenDither": true
+    },
+    {
+      "id": 11,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "count": 16,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 184,
+        "y": 18,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 100,
+        "variation": 180
+      },
+      "label": "Spark births",
+      "expressions": {
+        "seed": "tracerSeed+2"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "size": 120,
+        "rate": 1,
+        "width": 12,
+        "amount": 520,
+        "stream": 0
+      },
+      "label": "Drag, fall and drift",
+      "field": "air = amount*.35\ndecay = pow(2.718281828459045,-3*age)\ntravel = (1-decay)/3\nsx = -(10+70*r2)\nsy = -60+110*r3\nfall = 260/3\ndx = -(4+(size*.5-4)*r0)+sx*travel-air*age\ndy = .5+(-.5+1.5*r1)+fall*age+(sy-fall)*travel\nspeedX = sx*decay-air\nspeedY = fall+(sy-fall)*decay\nvisible = dx>10-ox\nindex = if(progress<.4,0,if(progress<.7,1,2))\nglow = .45*(1-progress)",
+      "expressions": {
+        "size": "traceLength",
+        "amount": "traceSpeed"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Spark halos"
+    },
+    {
+      "id": 14,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Two-tone samples"
+    },
+    {
+      "id": 15,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": 6,
+        "rate": 12,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Split velocity streaks",
+      "field": "v = hypot(vx,vy)\nspan = min(size,1+v*rate/1000)\na = if(copy,.45,1)\nb = if(copy,0,.4)\ndx = floor(x-vx/v*span*a)-x\ndy = floor(y-vy/v*span*a)-y\nendX = floor(x-vx/v*span*b)-floor(x-vx/v*span*a)\nendY = floor(y-vy/v*span*b)-floor(y-vy/v*span*a)\nindex = if(copy==0 && progress>=.5,3,if(progress<.4,0,if(progress<.7,1,2)))"
+    },
+    {
+      "id": 16,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Sparks"
+    },
+    {
+      "id": 17,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 183,
+        "y": 17,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#ffc23d",
+        "c1": "#ffe26b",
+        "c2": "#fff3a6",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Hot slug",
+      "field": "..0112..\n.1233332\n13333333\n.1233332\n..0112.."
+    },
+    {
+      "id": 18,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 184,
+        "y": 18,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Head glow · spawn",
+      "expressions": {
+        "seed": "tracerSeed"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Head glow · path",
+      "field": "dx = 2+id\ndy = 1\nindex = id\nscale = if(id,1,3)\nglow = if(id,.55,.5)"
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Head glow",
+      "screenDither": true
+    },
+    {
+      "id": 21,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Burning tracer"
+    },
+    {
+      "id": 22,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        21,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Burning tracer"
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        22,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Burning tracer"
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        23,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Burning tracer"
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Burning tracer"
+    },
+    {
+      "id": 26,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        17
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Burning tracer"
+    },
+    {
+      "id": 27,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        26,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Burning tracer"
+    }
+  ],
+  "frames": 18,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "tracerSeed": [
+      4
+    ],
+    "traceLength": [
+      120
+    ],
+    "traceSpeed": [
+      520
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 184,
+      "y": 18
+    }
+  ]
+}

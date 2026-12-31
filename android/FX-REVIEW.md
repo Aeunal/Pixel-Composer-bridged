@@ -15,6 +15,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [Bullet Tracer](examples/Bullet-Tracer.pcm.json) | 27 nodes. Change traceLength, traceSpeed and the smoke volume controls. | [Source](assets/pixelfx/src/fx/projectiles/bullet-tracer.js), 18 frames, seeds 4, 7 and 42 |
 | [Arrow](examples/Arrow.pcm.json) | 19 nodes. Repaint individual feather poses or edit the wind, steel and wood separately. | [Source](assets/pixelfx/src/fx/projectiles/arrow.js), 18 frames, seeds 3, 7 and 42 |
 | [Energy Disc](examples/Energy-Disc.pcm.json) | 26 nodes. Adjust discRadius, discTeeth and discSpeed or change the path of the sparks. | [Source](assets/pixelfx/src/fx/projectiles/energy-disc.js), 15 frames, seeds 5, 7 and 42 |
 | [Collect Burst](examples/Collect-Burst.pcm.json) | 21 nodes. Adjust starSpeed, burstDrag or floorPx and inspect the earlier taps on each curved trajectory. | [Source](assets/pixelfx/src/fx/pickups/collect-burst.js), 41 frames, seeds 3, 7 and 42 |
@@ -26,7 +27,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-The listed settings match all four passes over 1,329 frames at 30 fps. A further 398 frames use custom colors, seed 93 and reverse playback. Thirty additional frames check disc controls at both extremes in scrambled order. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 1,383 frames at 30 fps. A further 416 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc and 54 for Bullet Tracer, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
@@ -79,7 +80,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 10 |
+| Full native examples verified | 11 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 

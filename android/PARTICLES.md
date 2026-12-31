@@ -68,3 +68,9 @@ Insert **Repeat particles** before a rule to give each live point a group of cop
 [Collect Burst](examples/Collect-Burst.pcm.json) runs **Arc flight** from each particle’s birth in 1/120 second steps. A rule can supply `bearing` (radians), `velocity` (px/s) and `turnRate` (rad/s). `lagTicks` stops replay early for a trailing copy. Turn decay reduces the angular velocity over time. Gravity adds vertical drift and Rebound controls speed after floor contact. Keep each evaluation within 240,000 integration steps. Use World particles to retain an emitter’s location at birth on a moving stage layer. Bend trail remains a separate deformation.
 
 [Impact Frame](examples/Impact-Frame.pcm.json) uses **Radial fan**. Feed it an Array in sector order. The first particle sets the center. Each item controls its angle with `bearing`, inner offset with `endX`, width with `scale` and color with `index`. Each pixel checks the local sector and its two neighbors. The field operator `rngAt(seed,index)` returns a stable draw from a zero-based sequence, including when seeking backward.
+
+## Indexed particles and soft volumes
+
+**Indexed particles** paints one pixel per point. Set index between 0 and 7 and use alpha for ordered dithering. **Particle paint → Light segment** draws just the light between the particle and its endX/endY offsets.
+
+**Particle volume** merges overlapping spheres into a single surface. Each particle supplies position, scale, alpha and brightness. Radius is in tenths of a pixel before scaling. Each puff is capped at 32 px. Adjust density and opacity separately, then try blur and surface light to reveal the individual crowns. The [Bullet Tracer](examples/Bullet-Tracer.pcm.json) graph uses a volume for its smoke and indexed particles for the cooling streak.

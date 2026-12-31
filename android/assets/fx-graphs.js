@@ -689,6 +689,16 @@ glow = .25`,null,{shape:'Star',c0:'#ffffff',c1:steel[3]});
     doc.output=stack('In flight',wake,eddies,shaft,fletch,head,glint);
     return doc;
   }
+  const sparkSegments=`
+v = hypot(vx,vy)
+span = min(size,1+v*rate/1000)
+a = if(copy,.45,1)
+b = if(copy,0,.4)
+dx = floor(x-vx/v*span*a)-x
+dy = floor(y-vy/v*span*a)-y
+endX = floor(x-vx/v*span*b)-floor(x-vx/v*span*a)
+endY = floor(y-vy/v*span*b)-floor(y-vy/v*span*a)
+index = if(copy==0 && progress>=.5,3,if(progress<.4,0,if(progress<.7,1,2)))`;
   function disc(E,part,palette){
     const C=palette||['#0a0f2e','#172a78','#2550d0','#3f8cff','#7cc8ff','#c8f0ff','#ffffff'];
     const {doc,surface,particles,stack,add}=build(E,'Energy Disc · Tangent sparks',120,52,92,26,15,[...C,'#ffffff'],
@@ -732,16 +742,7 @@ glow = .45*(1-progress)`,bind);
     const tones={c0:'#ffffff',c1:C[5],c2:C[4],c3:C[3]};
     const glows=add('particle_paint','Spark light',[flight],{...tones,shape:'Light',radiusLight:3,intensity:100});
     const taps=add('particle_repeat','Head and tail',[flight],{repeats:2});
-    const lines=add('particle_rule','Stretch along velocity',[taps],{size:7,rate:14},`
-v = hypot(vx,vy)
-span = min(size,1+v*rate/1000)
-a = if(copy,.45,1)
-b = if(copy,0,.4)
-dx = floor(x-vx/v*span*a)-x
-dy = floor(y-vy/v*span*a)-y
-endX = floor(x-vx/v*span*b)-floor(x-vx/v*span*a)
-endY = floor(y-vy/v*span*b)-floor(y-vy/v*span*a)
-index = if(copy==0 && progress>=.5,3,if(progress<.4,0,if(progress<.7,1,2)))`);
+    const lines=add('particle_rule','Stretch along velocity',[taps],{size:7,rate:14},sparkSegments);
     const sparks=add('particle_paint','Tangent sparks',[lines],{...tones,shape:'Line'});
     const disc=surface('Hooked teeth and hub',knobs,`${pose}
 r = hypot(x,y)
@@ -778,6 +779,90 @@ index = id`,bind,{shape:'Light',radiusLight:16,c0:C[3],c1:C[5],c2:C[6]});
     doc.output=stack('Spinning disc',wake,tail,glows,sparks,disc,arcs,rim,halo);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc};
+  // Sprite Fusion impact / Patch projectile recipes, MIT (see pixelfx/NOTICE.md).
+  function tracer(E,palette,tints){
+    const C=palette||['#4a1712','#8a1f17','#c9281f','#f2561d','#ff8a2a','#ffc23d','#ffe26b','#fff3a6','#ffffff'];
+    const smoke=tints.smoke||['#2e2a36','#46404f','#625b6b','#817a8a','#a39caa'];
+    const {doc,particles,surface,stack,add}=build(E,'Bullet Tracer · Smoke and heat',200,40,184,18,18,[...C.slice(1,8),'#ffffff'],
+      {tracerSeed:[4],traceLength:[120],traceSpeed:[520]});
+    const inks=colors=>Object.fromEntries(colors.map((c,i)=>['c'+i,c]));
+    const spawn=(label,seed,mode,count,life,variation)=>add('particle_emit',label,[],{origin:'Top left',x:184,y:18,mode,count,life,variation},null,{seed});
+    const bind={size:'traceLength'},knobs={size:120};
+    const src=spawn('Plume births','tracerSeed+7','Beat',18,500,200);
+    const puffs=add('particle_rule','Rising puffs',[src],knobs,`
+dx = -size*(.45+.35*r0)-age*90
+dy = .5+sin(age*6+r1*tau)*age*3-age*age*8
+scale = 1.2+age*4
+visible = dx>=8-ox
+alpha = .55*(1-progress)*min(1,age*8)*smooth(2-ox,32-ox,dx)
+brightness = .95-progress*.4`,bind);
+    const vapor=add('particle_volume','Merge smoke and light crowns',[puffs],{...inks(smoke),density:120,opacity:60,radius:10,steps:5});
+    const heat=`
+ph = tau*stepTime/(frames/fps)
+u0 = d/size
+pos = d*.12-stepTime*40
+i = floor(pos)
+f = fract(pos)
+h0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1
+temp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)
+level = .5+sin(d*.09+ph*2)*u0*.8`;
+    const flame=surface('Banded heat field',knobs,`d = -x${heat}
+hot = d/(size*.32)
+span = .7+2.3*pow(max(0,1-hot),1.4)*(.9+.1*sin(d*.8-ph*12))
+v0 = abs(y-level)/span
+index = if(v0<.38,if(temp>.8,7,6),if(v0<.7,if(temp>.75,6,if(temp>.6,5,4)),if(hot<.5,4,3)))
+alpha = hot>=0 && hot<=1 && v0<=1`,{...bind,seed:'tracerSeed'});
+    const points=spawn('Half-pixel samples','tracerSeed','Array',288,1,0);
+    const cooled=add('particle_rule','Cooling and sputter',[points],knobs,`d = size*.32+id*.5${heat}
+dx = -d
+dy = level
+visible = d<=size && (u0<=.55 || hash3(floor(d/3),frame,seed)>=(u0-.55)*1.6)
+index = if(temp>.55,5,if(temp>.42,4,if(temp>.3,3,if(temp>.18,2,if(temp>.08,1,0)))))
+alpha = if(u0<.85,1,(1-u0)/.15)`,bind);
+    const dashes=add('particle_ink','Burning dashes',[cooled],inks(C.slice(1,7)));
+    doc.nodes[dashes-1].screenDither=true;
+    const streak=particles('Trace lights',{count:2},'tracerSeed',knobs,`
+dx = -2
+dy = 1
+endX = 2-size*if(id,.2,.45)
+index = id
+glow = if(id,.3,.35)
+scale = if(id,.5,1)`,bind,{shape:'Light segment',radiusLight:6,c0:C[4],c1:C[7]});
+    const seeds=spawn('Spark births','tracerSeed+2','Beat',16,100,180);
+    const flight=add('particle_rule','Drag, fall and drift',[seeds],{...knobs,amount:520},`
+air = amount*.35
+decay = pow(2.718281828459045,-3*age)
+travel = (1-decay)/3
+sx = -(10+70*r2)
+sy = -60+110*r3
+fall = 260/3
+dx = -(4+(size*.5-4)*r0)+sx*travel-air*age
+dy = .5+(-.5+1.5*r1)+fall*age+(sy-fall)*travel
+speedX = sx*decay-air
+speedY = fall+(sy-fall)*decay
+visible = dx>10-ox
+index = if(progress<.4,0,if(progress<.7,1,2))
+glow = .45*(1-progress)`,{...bind,amount:'traceSpeed'});
+    const tones={c0:C[7],c1:C[6],c2:C[4],c3:C[3]};
+    const halo=add('particle_paint','Spark halos',[flight],{...tones,shape:'Light',radiusLight:3,intensity:100});
+    const taps=add('particle_repeat','Two-tone samples',[flight],{repeats:2});
+    const lines=add('particle_rule','Split velocity streaks',[taps],{size:6,rate:12},sparkSegments);
+    const sparks=add('particle_paint','Sparks',[lines],{...tones,shape:'Line'});
+    const tip=add('pixel_stamp','Hot slug',[],{origin:'Top left',x:183,y:17,...inks([C[5],C[6],C[7],'#ffffff'])},`
+..0112..
+.1233332
+13333333
+.1233332
+..0112..`);
+    const lamps=particles('Head glow',{count:2},'tracerSeed',{},`
+dx = 2+id
+dy = 1
+index = id
+scale = if(id,1,3)
+glow = if(id,.55,.5)`,null,{shape:'Light',radiusLight:8,c0:C[4],c1:'#ffffff'});
+    doc.output=stack('Burning tracer',vapor,flame,dashes,streak,halo,sparks,tip,lamps);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

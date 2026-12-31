@@ -4,12 +4,12 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
-    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix'.split(' ')
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects palette 0..3. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
@@ -61,13 +61,19 @@ const Particle=(()=>{
     });
     types.particle_rule=node('Particle rule',{size:num('Size',24,-4096,4096),rate:num('Rate',1,-4096,4096),
       width:num('Width',12,-4096,4096),amount:num('Amount',6,-4096,4096),stream});
+    const inks=Object.fromEntries(F.colors.map((c,i)=>['c'+i,color('Color '+i,c)]));
+    types.particle_ink=node('Indexed particles',{...inks});
+    types.particle_volume=node('Particle volume',{
+      radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
+      lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks
+    });
     types.particle_fan=node('Radial fan',{
       inner:num('Inner radius px',0,0,2048),taper:num('Taper px',40,1,2048),stretch:num('Stretch Y %',100,1,500),
       thickness:num('Half width × 10',10,1,320),minimum:num('Minimum × 10',5,0,320),
       c0:color('First','#ffffff'),c1:color('Second','#ffe467'),c2:color('Third','#ed6652'),c3:color('Fourth','#ef34c2')
     });
     types.particle_paint=node('Particle paint',{
-      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light','Pixel center','Glint or dot','Ramp pixel','Star']),
+      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light','Pixel center','Glint or dot','Ramp pixel','Star','Light segment']),
       radius:num('Size px',2,1,32),shrink:num('Shrink %',0),fade:num('Fade %',0),
       c0:color('Start','#fffde9'),c1:color('Early','#ffe185'),c2:color('Late','#ff8850'),c3:color('End','#d8243a'),
       radiusLight:num('Light reach px',4,1,32),intensity:num('Light %',0,0,400),lightColor:color('Light color','#ff9551')
@@ -112,7 +118,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||parent.type==='particle_fan')throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -214,7 +220,10 @@ const Particle=(()=>{
         if(a.velocity!==undefined)q.velocity=clamp(a.velocity,-4000,4000);
         if(a.turnRate!==undefined)q.turnRate=clamp(a.turnRate,-100,100);
         if(a.lagTicks!==undefined)q.lagTicks=clamp(Math.floor(a.lagTicks),0,3600);
-        if(a.index!==undefined)q.index=clamp(Math.floor(a.index),0,3);
+        if(a.brightness!==undefined)q.brightness=clamp(a.brightness,0,4);
+        if(a.index!==undefined){
+          q.ink=clamp(Math.floor(a.index),0,7);q.index=Math.min(3,q.ink);
+        }
         if(detail)(q.rules??={})[n.id]=a;
       }
     }
@@ -237,6 +246,63 @@ const Particle=(()=>{
   }
   // A radial array. Each item owns one angular sector and can reach into
   // its two neighbors. This bounds the raster work to three tests per pixel.
+  // Sum bounded spherical kernels and shade their combined surface. Adapted
+  // from Patch's cloud helper and Sprite Fusion (MIT, pixelfx/NOTICE.md).
+  function volume(items,p,w,h,ox,oy,reuse){
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const radius=p.blur,pad=radius+2;
+    let x0=w+pad,y0=h+pad,x1=-pad,y1=-pad;
+    const balls=[];
+    for(const q of items){
+      const x=ox+q.x,y=oy+q.y,r=Math.min(32,q.scale*p.radius/10);
+      if(!q.visible||!q.alpha||r<.01||x+r<-pad||x-r>w+pad||y+r<-pad||y-r>h+pad)continue;
+      const l=Math.floor(x-r)-1,t=Math.floor(y-r)-1,b=Math.ceil(y+r)+1,a=Math.ceil(x+r)+1;
+      x0=Math.min(x0,l);x1=Math.max(x1,a);y0=Math.min(y0,t);y1=Math.max(y1,b);
+      balls.push({q,x,y,r,l,t,b,a});
+    }
+    if(!balls.length)return out;
+    x0=Math.max(-pad,x0);x1=Math.min(w+pad,x1);y0=Math.max(-pad,y0);y1=Math.min(h+pad,y1);
+    const W=x1-x0+1,H=y1-y0+1,D=new Float32Array(W*H),tone=new Float32Array(W*H);
+    for(const {q,x,y,r,l,t,b,a} of balls){
+      for(let v=Math.max(y0,t+1);v<=Math.min(y1,b-1);v++){
+        const dy=v+.5-y;
+        for(let u=Math.max(x0,l+1);u<=Math.min(x1,a-1);u++){
+          const dx=u+.5-x,s=(dx*dx+dy*dy)/(r*r);
+          if(s>=1)continue;
+          const i=(v-y0)*W+u-x0,k=Math.sqrt(1-s)*q.alpha;
+          D[i]+=k;tone[i]+=k*(q.brightness??1);
+        }
+      }
+    }
+    function blur(src,step,lines,n){
+      const dst=new Float32Array(src.length),k=1/(2*radius+1);
+      for(let line=0;line<lines;line++){
+        const start=step===1?line*W:line;
+        let sum=0;
+        for(let j=0;j<=radius&&j<n;j++)sum+=src[start+j*step];
+        for(let j=0;j<n;j++){
+          dst[start+j*step]=sum*k;
+          if(j>=radius)sum-=src[start+(j-radius)*step];
+          if(j+radius+1<n)sum+=src[start+(j+radius+1)*step];
+        }
+      }
+      return dst;
+    }
+    const B=blur(blur(D,1,H,W),W,W,H);
+    const colors=Array.from({length:p.steps},(_,i)=>rgb(p['c'+i]));
+    for(let y=Math.max(0,y0+1);y<Math.min(h,y1);y++)for(let x=Math.max(0,x0+1);x<Math.min(w,x1);x++){
+      const i=(y-y0)*W+x-x0,d=D[i];
+      if(d<.05)continue;
+      const alpha=Math.min(p.opacity/100,Math.ceil((1-Math.exp(-d*(p.density/100)))*6)/6);
+      if(alpha<.15)continue;
+      const slope=(B[i+W]-B[i-W])*.9+(B[i+1]-B[i-1])*.35;
+      const light=clamp(.5+Math.atan(slope/(B[i]*.16+.03))*.42*(p.lit/100));
+      const j=clamp(Math.round(tone[i]/d*(.3+.7*light)*(p.steps-1)+.25),0,p.steps-1);
+      const at=(y*w+x)*4;
+      out.set(colors[j],at);out[at+3]=Math.floor(alpha*255);
+    }
+    return out;
+  }
   function fan(items,p,w,h,ox,oy,reuse){
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     if(!items.length)return out;
@@ -274,6 +340,12 @@ const Particle=(()=>{
         q.x+=dx;q.y+=dy;
       }
     }
+    if(n.type==='particle_volume')return volume(items,n.p,w,h,ox,oy,reuse);
+    if(n.type==='particle_ink'){
+      const paint={...n.p,shape:'Pixel',radius:1,fade:0,shrink:0,intensity:0};
+      for(const q of items)q.index=q.ink??0;
+      return paintItems(w,h,paint,items,ox,oy,reuse,n.stageMirror);
+    }
     if(n.type==='particle_fan')return fan(items,n.p,w,h,ox,oy,reuse);
     return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse,n.stageMirror);
   }
@@ -294,6 +366,10 @@ const Particle=(()=>{
         const j=4*(v*w+u);base[j]=ink[0];base[j+1]=ink[1];base[j+2]=ink[2];base[j+3]=255;
       };
       let u=Math.floor(x),v=Math.floor(y);
+      if(shape==='Light segment'){
+        if(lit&&power>0)L.emit(light,w,h,'segment_light',x,y,paint.radiusLight*q.scale,c,power,x+q.endX,y+q.endY);
+        continue;
+      }
       if(shape==='Light'){
         const reach=paint.radiusLight*q.scale;
         if(lit&&power>0&&reach>=1)L.emit(light,w,h,'radial_light',x,y,reach,c,power);
