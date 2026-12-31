@@ -224,3 +224,38 @@ test('segment endpoints retain local precision on the vertical Sunburst rays',as
   try{a.equal(job.read(60).errors.light.changed,0);}
   finally{job.close();}
 });
+test('native slide controls follow source ranges and swatches without replacing hand edits',async()=>{
+  const {fx}=await S.ready();
+  for(const id of Object.keys(V.verified)){
+    const opts=fx[id].meta.options;
+    for(const part of V.record(id).back?['back','front']:['front']){
+      const d=V.recipe(id,{},part),ui=V.sourceControls(d,id,part);
+      a.ok(ui,id+' '+part);
+      const changed={};
+      for(const [key,value] of Object.entries(opts)){
+        if(typeof value==='number'){
+          const name=V.verified[id].inputs[key];
+          a.deepEqual(ui.ranges[name],S.numbers(opts)[key]);
+          a.deepEqual(d.variables[name],[value]);
+          continue;
+        }
+        a.deepEqual(ui.swatches[key],value);
+        const colors=Array.isArray(value)?value.map((_,i)=>i%2?'#534567':'#cadcde'):['#cdeffe'];
+        colors.forEach((color,i)=>a.ok(ui.tint(key,i,color)));
+        changed[key]=Array.isArray(value)?colors:colors[0];
+      }
+      a.deepEqual(d,V.recipe(id,changed,part),id+' '+part);
+    }
+  }
+  const id='projectiles/arrow',d=V.example(id),n=d.nodes.find(n=>n.type==='pixel_stamp');
+  const ui=V.sourceControls(d,id,'front'),wires=d.nodes.map(n=>n.inputs);
+  n.p.c0='#123456';n.field=n.field.slice(1).padStart(n.field.length,'0');
+  const field=n.field;
+  a.ok(ui.tint('palette',0,'#880000'));a.ok(ui.tint('palette',1,'#224466'));
+  a.equal(n.p.c0,'#123456');a.equal(n.p.c1,'#224466');
+  a.equal(n.field,field);a.deepEqual(d.nodes.map(n=>n.inputs),wires);
+  a.equal(V.sourceControls(d,id,'backdrop'),null);
+  a.equal(V.sourceControls(d,'unrelated','front'),null);
+  a.equal(ui.tint('unknown',0,'#123456'),false);
+  a.equal(ui.tint('palette',99,'#123456'),false);
+});

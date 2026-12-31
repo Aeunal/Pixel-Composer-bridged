@@ -12,6 +12,12 @@ A template exposes each authored rear and front pass and the explicit cues in al
 
 New supported templates use native graphs for the background and stone floor. The backdrop selector in Graph inputs replaces that layer’s graph with the selected preset. Undo recovers the previous graph. Open the graph to change mortar spacing, sky colors or the star seed. Source links stay available on saved shows. **Add scene parts** opens the library on demand when no reference effect was needed to load the project.
 
+## Layer colors and ranges
+
+Use **Graph inputs** on a converted layer to edit its source parameters. For example, Bullet Tracer offers speed from 260 to 910 px/s and a separate smoke palette. Each source slider has a numeric box for precise values. Extra graph variables remain editable as numbers. Values already outside the original range stay available as numbers.
+
+The palette controls change matching color ports in the selected copy. Custom node colors, animated inputs, repainted stamp poses, node positions and connections survive a palette change. **Undo stage change** restores the entire previous layer. **Open original** still opens the settings from the original conversion.
+
 ## Open a layer source
 
 1. Select a track in **Layers**. For an embedded graph tap **Open graph** here or in **Graph inputs**. The editor opens a separate saved working copy at the layer's local frame. Switch between the graph, Canvas, timeline and chat as usual.

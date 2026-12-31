@@ -193,6 +193,25 @@ module.exports=async(page,assert)=>{
       await page.locator('.cutClip').filter({hasText:target.name}).tap();
       const beforeGraph=await stored();
       assert.equal(beforeGraph.tracks.at(-1).kind,'graph');
+      if(id==='projectiles/bullet-tracer'){
+        await tap('Graph inputs');
+        assert.equal(await control('Trace speed').getAttribute('max'),'910');
+        await field('Trace speed value',730);await saved();
+        const speed=await stored();
+        assert.deepEqual(JSON.parse(speed.tracks.at(-1).graph).variables.traceSpeed,[730]);
+        await control('Smoke 1').evaluate(el=>{
+          el.value='#552233';
+          el.dispatchEvent(new Event('input',{bubbles:true}));
+          el.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        await saved();
+        const tinted=await stored();
+        const graph=JSON.parse(tinted.tracks.at(-1).graph);
+        assert.equal(graph.nodes.find(n=>n.type==='particle_volume').p.c0,'#552233');
+        assert.deepEqual(tinted.tracks.slice(0,-1),beforeGraph.tracks.slice(0,-1));
+        await tap('Undo stage change');await saved();assert.deepEqual(await stored(),speed);
+        await tap('Undo stage change');await saved();assert.deepEqual(await stored(),beforeGraph);
+      }
       await tap('Open original');await saved();
       assert.equal((await stored()).kind,'rig');
       await tap('Back to slideshow');await saved();

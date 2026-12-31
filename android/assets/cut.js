@@ -815,10 +815,30 @@ const Cut=(()=>{
         catch(e){toast(e.message);fields();}
       };
       el(panelBody,'p','cutHint','Edits affect this clip only. Choose Transform to attach its pivot to a moving layer.');
+      const source=FxReview.sourceControls(doc,c.fxSource,c.fxRole);
       for(const [key,values] of Object.entries(doc.variables||{})){
         if(values.length!==1||!Number.isSafeInteger(values[0]))continue;
         const label=title(key.replace(/([A-Z])/g,s=>' '+s.toLowerCase()));
-        field(values,0,label,'number',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,1,commit);
+        const range=source?.ranges[key];
+        if(range&&values[0]>=range[0]&&values[0]<=range[1])
+          field(values,0,label,'range',...range,commit);
+        else field(values,0,label,'number',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,1,commit);
+      }
+      for(const [key,colors] of Object.entries(source?.swatches||{})){
+        const titleText=title(key),values=Array.isArray(colors)?colors:[colors];
+        el(panelBody,'div','cutHint',titleText);
+        const bar=el(panelBody,'div','cutPalette');
+        values.forEach((color,i)=>{
+          const input=el(bar,'input');input.type='color';input.value=color;
+          input.setAttribute('aria-label',titleText+' '+(i+1));
+          let dirty=false;
+          input.oninput=()=>{
+            if(!dirty)remember();
+            dirty=true;
+            if(source.tint(key,i,input.value)){commit();repaint();}
+          };
+          input.onchange=()=>{dirty=false;persist();showNode();};
+        });
       }
       const nodes=doc.nodes.filter(n=>!n.outputOf&&!n.bypass&&!n.renderParams&&n.desktopIndex===undefined);
       const list=el(row('Node'),'select');list.setAttribute('aria-label','Graph node');

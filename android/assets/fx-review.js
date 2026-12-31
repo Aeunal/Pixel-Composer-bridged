@@ -7,6 +7,22 @@ const FxReview=(()=>{
   const R=typeof module==='undefined'?Execution:require('./execution');
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
+  // Native editing must work before the optional reference player loads.
+  const defaults={
+    "pickups/key-glint":{"palette":["#0e1018","#222838","#3c4660","#5e6d8e","#8c9cbc","#bccae2","#e6eeff","#ffffff"],"seed":7},
+    "holy/sunburst":{"palette":["#3b1d2a","#7a3a2c","#c4652e","#f0a040","#ffd25e","#fff0a0","#fffbe0","#ffffff"],"rays":8,"seed":3},
+    "projectiles/bullet-tracer":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"smoke":["#2e2a36","#46404f","#625b6b","#817a8a","#a39caa"],"length":120,"speed":520,"seed":4},
+    "projectiles/energy-disc":{"palette":["#0a0f2e","#172a78","#2550d0","#3f8cff","#7cc8ff","#c8f0ff","#ffffff"],"size":9,"teeth":8,"speed":220,"seed":5},
+    "projectiles/arrow":{"palette":["#7a1f2c","#b8323c","#e8e2d6","#ffffff"],"wood":["#3a2414","#6e4422","#a8723c","#d8a868"],"steel":["#2e3648","#5a6680","#9aa6ba","#dfe7f2"],"wind":"#b8c8e8","seed":3},
+    "impacts/impact-frame":{"palette":["#000000","#ffffff"],"lines":64,"seed":19},
+    "pickups/collect-burst":{"palette":["#1a0516","#3d0a33","#701560","#b0228f","#f53cd1","#ff86e6","#ffd2f6","#ffffff"],"seed":3},
+    "pickups/heart-pickup":{"palette":["#1a0408","#4a0a14","#8a1222","#d02436","#ff4a56","#ff8a8e","#ffd0cc","#ffffff"],"seed":4},
+    "pickups/gem-spin":{"palette":["#16040e","#3e0a1e","#760e2e","#b8163c","#ec3250","#ff7482","#ffc4c8","#ffffff"],"seed":6},
+    "pickups/xp-orb":{"palette":["#0c1806","#1e3a0a","#36620e","#5c9614","#8cd024","#c4f060","#effcc0","#ffffff"],"seed":2},
+    "water/whirlpool":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"seed":5},
+    "pickups/coin-spin":{"palette":["#1e1206","#4a2c08","#86520c","#c48412","#f0b424","#ffe066","#fff6c4","#ffffff"],"seed":3},
+    "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
+  };
   const factories={
     'pickups/key-glint':(part,palette)=>G.keyGlint(E,part,palette),
     'holy/sunburst':(_,palette)=>G.sun(E,palette),
@@ -286,6 +302,44 @@ const FxReview=(()=>{
     d.tracks=d.tracks.map(c=>nativeLayer(d,c));
     return S.validate(d);
   }
-  return {nativeLayer,template,recipe,example:id=>recipe(id),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
+  function sourceControls(doc,id,part){
+    if(!Object.hasOwn(defaults,id)||!['front','back'].includes(part)||keyFor(doc)!==id)return null;
+    const base=defaults[id],ranges={},swatches={},opts={},spec=verified[id];
+    for(const [key,range] of Object.entries(S.numbers(base)))ranges[spec.inputs[key]]=range;
+    for(const [key,value] of Object.entries(base)){
+      if(typeof value==='number')continue;
+      const v=key==='palette'?doc.fxPalette:doc.fxTints?.[key];
+      if(validTint(v,Array.isArray(value)?value.length:1))opts[key]=structuredClone(v);
+      swatches[key]=structuredClone(opts[key]??value);
+    }
+    // Use a pair of unmodified recipes to identify affected color ports.
+    // Never replace the edited graph, wiring, expressions or custom colors.
+    let previous=recipe(id,opts,part);
+    function tint(key,index,color){
+      if(!Object.hasOwn(swatches,key)||!validTint(color,1))return false;
+      const values=swatches[key];
+      if(!Number.isInteger(index)||index<0||index>=(Array.isArray(values)?values.length:1))return false;
+      if(Array.isArray(values)){values[index]=color;opts[key]=values.slice();}
+      else opts[key]=swatches[key]=color;
+      const next=recipe(id,opts,part);
+      const live=new Map(doc.nodes.map(n=>[n.id,n]));
+      for(let i=0;i<previous.nodes.length;i++){
+        const old=previous.nodes[i],fresh=next.nodes[i],n=live.get(old.id);
+        if(!n||n.type!==old.type||n.desktopIndex!==undefined||n.colorRamp)continue;
+        for(const [port,v] of Object.entries(old.p)){
+          if(!validTint(v,1)||v===fresh.p[port]||n.p[port]!==v||n.expressions?.[port]||n.keys?.some(k=>k.key===port))continue;
+          n.p[port]=fresh.p[port];
+        }
+        // Faceted ramps derive their edge remap from duplicate stops.
+        if(old.field!==fresh.field&&n.field===old.field)n.field=fresh.field;
+      }
+      if(key==='palette')doc.fxPalette=opts[key].slice();
+      else (doc.fxTints??={})[key]=structuredClone(opts[key]);
+      previous=next;
+      return true;
+    }
+    return {ranges,swatches,tint};
+  }
+  return {sourceControls,nativeLayer,template,recipe,example:id=>recipe(id),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
 })();
 if(typeof module!=='undefined')module.exports=FxReview;

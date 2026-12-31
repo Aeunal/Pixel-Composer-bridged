@@ -60,13 +60,15 @@ Keep the verified-graph count separate. Template clips still call the bundled ef
 
 [Preview 0.44.0, build 93](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52938859413) adds [Arrow](examples/Arrow.pcm.json) and [Energy Disc](examples/Energy-Disc.pcm.json). Arrow separates the shaft, feather poses, binding, steel tip, glint and wind. Energy Disc separates its trails, toothed rim, sparks and lights. Tests cover all four passes, including minimum and maximum disc controls, plus 1,592 staged frames across the ten recipes and their GIF and sheet exports.
 
-**Preview 0.45.0** adds [Bullet Tracer](examples/Bullet-Tracer.pcm.json). The graph separates smoke volume, dashed trail, spark motion, slug and lights. It covers the original speed range up to 910 px/s. Full stage comparisons now cover 1,664 frames, GIFs and sheets across the eleven graphs.
+[Preview 0.45.0, build 94](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/53012767103) adds [Bullet Tracer](examples/Bullet-Tracer.pcm.json). The graph separates smoke volume, dashed trail, spark motion, slug and lights. It covers the original speed range up to 910 px/s. Full stage comparisons now cover 1,664 frames, GIFs and sheets across the eleven graphs.
 
-**Preview 0.46.0** adds [Sunburst](examples/Sunburst.pcm.json) uses tapered strokes with separate rotating light segments. Local coordinate rounding for glints and light endpoints matters at vertical angles, especially at frames 0 and 60. The regression fixture checks both. Staged coverage now includes 2,144 frames.
+**Preview 0.46.0** adds [Sunburst](examples/Sunburst.pcm.json) with tapered strokes with separate rotating light segments. Local coordinate rounding for glints and light endpoints matters at vertical angles, especially at frames 0 and 60. The regression fixture checks both. Staged coverage now includes 2,144 frames.
 
 [Key Glint](examples/Key-Glint.pcm.json) adds a separate dithered floor shadow and an editable metal profile. Its moving band, traveling light and spark trajectories share the same rocking pose. The 240 staged frames and exports bring the total to 2,384 frames across thirteen graphs.
 
-**Next work continues milestone 7.** Bind the original ranges and swatches to graph inputs. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+**Preview 0.47.0** exposes each original range and palette in Graph inputs. A swatch change updates ports that still match the original binding. It preserves local colors, other variables, wiring, expressions, keyframes and edits to the stamp or field. Reference metadata is checked against the source for every supported recipe.
+
+**Next work continues milestone 7.** Implement selective light blocking and the curved streamers of Eclipse. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 
