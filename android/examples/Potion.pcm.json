@@ -1,0 +1,721 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Potion · Sloshing brew",
+  "width": 56,
+  "height": 72,
+  "output": 33,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 64,
+        "size": 17,
+        "width": 14,
+        "rate": 13,
+        "amount": 17,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#3d0a33",
+        "c2": "#701560",
+        "c3": "#b0228f",
+        "c4": "#f53cd1",
+        "c5": "#ff86e6",
+        "c6": "#ffd2f6",
+        "c7": "#ffffff"
+      },
+      "label": "Flask shadow",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\nu0 = abs(x)/7.5\nshade = (.8-(-cy-amount+1.4)*.06)*(1-u0*u0)\nrow = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))\nindex = 0\nalpha = u0<=1 && shade*row>bayer(screenX,py)\nd = pow(x/18,2)+pow((y-.5)/3,2)\nemitIndex = 5\nemitPower = if(d<1,pow(1-sqrt(d),2)*.3,0)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 7,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1200,
+        "variation": 600
+      },
+      "label": "Cork vapor",
+      "expressions": {
+        "seed": "potionSeed+1"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "repeats": 9
+      },
+      "label": "Wisp history"
+    },
+    {
+      "id": 4,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "size": 17,
+        "rate": 13,
+        "width": 14,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Curl and dissipate",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\na = age-copy*.04\nk = (1-a/life)*min(1,a/.15)*(1-copy/9)\nvisible = a>=0\ndx = -1+2*r4+sin(a*(3+1.5*r1)+r2*tau)*(.8+a*3.2)*if(r0<.5,-1,1)\ndy = cy-17-a*(11+5*r3)\nindex = if(copy==0,0,if(copy<3,1,2))\nalpha = k*1.4\nglow = if(copy==0,.3*k,0)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffd2f6",
+        "c2": "#ff86e6",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff86e6"
+      },
+      "label": "Vapor and glow",
+      "screenDither": true
+    },
+    {
+      "id": 6,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Vapor and floor"
+    },
+    {
+      "id": 7,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 64,
+        "size": 17,
+        "width": 14,
+        "rate": 13,
+        "amount": 17,
+        "seed": 2,
+        "c0": "#4e2c16",
+        "c1": "#7a4a26",
+        "c2": "#a8703a",
+        "c3": "#d09a5a",
+        "c4": "#ffedfb",
+        "c5": "#894f85",
+        "c6": "#ffd2f6",
+        "c7": "#ffffff"
+      },
+      "label": "Stopper and lip",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\nwy = y-cy\nfx = x*cos(tilt)+wy*sin(tilt)\nfy = -x*sin(tilt)+wy*cos(tilt)\nstopper = fy< -12.5 && fy>=-16 && abs(fx)<=2.2\nlip = fy>=-12.5 && fy< -11 && abs(fx)<=3.4\nindex = if(lip,if(fx<0,4,5),if(fy< -15,3,if(fx<-.6,2,if(fx>1,0,1))))\nalpha = stopper || lip",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 8,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 64,
+        "size": 17,
+        "width": 14,
+        "rate": 13,
+        "amount": 17,
+        "seed": 2,
+        "c0": "#2a2236",
+        "c1": "#9f829f",
+        "c2": "#69406a",
+        "c3": "#b0228f",
+        "c4": "#fff1fc",
+        "c5": "#947a96",
+        "c6": "#653e67",
+        "c7": "#ffffff"
+      },
+      "label": "Reflective glass",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\nwy = y-cy\nfx = x*cos(tilt)+wy*sin(tilt)\nfy = -x*sin(tilt)+wy*cos(tilt)\nsurfaceAt(pos,ph) = -.5+size/100*sin(ph*tau-.9)*pos+.45*sin(pos*.85+ph*tau*3)\nd = hypot(fx,fy)\nneck = fy>=-11 && fy< -5 && abs(fx)<=2.6\nwall = if(neck,abs(fx)>1.5,d>6)\ndepth = wy-surfaceAt(x,t)\nlit = (-fx*.75-fy*.66)/max(1,d)\nshade = if(lit>.82,4,if(lit>.3,5,if(depth>0,3,6)))\nindex = if(wall,if(neck,if(fx<0,1,2),shade),0)\nalpha = d<=7 || neck",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 9,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 64,
+        "size": 17,
+        "width": 14,
+        "rate": 13,
+        "amount": 17,
+        "seed": 2,
+        "c0": "#1a0516",
+        "c1": "#3d0a33",
+        "c2": "#701560",
+        "c3": "#b0228f",
+        "c4": "#f53cd1",
+        "c5": "#ff86e6",
+        "c6": "#ffd2f6",
+        "c7": "#ffffff"
+      },
+      "label": "Level and meniscus",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\nwy = y-cy\nfx = x*cos(tilt)+wy*sin(tilt)\nfy = -x*sin(tilt)+wy*cos(tilt)\nsurfaceAt(pos,ph) = -.5+size/100*sin(ph*tau-.9)*pos+.45*sin(pos*.85+ph*tau*3)\nd = hypot(fx,fy)\nneck = fy>=-11 && fy< -5 && abs(fx)<=2.6\nwall = if(neck,abs(fx)>1.5,d>6)\ndepth = wy-surfaceAt(x,t)\ncore = 1-hypot(x*.85,wy-1.8)/7\ntone = if(core>.62,5,if(core>.38,4,if(core>.18,3,2)))\nk = tone+(depth<1.9 && tone<5)-(x>1.5 && wy>2)\nindex = if(depth<.9,if(x< -1.5 && x> -4.5,7,6),clamp(k,2,6))\nalpha = d<=7 && wall==0 && neck==0 && depth>0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 10,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        8,
+        9
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fill flask"
+    },
+    {
+      "id": 11,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        10,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fill flask"
+    },
+    {
+      "id": 12,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#120d1a",
+        "width": 1
+      },
+      "label": "Bottle outline"
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 24,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Reflected arc and pinpoint · spawn",
+      "expressions": {
+        "seed": "potionSeed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 17,
+        "rate": 13,
+        "width": 14,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Reflected arc and pinpoint · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\na = 3.45+id*.04\ndx = if(id==23,round(2*cos(tilt)+3*sin(tilt)),floor(cos(a+tilt)*4.8))\ndy = if(id==23,round(cy-3),floor(cy+sin(a+tilt)*4.8))\nindex = id!=23 && (a<=3.7 || a>=4.1)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe8fa",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Reflected arc and pinpoint",
+      "screenDither": true
+    },
+    {
+      "id": 16,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 10,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 700,
+        "variation": 600
+      },
+      "label": "Bubble births",
+      "expressions": {
+        "seed": "potionSeed"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "size": 17,
+        "rate": 13,
+        "width": 14,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Submerged bubbles",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\nsurfaceAt(pos,ph) = -.5+size/100*sin(ph*tau-.9)*pos+.45*sin(pos*.85+ph*tau*3)\nbx0 = -4+8*r0+sin(age*(5+4*r3)+r4*tau)*.7\nby0 = cy+5.5-(7+6*r2)*age\ntop = cy+surfaceAt(bx0,(stepTime+age)/period)\nlive = by0>top+.8\ninside = hypot(bx0,by0-cy)<=5.5\nradius = (.6+1.1*r1)*(.7+.5*progress)\nvisible = live && inside\ndx = bx0+.5\ndy = by0\nglow = .15\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffd2f6",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Underwater glow"
+    },
+    {
+      "id": 19,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "repeats": 8
+      },
+      "label": "Bubble pixels"
+    },
+    {
+      "id": 20,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 17,
+        "rate": 13,
+        "width": 14,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Bubble size and pop arcs",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\nsurfaceAt(pos,ph) = -.5+size/100*sin(ph*tau-.9)*pos+.45*sin(pos*.85+ph*tau*3)\nbx0 = -4+8*r0+sin(age*(5+4*r3)+r4*tau)*.7\nby0 = cy+5.5-(7+6*r2)*age\ntop = cy+surfaceAt(bx0,(stepTime+age)/period)\nlive = by0>top+.8\ninside = hypot(bx0,by0-cy)<=5.5\nradius = (.6+1.1*r1)*(.7+.5*progress)\nsmall = radius<.95\nk = clamp((top+.8-by0)/3,0,1)\na = pi+copy*.6\nbx = if(copy==1 || copy==3,1,if(copy==4,-1,0))\nby = if(copy==2 || copy==3,-1,if(copy==5,1,0))\narcX = if(copy<6,cos(a)*(1+k*2),if(copy==6,-1,1.5))\narcY = if(copy<6,-.5+sin(a)*(1+k*2)*.5,if(copy==6,-1.5-k*3,-2-k*4))\nvisible = if(live,inside && copy<if(small,1,if(radius>1.4,6,4)),k<1)\ndx = bx0+if(live,bx,arcX)\ndy = if(live,by0+by,top+arcY)\nbubble = if(small,0,if(copy==0,1,if(copy==2,2,if(copy==4,3,if(copy==5,4,0)))))\nindex = if(live,bubble,if(copy<6,if(k<.5,2,0),if(copy==6,0,2)))\nalpha = if(live,1,if(copy<6,1.2-k,1-k))",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_ink",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "c0": "#ffd2f6",
+        "c1": "#b0228f",
+        "c2": "#ffffff",
+        "c3": "#ff86e6",
+        "c4": "#f53cd1",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Bubbles and flecks",
+      "screenDither": true
+    },
+    {
+      "id": 22,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Light through the flask · spawn",
+      "expressions": {
+        "seed": "potionSeed"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "size": 17,
+        "rate": 13,
+        "width": 14,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Light through the flask · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\ndy = cy+if(id,2,1.5)\nscale = if(id,10,26)/16\nindex = id\nglow = if(id,.38+.08*sin(t*tau*2),.22)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 24,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#f53cd1",
+        "c1": "#ff86e6",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Light through the flask",
+      "screenDither": true
+    },
+    {
+      "id": 25,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Glass glint · spawn",
+      "expressions": {
+        "seed": "potionSeed"
+      }
+    },
+    {
+      "id": 26,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "size": 17,
+        "rate": 13,
+        "width": 14,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Glass glint · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\ntilt = rate/100*sin(t*tau+.4)\ng = ((t+.2)%.5)/.5\nvisible = g<.16\ndx = -4\ndy = floor(cy-4)\nscale = 2.6*sin(g/.16*pi)\nindex = 0\nglow = .4",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "tiltPct",
+        "size": "sloshPct"
+      }
+    },
+    {
+      "id": 27,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Glass glint",
+      "screenDither": true
+    },
+    {
+      "id": 28,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        12,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Bubbling flask"
+    },
+    {
+      "id": 29,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        28,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Bubbling flask"
+    },
+    {
+      "id": 30,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        29,
+        21
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Bubbling flask"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        30,
+        24
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Bubbling flask"
+    },
+    {
+      "id": 32,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        31,
+        27
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Bubbling flask"
+    },
+    {
+      "id": 33,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        6,
+        32
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Potion"
+    }
+  ],
+  "frames": 72,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "potionSeed": [
+      5
+    ],
+    "hoverPx": [
+      17
+    ],
+    "bobTenths": [
+      14
+    ],
+    "tiltPct": [
+      13
+    ],
+    "sloshPct": [
+      17
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 28,
+      "y": 64
+    }
+  ]
+}

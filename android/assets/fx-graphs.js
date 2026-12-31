@@ -1318,6 +1318,135 @@ glow = .5`,{shape:'Glint',c0:'#ffffff'});
     doc.output=back?stack('Star and rays',back,front):front;
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar};
+  const mixInk=(a,b,t)=>'#'+[1,3,5].map(i=>{
+    const x=parseInt(a.slice(i,i+2),16),y=parseInt(b.slice(i,i+2),16);
+    return Math.floor(x+(y-x)*t).toString(16).padStart(2,'0');
+  }).join('');
+  function potion(E,part,palette){
+    const C=palette||['#1a0516','#3d0a33','#701560','#b0228f','#f53cd1','#ff86e6','#ffd2f6','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Potion · Sloshing brew',56,72,28,64,72,C,
+      {potionSeed:[5],hoverPx:[17],bobTenths:[14],tiltPct:[13],sloshPct:[17]});
+    const knobs={amount:17,width:14,rate:13,size:17};
+    const bind={amount:'hoverPx',width:'bobTenths',rate:'tiltPct',size:'sloshPct'};
+    const pose=`
+period = frames/fps
+t = stepTime/period
+cy = -amount-width/10*sin(t*tau)
+tilt = rate/100*sin(t*tau+.4)`;
+    const waves=`
+surfaceAt(pos,ph) = -.5+size/100*sin(ph*tau-.9)*pos+.45*sin(pos*.85+ph*tau*3)`;
+    const origin={origin:'Top left',x:28,y:64};
+    const paint=(label,count,rule,style)=>particles(label,{count},'potionSeed',knobs,pose+rule,bind,style);
+    let back;
+    if(part!=='front'){
+      const shadow=surface('Flask shadow',{...knobs,c0:'#0b0814'},`${pose}
+u0 = abs(x)/7.5
+shade = (.8-(-cy-amount+1.4)*.06)*(1-u0*u0)
+row = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))
+index = 0
+alpha = u0<=1 && shade*row>bayer(screenX,py)
+d = pow(x/18,2)+pow((y-.5)/3,2)
+emitIndex = 5
+emitPower = if(d<1,pow(1-sqrt(d),2)*.3,0)`,bind);
+      const src=add('particle_emit','Cork vapor',[],{...origin,mode:'Cycle',count:7,life:1200,variation:600},null,{seed:'potionSeed+1'});
+      const repeat=add('particle_repeat','Wisp history',[src],{repeats:9});
+      const path=add('particle_rule','Curl and dissipate',[repeat],knobs,`${pose}
+a = age-copy*.04
+k = (1-a/life)*min(1,a/.15)*(1-copy/9)
+visible = a>=0
+dx = -1+2*r4+sin(a*(3+1.5*r1)+r2*tau)*(.8+a*3.2)*if(r0<.5,-1,1)
+dy = cy-17-a*(11+5*r3)
+index = if(copy==0,0,if(copy<3,1,2))
+alpha = k*1.4
+glow = if(copy==0,.3*k,0)`,bind);
+      const trail=add('particle_paint','Vapor and glow',[path],{shape:'Pixel',c0:'#ffffff',c1:C[6],c2:C[5],intensity:100,radiusLight:4,lightColor:C[5]});
+      doc.nodes[trail-1].screenDither=true;
+      back=stack('Vapor and floor',shadow,trail);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const glass='#2a2236',white='#ffffff';
+    const frame=`${pose}
+wy = y-cy
+fx = x*cos(tilt)+wy*sin(tilt)
+fy = -x*sin(tilt)+wy*cos(tilt)`;
+    const bulb=`${frame}${waves}
+d = hypot(fx,fy)
+neck = fy>=-11 && fy< -5 && abs(fx)<=2.6
+wall = if(neck,abs(fx)>1.5,d>6)
+depth = wy-surfaceAt(x,t)`;
+    const cork=surface('Stopper and lip',{...knobs,c0:'#4e2c16',c1:'#7a4a26',c2:'#a8703a',c3:'#d09a5a',
+      c4:mixInk(white,C[6],.4),c5:mixInk(glass,C[5],.45)},`${frame}
+stopper = fy< -12.5 && fy>=-16 && abs(fx)<=2.2
+lip = fy>=-12.5 && fy< -11 && abs(fx)<=3.4
+index = if(lip,if(fx<0,4,5),if(fy< -15,3,if(fx<-.6,2,if(fx>1,0,1))))
+alpha = stopper || lip`,bind);
+    const shell=surface('Reflective glass',{...knobs,c0:glass,c1:mixInk(glass,C[6],.55),c2:mixInk(glass,C[5],.3),
+      c4:mixInk(white,C[6],.3),c5:mixInk(glass,C[6],.5),c6:mixInk(glass,C[5],.28)},`${bulb}
+lit = (-fx*.75-fy*.66)/max(1,d)
+shade = if(lit>.82,4,if(lit>.3,5,if(depth>0,3,6)))
+index = if(wall,if(neck,if(fx<0,1,2),shade),0)
+alpha = d<=7 || neck`,bind);
+    const brew=surface('Level and meniscus',{...knobs,c7:white},`${bulb}
+core = 1-hypot(x*.85,wy-1.8)/7
+tone = if(core>.62,5,if(core>.38,4,if(core>.18,3,2)))
+k = tone+(depth<1.9 && tone<5)-(x>1.5 && wy>2)
+index = if(depth<.9,if(x< -1.5 && x> -4.5,7,6),clamp(k,2,6))
+alpha = d<=7 && wall==0 && neck==0 && depth>0`,bind);
+    const flask=add('outline','Bottle outline',[stack('Fill flask',shell,brew,cork)],{position:'Outside · diamond',color:'#120d1a'});
+    const highlight=paint('Reflected arc and pinpoint',24,`
+a = 3.45+id*.04
+dx = if(id==23,round(2*cos(tilt)+3*sin(tilt)),floor(cos(a+tilt)*4.8))
+dy = if(id==23,round(cy-3),floor(cy+sin(a+tilt)*4.8))
+index = id!=23 && (a<=3.7 || a>=4.1)`,{c0:white,c1:mixInk(white,C[6],.5),intensity:0});
+    const src=add('particle_emit','Bubble births',[],{...origin,mode:'Cycle',count:10,life:700,variation:600},null,{seed:'potionSeed'});
+    const rise=`${pose}${waves}
+bx0 = -4+8*r0+sin(age*(5+4*r3)+r4*tau)*.7
+by0 = cy+5.5-(7+6*r2)*age
+top = cy+surfaceAt(bx0,(stepTime+age)/period)
+live = by0>top+.8
+inside = hypot(bx0,by0-cy)<=5.5
+radius = (.6+1.1*r1)*(.7+.5*progress)`;
+    const lit=add('particle_rule','Submerged bubbles',[src],knobs,`${rise}
+visible = live && inside
+dx = bx0+.5
+dy = by0
+glow = .15
+index = 0`,bind);
+    const lights=add('particle_paint','Underwater glow',[lit],{shape:'Light',radiusLight:3,c0:C[6],intensity:100});
+    const repeat=add('particle_repeat','Bubble pixels',[src],{repeats:8});
+    const fizz=add('particle_rule','Bubble size and pop arcs',[repeat],knobs,`${rise}
+small = radius<.95
+k = clamp((top+.8-by0)/3,0,1)
+a = pi+copy*.6
+bx = if(copy==1 || copy==3,1,if(copy==4,-1,0))
+by = if(copy==2 || copy==3,-1,if(copy==5,1,0))
+arcX = if(copy<6,cos(a)*(1+k*2),if(copy==6,-1,1.5))
+arcY = if(copy<6,-.5+sin(a)*(1+k*2)*.5,if(copy==6,-1.5-k*3,-2-k*4))
+visible = if(live,inside && copy<if(small,1,if(radius>1.4,6,4)),k<1)
+dx = bx0+if(live,bx,arcX)
+dy = if(live,by0+by,top+arcY)
+bubble = if(small,0,if(copy==0,1,if(copy==2,2,if(copy==4,3,if(copy==5,4,0)))))
+index = if(live,bubble,if(copy<6,if(k<.5,2,0),if(copy==6,0,2)))
+alpha = if(live,1,if(copy<6,1.2-k,1-k))`,bind);
+    const bubbles=add('particle_ink','Bubbles and flecks',[fizz],{c0:C[6],c1:C[3],c2:white,c3:C[5],c4:C[4]});
+    doc.nodes[bubbles-1].screenDither=true;
+    const glow=paint('Light through the flask',2,`
+dy = cy+if(id,2,1.5)
+scale = if(id,10,26)/16
+index = id
+glow = if(id,.38+.08*sin(t*tau*2),.22)`,{shape:'Light',radiusLight:16,c0:C[4],c1:C[5]});
+    const glint=paint('Glass glint',1,`
+g = ((t+.2)%.5)/.5
+visible = g<.16
+dx = -4
+dy = floor(cy-4)
+scale = 2.6*sin(g/.16*pi)
+index = 0
+glow = .4`,{shape:'Glint',c0:white});
+    const front=stack('Bubbling flask',flask,highlight,lights,bubbles,glow,glint);
+    doc.output=back?stack('Potion',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

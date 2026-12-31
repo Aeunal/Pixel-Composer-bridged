@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "pickups/potion":{"palette":["#1a0516","#3d0a33","#701560","#b0228f","#f53cd1","#ff86e6","#ffd2f6","#ffffff"],"seed":5},
     "pickups/power-star":{"palette":["#2a1604","#5e3208","#a05c0c","#e09414","#ffc626","#ffe866","#fff8c4","#ffffff"],"seed":9},
     "shadow/eclipse":{"palette":["#06040b","#150c26","#2a1150","#461a84","#6f2cc0","#9d5cec","#cfa6ff","#f6eaff"],"pearl":["#5a4f8a","#a99be0","#e6defa","#fffaf2"],"seed":3},
     "pickups/key-glint":{"palette":["#0e1018","#222838","#3c4660","#5e6d8e","#8c9cbc","#bccae2","#e6eeff","#ffffff"],"seed":7},
@@ -26,6 +27,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'pickups/potion':(part,palette)=>G.potion(E,part,palette),
     'pickups/power-star':(part,palette)=>G.powerStar(E,part,palette),
     'shadow/eclipse':(part,palette,tints)=>G.eclipse(E,part,palette,tints),
     'pickups/key-glint':(part,palette)=>G.keyGlint(E,part,palette),
@@ -43,6 +45,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'pickups/potion':{example:'Potion · Sloshing brew',inputs:{seed:'potionSeed'},evidence:'72 frames at 30 fps. Flask, sloshing fluid, vapor, bubbles, shadow and glints.'},
     'pickups/power-star':{example:'Power Star · Twin beats',inputs:{seed:'starSeed'},evidence:'48 frames at 30 fps. Ridges, rotating rays, twinkles, sparks and shadow.'},
     'shadow/eclipse':{example:'Eclipse · Pearl corona',inputs:{seed:'moonSeed'},colors:{palette:8,pearl:4},evidence:'120 frames at 30 fps. Twinkles, polar strokes, diamond rays and masked illumination.'},
     'pickups/key-glint':{example:'Key Glint · Rocking silver',inputs:{seed:'keySeed'},evidence:'60 frames at 30 fps. Rocking key, shadow, traveling glint, spark trails and lights.'},
