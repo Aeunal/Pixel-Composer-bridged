@@ -72,3 +72,9 @@ Each field allows 4096 characters, 48 lines, 192 expanded operations and four ne
 Use **Generate → Pixel stamp** for small indexed drawings. In **Edit pixel stamp**, tap a color or the eraser, then draw in a pose. Duplicate a pose before changing its silhouette. **Apply stamp** records one undo step. **Cancel** discards changes. The node's eight color inputs affect all poses. Choose Fixed, Cycle with a frame hold, or Seeded.
 
 In a saved node, each row contains palette indices 0 through 7 and dots for transparent cells. Blank lines separate up to 32 poses. Each pose has equal-width rows, at most 64 × 64 pixels. Total text is limited to 16,384 characters.
+
+## Cutting planes and projected paths
+
+[Crystal Shard](examples/Crystal-Shard.pcm.json) demonstrates both nodes. Select **Body, cap and chipped faces → Edit cutting planes**. Set a plane's direction, offset and finish. Duplicate a plane and move it inward to chip another corner. Each half space keeps points whose dot product with the plane normal is at most its offset. Like Facet map, Convex cuts outputs lighting in red, face ID in green and a lower-face flag in blue. A Field filter applies the palette.
+
+**Light climbing fractures → Edit path segments** edits 3D endpoints in object coordinates, with positive Y pointing up. Match the turn, roll, tilt and bob of the solid to keep the lines attached. The connected surface clips the projected marks. Exclude color also skips the specified RGB. The original surface is a separate branch that can be shaded independently. Apply geometry makes one undoable change. A node accepts up to 48 planes or 96 line segments.

@@ -136,6 +136,18 @@ const Registry=(()=>{
     lightX:num('Light X %',-55,-100,100),lightY:num('Light Y %',72,-100,100),lightZ:num('Light Z %',42,-100,100),
     gain:num('Diffuse %',100,0,200),reflection:num('Reflection %',60),sharpness:num('Shininess',18,1,200),specular:num('Specular %',60)
   });
+  const motion3D={
+    origin:choice('Origin',['Canvas center','Top left']),x:num('Center X px',0,-2048,2048),y:num('Center Y px',0,-2048,2048),
+    bob:num('Bob × 10',0,-320,320),tilt:num('Tilt rad × 100',0,-157,157),roll:num('Roll rad × 100',0,-628,628),
+    yaw:num('Yaw rad × 100',0,-628,628),rock:num('Rock rad × 100',0,-628,628),spin:num('Spin ° / cycle',0,-1440,1440)
+  };
+  const {lightX,lightY,lightZ,gain,reflection,sharpness,specular}=types.facet_map.params;
+  types.cut_hull=source('Convex cuts',{...motion3D,extent:num('Clip radius px',32,1,128),lightX,lightY,lightZ,gain,reflection,sharpness,specular});
+  types.path_light=effect('Projected paths',{...motion3D,clip:choice('Surface clip',['Alpha','Exclude color']),
+    block:color('Skip color','#181524'),dim:color('Dim','#ffa838'),mid:color('Mid','#ffd890'),hot:color('Hot','#ffffff'),
+    lower:num('Low Y px',-9,-256,256),span:num('Height px',22,1,512),width:num('Pulse width %',14,1,200),
+    cycles:num('Pulses',2,1,24),start:num('Start %',-30,-300,300),travel:num('Travel %',170,-600,600),
+    ambient:num('Base %',30),gain:num('Glow %',16,0,200)});
   types.math_field=source('Math field',ports);
   types.field_filter=effect('Field filter',ports);
   const location={origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
@@ -156,7 +168,7 @@ const Registry=(()=>{
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
-    '3D & light':['facet_map','radial_light','segment_light','ring_light','light_pass','light_mask','material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
+    '3D & light':['cut_hull','path_light','facet_map','radial_light','segment_light','ring_light','light_pass','light_mask','material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
     'Simulation':['smoke_domain','smoke_add','cache_frames','feedback_in','life','smoke_density','frame_history']
   };
   const mappings={

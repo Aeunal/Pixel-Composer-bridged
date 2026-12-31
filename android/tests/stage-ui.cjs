@@ -219,6 +219,18 @@ module.exports=async(page,assert)=>{
       await page.screenshot({path:'layer-source.png'});
       await tap('Open graph');await page.waitForSelector('.sourceActions');
       assert.equal(await page.evaluate(()=>space),'graph');
+      if(id==='pickups/crystal-shard'){
+        for(const [type,label,input,value] of [['cut_hull','Edit cutting planes','Offset','2.5'],['path_light','Edit path segments','End Y','-3.5']]){
+          await page.evaluate(type=>choose(state.doc.nodes.find(n=>n.type===type).id),type);
+          const original=await page.evaluate(()=>current().field);
+          await tap(label);
+          await page.locator('#sheet').getByLabel(input,{exact:true}).fill(value);
+          await tap('Apply geometry');
+          assert.notEqual(await page.evaluate(()=>current().field),original);
+          await page.tap('#undo');
+          assert.equal(await page.evaluate(()=>current().field),original);
+        }
+      }
       if(id==='projectiles/arrow'){
         await page.evaluate(()=>choose(state.doc.nodes.find(n=>n.type==='pixel_stamp').id));
         const stamp=()=>page.evaluate(()=>current().field);

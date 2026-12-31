@@ -688,6 +688,7 @@ function inspect() {
   if(Particle.active(n.type)||n.id===state.doc.output&&state.doc.nodes.some(v=>Particle.active(v.type)))
     button(inspector,'Inspect particles',()=>inspectParticles(n),'tile primary','graph');
   if(n.id===state.doc.output)button(inspector,'Compare PixelFX',()=>FxPanel.show(state.doc),'tile','graph');
+  if(n.type==='cut_hull'||n.type==='path_light')button(inspector,n.type==='cut_hull'?'Edit cutting planes':'Edit path segments',()=>geometryEditor(n),'tile primary','graph');
   if(n.type==='pixel_stamp')button(inspector,'Edit pixel stamp',()=>stampEditor(n),'tile primary','graph');
   if(n.type==='particle_rule')button(inspector,'Edit particle rule',()=>fieldEditor(n),'tile','graph');
   if(Fields.active(n.type))button(inspector,'Edit field',()=>fieldEditor(n),'tile primary','graph');
@@ -960,6 +961,52 @@ function inspectParticles(n){
     }catch(e){summary.textContent=e.message;}
   }
   pick.onchange=()=>update(true);seek.oninput=id.oninput=copy.oninput=()=>update();update(true);
+}
+function geometryEditor(n){
+  const planes=n.type==='cut_hull',rows=Spatial.rows(n.type,n.field);
+  panel(planes?'Edit cutting planes':'Edit path segments');
+  const bar=el(sheet,'div','row'),select=el(bar,'select');
+  select.setAttribute('aria-label',planes?'Cut plane':'Path segment');
+  const group=el(sheet,'div','grid');
+  const names=planes?['Normal X','Normal Y','Normal Z','Offset','Finish']:['Start X','Start Y','Start Z','End X','End Y','End Z'];
+  const finishes=['Table','Facet','Facet 2','Belt','Lower','Lower 2','Prism','Cap','Point','Fracture','Chip'];
+  function show(){
+    const row=rows[select.selectedIndex];
+    group.replaceChildren();
+    names.forEach((name,i)=>{
+      const label=el(group,'label','tile',name);
+      const finish=planes&&i===4;
+      const input=el(label,finish?'select':'input');
+      input.setAttribute('aria-label',name);
+      if(finish)finishes.forEach((name,j)=>el(input,'option','',name).value=String(j));
+      else Object.assign(input,{type:'number',min:-256,max:256,step:'any'});
+      input.value=row[i];
+      input.oninput=()=>row[i]=input.value===''?NaN:Number(input.value);
+    });
+  }
+  function refresh(i){
+    select.replaceChildren();
+    rows.forEach((_,j)=>el(select,'option','',(planes?'Plane ':'Segment ')+(j+1)));
+    select.selectedIndex=i;show();
+  }
+  select.onchange=show;
+  button(bar,'Duplicate',()=>{
+    if(rows.length>=(planes?48:96))return toast('Geometry limit reached');
+    rows.push(rows[select.selectedIndex].slice());refresh(rows.length-1);
+  });
+  button(bar,'Remove',()=>{
+    if(rows.length===1)return toast('Keep at least one row');
+    rows.splice(select.selectedIndex,1);refresh(0);
+  });
+  el(sheet,'p','',planes?'Each plane keeps points where the dot product of the normal and the position is at most Offset.':'Use object coordinates with Y pointing up. Duplicate a segment to extend the path.');
+  const actions=el(sheet,'div','row');
+  button(actions,'Cancel',closePanel);
+  button(actions,'Apply geometry',()=>{
+    const data=rows.map(row=>row.join(' ')).join('\n');
+    try{Spatial.rows(n.type,data);}catch(err){toast(err.message);return;}
+    closePanel();edit(()=>{n.field=data;});
+  },'primary');
+  refresh(0);
 }
 function stampEditor(n){
   panel('Edit pixel stamp');

@@ -9,6 +9,7 @@ const Spatial=(()=>{
     const by=new Map(doc.nodes.map(n=>[n.id,n.type]));
     for(const n of doc.nodes){
       const t=n.type,inputs=n.inputs.map(i=>by.get(i));
+      if(t==='cut_hull'||t==='path_light')rows(t,n.field);
       if(t==='smoke_add'&&inputs[0]!=='smoke_domain')throw Error('Connect a Smoke Domain');
       if(t==='smoke_density'&&n.renderParams?.linkedDomain&&inputs[0]!=='smoke_add')throw Error('Connect an emitter');
       if(t==='scene3d'&&(!inputs.length||inputs.length>32||inputs.some(s=>!object(s))))throw Error('Scene inputs require meshes or scenes');
@@ -123,9 +124,74 @@ const Spatial=(()=>{
   // Orthographic convex cuts. Adapted from Patch PixelFX pickups/_lib.js
   // (MIT, see pixelfx/NOTICE.md). A facet map is a surface, independent
   // of the project palette, outline, material edges and surrounding light.
+  // A hull stores oriented half spaces (nx, ny, nz, offset, finish).
+  // Projected paths store independent pairs of 3D endpoints. Both use
+  // the same object-space convention so paths can follow rocking solids.
+  const geometryDefaults={
+    cut_hull:'1 0 0 4 6\n-1 0 0 4 6\n0 1 0 5 7\n0 -1 0 5 8\n0 0 1 3 6\n0 0 -1 3 6',
+    path_light:'-2 -2 0 0 0 0\n0 0 0 2 2 0'
+  };
+  function rows(type,data=geometryDefaults[type]){
+    const planes=type==='cut_hull';
+    if(typeof data!=='string'||data.length>16384)throw Error('Use at most 16,384 characters');
+    const lines=data.trim().split(/\r?\n/);
+    if(lines.length>(planes?48:96))throw Error('Too many geometry rows');
+    return lines.map((s,i)=>{
+      const row=s.trim().split(/\s+/).map(Number);
+      if(row.length!==(planes?5:6)||!row.every(x=>Number.isFinite(x)&&Math.abs(x)<=256))
+        throw Error('Expected '+(planes?5:6)+' numbers from −256 to 256 on row '+(i+1));
+      if(planes&&(!Math.hypot(...row.slice(0,3))||!Number.isInteger(row[4])||row[4]<0||row[4]>10))
+        throw Error('Use a nonzero normal and finish 0 to 10 on row '+(i+1));
+      return row;
+    });
+  }
+  function pose(p,w,h,time){
+    const t=time*Math.PI*2;
+    const turn=p.yaw/100+p.rock/100*Math.sin(t)+time*p.spin*Math.PI/180;
+    const center=p.origin==='Canvas center';
+    return {turn,X:p.x+(center?Math.floor(w/2):0),
+      Y:p.y-p.bob/10*Math.sin(t)+(center?Math.floor(h/2):0),
+      ca:Math.cos(p.roll/100),sa:Math.sin(p.roll/100)};
+  }
+  function pathLight(n,w,h,time,src,reuse){
+    const p=n.p,{turn,X,Y,ca,sa}=pose(p,w,h,time);
+    const cs=Math.cos(turn),sn=Math.sin(turn),ct=Math.cos(p.tilt/100),st=Math.sin(p.tilt/100);
+    const L=typeof module==='undefined'?Lighting:require('./lighting');
+    const base=new Uint8ClampedArray(w*h*4),light=new Uint8ClampedArray(base.length);
+    const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+    const colors=[p.dim,p.mid,p.hot,p.block].map(rgb);
+    const pos=(time*p.cycles%1)*p.travel/100+p.start/100;
+    function project(u,v,z){
+      const x=u*ca-v*sa,y=u*sa+v*ca;
+      return [X+x*cs-z*sn,Y-(y*ct-(x*sn+z*cs)*st)];
+    }
+    for(const [ax,ay,az,bx,by,bz] of rows(n.type,n.field)){
+      const [x0,y0]=project(ax,ay,az),[x1,y1]=project(bx,by,bz);
+      const count=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)*2));
+      for(let j=0;j<=count;j++){
+        const u=j/count,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u,height=ay+(by-ay)*u;
+        const col=Math.floor(x),row=Math.floor(y),i=(row*w+col)*4;
+        if(col<0||col>=w||row<0||row>=h||!src[i+3])continue;
+        if(p.clip==='Exclude color'&&colors[3].every((c,k)=>src[i+k]===c))continue;
+        const delta=((height-p.lower)/p.span-pos)/(p.width/100);
+        const power=p.ambient/100+Math.exp(-delta*delta);
+        base.set(colors[power>.9?2:power>.55?1:0],i);base[i+3]=255;
+        if(j%4===0&&power>.5)L.emit(light,w,h,'radial_light',x+.5,y+.5,2+3*power,colors[0],p.gain/100*power);
+      }
+    }
+    return L.pack(base,light,reuse);
+  }
+  function grain(x,y){
+    let h=0x9e3779b9;
+    for(const k of [x,y,43]){
+      h=Math.imul(h^k,0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);h^=h>>>16;
+    }
+    return (h>>>0)/4294967296;
+  }
   function facets(n,w,h,time,out){
     const p=n.p;
-    const turn=p.yaw*Math.PI/180+time*Math.PI/180*p.spin;
+    const hull=n.type==='cut_hull'?pose(p,w,h,time):null;
+    const turn=hull?hull.turn:p.yaw*Math.PI/180+time*Math.PI/180*p.spin;
     const lean=p.tilt/100,ct=Math.cos(lean),st=Math.sin(lean);
     const cs=Math.cos(turn),sn=Math.sin(turn);
     const r=p.radius/10,top=p.crown/10,belt=p.band/20,base=p.depth/10;
@@ -139,26 +205,37 @@ const Spatial=(()=>{
     // Precompute the material response and ray coefficients once per plane.
     function plane(nx,ny,nz,d,kind){
       const x=nx*cs-nz*sn,z=nx*sn+nz*cs;
-      const lower=kind===4,y=lower?-ny*p.reflection/100:ny;
+      const lower=kind===4||kind===5||kind===8,y=lower?-ny*p.reflection/100:ny;
       const length=Math.hypot(x,y,z)||1;
       const diffuse=Math.max(0,(x*lx+y*ly+z*lz)/length);
       const gloss=Math.pow(Math.max(0,(x*hx+y*hy+z*hz)/length),p.sharpness);
-      const light=lower ? .02+.72*Math.pow(diffuse,2.4):kind===3 ? .12+.4*diffuse:.04+.66*Math.pow(diffuse,1.8);
-      const tone=light*p.gain/100-(kind===0 ? .04:0)+gloss*p.specular/100;
+      let light=lower ? .02+.72*Math.pow(diffuse,2.4):kind===3 ? .12+.4*diffuse:.04+.66*Math.pow(diffuse,1.8);
+      if(kind===6)light=.16+.66*Math.pow(Math.max(0,(x*lx+z*lz)/(Math.hypot(lx,lz)||1)),1.3);
+      if(kind===7)light=.22+.62*Math.pow(diffuse,1.2);
+      if(kind===9)light=.62+.25*diffuse;
+      if(kind===10)light=.3+.5*diffuse;
+      const tone=light*(kind===9?1:p.gain/100)-(kind===0 ? .04:0)+gloss*p.specular/100;
       const level=gloss>.8?(lower?6:7):Math.max(1,Math.min(6,Math.round(1+tone*5.6)));
-      planes.push({x,ny,z,d,nd:ny*-st+z*-ct,level,kind,id:planes.length+1});
+      planes.push({x,ny,z,d,nd:ny*-st+z*-ct,level,kind,lower,tone,gloss,id:planes.length+1});
     }
-    plane(0,1,0,top+belt,0);
-    const crown=Math.atan2(top,r*(1-p.table/100)),tip=Math.atan2(base,r);
-    for(let i=0;i<2*p.sides;i++){
-      const a=i*Math.PI/p.sides,u=Math.cos(a),v=Math.sin(a),half=i%2;
-      const c=half?Math.min(1.45,crown+p.bevel/100):crown,b=half?tip-.1:tip;
-      plane(Math.sin(c)*u,Math.cos(c),Math.sin(c)*v,r*Math.sin(c)*(half?1.012:1)+belt*Math.cos(c),1);
-      plane(u,0,v,r,3);
-      plane(Math.sin(b)*u,-Math.cos(b),Math.sin(b)*v,r*Math.sin(b)*(half?1.03:1)+belt*Math.cos(b),4);
+    if(hull){
+      for(const [nx,ny,nz,d,kind] of rows(n.type,n.field)){
+        const length=Math.hypot(nx,ny,nz);
+        plane((nx*hull.ca-ny*hull.sa)/length,(nx*hull.sa+ny*hull.ca)/length,nz/length,d/length,kind);
+      }
+    }else{
+      plane(0,1,0,top+belt,0);
+      const crown=Math.atan2(top,r*(1-p.table/100)),tip=Math.atan2(base,r);
+      for(let i=0;i<2*p.sides;i++){
+        const a=i*Math.PI/p.sides,u=Math.cos(a),v=Math.sin(a),half=i%2;
+        const c=half?Math.min(1.45,crown+p.bevel/100):crown,b=half?tip-.1:tip;
+        plane(Math.sin(c)*u,Math.cos(c),Math.sin(c)*v,r*Math.sin(c)*(half?1.012:1)+belt*Math.cos(c),1);
+        plane(u,0,v,r,3);
+        plane(Math.sin(b)*u,-Math.cos(b),Math.sin(b)*v,r*Math.sin(b)*(half?1.03:1)+belt*Math.cos(b),4);
+      }
     }
     const result=out?out.fill(0):new Uint8ClampedArray(w*h*4);
-    const extent=Math.ceil(r*1.25+top+base+belt)+1;
+    const extent=hull?p.extent:Math.ceil(r*1.25+top+base+belt)+1;
     for(let row=Math.max(0,Y-extent);row<Math.min(h,Y+extent);row++){
       const sy=Y-row-.5,oy=sy*ct,oz=-sy*st;
       pixel:for(let col=Math.max(0,X-extent);col<Math.min(w,X+extent);col++){
@@ -178,14 +255,16 @@ const Spatial=(()=>{
         }
         if(!hit)continue;
         const i=(row*w+col)*4;
-        result[i]=hit.level*32;
+        const rough=hit.kind===10&&hit.gloss<=.8;
+        const value=rough?hit.tone+(grain(col-X,row-Y)-.5)*.08*p.gain/100:0;
+        result[i]=(rough?Math.max(1,Math.min(6,Math.round(1+value*5.6))):hit.level)*32;
         result[i+1]=hit.id;
-        result[i+2]=hit.kind===4?255:0;
+        result[i+2]=hit.lower?255:0;
         result[i+3]=255;
       }
     }
     return result;
   }
-  return {facets,isStage,validate,compile,draw,view};
+  return {rows,pathLight,facets,isStage,validate,compile,draw,view};
 })();
 if(typeof module!=='undefined')module.exports=Spatial;

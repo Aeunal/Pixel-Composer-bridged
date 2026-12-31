@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.49.0
+## Composer Preview 0.50.0
+
+[Crystal Shard](examples/Crystal-Shard.pcm.json) exposes editable cutting planes and fracture segments. See [Cutting planes and projected paths](FIELDS.md#cutting-planes-and-projected-paths).
 
 [Power Star](examples/Power-Star.pcm.json) and [Potion](examples/Potion.pcm.json) are now editable, from their floor shadows to their light and particle passes.
 

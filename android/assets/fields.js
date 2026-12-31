@@ -127,6 +127,7 @@ const Fields=(()=>{
     for(const n of doc.nodes){
       if(n.fieldClock!==undefined&&(!Array.isArray(n.fieldClock)||n.fieldClock.length!==3||
         !n.fieldClock.every(Number.isInteger)||n.fieldClock[1]<1||n.fieldClock[2]<1))throw Error('Invalid field clock');
+      if(n.type==='cut_hull'||n.type==='path_light')continue; // Spatial validates the bounded geometry rows.
       if(n.type==='pixel_stamp'){stamps(n.field);continue;}
       if(n.type==='particle_rule')continue;
       if(!active(n.type)){if(n.field!==undefined)throw Error('Formula needs a field node');continue;}

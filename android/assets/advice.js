@@ -26,6 +26,8 @@ const NodeGuide=(()=>{
   ].map(([name,tags,chain,tip])=>({name,tags,nodes:chain.split(' '),tip}));
   const descriptions={
     pixel_stamp:'Paint independent small indexed shapes with eight editable colors. Use a fixed pose, cycle, or choose a pose by frame and seed.',
+    cut_hull:'Shape a convex object by editing plane normals, offsets and finishes. Red encodes light, green identifies each face, blue marks lower facets. Connect a Field filter to apply colors.',
+    path_light:'Project line segments onto the connected silhouette. Edit segment endpoints in object coordinates. Adjust the pulse and the glow independently.',
     facet_map:'Orthographic convex cut. Red is the light level times 32, green identifies each plane and blue flags lower facets. Connect a Field filter to color the result.',
     particle_ink:'Draw a pixel per particle using rule index 0 through 7. Alpha controls screen-space dithering.',
     particle_volume:'Merge particle density into a softly shaded surface. Adjust the radius, palette steps, opacity ceiling and blur for a wisp or a dense plume.',
@@ -181,6 +183,16 @@ const NodeGuide=(()=>{
       unit=key==='pose'?'index':key==='seed'?'seed':key==='hold'?'frames':'px';
       hint={pose:'Zero-based pose in Fixed or Cycle mode.',hold:'Frames to hold a pose in Cycle mode.',seed:'Chooses a deterministic pose each frame in Seeded mode.',
         x:'Horizontal offset from the selected origin.',y:'Vertical offset from the selected origin.'}[key];
+    }
+    else if((id==='cut_hull'||id==='path_light')&&s.type==='integer'){
+      unit=['x','y','extent','span','lower'].includes(key)?'px':key==='bob'?'px × 10':['tilt','roll','yaw','rock'].includes(key)?'rad × 100':
+        key==='spin'?'degrees':key==='cycles'?'cycles':key==='sharpness'?'exponent':'%';
+      hint=({x:'Center offset to the right.',y:'Center offset downward.',extent:'Clip the ray test to this distance from the center.',
+        spin:'Full rotation over one cycle.',bob:'Vertical oscillation in tenths of a pixel.',tilt:'Camera elevation.',yaw:'Starting turn.',rock:'Alternating turn amplitude.',
+        roll:'Object tilt before turning.',span:'Height covered by one pulse.',lower:'Object-space Y where a pulse starts.',cycles:'Repeats per loop.',
+        width:'Pulse width relative to height.',start:'Initial pulse position.',travel:'Pulse travel per repeat.',ambient:'Base brightness of the path.',
+        gain:id==='cut_hull'?'Diffuse response.':'Strength of path emission.',lightX:'Light from the right.',lightY:'Light from above.',lightZ:'Light from in front.',
+        reflection:'Reflection on lower faces.',specular:'Specular brightness.',sharpness:'Higher values narrow the highlight.'})[key];
     }
     else if(id==='facet_map'&&s.type==='integer'){
       const dims={radius:'Distance to each belt face',crown:'Height above the belt',depth:'Distance to the bottom point',band:'Thickness of the belt',bob:'Vertical oscillation amplitude'};

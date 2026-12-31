@@ -284,6 +284,23 @@ glow = .4`,{shape:'Glint',c0:'#ffffff'});
     }
     return doc;
   }
+  function facetColors(add,shape,C){
+    // Low to high colors. The white specular is independent of the ramp.
+    const colors=Object.fromEntries(C.map((color,i)=>['c'+i,color]));
+    // A pure specular is always white. Shared colors resolve to the
+    // first matching stop when the edge pass moves along the ramp.
+    const indices=C.map((color,i)=>C.findIndex(v=>v.toLowerCase()===(i===7?'#ffffff':color.toLowerCase())));
+    const first=indices.reduceRight((rest,k,i)=>k===i?rest:'if(tone=='+i+','+k+','+rest+')','tone');
+    return add('field_filter','Palette and facet edges',[shape],{...colors,c0:'#ffffff'},`
+tone = round(red*255/32)
+right = sample(px+1,py,1)
+below = sample(px,py+1,1)
+edge = (right>0 && right!=green) || (below>0 && below!=green)
+base = ${first}
+ridge = if(blue,max(1,base-1),min(7,base+1))
+index = if(edge && base>0,ridge,if(tone==7,0,tone))
+alpha = opacity`);
+  }
   function gem(E,part,palette){
     const C=palette||['#16040e','#3e0a1e','#760e2e','#b8163c','#ec3250','#ff7482','#ffc4c8','#ffffff'];
     const {doc,surface,particles,stack,add}=build(E,'Gem Spin · Facets',64,64,32,56,72,C,
@@ -333,21 +350,7 @@ glow = .14
 index = 0`,{shape:'Light',c0:C[3],radiusLight:26});
     const shape=add('facet_map','Cut, pose and illumination',[],{origin:'Top left',x:32,y:37,bob:18,spin:180},null,
       {y:'56-hoverPx',bob:'bobTenths',spin:'spinDegrees',radius:'cutTenths'});
-    // Low to high colors. The white specular is independent of the ramp.
-    const colors=Object.fromEntries(C.map((color,i)=>['c'+i,color]));
-    // A pure specular is always white. Shared colors resolve to the
-    // first matching stop when the edge pass moves along the ramp.
-    const indices=C.map((color,i)=>C.findIndex(v=>v.toLowerCase()===(i===7?'#ffffff':color.toLowerCase())));
-    const first=indices.reduceRight((rest,k,i)=>k===i?rest:'if(tone=='+i+','+k+','+rest+')','tone');
-    const body=add('field_filter','Palette and facet edges',[shape],{...colors,c0:'#ffffff'},`
-tone = round(red*255/32)
-right = sample(px+1,py,1)
-below = sample(px,py+1,1)
-edge = (right>0 && right!=green) || (below>0 && below!=green)
-base = ${first}
-ridge = if(blue,max(1,base-1),min(7,base+1))
-index = if(edge && base>0,ridge,if(tone==7,0,tone))
-alpha = opacity`);
+    const body=facetColors(add,shape,C);
     const edge=add('outline','Silhouette',[body],{color:C[0],position:'Outside · diamond'});
     const flash=paint('Facet flash',1,`
 k = max(0,1-abs((spin*4/tau)%1-.5)/.08)
@@ -1447,6 +1450,130 @@ glow = .4`,{shape:'Glint',c0:white});
     doc.output=back?stack('Potion',back,front):front;
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion};
+  // Crystal geometry and orbiting slivers adapted from Patch and Sprite
+  // Fusion (MIT, pixelfx/NOTICE.md). All planes and paths live in the nodes.
+  function shard(E,part,palette){
+    const C=palette||['#1a0a04','#3e1606','#702a08','#a8480c','#e07818','#ffa838','#ffd890','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Crystal Shard · Rising fracture',64,76,32,68,96,C,
+      {shardSeed:[8],hoverPx:[27],bobTenths:[18],rockPct:[62],yawPct:[30]});
+    const knobs={amount:27,width:18,rate:62,size:30},bind={amount:'hoverPx',width:'bobTenths',rate:'rockPct',size:'yawPct'};
+    const pose=`
+period = frames/fps
+t = stepTime/period
+cy = -amount-width/10*sin(t*tau)
+turn = size/100+rate/100*sin(t*tau)
+climb = (t*2)%1*1.7-.3`;
+    const paint=(label,count,rule,style)=>particles(label,{count},'shardSeed',knobs,pose+rule,bind,style);
+    const orbit=i=>`${pose}
+a = t*tau+${i}*tau/3
+s = sin(a)
+near = (s+1)/2
+cx = cos(a)*15
+sy = cy+1+s*3.8-cos(a)*1.5`;
+    function slivers(back){
+      const list=[];
+      for(let i=0;i<3;i++){
+        const face=surface('Orbiting splinter '+(i+1),{...knobs,c7:'#ffffff'},`${orbit(i)}
+rot = a*2+${i}*1.7
+dx = x-round(cx)
+dy = y-round(sy)
+along = dx*cos(rot)+dy*sin(rot)
+side = -dx*sin(rot)+dy*cos(rot)
+len = 3+1.6*near
+lit = -(cos(rot)*.6+sin(rot)*.8)*if(side==0,1,sign(side))
+index = ${back?'if(side<0,4,3)':'if(abs(side)<.5 && along<0,7,if((side<0)==(lit>0),6,4))'}
+alpha = ${back?'s<0':'s>=0'} && abs(along)/len+abs(side)/if(along>0,1.7,1.1)<=1`,bind);
+        list.push(add('outline','Splinter rim',[face],{position:'Outside · diamond',color:C[back?1:0]}));
+      }
+      if(!back)list.push(paint('Splinter glints',3,orbit('id').slice(pose.length)+`
+visible = s>.92
+dx = floor(cx-1)
+dy = floor(sy-1)
+scale = 2.5*(s-.92)/.08
+index = 0
+glow = .4`,{shape:'Glint',c0:'#ffffff'}));
+      list.push(paint('Light on splinters',3,orbit('id').slice(pose.length)+`
+visible = ${back?'s<0':'s>=0'}
+dx = cx
+dy = sy
+scale = (6+3*near)/4
+index = 0
+glow = ${back?'.18':'.32'}*(.6+.4*near)`,{shape:'Light',radiusLight:4,c0:C[5]}));
+      return stack('Orbit',...list);
+    }
+    let back;
+    if(part!=='front'){
+      const shade=surface('Ground shadow and pool',{...knobs,c0:'#0b0814'},`
+u0 = abs(x)/6
+row = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))
+index = 0
+alpha = u0<=1 && .75*(1-u0*u0)*row>bayer(screenX,py)
+d = pow(x/20,2)+pow((y-.5)/3.5,2)
+emitIndex = 4
+emitPower = if(d<1,pow(1-sqrt(d),2)*.3,0)`,bind);
+      const ring=surface('Warm ring',knobs,`${pose}
+d = abs(hypot(x,y-cy)-7)/20
+index = 0
+alpha = 0
+emitIndex = 4
+emitPower = pow(max(0,1-d),2)*.22`,bind);
+      back=stack('Rear orbit',shade,ring,slivers(true));
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const planes=[],jitter=[0,8,-6,4,-9,5],radii=[1,.86,1.08,.94,.82,1.04],low=[6.5,5.5,7,6,5,6.8];
+    for(let i=0;i<6;i++){
+      const a=(i*60+jitter[i])*Math.PI/180,c=Math.cos(a),s=Math.sin(a),r=4.8*radii[i];
+      planes.push([c,0,s,r,6],[c,r/13,s,r+6*r/13,7],[c,-r/low[i],s,r+6*r/low[i],8]);
+    }
+    planes.push([.7,.62,.34,.62*7.2-.7*.6,9]);
+    for(const [x,y,z,d] of [[-.7,-.25,.65,4],[.75,.15,.6,3.9],[-.55,.5,.3,6.8]])planes.push([x,y,z,d*Math.hypot(x,y,z),10]);
+    const rows=data=>data.map(line=>line.join(' ')).join('\n');
+    const motion={origin:'Top left',x:32,y:41,bob:18,yaw:30,rock:62,tilt:18,roll:20};
+    const drive={y:'68-hoverPx',bob:'bobTenths',yaw:'yawPct',rock:'rockPct'};
+    const shape=add('cut_hull','Body, cap and chipped faces',[],{...motion,gain:60},rows(planes),drive);
+    const body=facetColors(add,shape,C);
+    const edge=add('outline','Outer rim',[body],{position:'Outside · diamond',color:C[0]});
+    const cracks=[[[.5,-9,.3],[-.8,-5,.5],[.6,-1,.2],[-.4,3,.6],[1.4,6.5,.4],[2.2,8.5,.6]],
+      [[.6,-1,.2],[2.4,1.5,1],[3.4,4.2,1.2]],[[-.4,3,.6],[-2,6.5,.4],[-2.6,10.5,.2],[-2.4,14.5,.1]],[[-.8,-5,.5],[-2.8,-3,.8]]];
+    const paths=cracks.flatMap(path=>path.slice(1).map((p,i)=>[...path[i],...p]));
+    const lines=add('path_light','Light climbing fractures',[body],{...motion,clip:'Exclude color',block:C[0],dim:C[5],mid:C[6]},rows(paths),drive);
+    const core=paint('Internal pulse',1,`
+dy = cy
+index = 0
+glow = .2*pow(2.718281828459045,-pow((climb-.45)/.45,2))`,{shape:'Light',c0:C[5],radiusLight:10});
+    const tip=`
+sx = 1.8*cos(.2)-8.4*sin(.2)
+sy = 1.8*sin(.2)+8.4*cos(.2)
+fx = sx*cos(turn)-.9*sin(turn)
+fy = cy-(sy*cos(.18)-(sx*sin(turn)+.9*cos(turn))*sin(.18))
+k = clamp(1-abs(climb-1.05)/.18,0,1)`;
+    const flash=paint('Break flare',1,tip+`
+visible = k>0
+dx = floor(fx)
+dy = floor(fy)
+scale = 3.5*k
+index = 0
+glow = .55*k`,{shape:'Glint',c0:'#ffffff'});
+    const lamp=paint('Break light',1,tip+`
+dx = fx
+dy = fy
+glow = .4*k
+index = 0`,{shape:'Light',c0:C[5],radiusLight:12});
+    const embers=paint('Release embers',7,tip+`
+span = period/2
+born = (1.05+.3)/1.7*span+hash3(id,seed,1)*.12
+elapsed = ((stepTime-born)%span+span)%span
+duration = .6+hash3(id,seed,2)*.45
+heat = 1-elapsed/duration
+visible = elapsed<=duration
+dx = fx+(hash3(id,seed,3)-.5)*4+sin(elapsed*5+id)*2*(elapsed/duration)
+dy = fy-elapsed*(14+hash3(id,seed,4)*14)
+index = if(heat>.6,0,if(heat>.3,1,2))
+glow = .35*heat`,{shape:'Pixel center',radiusLight:3,c0:'#ffffff',c1:C[6],c2:C[5],lightColor:C[5]});
+    const front=stack('Fractured crystal',edge,lines,core,slivers(false),flash,lamp,embers);
+    doc.output=back?stack('Shard and orbit',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

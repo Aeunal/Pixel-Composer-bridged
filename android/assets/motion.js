@@ -115,7 +115,7 @@ const Motion=(()=>{
   }
   function sample(d,f) {
     return {...d,nodes:d.nodes.map(n=>{
-      if(n.type==='pixel_stamp'||n.type==='facet_map'||n.type==='particle_emit'||n.type==='math_field'||n.type==='field_filter'||(['radial_light','segment_light','ring_light'].includes(n.type)&&n.p.pulse))n={...n,fieldClock:[f,d.frames||24,d.fps||12]};
+      if(n.type==='pixel_stamp'||n.type==='cut_hull'||n.type==='path_light'||n.type==='facet_map'||n.type==='particle_emit'||n.type==='math_field'||n.type==='field_filter'||(['radial_light','segment_light','ring_light'].includes(n.type)&&n.p.pulse))n={...n,fieldClock:[f,d.frames||24,d.fps||12]};
       if(n.renderParams?.tracks)n={...n,renderParams:sampleSettings(n.renderParams,f)};
       if(!n.keys?.length&&!n.expressions)return n;
       const p={...n.p};

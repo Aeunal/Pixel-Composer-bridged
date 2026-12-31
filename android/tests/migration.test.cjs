@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,id==='pickups/key-glint'?17:7,42]){
@@ -259,4 +259,31 @@ test('native slide controls follow source ranges and swatches without replacing 
   a.equal(V.sourceControls(d,'unrelated','front'),null);
   a.equal(ui.tint('unknown',0,'#123456'),false);
   a.equal(ui.tint('palette',99,'#123456'),false);
+});
+test('editable convex planes and projected paths survive save, invalidate caches and validate rows',()=>{
+  const d=V.example('pickups/crystal-shard'),S3=require('../assets/spatial');
+  const solid=d.nodes.find(n=>n.type==='cut_hull'),line=d.nodes.find(n=>n.type==='path_light');
+  const runner=new (require('../assets/execution'))();runner.device=null;
+  function read(id){
+    let pixels;
+    runner.visit(E.validate(JSON.parse(JSON.stringify(d))),3,[id],E.limits,(_,version,get)=>{pixels=Buffer.from(get());});
+    return pixels;
+  }
+  const original=solid.field,lit=line.field,base=read(d.output);
+  const rows=S3.rows(solid.type,solid.field);
+  a.equal(rows.length,22);
+  rows[0][3]=1;
+  solid.field=rows.map(row=>row.join(' ')).join('\n');
+  a.ok(!read(d.output).equals(base));
+  solid.field=original;
+  line.field='0 -3 0 0 5 0';
+  a.ok(!read(d.output).equals(base));
+  line.field=lit;
+  a.ok(read(d.output).equals(base));
+  runner.clear();
+  for(const data of ['0 0 0 1 6','1 0 NaN 1 6','1 0 0 1 11','1 0 0 1 3\n'.repeat(49)]){
+    solid.field=data;a.throws(()=>E.validate(d),/row/);
+  }
+  solid.field=original;line.field='0 0 0 0 0 257';
+  a.throws(()=>E.validate(d),/row/);
 });

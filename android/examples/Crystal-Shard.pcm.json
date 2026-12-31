@@ -1,0 +1,1206 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Crystal Shard · Rising fracture",
+  "width": 64,
+  "height": 76,
+  "output": 55,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Ground shadow and pool",
+      "field": "u0 = abs(x)/6\nrow = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))\nindex = 0\nalpha = u0<=1 && .75*(1-u0*u0)*row>bayer(screenX,py)\nd = pow(x/20,2)+pow((y-.5)/3.5,2)\nemitIndex = 4\nemitPower = if(d<1,pow(1-sqrt(d),2)*.3,0)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#1a0a04",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Warm ring",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\nd = abs(hypot(x,y-cy)-7)/20\nindex = 0\nalpha = 0\nemitIndex = 4\nemitPower = pow(max(0,1-d),2)*.22",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 3,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#1a0a04",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Orbiting splinter 1",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+0*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nrot = a*2+0*1.7\ndx = x-round(cx)\ndy = y-round(sy)\nalong = dx*cos(rot)+dy*sin(rot)\nside = -dx*sin(rot)+dy*cos(rot)\nlen = 3+1.6*near\nlit = -(cos(rot)*.6+sin(rot)*.8)*if(side==0,1,sign(side))\nindex = if(side<0,4,3)\nalpha = s<0 && abs(along)/len+abs(side)/if(along>0,1.7,1.1)<=1",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 4,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#3e1606",
+        "width": 1
+      },
+      "label": "Splinter rim"
+    },
+    {
+      "id": 5,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#1a0a04",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Orbiting splinter 2",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+1*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nrot = a*2+1*1.7\ndx = x-round(cx)\ndy = y-round(sy)\nalong = dx*cos(rot)+dy*sin(rot)\nside = -dx*sin(rot)+dy*cos(rot)\nlen = 3+1.6*near\nlit = -(cos(rot)*.6+sin(rot)*.8)*if(side==0,1,sign(side))\nindex = if(side<0,4,3)\nalpha = s<0 && abs(along)/len+abs(side)/if(along>0,1.7,1.1)<=1",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 6,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#3e1606",
+        "width": 1
+      },
+      "label": "Splinter rim"
+    },
+    {
+      "id": 7,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#1a0a04",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Orbiting splinter 3",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+2*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nrot = a*2+2*1.7\ndx = x-round(cx)\ndy = y-round(sy)\nalong = dx*cos(rot)+dy*sin(rot)\nside = -dx*sin(rot)+dy*cos(rot)\nlen = 3+1.6*near\nlit = -(cos(rot)*.6+sin(rot)*.8)*if(side==0,1,sign(side))\nindex = if(side<0,4,3)\nalpha = s<0 && abs(along)/len+abs(side)/if(along>0,1.7,1.1)<=1",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 8,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#3e1606",
+        "width": 1
+      },
+      "label": "Splinter rim"
+    },
+    {
+      "id": 9,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 68,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Light on splinters · spawn",
+      "expressions": {
+        "seed": "shardSeed"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 30,
+        "rate": 62,
+        "width": 18,
+        "amount": 27,
+        "stream": 0
+      },
+      "label": "Light on splinters · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+id*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nvisible = s<0\ndx = cx\ndy = sy\nscale = (6+3*near)/4\nindex = 0\nglow = .18*(.6+.4*near)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffa838",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Light on splinters",
+      "screenDither": true
+    },
+    {
+      "id": 12,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        4,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 13,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        12,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 14,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        13,
+        11
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 15,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rear orbit"
+    },
+    {
+      "id": 16,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        15,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rear orbit"
+    },
+    {
+      "id": 17,
+      "type": "cut_hull",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 32,
+        "y": 41,
+        "bob": 18,
+        "tilt": 18,
+        "roll": 20,
+        "yaw": 30,
+        "rock": 62,
+        "spin": 0,
+        "extent": 32,
+        "lightX": -55,
+        "lightY": 72,
+        "lightZ": 42,
+        "gain": 60,
+        "reflection": 60,
+        "sharpness": 18,
+        "specular": 60
+      },
+      "label": "Body, cap and chipped faces",
+      "field": "1 0 0 4.8 6\n1 0.3692307692307692 0 7.015384615384615 7\n1 -0.7384615384615384 0 9.23076923076923 8\n0.37460659341591196 0 0.9271838545667874 4.128 6\n0.37460659341591196 0.31753846153846155 0.9271838545667874 6.033230769230769 7\n0.37460659341591196 -0.7505454545454545 0.9271838545667874 8.631272727272727 8\n-0.4067366430758001 0 0.913545457642601 5.184 6\n-0.4067366430758001 0.39876923076923076 0.913545457642601 7.576615384615385 7\n-0.4067366430758001 -0.7405714285714285 0.913545457642601 9.62742857142857 8\n-0.9975640502598243 0 -0.06975647374412483 4.512 6\n-0.9975640502598243 0.34707692307692306 -0.06975647374412483 6.5944615384615375 7\n-0.9975640502598243 -0.7519999999999999 -0.06975647374412483 9.024 8\n-0.6293203910498371 0 -0.7771459614569711 3.9359999999999995 6\n-0.6293203910498371 0.30276923076923073 -0.7771459614569711 5.752615384615384 7\n-0.6293203910498371 -0.7871999999999999 -0.7771459614569711 8.659199999999998 8\n0.573576436351046 0 -0.8191520442889918 4.992 6\n0.573576436351046 0.384 -0.8191520442889918 7.295999999999999 7\n0.573576436351046 -0.7341176470588235 -0.8191520442889918 9.39670588235294 8\n0.7 0.62 0.34 4.0440000000000005 9\n-0.7 -0.25 0.65 3.9496835316262997 10\n0.75 0.15 0.6 3.791233308568598 10\n-0.55 0.5 0.3 5.450614644239676 10",
+      "expressions": {
+        "y": "68-hoverPx",
+        "bob": "bobTenths",
+        "yaw": "yawPct",
+        "rock": "rockPct"
+      }
+    },
+    {
+      "id": 18,
+      "type": "field_filter",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "originX": 0,
+        "originY": 0,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#ffffff",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Palette and facet edges",
+      "field": "tone = round(red*255/32)\nright = sample(px+1,py,1)\nbelow = sample(px,py+1,1)\nedge = (right>0 && right!=green) || (below>0 && below!=green)\nbase = tone\nridge = if(blue,max(1,base-1),min(7,base+1))\nindex = if(edge && base>0,ridge,if(tone==7,0,tone))\nalpha = opacity"
+    },
+    {
+      "id": 19,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#1a0a04",
+        "width": 1
+      },
+      "label": "Outer rim"
+    },
+    {
+      "id": 20,
+      "type": "path_light",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "origin": "Top left",
+        "x": 32,
+        "y": 41,
+        "bob": 18,
+        "tilt": 18,
+        "roll": 20,
+        "yaw": 30,
+        "rock": 62,
+        "spin": 0,
+        "clip": "Exclude color",
+        "block": "#1a0a04",
+        "dim": "#ffa838",
+        "mid": "#ffd890",
+        "hot": "#ffffff",
+        "lower": -9,
+        "span": 22,
+        "width": 14,
+        "cycles": 2,
+        "start": -30,
+        "travel": 170,
+        "ambient": 30,
+        "gain": 16
+      },
+      "label": "Light climbing fractures",
+      "field": "0.5 -9 0.3 -0.8 -5 0.5\n-0.8 -5 0.5 0.6 -1 0.2\n0.6 -1 0.2 -0.4 3 0.6\n-0.4 3 0.6 1.4 6.5 0.4\n1.4 6.5 0.4 2.2 8.5 0.6\n0.6 -1 0.2 2.4 1.5 1\n2.4 1.5 1 3.4 4.2 1.2\n-0.4 3 0.6 -2 6.5 0.4\n-2 6.5 0.4 -2.6 10.5 0.2\n-2.6 10.5 0.2 -2.4 14.5 0.1\n-0.8 -5 0.5 -2.8 -3 0.8",
+      "expressions": {
+        "y": "68-hoverPx",
+        "bob": "bobTenths",
+        "yaw": "yawPct",
+        "rock": "rockPct"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 68,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Internal pulse · spawn",
+      "expressions": {
+        "seed": "shardSeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 30,
+        "rate": 62,
+        "width": 18,
+        "amount": 27,
+        "stream": 0
+      },
+      "label": "Internal pulse · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\ndy = cy\nindex = 0\nglow = .2*pow(2.718281828459045,-pow((climb-.45)/.45,2))",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffa838",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 10,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Internal pulse",
+      "screenDither": true
+    },
+    {
+      "id": 24,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 68,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Break flare · spawn",
+      "expressions": {
+        "seed": "shardSeed"
+      }
+    },
+    {
+      "id": 25,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "size": 30,
+        "rate": 62,
+        "width": 18,
+        "amount": 27,
+        "stream": 0
+      },
+      "label": "Break flare · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\nsx = 1.8*cos(.2)-8.4*sin(.2)\nsy = 1.8*sin(.2)+8.4*cos(.2)\nfx = sx*cos(turn)-.9*sin(turn)\nfy = cy-(sy*cos(.18)-(sx*sin(turn)+.9*cos(turn))*sin(.18))\nk = clamp(1-abs(climb-1.05)/.18,0,1)\nvisible = k>0\ndx = floor(fx)\ndy = floor(fy)\nscale = 3.5*k\nindex = 0\nglow = .55*k",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 26,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Break flare",
+      "screenDither": true
+    },
+    {
+      "id": 27,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 68,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Break light · spawn",
+      "expressions": {
+        "seed": "shardSeed"
+      }
+    },
+    {
+      "id": 28,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "size": 30,
+        "rate": 62,
+        "width": 18,
+        "amount": 27,
+        "stream": 0
+      },
+      "label": "Break light · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\nsx = 1.8*cos(.2)-8.4*sin(.2)\nsy = 1.8*sin(.2)+8.4*cos(.2)\nfx = sx*cos(turn)-.9*sin(turn)\nfy = cy-(sy*cos(.18)-(sx*sin(turn)+.9*cos(turn))*sin(.18))\nk = clamp(1-abs(climb-1.05)/.18,0,1)\ndx = fx\ndy = fy\nglow = .4*k\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 29,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        28
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffa838",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 12,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Break light",
+      "screenDither": true
+    },
+    {
+      "id": 30,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 7,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 68,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Release embers · spawn",
+      "expressions": {
+        "seed": "shardSeed"
+      }
+    },
+    {
+      "id": 31,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        30
+      ],
+      "p": {
+        "size": 30,
+        "rate": 62,
+        "width": 18,
+        "amount": 27,
+        "stream": 0
+      },
+      "label": "Release embers · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\nsx = 1.8*cos(.2)-8.4*sin(.2)\nsy = 1.8*sin(.2)+8.4*cos(.2)\nfx = sx*cos(turn)-.9*sin(turn)\nfy = cy-(sy*cos(.18)-(sx*sin(turn)+.9*cos(turn))*sin(.18))\nk = clamp(1-abs(climb-1.05)/.18,0,1)\nspan = period/2\nborn = (1.05+.3)/1.7*span+hash3(id,seed,1)*.12\nelapsed = ((stepTime-born)%span+span)%span\nduration = .6+hash3(id,seed,2)*.45\nheat = 1-elapsed/duration\nvisible = elapsed<=duration\ndx = fx+(hash3(id,seed,3)-.5)*4+sin(elapsed*5+id)*2*(elapsed/duration)\ndy = fy-elapsed*(14+hash3(id,seed,4)*14)\nindex = if(heat>.6,0,if(heat>.3,1,2))\nglow = .35*heat",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 32,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        31
+      ],
+      "p": {
+        "shape": "Pixel center",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffd890",
+        "c2": "#ffa838",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ffa838"
+      },
+      "label": "Release embers",
+      "screenDither": true
+    },
+    {
+      "id": 33,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#1a0a04",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Orbiting splinter 1",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+0*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nrot = a*2+0*1.7\ndx = x-round(cx)\ndy = y-round(sy)\nalong = dx*cos(rot)+dy*sin(rot)\nside = -dx*sin(rot)+dy*cos(rot)\nlen = 3+1.6*near\nlit = -(cos(rot)*.6+sin(rot)*.8)*if(side==0,1,sign(side))\nindex = if(abs(side)<.5 && along<0,7,if((side<0)==(lit>0),6,4))\nalpha = s>=0 && abs(along)/len+abs(side)/if(along>0,1.7,1.1)<=1",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 34,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        33
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#1a0a04",
+        "width": 1
+      },
+      "label": "Splinter rim"
+    },
+    {
+      "id": 35,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#1a0a04",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Orbiting splinter 2",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+1*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nrot = a*2+1*1.7\ndx = x-round(cx)\ndy = y-round(sy)\nalong = dx*cos(rot)+dy*sin(rot)\nside = -dx*sin(rot)+dy*cos(rot)\nlen = 3+1.6*near\nlit = -(cos(rot)*.6+sin(rot)*.8)*if(side==0,1,sign(side))\nindex = if(abs(side)<.5 && along<0,7,if((side<0)==(lit>0),6,4))\nalpha = s>=0 && abs(along)/len+abs(side)/if(along>0,1.7,1.1)<=1",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 36,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        35
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#1a0a04",
+        "width": 1
+      },
+      "label": "Splinter rim"
+    },
+    {
+      "id": 37,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 68,
+        "size": 30,
+        "width": 18,
+        "rate": 62,
+        "amount": 27,
+        "seed": 2,
+        "c0": "#1a0a04",
+        "c1": "#3e1606",
+        "c2": "#702a08",
+        "c3": "#a8480c",
+        "c4": "#e07818",
+        "c5": "#ffa838",
+        "c6": "#ffd890",
+        "c7": "#ffffff"
+      },
+      "label": "Orbiting splinter 3",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+2*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nrot = a*2+2*1.7\ndx = x-round(cx)\ndy = y-round(sy)\nalong = dx*cos(rot)+dy*sin(rot)\nside = -dx*sin(rot)+dy*cos(rot)\nlen = 3+1.6*near\nlit = -(cos(rot)*.6+sin(rot)*.8)*if(side==0,1,sign(side))\nindex = if(abs(side)<.5 && along<0,7,if((side<0)==(lit>0),6,4))\nalpha = s>=0 && abs(along)/len+abs(side)/if(along>0,1.7,1.1)<=1",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 38,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        37
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#1a0a04",
+        "width": 1
+      },
+      "label": "Splinter rim"
+    },
+    {
+      "id": 39,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 68,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Splinter glints · spawn",
+      "expressions": {
+        "seed": "shardSeed"
+      }
+    },
+    {
+      "id": 40,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "size": 30,
+        "rate": 62,
+        "width": 18,
+        "amount": 27,
+        "stream": 0
+      },
+      "label": "Splinter glints · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+id*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nvisible = s>.92\ndx = floor(cx-1)\ndy = floor(sy-1)\nscale = 2.5*(s-.92)/.08\nindex = 0\nglow = .4",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 41,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        40
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Splinter glints",
+      "screenDither": true
+    },
+    {
+      "id": 42,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 68,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Light on splinters · spawn",
+      "expressions": {
+        "seed": "shardSeed"
+      }
+    },
+    {
+      "id": 43,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        42
+      ],
+      "p": {
+        "size": 30,
+        "rate": 62,
+        "width": 18,
+        "amount": 27,
+        "stream": 0
+      },
+      "label": "Light on splinters · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nturn = size/100+rate/100*sin(t*tau)\nclimb = (t*2)%1*1.7-.3\na = t*tau+id*tau/3\ns = sin(a)\nnear = (s+1)/2\ncx = cos(a)*15\nsy = cy+1+s*3.8-cos(a)*1.5\nvisible = s>=0\ndx = cx\ndy = sy\nscale = (6+3*near)/4\nindex = 0\nglow = .32*(.6+.4*near)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "rate": "rockPct",
+        "size": "yawPct"
+      }
+    },
+    {
+      "id": 44,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        43
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffa838",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Light on splinters",
+      "screenDither": true
+    },
+    {
+      "id": 45,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        34,
+        36
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 46,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        45,
+        38
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 47,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        46,
+        41
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 48,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        47,
+        44
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 49,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        19,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fractured crystal"
+    },
+    {
+      "id": 50,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        49,
+        23
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fractured crystal"
+    },
+    {
+      "id": 51,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        50,
+        48
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fractured crystal"
+    },
+    {
+      "id": 52,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        51,
+        26
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fractured crystal"
+    },
+    {
+      "id": 53,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        52,
+        29
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fractured crystal"
+    },
+    {
+      "id": 54,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        53,
+        32
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fractured crystal"
+    },
+    {
+      "id": 55,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        16,
+        54
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Shard and orbit"
+    }
+  ],
+  "frames": 96,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "shardSeed": [
+      8
+    ],
+    "hoverPx": [
+      27
+    ],
+    "bobTenths": [
+      18
+    ],
+    "rockPct": [
+      62
+    ],
+    "yawPct": [
+      30
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 32,
+      "y": 68
+    }
+  ]
+}

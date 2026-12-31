@@ -34,7 +34,7 @@ const Pipeline=(()=>{
     const ratio=edge/Math.max(doc.width,doc.height);
     // Pixel indices and arbitrary field equations must see the original
     // coordinate system. Scaling individual controls would change the math.
-    if(ratio>=1||doc.nodes.some(n=>['pixel_stamp','facet_map','particle_emit','radial_light','segment_light','ring_light','math_field','field_filter','pixel_shape','pixel_line'].includes(n.type)))return doc;
+    if(ratio>=1||doc.nodes.some(n=>['pixel_stamp','cut_hull','path_light','facet_map','particle_emit','radial_light','segment_light','ring_light','math_field','field_filter','pixel_shape','pixel_line'].includes(n.type)))return doc;
     const motion=typeof module==='undefined'?Motion:require('./motion.js');
     const engine=typeof module==='undefined'?Engine:require('./engine.js');
     const width=Math.max(1,Math.round(doc.width*ratio)),height=Math.max(1,Math.round(doc.height*ratio));
