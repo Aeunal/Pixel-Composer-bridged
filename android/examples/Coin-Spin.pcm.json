@@ -1,0 +1,377 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Coin Spin · Relief",
+  "width": 56,
+  "height": 56,
+  "output": 16,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 48,
+        "size": 7,
+        "width": 3,
+        "rate": 2,
+        "amount": 17,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#4a2c08",
+        "c2": "#86520c",
+        "c3": "#c48412",
+        "c4": "#f0b424",
+        "c5": "#ffe066",
+        "c6": "#fff6c4",
+        "c7": "#ffffff"
+      },
+      "label": "Dithered shadow",
+      "field": "theta = stepTime/(frames/fps)*tau\nct = cos(theta)\nst = sin(theta)\nface = abs(ct)\nlift = -amount-rate*st\nrx = 2.5+(size-2.5)*face+width/2*abs(st)\ndist = abs(x)/rx\nshade = (.85-(-lift-amount+2)*.06)*(1-dist*dist)\npixel = if(y==.5,1.1,if(y==1.5 && dist<.6,.6,0))\nindex = 0\nalpha = rx>=.8 && dist<=1 && shade*pixel>bayer(screenX,py)",
+      "expressions": {
+        "size": "coinRadius",
+        "width": "thickness",
+        "rate": "bobPx",
+        "amount": "hoverPx"
+      }
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 48,
+        "size": 7,
+        "width": 3,
+        "rate": 2,
+        "amount": 17,
+        "seed": 2,
+        "c0": "#1e1206",
+        "c1": "#4a2c08",
+        "c2": "#86520c",
+        "c3": "#c48412",
+        "c4": "#f0b424",
+        "c5": "#ffe066",
+        "c6": "#fff6c4",
+        "c7": "#ffffff"
+      },
+      "label": "Embossed face and rim",
+      "field": "theta = stepTime/(frames/fps)*tau\nct = cos(theta)\nst = sin(theta)\nface = abs(ct)\nlift = -amount-rate*st\nnx = st*if(ct<0,-1,1)\ncenter = width/2*nx\nnorm = hypot(hypot(.55,.45),.7)\nhx = -.55/norm\nhz = .7/norm+1\nhn = hypot(hx,hz)\nshine(t) = pow(max(0,(t*hx+face*hz)/hn/hypot(t,face)),130)\nsy = round(lift)-y\ns = sqrt(1-pow(sy/size,2))\nxr = -if(st<0,-1,1)*s*size*ct\nrw = width/2*abs(st)\nfront = abs(x-center)<=size*s*face && face>.08\nfx = (x-center)/face\ndist = hypot(fx,sy)\nlit = (-fx*.6+sy*.8)/max(.5,dist)\nbase = clamp(round(2+(nx*-.55+face*.7)/norm*3.2),2,5)\nrim = if(lit>.75,2,if(lit>.3,1,if(lit<-.35,-1,0)))\nq = (abs(fx)+abs(sy))/(size*.52)\nrelief = if(q>=1,-1,if(q<.45 || fx<=0 && sy>=0,1,if(fx>0 && sy<0,-2,0)))\ntone = base+if(dist/size>.76,rim,relief)\nsp = shine(nx+fx/size*.3*face)\ngold = if(sp>.5,if(sp>.8,7,min(7,tone+2)),clamp(tone,2,6))\nnormal = if(xr<0,-s,s)\ndiffuse = (normal*ct*-.55+sy/size*.45-normal*st*.7)/norm\ngroove = floor((asin(sy/size)+pi)*9)%2\nedge = abs(x-xr)>rw-.6 && sign(x-xr)==sign(center-xr)\nindex = if(front,gold,clamp(round(2.6+diffuse*2.6)-groove+edge,1,6))\nalpha = abs(sy)<=size && (front || abs(x-xr)<=rw+.05)",
+      "expressions": {
+        "size": "coinRadius",
+        "width": "thickness",
+        "rate": "bobPx",
+        "amount": "hoverPx"
+      }
+    },
+    {
+      "id": 3,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#4a2c08",
+        "width": 1
+      },
+      "label": "Four-neighbor edge"
+    },
+    {
+      "id": 4,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Reflected light · spawn",
+      "expressions": {
+        "seed": "coinSeed"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "size": 7,
+        "rate": 2,
+        "width": 3,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Reflected light · path",
+      "field": "theta = stepTime/(frames/fps)*tau\nct = cos(theta)\nst = sin(theta)\nface = abs(ct)\nlift = -amount-rate*st\nnx = st*if(ct<0,-1,1)\ncenter = width/2*nx\nnorm = hypot(hypot(.55,.45),.7)\nhx = -.55/norm\nhz = .7/norm+1\nhn = hypot(hx,hz)\nshine(t) = pow(max(0,(t*hx+face*hz)/hn/hypot(t,face)),130)\nspan = size*sqrt(1-pow(.5/size,2))*face\nlo = ceil(center-span-.5)+.5\nhi = floor(center+span-.5)+.5\npeak = floor(center+(face*hx/hz-nx)*size/.3-.5)+.5\nat(col) = shine(nx+(clamp(col,lo,hi)-center)/face/size*.3*face)\nflash = if(face>.08 && lo<=hi,max(at(peak),at(peak+1)),0)\ndx = -id\ndy = lift-id\nscale = if(id,.375,.625)\nindex = id\nglow = if(id,.35*flash,.3+.12*face)",
+      "expressions": {
+        "size": "coinRadius",
+        "width": "thickness",
+        "rate": "bobPx",
+        "amount": "hoverPx"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#f0b424",
+        "c1": "#fff6c4",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 32,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Reflected light"
+    },
+    {
+      "id": 7,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Rim flash · spawn",
+      "expressions": {
+        "seed": "coinSeed"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "size": 7,
+        "rate": 2,
+        "width": 3,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Rim flash · path",
+      "field": "theta = stepTime/(frames/fps)*tau\nct = cos(theta)\nst = sin(theta)\nface = abs(ct)\nlift = -amount-rate*st\nnx = st*if(ct<0,-1,1)\ncenter = width/2*nx\nnorm = hypot(hypot(.55,.45),.7)\nhx = -.55/norm\nhz = .7/norm+1\nhn = hypot(hx,hz)\nshine(t) = pow(max(0,(t*hx+face*hz)/hn/hypot(t,face)),130)\nspan = size*sqrt(1-pow(.5/size,2))*face\nlo = ceil(center-span-.5)+.5\nhi = floor(center+span-.5)+.5\npeak = floor(center+(face*hx/hz-nx)*size/.3-.5)+.5\nat(col) = shine(nx+(clamp(col,lo,hi)-center)/face/size*.3*face)\nflash = if(face>.08 && lo<=hi,max(at(peak),at(peak+1)),0)\ndx = -4\ndy = lift-4\nscale = 1+3.2*flash\nglow = .5*flash\nindex = 0\nvisible = flash>.3",
+      "expressions": {
+        "size": "coinRadius",
+        "width": "thickness",
+        "rate": "bobPx",
+        "amount": "hoverPx"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff6c4",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Rim flash"
+    },
+    {
+      "id": 10,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 5,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Twinkles · spawn",
+      "expressions": {
+        "seed": "coinSeed"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "size": 7,
+        "rate": 2,
+        "width": 3,
+        "amount": 17,
+        "stream": 0
+      },
+      "label": "Twinkles · path",
+      "field": "theta = stepTime/(frames/fps)*tau\nct = cos(theta)\nst = sin(theta)\nface = abs(ct)\nlift = -amount-rate*st\nperiod = frames/fps\nelapsed = ((time-id/count*period-hash3(id,seed,3)*.08)%period+period)%period\nangle = hash3(id,seed,1)*tau+id*2.1\ndist = size+3+hash3(id,seed,2)*5\nk = sin(elapsed/.35*pi)\nvisible = elapsed<=.35\ndx = cos(angle)*dist\ndy = lift+sin(angle)*dist*.85-elapsed*8\nscale = round(2*k)\nindex = id%2\nglow = .35*k",
+      "expressions": {
+        "size": "coinRadius",
+        "width": "thickness",
+        "rate": "bobPx",
+        "amount": "hoverPx"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#fff6c4",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Twinkles"
+    },
+    {
+      "id": 13,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished gold"
+    },
+    {
+      "id": 14,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        13,
+        9
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished gold"
+    },
+    {
+      "id": 15,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        14,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished gold"
+    },
+    {
+      "id": 16,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Coin over shadow"
+    }
+  ],
+  "frames": 48,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "coinSeed": [
+      3
+    ],
+    "coinRadius": [
+      7
+    ],
+    "thickness": [
+      3
+    ],
+    "hoverPx": [
+      17
+    ],
+    "bobPx": [
+      2
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 28,
+      "y": 48
+    }
+  ]
+}

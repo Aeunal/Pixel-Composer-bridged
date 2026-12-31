@@ -2,11 +2,21 @@
 
 ## Three ways to use an effect
 
-- **Assets → PixelFX templates** opens a separate slideshow with the selected performance. Try **Fireball throw**. The background, floor, dummy and character each have a track. Charge starts at frame 16, the projectile at 42 and both explosion passes at 55. These numbers use zero-based project frames at 30 fps.
+- **Assets → PixelFX · Slideshow templates** opens a separate slideshow with the selected performance. Try **Fireball throw**. The background, floor, dummy and character each have a track. Charge starts at frame 16, the projectile at 42 and both explosion passes at 55. These numbers use zero-based project frames at 30 fps.
 - **Layers → PixelFX** adds just the effect at the playhead. The same rule applies to saved PixelFX rigs selected from **Graph**. Select a PixelFX track to add available scene parts separately. Each insertion takes one undo. Layers that extend beyond 3,600 frames or a total of 40 tracks are refused as a group.
-- **Assets → PixelFX · 244 effects** retains the original combined player. Choose **Effect → Open as slideshow** for a separate editable copy. Keep the original if you need its exact lighting and body interactions.
+- **Assets → PixelFX · Original player** retains the original combined player. Choose **Effect → Open as slideshow** for a separate editable copy. Keep the original if you need its exact lighting and body interactions.
 
-A template exposes each authored rear and front pass and the explicit cues in all 12 chained moves. Effects with a single draw pass can have just one spell track. Drawing instructions inside that pass still run in the bundled module. The separate native graph reconstruction project is tracked in the [roadmap](PIXELFX-ROADMAP.md).
+A template exposes each authored rear and front pass and the explicit cues in all 12 chained moves. Effects with a single draw pass can have just one spell track. A verified graph replaces a supported standalone pass in a new template or insert. Coin Spin keeps its shadow and front in separate graphs. The other passes still run in the bundled module. See [verified recipes](FX-REVIEW.md#verified-recipes) for coverage.
+
+## Open a layer source
+
+1. Select a track in **Layers**. For an embedded graph tap **Open graph** here or in **Graph inputs**. The editor opens a separate saved working copy at the layer's local frame. Switch between the graph, Canvas, timeline and chat as usual.
+2. **Apply to layer** replaces the selected snapshot in one stage undo step. It preserves timing, transform and attachments. Keep any named points used by other layers. The stage validator rejects broken attachments. **Back to slideshow** returns without replacing the snapshot. Your working copy stays in Assets. A copy is independent of the project originally inserted and other instances.
+3. **Desktop graph** is available when the embedded snapshot contains desktop metadata. Use **Apply to this project**, then **Apply to layer**. Opening another project makes it a separate edit. Older snapshots that discarded the original desktop data cannot recover it automatically.
+4. For PixelFX tracks, **Open original** opens a separate player project. **Back to slideshow** returns to the parent. For a chained effect, **Cue source** opens the child independently at its catalog defaults. Scene parts such as a character and ground come from their parent player. Their source buttons do not create artificial graphs.
+5. For a supported older effect, **Open graph** allows explicit conversion by applying the copy. Unconverted effects and unsupported settings retain the player. In the standalone player **Open graph** starts a separate recipe copy using supported seed and length overrides. Custom palette and light overrides need manual adjustment. Changes to a graph never overwrite the bundled reference.
+
+The return controls live in the current editing session. After Android restarts the process, reopen the saved slideshow or the working copy in Assets. Only applied edits are part of the slideshow.
 
 ## Hold a staff
 

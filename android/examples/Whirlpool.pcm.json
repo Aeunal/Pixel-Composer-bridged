@@ -1,0 +1,317 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Whirlpool · Spiral field",
+  "width": 128,
+  "height": 84,
+  "output": 13,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 64,
+        "originY": 42,
+        "size": 60,
+        "width": 60,
+        "rate": 24,
+        "amount": 16,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Funnel and foam",
+      "field": "dx = x/size\ndy = y/(size*width/100)\nrho = hypot(dx,dy)\nth = atan2(dy,dx)\n\ns = log(max(rho,.02))\nturn = phase*tau\nwind = rate/10\na = th + wind*s + turn\nb = th + wind*1.35*s + turn*2\none = pow(.5+.5*cos(7*a+.9*sin(3*a+s*4)),26)\ntwo = pow(.5+.5*cos(11*b+1.3),34)*.7\nthree = pow(.5+.5*cos(17*(th+wind*.8*s+turn*3)),30)*.8*max(0,1-(rho-amount/100)*2.2)\nfoam = (one+two+three)*(.55+.45*sin(s*22-turn*4+a*2))\neye = amount/100\nfar = -dy/rho\nwall = (rho/eye-.35)/.65\nrim = if(wall>.8,if(far>.6,5,4),if(wall>.45,3,if(wall>.15,2,0)))\nhole = if(far>0,rim,if(wall>.85 && far>-.5,2,0))\nk = (rho-eye)/(1-eye)\ncoatIndex = k>=.25\ncoatAlpha = if(k>=0 && rho<=1,(.75-.25*k)*(1-smooth(.8,1,k)),0)\ng = .5+.5*cos(th*9-turn*6)\nring = if(g>.7,7,if(g>.3,6,4))\nstrength = foam*(1-smooth(.62,1,k))*min(1,(k-.08)*4)*(.45+.55*sin(pi*min(1,k*1.25)))\ncrest = if(strength>.75,7,if(strength>.45,6,if(strength>.25,5,4)))\nindex = if(rho<eye,hole,if(k<.035,ring,if(strength>.12,crest,2)))\nalpha = if(rho>1,0,if(k<.035 || strength>.12,1,if(k>.3 && k<.8,.18*sin(pi*(k-.3)/.5),0)))\nemitIndex = 5\nemitPower = if(strength>.25,.08+.14*min(1,strength),0)",
+      "expressions": {
+        "size": "waterRadius",
+        "width": "squashPct",
+        "rate": "twistTenths",
+        "amount": "eyePct"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 30,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 42,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1200,
+        "variation": 1000
+      },
+      "label": "Foam streaks · spawn",
+      "expressions": {
+        "seed": "vortexSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 60,
+        "rate": 24,
+        "width": 60,
+        "amount": 16,
+        "stream": 0
+      },
+      "label": "Foam streaks · path",
+      "field": "rho = .8-.62*progress*progress\nangle = r0*tau-rate/10*log(rho)-age*(1.5+2.2/rho)\ntail = angle+.12/rho\ndx = cos(tail)*rho*size\ndy = sin(tail)*rho*size*width/100\nendX = cos(angle)*rho*size-dx\nendY = sin(angle)*rho*size*width/100-dy\nvisible = r1>=(progress-.85)*6\nindex = if(progress<.2,0,if(progress<.6,1,2))",
+      "expressions": {
+        "size": "waterRadius",
+        "width": "squashPct",
+        "rate": "twistTenths",
+        "amount": "eyePct"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#86d3f5",
+        "c1": "#ffffff",
+        "c2": "#cdf1ff",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Foam streaks"
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 42,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 250,
+        "variation": 200
+      },
+      "label": "Winking foam · spawn",
+      "expressions": {
+        "seed": "vortexSeed+3"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 60,
+        "rate": 24,
+        "width": 60,
+        "amount": 16,
+        "stream": 0
+      },
+      "label": "Winking foam · path",
+      "field": "rho = .35+.45*r0\nth = r1*tau-age*2.5\n\ns = log(max(rho,.02))\nturn = phase*tau\nwind = rate/10\na = th + wind*s + turn\nb = th + wind*1.35*s + turn*2\none = pow(.5+.5*cos(7*a+.9*sin(3*a+s*4)),26)\ntwo = pow(.5+.5*cos(11*b+1.3),34)*.7\nthree = pow(.5+.5*cos(17*(th+wind*.8*s+turn*3)),30)*.8*max(0,1-(rho-amount/100)*2.2)\nfoam = (one+two+three)*(.55+.45*sin(s*22-turn*4+a*2))\ndx = cos(th)*rho*size\ndy = sin(th)*rho*size*width/100\nk = sin(pi*age/life)\nscale = k>.55\nindex = 0\nglow = k*.4\nvisible = foam>=.35",
+      "expressions": {
+        "size": "waterRadius",
+        "width": "squashPct",
+        "rate": "twistTenths",
+        "amount": "eyePct"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "shape": "Spark",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#cdf1ff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 100,
+        "lightColor": "#86d3f5"
+      },
+      "label": "Winking foam"
+    },
+    {
+      "id": 8,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 42,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Water sheen · spawn",
+      "expressions": {
+        "seed": "vortexSeed"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 60,
+        "rate": 24,
+        "width": 60,
+        "amount": 16,
+        "stream": 0
+      },
+      "label": "Water sheen · path",
+      "field": "dy = if(id==2,-size*width/100*amount/100*.8,0)\nscale = if(id==0,size*.9,if(id==1,size*amount/100*1.6+6,14))/32\nglow = if(id==0,.2,if(id==1,.28,.32))\nindex = id>0",
+      "expressions": {
+        "size": "waterRadius",
+        "width": "squashPct",
+        "rate": "twistTenths",
+        "amount": "eyePct"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 32,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Water sheen"
+    },
+    {
+      "id": 11,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Swirl"
+    },
+    {
+      "id": 12,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        11,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Swirl"
+    },
+    {
+      "id": 13,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        12,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Swirl"
+    }
+  ],
+  "frames": 90,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "vortexSeed": [
+      5
+    ],
+    "waterRadius": [
+      60
+    ],
+    "squashPct": [
+      60
+    ],
+    "twistTenths": [
+      24
+    ],
+    "eyePct": [
+      16
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 64,
+      "y": 42
+    }
+  ]
+}

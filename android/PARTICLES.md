@@ -15,6 +15,10 @@ Open **Assets → Laser Bolt · Particle graph** or [the project file](examples/
 
 The graph shares `beamLength` and `trailSeed` across nodes. Inspect the painted dashes at node 20 and the spiral sparks at node 23. Select rule 19 and choose **Edit particle rule** to trace the dash endpoints. The body, glint and light sources remain separately editable. The earlier light study is useful to isolate the stationary passes.
 
+## Paint glints and moving light
+
+Use **Spark** for a white center with palette arms and a separately tinted halo. **Glint** adds dim tips and a white heart when the rounded arm length is positive. Its halo follows the snapped center and grows with its arms. **Light** emits the selected palette color at the continuous particle position. Multiply light reach by the rule's `scale` and light intensity by `glow`. Start from [Whirlpool](examples/Whirlpool.pcm.json) or [Coin Spin](examples/Coin-Spin.pcm.json) and inspect the particle rules.
+
 ## Build an emitter
 
 Start with **Particle emitter → Particle motion → Particle paint**. For a one-shot spray, choose Burst, 32 particles, 350 ms life, 150 ms extra life, a direction of −90°, spread of 80° and a speed of 70 px/s. Set paint to Streak and increase Fade. Add a Light pass after paint to tune the composite. Motion and rules are optional. Chain either between the emitter and paint. Paint produces an image for blending.

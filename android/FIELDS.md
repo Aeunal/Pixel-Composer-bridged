@@ -31,6 +31,13 @@ Set Origin X/Y to the desired center. Outputs are **index** (required, clamped t
 | Names | Meaning |
 | --- | --- |
 | x, y | Local pixel centers relative to Origin X/Y |
+| stepTime | Elapsed seconds by accumulating 1/fps each tick. Useful at rounding boundaries in fixed-step simulations |
+| screenX | X pixel center after a layer mirror, before placement and scale. Use for screen-anchored dither |
+| log, asin, sign | Natural logarithm, inverse sine in radians, and sign |
+| smooth(low,high,value) | Clamped Hermite interpolation |
+| hash3(a,b,c), bayer(x,y) | Three-integer deterministic hash and 4 × 4 ordered dither threshold |
+| coatIndex, coatAlpha | Optional pair. Place a translucent palette color under the main color, truncating palette indices and byte channels between writes |
+| emitIndex, emitPower | Optional pair. Add light from a palette entry on a separate surface, even over transparent pixels |
 | px, py, u, v | Absolute pixel centers and normalized coordinates |
 | w, h, frame, frames, fps | Project dimensions and timeline, zero-based frame |
 | time, phase, pi, tau | Seconds, frame divided by frame count, π and 2π |
