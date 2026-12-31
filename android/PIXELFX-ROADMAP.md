@@ -36,7 +36,7 @@ Tests compared four 90-frame sequences (local, released particles, released part
 
 [Preview 0.37.0, build 83](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52758663591) delivered the milestone 6 comparison tools and initial coverage audit. [PixelFX comparison](FX-REVIEW.md) explains the gallery, inspector, assistant tools and reproducible tests. The default effect audit traced 21,912 frames across all 244 references. The coverage CSV generator lists imports, shared children, runtime requirements, observed drawing calls, missing routes and suggested graph nodes. The index regenerated identically. Calls through a painter are only part of the work. Fog uses a direct row helper, for example. Keep source dependencies visible when checking coverage.
 
-**Current verification boundary.** Twelve native effect graphs have passed full timeline comparison. There are 232 reference-only effects. An operation mapping is an approximate reconstruction lead until a fixture proves the specific use. 26 effects use one or more unmapped painter operations. The remaining effects still need a helper-by-helper review before they can be classified as reconstructible. Character choreography and simulations require separate tests. The draft comparator measures raw effects. It does not score a staged performance. The stage placement fixture covers 64 Laser Bolt transformations, and the inspector reports local timings. Physical device profiling and broad option sweeps remain open.
+**Current verification boundary.** Thirteen native effect graphs have passed full timeline comparison. There are 231 reference-only effects. An operation mapping is an approximate reconstruction lead until a fixture proves the specific use. 26 effects use one or more unmapped painter operations. The remaining effects still need a helper-by-helper review before they can be classified as reconstructible. Character choreography and simulations require separate tests. The draft comparator measures raw effects. It does not score a staged performance. The stage placement fixture covers 64 Laser Bolt transformations, and the inspector reports local timings. Physical device profiling and broad option sweeps remain open.
 
 ### Slideshow templates and pivot motion
 
@@ -64,7 +64,9 @@ Keep the verified-graph count separate. Template clips still call the bundled ef
 
 **Preview 0.46.0** adds [Sunburst](examples/Sunburst.pcm.json) uses tapered strokes with separate rotating light segments. Local coordinate rounding for glints and light endpoints matters at vertical angles, especially at frames 0 and 60. The regression fixture checks both. Staged coverage now includes 2,144 frames.
 
-**Next work continues milestone 7.** Check Key Glint with separate floor and spark passes. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+[Key Glint](examples/Key-Glint.pcm.json) adds a separate dithered floor shadow and an editable metal profile. Its moving band, traveling light and spark trajectories share the same rocking pose. The 240 staged frames and exports bring the total to 2,384 frames across thirteen graphs.
+
+**Next work continues milestone 7.** Bind the original ranges and swatches to graph inputs. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 

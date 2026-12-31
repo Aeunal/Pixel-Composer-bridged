@@ -944,6 +944,129 @@ glow = .4*k`,null,{shape:'Star',c0:'#ffffff',c1:C[5]});
     doc.output=stack('Corona',pulse,silk,fan,lights,gleam,points,tips,core,halo,stars);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun};
+  // Key profile, bow highlights and spark motion follow the MIT pickup
+  // recipe. See pixelfx/NOTICE.md for the Sprite Fusion credits.
+  function keyGlint(E,part,palette){
+    const C=palette||['#0e1018','#222838','#3c4660','#5e6d8e','#8c9cbc','#bccae2','#e6eeff','#ffffff'];
+    const {doc,surface,add,particles,stack}=build(E,'Key Glint · Rocking silver',72,60,36,54,60,C,
+      {keySeed:[7],hoverPx:[19],bobTenths:[16],rockPct:[11],tiltPct:[42]});
+    const knobs={amount:19,width:16,size:11,rate:42};
+    const bind={amount:'hoverPx',width:'bobTenths',size:'rockPct',rate:'tiltPct'};
+    const pose=`
+period = frames/fps
+t = stepTime/period
+cy = -amount-width/10*sin(t*tau)
+a = rate/100+size/100*sin(t*tau+.9)
+ca = cos(a)
+sa = sin(a)
+q = (t-.18)/(.5-.18)
+band = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)
+at = (t-.5+.02)*period`;
+    let back;
+    if(part!=='front'){
+      back=surface('Rocking shadow',{...knobs,c0:'#0b0814'},`${pose}
+u0 = abs(x)/10
+shade = (.8-(-cy-amount+1.6)*.06)*(1-u0*u0)
+row = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))
+index = 0
+alpha = u0<=1 && shade*row>bayer(screenX,py)`,bind);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const paint=(label,count,formula,params)=>particles(label,{count},'keySeed',knobs,pose+formula,bind,params);
+    const body=surface('Bow, collar, shaft and bit',{...knobs,c1:'#ffffff'},`${pose}
+along = x*ca+(y-cy)*sa+8
+cross = -x*sa+(y-cy)*ca
+r = hypot(along,cross)
+bow = r<=4.6 && r>=2.1
+collar = along>=4.3 && along<=6 && abs(cross)<=1.9
+shaft = along>=6 && along<=17.5 && abs(cross)<=1
+bit = along>=12.6 && along<=17.2 && cross>1 && cross<=4.6 && (along<=14.3 || along>=15.4 || cross<=2.7)
+side = if(r>3.4,1,-1)
+wx = along/r*side
+wy = cross/r*side
+rim = -((wx*ca-wy*sa)*(-.6)+(wx*sa+wy*ca)*(-.8))
+flat = if(cross<-.35,.8,if(bit,if(cross>3.6,-.5,.1),if(cross>.35,-.6,.2)))
+ny = if(bow,rim,flat)
+tone = if(ny>.55,6,if(ny>.15,4,if(ny>-.3,3,2)))+(collar && bow==0)
+g = abs(along+cross*.45-band)
+index = if(g<.8,1,if(g<2,min(7,tone+2),tone))
+alpha = bow || collar || shaft || bit`,bind);
+    const edge=add('outline','Silver outline',[body],{position:'Outside · diamond',color:C[0]});
+    const aura=paint('Cool light',1,`
+dy = cy
+index = 0`,{shape:'Light',radiusLight:24,c0:C[4],intensity:30});
+    const line=paint('Light along shaft',1,`
+dx = -8*ca
+dy = cy-8*sa
+endX = 9.5*ca-dx
+endY = cy+9.5*sa-dy
+index = 0`,{shape:'Light segment',radiusLight:7,c0:C[5],intensity:16});
+    const stars=paint('Idle twinkles',4,`
+elapsed = ((stepTime-(id+.6)/4*period)%period+period)%period
+angle = hash3(id,seed,8)*tau
+d = 9+hash3(id,seed,9)*6
+k = sin(elapsed/.4*pi)
+visible = elapsed<=.4
+dx = floor(cos(angle)*d)
+dy = floor(cy+sin(angle)*d*.8-elapsed*6)
+index = id%2
+scale = round(1.8*k)
+glow = .35*k`,{shape:'Glint',c0:'#ffffff',c1:C[6]});
+    const glimmer=paint('Traveling light',1,`
+d = clamp(band,0,17.5)-8
+visible = band> -6
+dx = d*ca
+dy = cy+d*sa
+index = 0
+glow = .45*sin(q*pi)`,{shape:'Light',radiusLight:10,c0:C[6]});
+    const star=paint('Tip flare',1,`
+visible = at>0 && at<.3
+dx = floor(9.5*ca)
+dy = floor(cy+9.5*sa)
+scale = 4.5*(1-at/.3)
+index = 0
+glow = .6*(1-at/.3)`,{shape:'Glint',c0:C[6]});
+    const src=add('particle_emit','Delayed spark births',[],{origin:'Top left',x:36,y:54,count:9,mode:'Array'},null,{seed:'keySeed'});
+    const paths=add('particle_rule','Fall and drag',[src],knobs,`${pose}
+duration = .32+hash3(id,seed,4)*.3
+elapsed = at-hash3(id,seed,5)*.05
+sp = 25+hash3(id,seed,1)*45
+angle = a+(hash3(id,seed,2)-.5)*2.2
+sx = cos(angle)*sp
+sy = sin(angle)*sp-25
+fall = 380/2.5
+decay = pow(2.718281828459045,-2.5*elapsed)
+travel = (1-decay)/2.5
+dx = 9.5*ca+sx*travel
+dy = cy+9.5*sa+fall*elapsed+(sy-fall)*travel
+speedX = sx*decay
+speedY = fall+(sy-fall)*decay
+visible = elapsed>=0 && elapsed<=duration && dy<=-.5
+k = 1-elapsed/duration
+alpha = k*1.6
+glow = .4*k
+index = 0`,bind);
+    const light=add('particle_paint','Sparks light',[paths],{shape:'Light',radiusLight:3,c0:C[5],intensity:100});
+    const repeat=add('particle_repeat','Trail samples',[paths],{repeats:5});
+    const streak=add('particle_rule','White tipped streaks',[repeat],{size:4,rate:30},`
+s = hypot(vx,vy)
+len = min(size,1+s*rate/1000)
+sx = floor(x-vx/s*len)
+sy = floor(y-vy/s*len)
+ax = floor(x)-sx
+ay = floor(y)-sy
+n = max(abs(ax),abs(ay))
+u0 = copy/max(1,n)
+visible = copy<=n
+dx = sx+sign(ax)*round(abs(ax)*u0)-x
+dy = sy+sign(ay)*round(abs(ay)*u0)-y
+index = u0>.6`);
+    const sparks=add('particle_ink','Silver spray',[streak],{c0:C[5],c1:'#ffffff'});
+    doc.nodes[sparks-1].screenDither=true;
+    const front=stack('Polished key',aura,line,edge,stars,glimmer,star,light,sparks);
+    doc.output=back?stack('Key above floor',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

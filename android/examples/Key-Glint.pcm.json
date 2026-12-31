@@ -1,0 +1,695 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Key Glint · Rocking silver",
+  "width": 72,
+  "height": 60,
+  "output": 32,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 54,
+        "size": 11,
+        "width": 16,
+        "rate": 42,
+        "amount": 19,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#222838",
+        "c2": "#3c4660",
+        "c3": "#5e6d8e",
+        "c4": "#8c9cbc",
+        "c5": "#bccae2",
+        "c6": "#e6eeff",
+        "c7": "#ffffff"
+      },
+      "label": "Rocking shadow",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\nu0 = abs(x)/10\nshade = (.8-(-cy-amount+1.6)*.06)*(1-u0*u0)\nrow = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))\nindex = 0\nalpha = u0<=1 && shade*row>bayer(screenX,py)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 54,
+        "size": 11,
+        "width": 16,
+        "rate": 42,
+        "amount": 19,
+        "seed": 2,
+        "c0": "#0e1018",
+        "c1": "#ffffff",
+        "c2": "#3c4660",
+        "c3": "#5e6d8e",
+        "c4": "#8c9cbc",
+        "c5": "#bccae2",
+        "c6": "#e6eeff",
+        "c7": "#ffffff"
+      },
+      "label": "Bow, collar, shaft and bit",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\nalong = x*ca+(y-cy)*sa+8\ncross = -x*sa+(y-cy)*ca\nr = hypot(along,cross)\nbow = r<=4.6 && r>=2.1\ncollar = along>=4.3 && along<=6 && abs(cross)<=1.9\nshaft = along>=6 && along<=17.5 && abs(cross)<=1\nbit = along>=12.6 && along<=17.2 && cross>1 && cross<=4.6 && (along<=14.3 || along>=15.4 || cross<=2.7)\nside = if(r>3.4,1,-1)\nwx = along/r*side\nwy = cross/r*side\nrim = -((wx*ca-wy*sa)*(-.6)+(wx*sa+wy*ca)*(-.8))\nflat = if(cross<-.35,.8,if(bit,if(cross>3.6,-.5,.1),if(cross>.35,-.6,.2)))\nny = if(bow,rim,flat)\ntone = if(ny>.55,6,if(ny>.15,4,if(ny>-.3,3,2)))+(collar && bow==0)\ng = abs(along+cross*.45-band)\nindex = if(g<.8,1,if(g<2,min(7,tone+2),tone))\nalpha = bow || collar || shaft || bit",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 3,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#0e1018",
+        "width": 1
+      },
+      "label": "Silver outline"
+    },
+    {
+      "id": 4,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 54,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Cool light · spawn",
+      "expressions": {
+        "seed": "keySeed"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "size": 11,
+        "rate": 42,
+        "width": 16,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Cool light · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\ndy = cy\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#8c9cbc",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 24,
+        "intensity": 30,
+        "lightColor": "#ff9551"
+      },
+      "label": "Cool light",
+      "screenDither": true
+    },
+    {
+      "id": 7,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 54,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Light along shaft · spawn",
+      "expressions": {
+        "seed": "keySeed"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "size": 11,
+        "rate": 42,
+        "width": 16,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Light along shaft · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\ndx = -8*ca\ndy = cy-8*sa\nendX = 9.5*ca-dx\nendY = cy+9.5*sa-dy\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#bccae2",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 7,
+        "intensity": 16,
+        "lightColor": "#ff9551"
+      },
+      "label": "Light along shaft",
+      "screenDither": true
+    },
+    {
+      "id": 10,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 54,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Idle twinkles · spawn",
+      "expressions": {
+        "seed": "keySeed"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "size": 11,
+        "rate": 42,
+        "width": 16,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Idle twinkles · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\nelapsed = ((stepTime-(id+.6)/4*period)%period+period)%period\nangle = hash3(id,seed,8)*tau\nd = 9+hash3(id,seed,9)*6\nk = sin(elapsed/.4*pi)\nvisible = elapsed<=.4\ndx = floor(cos(angle)*d)\ndy = floor(cy+sin(angle)*d*.8-elapsed*6)\nindex = id%2\nscale = round(1.8*k)\nglow = .35*k",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#e6eeff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Idle twinkles",
+      "screenDither": true
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 54,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Traveling light · spawn",
+      "expressions": {
+        "seed": "keySeed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 11,
+        "rate": 42,
+        "width": 16,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Traveling light · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\nd = clamp(band,0,17.5)-8\nvisible = band> -6\ndx = d*ca\ndy = cy+d*sa\nindex = 0\nglow = .45*sin(q*pi)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#e6eeff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 10,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Traveling light",
+      "screenDither": true
+    },
+    {
+      "id": 16,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 54,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Tip flare · spawn",
+      "expressions": {
+        "seed": "keySeed"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "size": 11,
+        "rate": 42,
+        "width": 16,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Tip flare · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\nvisible = at>0 && at<.3\ndx = floor(9.5*ca)\ndy = floor(cy+9.5*sa)\nscale = 4.5*(1-at/.3)\nindex = 0\nglow = .6*(1-at/.3)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#e6eeff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Tip flare",
+      "screenDither": true
+    },
+    {
+      "id": 19,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 9,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 54,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Delayed spark births",
+      "expressions": {
+        "seed": "keySeed"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 11,
+        "rate": 42,
+        "width": 16,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Fall and drag",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\na = rate/100+size/100*sin(t*tau+.9)\nca = cos(a)\nsa = sin(a)\nq = (t-.18)/(.5-.18)\nband = if(q>0 && q<1,-5+24.5*(-(cos(pi*q)-1)/2),-100)\nat = (t-.5+.02)*period\nduration = .32+hash3(id,seed,4)*.3\nelapsed = at-hash3(id,seed,5)*.05\nsp = 25+hash3(id,seed,1)*45\nangle = a+(hash3(id,seed,2)-.5)*2.2\nsx = cos(angle)*sp\nsy = sin(angle)*sp-25\nfall = 380/2.5\ndecay = pow(2.718281828459045,-2.5*elapsed)\ntravel = (1-decay)/2.5\ndx = 9.5*ca+sx*travel\ndy = cy+9.5*sa+fall*elapsed+(sy-fall)*travel\nspeedX = sx*decay\nspeedY = fall+(sy-fall)*decay\nvisible = elapsed>=0 && elapsed<=duration && dy<=-.5\nk = 1-elapsed/duration\nalpha = k*1.6\nglow = .4*k\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "rockPct",
+        "rate": "tiltPct"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#bccae2",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Sparks light"
+    },
+    {
+      "id": 22,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "repeats": 5
+      },
+      "label": "Trail samples"
+    },
+    {
+      "id": 23,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "size": 4,
+        "rate": 30,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "White tipped streaks",
+      "field": "s = hypot(vx,vy)\nlen = min(size,1+s*rate/1000)\nsx = floor(x-vx/s*len)\nsy = floor(y-vy/s*len)\nax = floor(x)-sx\nay = floor(y)-sy\nn = max(abs(ax),abs(ay))\nu0 = copy/max(1,n)\nvisible = copy<=n\ndx = sx+sign(ax)*round(abs(ax)*u0)-x\ndy = sy+sign(ay)*round(abs(ay)*u0)-y\nindex = u0>.6"
+    },
+    {
+      "id": 24,
+      "type": "particle_ink",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "c0": "#bccae2",
+        "c1": "#ffffff",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Silver spray",
+      "screenDither": true
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        6,
+        9
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished key"
+    },
+    {
+      "id": 26,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        3
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished key"
+    },
+    {
+      "id": 27,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        26,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished key"
+    },
+    {
+      "id": 28,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        27,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished key"
+    },
+    {
+      "id": 29,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        28,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished key"
+    },
+    {
+      "id": 30,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        29,
+        21
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished key"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        30,
+        24
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Polished key"
+    },
+    {
+      "id": 32,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        31
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Key above floor"
+    }
+  ],
+  "frames": 60,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "keySeed": [
+      7
+    ],
+    "hoverPx": [
+      19
+    ],
+    "bobTenths": [
+      16
+    ],
+    "rockPct": [
+      11
+    ],
+    "tiltPct": [
+      42
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 36,
+      "y": 54
+    }
+  ]
+}

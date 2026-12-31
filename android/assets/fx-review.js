@@ -8,6 +8,7 @@ const FxReview=(()=>{
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   const factories={
+    'pickups/key-glint':(part,palette)=>G.keyGlint(E,part,palette),
     'holy/sunburst':(_,palette)=>G.sun(E,palette),
     'projectiles/bullet-tracer':(_,palette,tints)=>G.tracer(E,palette,tints),
     'projectiles/energy-disc':(part,palette)=>G.disc(E,part,palette),
@@ -22,6 +23,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'pickups/key-glint':{example:'Key Glint · Rocking silver',inputs:{seed:'keySeed'},evidence:'60 frames at 30 fps. Rocking key, shadow, traveling glint, spark trails and lights.'},
     'holy/sunburst':{example:'Sunburst · Breathing rays',inputs:{seed:'sunSeed',rays:'sunRays'},evidence:'120 frames at 30 fps. Threads, rotating strokes, moving stars and light.'},
     'projectiles/bullet-tracer':{example:'Bullet Tracer · Smoke and heat',inputs:{length:'traceLength',seed:'tracerSeed',speed:'traceSpeed'},
       colors:{palette:9,smoke:5},evidence:'18 frames at 30 fps. Smoke, heat, trace, streaks, sparks and lights.'},

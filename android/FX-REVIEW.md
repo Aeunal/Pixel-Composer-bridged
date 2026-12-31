@@ -15,6 +15,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [Key Glint](examples/Key-Glint.pcm.json) | 32 nodes. Edit tiltPct, rockPct, the key profile, spark trajectory or the glint timing. | [Source](assets/pixelfx/src/fx/pickups/key-glint.js), 60 frames, seeds 7, 17 and 42 |
 | [Sunburst](examples/Sunburst.pcm.json) | 31 nodes. Adjust sunRays and the long and short lengths or edit the edge and spine colors independently. | [Source](assets/pixelfx/src/fx/holy/sunburst.js), 120 frames, seeds 3, 7 and 42 |
 | [Bullet Tracer](examples/Bullet-Tracer.pcm.json) | 27 nodes. Change traceLength, traceSpeed and the smoke volume controls. | [Source](assets/pixelfx/src/fx/projectiles/bullet-tracer.js), 18 frames, seeds 4, 7 and 42 |
 | [Arrow](examples/Arrow.pcm.json) | 19 nodes. Repaint individual feather poses or edit the wind, steel and wood separately. | [Source](assets/pixelfx/src/fx/projectiles/arrow.js), 18 frames, seeds 3, 7 and 42 |
@@ -28,7 +29,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-The listed settings match all four passes over 1,743 frames at 30 fps. A further 536 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer and 240 for Sunburst, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 1,923 frames at 30 fps. A further 596 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer and 240 for Sunburst, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
@@ -81,7 +82,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 12 |
+| Full native examples verified | 13 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 
