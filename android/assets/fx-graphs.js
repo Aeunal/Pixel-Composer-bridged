@@ -1175,6 +1175,149 @@ alpha = x*x+y*y<(size-.6)*(size-.6)`,bind);
     doc.output=add('light_mask','Darken lunar face',[back?stack('Full eclipse',back,front):front,disk]);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse};
+  // Rocking pickup and white-hearted glints adapted from Patch and
+  // Sprite Fusion (MIT, pixelfx/NOTICE.md).
+  function powerStar(E,part,palette){
+    const C=palette||['#2a1604','#5e3208','#a05c0c','#e09414','#ffc626','#ffe866','#fff8c4','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Power Star · Twin beats',88,84,44,76,48,C,
+      {starSeed:[9],hoverPx:[25],bobTenths:[15],rockPct:[22],swellPct:[13]});
+    const knobs={amount:25,width:15,rate:22,size:13};
+    const bind={amount:'hoverPx',width:'bobTenths',rate:'rockPct',size:'swellPct'};
+    const pose=`
+period = frames/fps
+t = stepTime/period
+cy = -amount-width/10*sin(t*tau*2)
+beat1 = ((t-.25)%1+1)%1
+beat2 = ((t-.75)%1+1)%1
+swell(b) = if(1-b*2.5>0,pow(2.718281828459045,-b*14),0)
+sw = swell(beat1)+swell(beat2)
+spin = t*(tau/10*2)
+rot = rate/100*sin(t*tau)
+sc = 1+size/100*sw`;
+    const paint=(label,count,formula,p)=>particles(label,{count},'starSeed',knobs,pose+formula,bind,p);
+    let back;
+    if(part!=='front'){
+      const shadow=surface('Pulse shadow',{...knobs,c0:'#0b0814'},`${pose}
+u0 = abs(x)/(9+2*sw)
+row = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))
+index = 0
+alpha = u0<=1 && .7*(1-u0*u0)*row>bayer(screenX,py)`,bind);
+      const rays=short=>surface(short?'Short rays':'Long rays',knobs,`${pose}
+i = round((atan2(y-cy,x)-spin)*5/tau-${short?'.5':'0'})
+a = spin+(((i%5)+5)%5*2+${short?1:0})*tau/10
+len = ${short?22:34}*(1+.18*sw)
+d = x*cos(a)+(y-cy)*sin(a)
+q = abs(x*sin(a)-(y-cy)*cos(a))
+hw = .5+d*${short?'.06':'.09'}
+index = 0
+alpha = 0
+emitIndex = if(q<hw*.5,6,5)
+emitPower = if(d>=8 && d<=len && q<=hw+1.5,(.32+.22*sw)*if(q<hw,1,1-(q-hw)/1.5)*pow(max(0,1-d/len),1.2)*min(1,(d-8)/4),0)`,bind);
+      const seed=add('particle_emit','Long ray spokes',[],{origin:'Top left',x:44,y:76,mode:'Array',count:5},null,{seed:'starSeed'});
+      const repeat=add('particle_repeat','Fine line samples',[seed],{repeats:24});
+      const traces=add('particle_rule','Clip each line to the floor',[repeat],knobs,`${pose}
+a = spin+id*2*tau/10
+ca = cos(a)
+sa = sin(a)
+reach = min(34*(1+.18*sw)*.88,if(sa>.05,(-2-cy)/sa,100))
+sx = floor(ca*14.5)
+sy = floor(cy+sa*14.5)
+ax = floor(ca*reach)-sx
+ay = floor(cy+sa*reach)-sy
+n = max(abs(ax),abs(ay))
+u0 = copy/max(1,n)
+visible = reach>14.5 && copy<=n
+dx = sx+sign(ax)*round(abs(ax)*u0)
+dy = sy+sign(ay)*round(abs(ay)*u0)
+index = u0>=.35
+alpha = if(u0<.5,1,1.6-u0*1.4)*(.75+.35*sw)`,bind);
+      const lines=add('particle_ink','Dithered center lines',[traces],{c0:C[6],c1:C[5]});
+      doc.nodes[lines-1].screenDither=true;
+      back=stack('Rays and floor',shadow,rays(true),rays(false),lines);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const ring=surface('Pulsing ring',knobs,`${pose}
+delta = abs(hypot(x,y-cy)-(11.5*sc+3))/13
+index = 0
+alpha = 0
+emitIndex = 4
+emitPower = pow(max(0,1-delta),2)*(.32+.25*sw)`,bind);
+    const glow=paint('Heart glow',1,`
+dy = cy
+index = 0
+glow = .12+.2*sw`,{shape:'Light',radiusLight:6,c0:C[6]});
+    const bevel=surface('Star facets and ridges',{...knobs,c7:'#ffffff'},`${pose}
+dx = x/sc
+dy = (y-cy)/sc
+r = hypot(dx,dy)
+a = ((atan2(dy,dx)-rot+pi/2)%tau+tau)%tau
+k = floor(a/(pi/5))
+half = k%2
+tip = (floor(k/2)+half)*(tau/5)
+ta = tip-pi/2+rot
+ia = ta+if(half,-1,1)*(pi/5)
+tx = cos(ta)*11.5
+ty = sin(ta)*11.5
+ex = cos(ia)*5.2-tx
+ey = sin(ia)*5.2-ty
+side = (dx-tx)*ey-(dy-ty)*ex
+center = -tx*ey+ty*ex
+light = atan2(-.8,-.6)
+slope = cos(ta+if(half,-1,1)*(pi/2)-light)
+ridge = abs(sin(atan2(dy,dx)-ta))*r<.6
+facing = cos(ta-light)
+line = if(facing>.3,7,if(facing>-.4,6,5))
+tone = if(slope>.6,6,if(slope>.15,5,if(slope>-.35,4,if(slope>-.75,3,2))))
+index = if(r<1.2,7,if(ridge,line,tone))
+alpha = r<=12 && side*center>=0`,bind);
+    const edge=add('outline','Star outline',[bevel],{color:'#1a0e04',position:'Outside · diamond'});
+    const sparks=paint('Spinning sparks',10,`
+i = id%5
+elapsed = if(id<5,beat1,beat2)*period
+a = rot+i*tau/5-pi/2
+sp = 70+hash3(i,if(id<5,2.5,7.5),3)*30
+sx = cos(a)*sp-sin(a)*35
+sy = sin(a)*sp+cos(a)*35
+travel = (1-pow(2.718281828459045,-4*elapsed))/4
+k = 1-elapsed/.45
+visible = elapsed<=.45
+dx = floor(cos(a)*11.5*sc+sx*travel)
+dy = floor(cy+sin(a)*11.5*sc+15*elapsed+(sy-15)*travel)
+scale = round(2*k)
+index = k<=.5
+glow = .45*k`,{shape:'Glint',c0:'#ffffff',c1:C[6]});
+    const dust=paint('Flickering specks',18,`
+f = floor(t*24)
+a = hash3(id,1,seed)*tau
+d = 13+hash3(id,2,seed)*20
+sy = cy+sin(a)*d*.85
+visible = hash3(f+id*3,id,seed)<=.32 && sy< -2
+dx = floor(cos(a)*d)
+dy = floor(sy)
+index = hash3(f,id,5)>=.5`,{intensity:0,c0:'#ffffff',c1:C[6]});
+    const glints=paint('Sequential glints',4,`
+elapsed = ((stepTime-(id+.3)/4*period)%period+period)%period
+a = hash3(id,7,seed)*tau
+d = 15+hash3(id,8,seed)*12
+k = sin(elapsed/.3*pi)
+visible = elapsed<=.3
+dx = floor(cos(a)*d)
+dy = floor(cy+sin(a)*d*.85)
+scale = round(2.5*k)
+index = id%2
+glow = .4*k`,{shape:'Glint',c0:'#ffffff',c1:C[6]});
+    const top=paint('Top glint',1,`
+g = ((t+.1)%.5)/.5
+visible = g<.14
+dx = floor(-2+rot*4)
+dy = floor(cy-6)
+scale = 3*sin(g/.14*pi)
+index = 0
+glow = .5`,{shape:'Glint',c0:'#ffffff'});
+    const front=stack('Faceted star',ring,glow,edge,sparks,dust,glints,top);
+    doc.output=back?stack('Star and rays',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;
