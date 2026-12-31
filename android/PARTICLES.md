@@ -74,3 +74,7 @@ Insert **Repeat particles** before a rule to give each live point a group of cop
 **Indexed particles** paints one pixel per point. Set index between 0 and 7 and use alpha for ordered dithering. **Particle paint → Light segment** draws just the light between the particle and its endX/endY offsets.
 
 **Particle volume** merges overlapping spheres into a single surface. Each particle supplies position, scale, alpha and brightness. Radius is in tenths of a pixel before scaling. Each puff is capped at 32 px. Adjust density and opacity separately, then try blur and surface light to reveal the individual crowns. The [Bullet Tracer](examples/Bullet-Tracer.pcm.json) graph uses a volume for its smoke and indexed particles for the cooling streak.
+
+## Tapered strokes
+
+A rule's bearing in radians directs each stroke. Set velocity to override the length in pixels and scale to vary its width. Use inner radius to leave a gap at the root. Adjust spine and rim widths, taper, fade start, tip gain and five colors in **Tapered strokes**. The [Sunburst](examples/Sunburst.pcm.json) example uses an even angular array and a separate **Light segment** pass.

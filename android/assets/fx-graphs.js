@@ -863,6 +863,87 @@ glow = if(id,.55,.5)`,null,{shape:'Light',radiusLight:8,c0:C[4],c1:'#ffffff'});
     doc.output=stack('Burning tracer',vapor,flame,dashes,streak,halo,sparks,tip,lamps);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer};
+  function sun(E,palette){
+    const C=palette||['#3b1d2a','#7a3a2c','#c4652e','#f0a040','#ffd25e','#fff0a0','#fffbe0','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Sunburst · Breathing rays',128,128,64,64,120,[...C.slice(0,7),'#ffffff'],
+      {sunSeed:[3],sunRays:[8],sunInner:[9],sunLong:[36],sunShort:[21]});
+    const origin={origin:'Top left',x:64,y:64};
+    const rays=add('particle_emit','Alternating rays',[],{...origin,mode:'Array',count:16},null,{count:'sunRays*2',seed:'sunSeed'});
+    const clock=`t = stepTime/(frames/fps)
+rotation = t*(2*tau/count)`;
+    const pulse=particles('Solar glow',{},'sunSeed',{},`
+scale = 2
+glow = .3+.06*sin(stepTime/(frames/fps)*tau*2)
+index = 0`,null,{shape:'Light',radiusLight:31,c0:C[4]});
+    const weave=add('particle_repeat','Thread samples',[rays],{repeats:21});
+    const thread=add('particle_rule','Threads between rays',[weave],{size:9},`${clock}
+a = rotation+(id+.5)*tau/count
+span = 14+6*sin(a*3+t*tau)
+sx = floor(cos(a)*(size+1))
+sy = floor(sin(a)*(size+1))
+vx0 = floor(cos(a)*(size+span))-sx
+vy0 = floor(sin(a)*(size+span))-sy
+len = max(1,max(abs(vx0),abs(vy0)))
+u0 = copy/len
+dx = sx+sign(vx0)*round(abs(vx0)*u0)
+dy = sy+sign(vy0)*round(abs(vy0)*u0)
+index = u0>=.3
+alpha = .7-u0*.8`,{size:'sunInner'});
+    const silk=add('particle_ink','Fine threads',[thread],{c0:C[6],c1:C[5]});
+    doc.nodes[silk-1].screenDither=true;
+    const geometry=`${clock}
+a = rotation+id*tau/count
+breathe = .86+.14*sin(a*3-t*tau*2)
+reach = if(id%2,width,amount)*breathe`;
+    const dimensions={size:9,width:21,amount:36},bind={size:'sunInner',width:'sunShort',amount:'sunLong'};
+    const rule=(label,text)=>add('particle_rule',label,[rays],dimensions,geometry+'\n'+text,bind);
+    const lengths=rule('Rotation and breathing',`bearing = a
+velocity = reach
+scale = if(id%2,.65,1)`);
+    const fan=add('particle_taper','Golden spines',[lengths],{inner:9,c0:'#ffffff',c1:C[6],c2:C[5],c3:C[4],c4:C[3]},null,{inner:'sunInner'});
+    doc.nodes[fan-1].screenDither=true;
+    const beams=rule('Light endpoints',`dx = cos(a)*size
+dy = sin(a)*size
+endX = cos(a)*(size+reach*.8)-dx
+endY = sin(a)*(size+reach*.8)-dy
+index = 0`);
+    const lights=add('particle_paint','Light along spines',[beams],{shape:'Light segment',radiusLight:5,intensity:16,c0:C[5]});
+    const travel=`g = fract(t*2+a*3/tau)
+d = size+g*reach
+dx = cos(a)*d
+dy = sin(a)*d
+visible = id%2==0 && g<.9
+glow = .45*(1-g)
+index = 0`;
+    const moving=rule('Travel along long rays',travel);
+    const gleam=add('particle_paint','Moving light',[moving],{shape:'Light',c0:C[6],intensity:100,radiusLight:5});
+    const pixel=add('particle_rule','Snap in local space',[moving],{},'dx = floor(x)-x\ndy = floor(y)-y');
+    const points=add('particle_paint','Moving highlights',[pixel],{shape:'Pixel',c0:'#ffffff'});
+    const ends=rule('Wink at ray tips',`g = fract(t*2+a*3/tau)
+dx = cos(a)*(size+reach)
+dy = sin(a)*(size+reach)
+visible = id%2==0 && g>=.9
+scale = 1+3*sin((g-.9)/.1*pi)
+index = 0`);
+    const tips=add('particle_paint','Tip stars',[ends],{shape:'Star',radius:1,c0:'#ffffff',c1:C[6],intensity:50});
+    const core=surface('Five-fold corona',{size:75,width:45},`
+r = hypot(x,y)
+flick = .5+.5*sin(atan2(y,x)*5+stepTime/(frames/fps)*tau*3)
+index = if(r<width/10,7,if(r<width/10+1.5,if(flick>.6,7,6),if(flick>.5,5,4)))
+alpha = r<=size/10`);
+    const halo=add('radial_light','White core',[],{...origin,align:'Corner',radius:16,color:'#ffffff',intensity:28});
+    const stars=particles('Orbit twinkles',{mode:'Cycle',count:10,life:350,variation:350},'sunSeed',{},`
+a = r0*tau
+d = 16+28*r1
+k = sin(progress*pi)
+dx = cos(a)*d
+dy = sin(a)*d
+index = 0
+scale = 1+2.4*k*(.5+.5*r2)
+glow = .4*k`,null,{shape:'Star',c0:'#ffffff',c1:C[5]});
+    doc.output=stack('Corona',pulse,silk,fan,lights,gleam,points,tips,core,halo,stars);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

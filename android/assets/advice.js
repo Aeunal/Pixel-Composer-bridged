@@ -29,6 +29,7 @@ const NodeGuide=(()=>{
     facet_map:'Orthographic convex cut. Red is the light level times 32, green identifies each plane and blue flags lower facets. Connect a Field filter to color the result.',
     particle_ink:'Draw a pixel per particle using rule index 0 through 7. Alpha controls screen-space dithering.',
     particle_volume:'Merge particle density into a softly shaded surface. Adjust the radius, palette steps, opacity ceiling and blur for a wisp or a dense plume.',
+    particle_taper:'Paint tapered strokes at each bearing. The velocity output overrides length in pixels. Scale controls width. Palette order is spine, inner fill, midtone, tip and rim.',
     particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
@@ -187,6 +188,13 @@ const NodeGuide=(()=>{
         reflection:'Flips lower normals upward for internal reflections.',sharpness:'Larger exponents narrow highlights.',specular:'Contribution of the highlight.'};
       unit=dims[key]?'px × 10':['x','y'].includes(key)?'px':['spin','yaw'].includes(key)?'degrees':['tilt','bevel'].includes(key)?'radians × 100':key==='sides'?'faces':key==='sharpness'?'exponent':'%';
       hint=dims[key]?dims[key]+' in tenths of a pixel.':hints[key];
+    }
+    else if(id==='particle_taper'&&s.type==='integer'){
+      const tips={inner:'Gap before the start of the stroke.',span:'Length when velocity is unset.',thickness:'Full root width before scaling.',
+        minimum:'Extra half width at every point.',spine:'Half width of the bright center.',rim:'Width of the outside band.',
+        taper:'Fraction of the initial width lost at the tip.',fadeAt:'Distance along the stroke where opacity starts to drop.',tip:'Opacity multiplier inside the fading region.'};
+      unit=['inner','span'].includes(key)?'px':key==='thickness'?'px × 10':['minimum','spine','rim'].includes(key)?'px × 100':'%';
+      hint=tips[key];
     }
     else if(E.particles.active(id)&&s.type==='integer'){
       const details={

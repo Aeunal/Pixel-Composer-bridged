@@ -4,7 +4,7 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness'.split(' ')
@@ -67,6 +67,13 @@ const Particle=(()=>{
       radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
       lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks
     });
+    types.particle_taper=node('Tapered strokes',{
+      inner:num('Inner radius px',0,0,256),span:num('Length px',36,1,128),
+      thickness:num('Width × 10',40,1,320),minimum:num('Extra width × 100',25,0,200),
+      spine:num('Spine × 100',50,0,400),rim:num('Rim × 100',60,0,400),
+      taper:num('Taper %',85),fadeAt:num('Fade from %',72,0,99),tip:num('Tip gain %',120,0,200),
+      c0:inks.c0,c1:inks.c1,c2:inks.c2,c3:inks.c3,c4:inks.c4
+    });
     types.particle_fan=node('Radial fan',{
       inner:num('Inner radius px',0,0,2048),taper:num('Taper px',40,1,2048),stretch:num('Stretch Y %',100,1,500),
       thickness:num('Half width × 10',10,1,320),minimum:num('Minimum × 10',5,0,320),
@@ -118,7 +125,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -303,6 +310,33 @@ const Particle=(()=>{
     }
     return out;
   }
+  // Rasterize strips along the orientation set by a particle rule. Keep
+  // coverage on the stage's Bayer lattice, including flipped instances.
+  function taper(items,p,w,h,ox,oy,reuse,mirror){
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const colors=Array.from({length:5},(_,i)=>rgb(p['c'+i]));
+    for(const q of items){
+      if(!q.visible)continue;
+      const length=clamp(q.velocity??p.span,0,128),half=Math.min(16,p.thickness*q.scale/20);
+      if(!length||!half)continue;
+      const x=ox+q.x,y=oy+q.y,a=q.bearing??0,c=Math.cos(a),s=Math.sin(a);
+      const ux=c*p.inner,uy=s*p.inner,vx=c*(p.inner+length),vy=s*(p.inner+length),pad=half+p.minimum/100+1;
+      const l=Math.max(0,Math.floor(x+Math.min(ux,vx)-pad)),t=Math.max(0,Math.floor(y+Math.min(uy,vy)-pad));
+      const r=Math.min(w,Math.ceil(x+Math.max(ux,vx)+pad)),b=Math.min(h,Math.ceil(y+Math.max(uy,vy)+pad));
+      for(let row=t;row<b;row++)for(let col=l;col<r;col++){
+        const dx=col+.5-x,dy=row+.5-y,u=(dx*c+dy*s-p.inner)/length;
+        if(u<0||u>1)continue;
+        const d=Math.abs(dy*c-dx*s),width=half*(1-u*(p.taper/100))+p.minimum/100;
+        if(d>width)continue;
+        const k=p.fadeAt/100,alpha=u<k?q.alpha:q.alpha*(1-(u-k)/(1-k))*(p.tip/100);
+        if(alpha<=(bayer[(row&3)*4+((mirror?w-1-col:col)&3)]+.5)/16)continue;
+        const shade=d<p.spine/100?(u<.4?0:u<.75?1:2):
+          d>width-p.rim/100&&width>.9&&u>.15?4:u<.3?1:u<.62?2:3;
+        const at=4*(row*w+col);out.set(colors[shade],at);out[at+3]=255;
+      }
+    }
+    return out;
+  }
   function fan(items,p,w,h,ox,oy,reuse){
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     if(!items.length)return out;
@@ -346,6 +380,7 @@ const Particle=(()=>{
       for(const q of items)q.index=q.ink??0;
       return paintItems(w,h,paint,items,ox,oy,reuse,n.stageMirror);
     }
+    if(n.type==='particle_taper')return taper(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_fan')return fan(items,n.p,w,h,ox,oy,reuse);
     return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse,n.stageMirror);
   }
@@ -367,7 +402,7 @@ const Particle=(()=>{
       };
       let u=Math.floor(x),v=Math.floor(y);
       if(shape==='Light segment'){
-        if(lit&&power>0)L.emit(light,w,h,'segment_light',x,y,paint.radiusLight*q.scale,c,power,x+q.endX,y+q.endY);
+        if(lit&&power>0)L.emit(light,w,h,'segment_light',x,y,paint.radiusLight*q.scale,c,power,ox+(q.x+q.endX),oy+(q.y+q.endY));
         continue;
       }
       if(shape==='Light'){
@@ -376,6 +411,7 @@ const Particle=(()=>{
         continue;
       }
       if(shape==='Star'){
+        u=ox+Math.floor(q.x);v=oy+Math.floor(q.y);
         const arm=Math.round(size);
         if(!arm)continue;
         const tip=rgb(paint.c1);

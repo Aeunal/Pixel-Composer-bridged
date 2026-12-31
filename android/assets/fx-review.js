@@ -8,6 +8,7 @@ const FxReview=(()=>{
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   const factories={
+    'holy/sunburst':(_,palette)=>G.sun(E,palette),
     'projectiles/bullet-tracer':(_,palette,tints)=>G.tracer(E,palette,tints),
     'projectiles/energy-disc':(part,palette)=>G.disc(E,part,palette),
     'projectiles/arrow':(_,palette,tints)=>G.arrow(E,palette,tints),
@@ -21,6 +22,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'holy/sunburst':{example:'Sunburst · Breathing rays',inputs:{seed:'sunSeed',rays:'sunRays'},evidence:'120 frames at 30 fps. Threads, rotating strokes, moving stars and light.'},
     'projectiles/bullet-tracer':{example:'Bullet Tracer · Smoke and heat',inputs:{length:'traceLength',seed:'tracerSeed',speed:'traceSpeed'},
       colors:{palette:9,smoke:5},evidence:'18 frames at 30 fps. Smoke, heat, trace, streaks, sparks and lights.'},
     'projectiles/energy-disc':{example:'Energy Disc · Tangent sparks',inputs:{seed:'discSeed',size:'discRadius',teeth:'discTeeth',speed:'discSpeed'},

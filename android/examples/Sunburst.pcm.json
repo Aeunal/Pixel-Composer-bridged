@@ -1,0 +1,640 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Sunburst · Breathing rays",
+  "width": 128,
+  "height": 128,
+  "output": 31,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 16,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Alternating rays",
+      "expressions": {
+        "count": "sunRays*2",
+        "seed": "sunSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Solar glow · spawn",
+      "expressions": {
+        "seed": "sunSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Solar glow · path",
+      "field": "scale = 2\nglow = .3+.06*sin(stepTime/(frames/fps)*tau*2)\nindex = 0"
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffd25e",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 31,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Solar glow",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "repeats": 21
+      },
+      "label": "Thread samples"
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 9,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Threads between rays",
+      "field": "t = stepTime/(frames/fps)\nrotation = t*(2*tau/count)\na = rotation+(id+.5)*tau/count\nspan = 14+6*sin(a*3+t*tau)\nsx = floor(cos(a)*(size+1))\nsy = floor(sin(a)*(size+1))\nvx0 = floor(cos(a)*(size+span))-sx\nvy0 = floor(sin(a)*(size+span))-sy\nlen = max(1,max(abs(vx0),abs(vy0)))\nu0 = copy/len\ndx = sx+sign(vx0)*round(abs(vx0)*u0)\ndy = sy+sign(vy0)*round(abs(vy0)*u0)\nindex = u0>=.3\nalpha = .7-u0*.8",
+      "expressions": {
+        "size": "sunInner"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_ink",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "c0": "#fffbe0",
+        "c1": "#fff0a0",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Fine threads",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 9,
+        "rate": 1,
+        "width": 21,
+        "amount": 36,
+        "stream": 0
+      },
+      "label": "Rotation and breathing",
+      "field": "t = stepTime/(frames/fps)\nrotation = t*(2*tau/count)\na = rotation+id*tau/count\nbreathe = .86+.14*sin(a*3-t*tau*2)\nreach = if(id%2,width,amount)*breathe\nbearing = a\nvelocity = reach\nscale = if(id%2,.65,1)",
+      "expressions": {
+        "size": "sunInner",
+        "width": "sunShort",
+        "amount": "sunLong"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_taper",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "inner": 9,
+        "span": 36,
+        "thickness": 40,
+        "minimum": 25,
+        "spine": 50,
+        "rim": 60,
+        "taper": 85,
+        "fadeAt": 72,
+        "tip": 120,
+        "c0": "#ffffff",
+        "c1": "#fffbe0",
+        "c2": "#fff0a0",
+        "c3": "#ffd25e",
+        "c4": "#f0a040"
+      },
+      "label": "Golden spines",
+      "expressions": {
+        "inner": "sunInner"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 10,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 9,
+        "rate": 1,
+        "width": 21,
+        "amount": 36,
+        "stream": 0
+      },
+      "label": "Light endpoints",
+      "field": "t = stepTime/(frames/fps)\nrotation = t*(2*tau/count)\na = rotation+id*tau/count\nbreathe = .86+.14*sin(a*3-t*tau*2)\nreach = if(id%2,width,amount)*breathe\ndx = cos(a)*size\ndy = sin(a)*size\nendX = cos(a)*(size+reach*.8)-dx\nendY = sin(a)*(size+reach*.8)-dy\nindex = 0",
+      "expressions": {
+        "size": "sunInner",
+        "width": "sunShort",
+        "amount": "sunLong"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff0a0",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 16,
+        "lightColor": "#ff9551"
+      },
+      "label": "Light along spines"
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 9,
+        "rate": 1,
+        "width": 21,
+        "amount": 36,
+        "stream": 0
+      },
+      "label": "Travel along long rays",
+      "field": "t = stepTime/(frames/fps)\nrotation = t*(2*tau/count)\na = rotation+id*tau/count\nbreathe = .86+.14*sin(a*3-t*tau*2)\nreach = if(id%2,width,amount)*breathe\ng = fract(t*2+a*3/tau)\nd = size+g*reach\ndx = cos(a)*d\ndy = sin(a)*d\nvisible = id%2==0 && g<.9\nglow = .45*(1-g)\nindex = 0",
+      "expressions": {
+        "size": "sunInner",
+        "width": "sunShort",
+        "amount": "sunLong"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fffbe0",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Moving light"
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Snap in local space",
+      "field": "dx = floor(x)-x\ndy = floor(y)-y"
+    },
+    {
+      "id": 15,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Moving highlights"
+    },
+    {
+      "id": 16,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 9,
+        "rate": 1,
+        "width": 21,
+        "amount": 36,
+        "stream": 0
+      },
+      "label": "Wink at ray tips",
+      "field": "t = stepTime/(frames/fps)\nrotation = t*(2*tau/count)\na = rotation+id*tau/count\nbreathe = .86+.14*sin(a*3-t*tau*2)\nreach = if(id%2,width,amount)*breathe\ng = fract(t*2+a*3/tau)\ndx = cos(a)*(size+reach)\ndy = sin(a)*(size+reach)\nvisible = id%2==0 && g>=.9\nscale = 1+3*sin((g-.9)/.1*pi)\nindex = 0",
+      "expressions": {
+        "size": "sunInner",
+        "width": "sunShort",
+        "amount": "sunLong"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "shape": "Star",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#fffbe0",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 50,
+        "lightColor": "#ff9551"
+      },
+      "label": "Tip stars"
+    },
+    {
+      "id": 18,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 64,
+        "originY": 64,
+        "size": 75,
+        "width": 45,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#3b1d2a",
+        "c1": "#7a3a2c",
+        "c2": "#c4652e",
+        "c3": "#f0a040",
+        "c4": "#ffd25e",
+        "c5": "#fff0a0",
+        "c6": "#fffbe0",
+        "c7": "#ffffff"
+      },
+      "label": "Five-fold corona",
+      "field": "r = hypot(x,y)\nflick = .5+.5*sin(atan2(y,x)*5+stepTime/(frames/fps)*tau*3)\nindex = if(r<width/10,7,if(r<width/10+1.5,if(flick>.6,7,6),if(flick>.5,5,4)))\nalpha = r<=size/10"
+    },
+    {
+      "id": 19,
+      "type": "radial_light",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 64,
+        "y": 64,
+        "align": "Corner",
+        "radius": 16,
+        "color": "#ffffff",
+        "intensity": 28,
+        "pulse": 0,
+        "cycles": 1,
+        "phase": 0
+      },
+      "label": "White core"
+    },
+    {
+      "id": 20,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 10,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 64,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 350,
+        "variation": 350
+      },
+      "label": "Orbit twinkles · spawn",
+      "expressions": {
+        "seed": "sunSeed"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Orbit twinkles · path",
+      "field": "a = r0*tau\nd = 16+28*r1\nk = sin(progress*pi)\ndx = cos(a)*d\ndy = sin(a)*d\nindex = 0\nscale = 1+2.4*k*(.5+.5*r2)\nglow = .4*k"
+    },
+    {
+      "id": 22,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "shape": "Star",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#fff0a0",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Orbit twinkles",
+      "screenDither": true
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        4,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        23,
+        9
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        11
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 26,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 27,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        26,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 28,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        27,
+        17
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 29,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        28,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 30,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        29,
+        19
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        30,
+        22
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Corona"
+    }
+  ],
+  "frames": 120,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "sunSeed": [
+      3
+    ],
+    "sunRays": [
+      8
+    ],
+    "sunInner": [
+      9
+    ],
+    "sunLong": [
+      36
+    ],
+    "sunShort": [
+      21
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 64,
+      "y": 64
+    }
+  ]
+}

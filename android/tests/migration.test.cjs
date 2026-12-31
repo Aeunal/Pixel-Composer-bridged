@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,7,42]){
@@ -72,6 +72,7 @@ for(const id of Object.keys(V.verified)){
   test(id+' resamples a custom palette, preserves white highlights and survives reverse seeks',async()=>{
     const palette=['#122334','#f65501','#926fc2','#21f299','#eb87e5'];
     const opts={seed:93,palette};
+    if(id==='holy/sunburst')opts.rays=11;
     if(id==='projectiles/laser-bolt')opts.length=53;
     if(id==='projectiles/bullet-tracer')Object.assign(opts,{length:137,speed:729,smoke:palette.slice(0,3)});
     if(id==='impacts/impact-frame')opts.lines=91;
@@ -204,4 +205,22 @@ test('tracer smoke and dashed taper stay aligned at length and speed limits',asy
       }
     }finally{job.close();}
   }
+});
+test('sunburst preserves dither, moving highlights and overlapping rays at both count limits',async()=>{
+  for(const opts of [{rays:4,seed:0},{rays:14,seed:99999}]){
+    const d=V.recipe('holy/sunburst',opts),job=await V.open(E.validate(d));
+    try{
+      for(let i=0;i<d.frames;i++){
+        const f=(i*7)%d.frames;
+        for(const [channel,error] of Object.entries(job.read(f).errors))
+          a.equal(error.changed,0,channel+' frame '+f+' '+JSON.stringify(opts)+' '+JSON.stringify(error));
+      }
+    }finally{job.close();}
+  }
+});
+test('segment endpoints retain local precision on the vertical Sunburst rays',async()=>{
+  const d=V.recipe('holy/sunburst',{seed:19,palette:['#215489','#8eb8f3','#fbbeaf','#c1f258']});
+  const job=await V.open(E.validate(d));
+  try{a.equal(job.read(60).errors.light.changed,0);}
+  finally{job.close();}
 });
