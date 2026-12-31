@@ -27,11 +27,11 @@ const Fields=(()=>{
   const active=t=>t==='math_field'||t==='field_filter';
   const code=n=>n.field===undefined?presets[n.type==='field_filter'?'Surface bands':'Ripple']:n.field;
   const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau','stepTime','screenX'];
-  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer','heartSdf'];
+  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer','heartSdf','rngAt'];
   const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
   const cache=new Map();
-  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. heartSdf(x,y), log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
+  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. rngAt(seed,index), heartSdf(x,y), log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
   function compile(source,domain){
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
     const key=domain?'particle:'+source:'field:'+source;
@@ -55,7 +55,7 @@ const Fields=(()=>{
       if(steps.length>=192)throw Error('Use at most 192 expanded operations');
       const dest=values.push(0)-1;
       steps.push([ops.indexOf(op),dest,ids[0],ids[1]??0,ids[2]??0]);
-      work+=op==='heartSdf'?30:op==='noise'?10:op==='sample'?4:1;
+      work+=op==='rngAt'?8:op==='heartSdf'?30:op==='noise'?10:op==='sample'?4:1;
       return dest;
     }
     for(const [lineNo,raw] of lines.entries()){
@@ -97,7 +97,7 @@ const Fields=(()=>{
           else if(parts[pos]==='('){
             if(domain&&t==='sample')throw Error('A particle rule has no image input');
             const k=ops.indexOf(t);
-            const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:k<33?3:k<36?1:k===38||k===39?2:3);
+            const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:k<33?3:k<36?1:k>=38?2:3);
             if(!count)throw Error('Unknown group or function '+t);
             pos++;a=[t];
             for(let i=0;i<count;i++){if(i)take(',');a.push(expr(1,depth+1));}
@@ -168,6 +168,14 @@ const Fields=(()=>{
           case 39:{
             const q=a*a+b*b-1,gx=6*a*q*q-2*a*b*b*b,gy=6*b*q*q-3*a*a*b*b;
             r=(q*q*q-a*a*b*b*b)/Math.max(.6,Math.hypot(gx,gy));break;
+          }
+          // Random access to a zero-based Mulberry32 stream. The same
+          // sample is available without consuming preceding draws.
+          case 40:{
+            let t=((a>>>0)||1)+Math.imul((b|0)+1,0x6d2b79f5);
+            t=Math.imul(t^(t>>>15),t|1);
+            t^=t+Math.imul(t^(t>>>7),t|61);
+            r=((t^(t>>>14))>>>0)/4294967296;break;
           }
           case 32:r=src&&a>=0&&b>=0&&a<w&&b<h&&c>=0&&c<4?src[(Math.floor(b)*w+Math.floor(a))*4+Math.floor(c)]/255:0;break;
         }

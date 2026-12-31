@@ -15,6 +15,8 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [Collect Burst](examples/Collect-Burst.pcm.json) | 21 nodes. Adjust starSpeed, burstDrag or floorPx and inspect the earlier taps on each curved trajectory. | [Source](assets/pixelfx/src/fx/pickups/collect-burst.js), 41 frames, seeds 3, 7 and 42 |
+| [Impact Frame](examples/Impact-Frame.pcm.json) | 7 nodes. Edit rayCount, stretchPct, paper and ink. The final frame is clear. | [Source](assets/pixelfx/src/fx/impacts/impact-frame.js), 9 frames, seeds 19, 7 and 42 |
 | [Gem Spin](examples/Gem-Spin.pcm.json) | 27 nodes. Change cutTenths, spinDegrees or the light direction and inspect the edge filter. | [Source](assets/pixelfx/src/fx/pickups/gem-spin.js), 72 frames, seeds 6, 7 and 42 |
 | [Heart Pickup](examples/Heart-Pickup.pcm.json) | 22 nodes. Shape the double beat with echoPct and heartTenths. Edit the miniature hearts in Heart pixels. | [Source](assets/pixelfx/src/fx/pickups/heart-pickup.js), 36 frames, seeds 4, 7 and 42 |
 | [XP Orb](examples/XP-Orb.pcm.json) | 27 nodes. Edit orbitPx, liftPx, hoverPx and tailCentisec for the flight and taper. Inspect Released flecks to follow each birth and drift. | [Source](assets/pixelfx/src/fx/pickups/xp-orb.js), 54 frames, seeds 2, 7 and 42 |
@@ -22,7 +24,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-The listed settings match all four passes over 1,080 frames at 30 fps. A further 315 frames use a five-color palette, seed 93 and reverse playback. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 1,230 frames at 30 fps. A further 365 frames use a five-color palette, seed 93 and reverse playback. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
@@ -48,7 +50,7 @@ The scan uses the CPU graph renderer. It releases the runner on completion or ca
 Both tools are read-only and available with image sharing disabled. They return metadata and numeric measurements. The configured model receives this information when it calls the tools.
 
 - `search_pixelfx` takes `query` and optional `offset` for pages of eight entries. Pass `effect_id` for defaults, dimensions, origin, rig and factory flags, helper imports, drawing counts and graph candidates. For example, search for `weather/_lib#rows` to find direct row renderers.
-- `compare_pixelfx` takes `effect_id` and optional `frame`, `node_id`, `frame_offset`, `seed` and `length`. Omitting the frame checks the full reference timeline. It reads the current staged graph. A positive offset advances the draft by that many draft frames. Reference seed and length overrides apply only where supported. Laser Bolt binds `beamLength` and `trailSeed` automatically. Whirlpool binds `vortexSeed` and Coin Spin binds `coinSeed`. Other reference options currently use defaults.
+- `compare_pixelfx` takes `effect_id` and optional `frame`, `node_id`, `frame_offset`, `seed` and `length`. Omitting the frame checks the full reference timeline. It reads the current staged graph. A positive offset advances the draft by that many draft frames. Reference seed and length overrides apply only where supported. Laser Bolt binds `beamLength` and `trailSeed` automatically. Whirlpool binds `vortexSeed` and Coin Spin binds `coinSeed`. Recipes bind seed, incoming palettes and their supported numeric options, including line count for Impact Frame. Unbound options retain their defaults.
 
 An example request is “Compare my Laser Bolt with the original, tell me the first pass that differs, and inspect the worst pixel before editing.” The response can name the reference frame, corresponding draft frame, affected rectangle, peak pixel, channel values, error magnitude and worst motion discrepancy. A simulated model turn checks that it can measure, edit, verify and correct a staged light change.
 
@@ -75,7 +77,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 6 |
+| Full native examples verified | 8 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 

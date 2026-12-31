@@ -25,15 +25,15 @@ async function encode(scene,doc,kind){
       if(mode==='transparent')src.tracks[0].options={seed:19,palette:['#215489','#8eb8f3','#fbbeaf','#c1f258']};
       const raw=S.template(id,src),native=V.template(id,src);
       a.ok(native.tracks.some(c=>c.kind==='graph'&&c.fxSource===id),id+' should be editable');
-      a.ok(native.tracks.every(c=>c.kind!=='fx'||!['front','back'].includes(c.role)));
+      a.ok(native.tracks.every(c=>c.kind==='graph'));
       for(const s of [raw,native]){
         if(mode==='default')continue;
         const flip=mode==='mirror';
         s.width+=42;s.height+=54;s.transparent=mode==='transparent';s.bg='#312c60';s.fps=flip?24:60;
-        s.tracks=s.tracks.filter(c=>!['ground','backdrop'].includes(c.role));
+        s.tracks=s.tracks.filter(c=>!['ground','backdrop'].includes(c.role||c.fxRole));
         for(const c of s.tracks)Object.assign(c,{flip,scale:125,rotation:flip?0:32,x:-2,y:4,speed:flip?80:200});
       }
-      const left=C.create(raw,core),right=C.create(native,core);
+      const left=C.create(raw,core),right=C.create(native,undefined);
       const pixels=(scene,n)=>scene.draw(n).getContext('2d').getImageData(0,0,raw.width,raw.height).data;
       for(let n=0;n<frames;n++)a.ok(Buffer.from(pixels(left,n)).equals(Buffer.from(pixels(right,n))),id+' '+mode+' frame '+n);
       if(mode==='transparent'){

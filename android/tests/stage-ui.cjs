@@ -184,11 +184,13 @@ module.exports=async(page,assert)=>{
     assert.ok(added.every(c=>!c.actor&&!c.target&&c.backdrop==='none'));
     await tap('Undo stage change');await saved();await page.reload();await saved();
     assert.equal((await stored()).tracks.length,8);
-    for(const id of ['pickups/coin-spin','pickups/xp-orb','pickups/gem-spin','pickups/heart-pickup']){
+    for(const id of await page.evaluate(()=>Object.keys(FxReview.verified))){
+      const key=await page.evaluate(id=>FxReview.verified[id].inputs.seed,id);
       await tap('Return to assets');await page.tap('#openFXTemplates');
       await page.getByLabel('Search PixelFX').fill(id.split('/')[1].replace('-',' '));
       await page.locator('[data-id="'+id+'"]').tap();await saved();
-      await page.locator('.cutClip').filter({hasText:'Front'}).tap();
+      const target=(await stored()).tracks.at(-1);
+      await page.locator('.cutClip').filter({hasText:target.name}).tap();
       const beforeGraph=await stored();
       assert.equal(beforeGraph.tracks.at(-1).kind,'graph');
       await tap('Open original');await saved();
@@ -198,15 +200,17 @@ module.exports=async(page,assert)=>{
       await page.screenshot({path:'layer-source.png'});
       await tap('Open graph');await page.waitForSelector('.sourceActions');
       assert.equal(await page.evaluate(()=>space),'graph');
-      await page.evaluate(()=>edit(()=>{state.doc.variables.hoverPx=[22];}));
+      await page.evaluate(key=>edit(()=>{state.doc.variables[key]=[22];}),key);
       await page.screenshot({path:'graph-source.png'});
       await tap('Apply to layer');await saved();
       const changed=await stored();
-      assert.equal(JSON.parse(changed.tracks.at(-1).graph).variables.hoverPx[0],22);
+      assert.equal(JSON.parse(changed.tracks.at(-1).graph).variables[key][0],22);
       assert.deepEqual(changed.tracks.slice(0,-1),beforeGraph.tracks.slice(0,-1));
       await tap('Undo stage change');await saved();
       assert.deepEqual(await stored(),beforeGraph);
-      await tap('Open graph');await tap('Back to slideshow');await saved();
+      await tap('Open graph');await page.waitForSelector('.sourceActions');
+      await page.evaluate(key=>edit(()=>{state.doc.variables[key]=[23];}),key);
+      await tap('Back to slideshow');await saved();
       assert.deepEqual(await stored(),beforeGraph);
     }
     console.log('Graph source, original player, apply, return and undo passed');

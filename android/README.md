@@ -2,9 +2,13 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.42.0
+## Composer Preview 0.43.0
 
 **Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile 0.23.1, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
+
+### Native slideshow scenes
+
+Try [Collect Burst](examples/Collect-Burst.pcm.json) for independent particle motion or [Impact Frame](examples/Impact-Frame.pcm.json) for animated radial lines. Each of the eight supported templates opens with graph layers for its scenery and individual passes. Saved graph-only shows open without loading the PixelFX player. Use **Open original** for the reference or **Open graph** for a local edit.
 
 ### Editable pickups
 

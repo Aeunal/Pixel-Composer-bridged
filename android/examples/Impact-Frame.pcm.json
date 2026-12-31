@@ -1,0 +1,179 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Impact Frame · Ink rays",
+  "width": 320,
+  "height": 180,
+  "output": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 160,
+        "originY": 90,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#000000",
+        "c1": "#ffffff",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Alternating paper",
+      "field": "index = frame<2\nalpha = frame<4"
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 64,
+        "seed": 19,
+        "origin": "Canvas center",
+        "x": 0,
+        "y": 0,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Angular array",
+      "expressions": {
+        "seed": "impactSeed",
+        "count": "rayCount"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Two sets of wedges",
+      "field": "bank = frame%2\nbase = 4*(bank*count+id)\nheavy = rngAt(seed,base)<.18\nbearing = (id+(.1+.8*rngAt(seed,base+1)))/count*tau\ninner = rngAt(seed,base+2)\nwide = rngAt(seed,base+3)\npull = max(0,frame-3)\nendX = if(heavy,30+18*inner,18+52*inner)+pow(pull/4.5,1.5)*150\nscale = if(heavy,5+3*wide,1.2+2.4*wide)*(1-pull/5.5)\nj = count*8+bank*2\ndx = if(frame<4,round(-2+4*rngAt(seed,j)),0)\ndy = if(frame<4,round(-1+2*rngAt(seed,j+1)),0)\nindex = frame>=2\nvisible = frame<8"
+    },
+    {
+      "id": 4,
+      "type": "particle_fan",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "inner": 0,
+        "taper": 40,
+        "stretch": 135,
+        "thickness": 10,
+        "minimum": 5,
+        "c0": "#000000",
+        "c1": "#ffffff",
+        "c2": "#ed6652",
+        "c3": "#ef34c2"
+      },
+      "label": "Speed lines",
+      "expressions": {
+        "stretch": "stretchPct"
+      }
+    },
+    {
+      "id": 5,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 160,
+        "originY": 90,
+        "size": 64,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 19,
+        "c0": "#000000",
+        "c1": "#ffffff",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Spiked core",
+      "field": "j = size*8+frame%2*2\ndx = x-round(-2+4*rngAt(seed,j))\ndy = y-round(-1+2*rngAt(seed,j+1))\nr = hypot(dx,dy*1.1)\na = atan2(dy*1.1,dx)\nph = rngAt(seed,size*8+4+frame)*tau\nspikes = 10+6*abs(sin(a*5+ph))+4*abs(sin(a*11+ph*2.7))+2*sin(a*23+ph)\nindex = (r<4+frame)!=(frame>=2)\nalpha = frame<4 && r<spikes*if(frame==0,.85,1+frame*.08)",
+      "expressions": {
+        "size": "rayCount",
+        "seed": "impactSeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ink on paper"
+    },
+    {
+      "id": 7,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        6,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ink on paper"
+    }
+  ],
+  "frames": 9,
+  "fps": 30,
+  "loop": false,
+  "variables": {
+    "impactSeed": [
+      19
+    ],
+    "rayCount": [
+      64
+    ],
+    "stretchPct": [
+      135
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 160,
+      "y": 90
+    }
+  ]
+}

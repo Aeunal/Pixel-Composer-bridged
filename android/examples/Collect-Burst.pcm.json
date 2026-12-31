@@ -1,0 +1,473 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Collect Burst · Arc flight",
+  "width": 112,
+  "height": 108,
+  "output": 21,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 56,
+        "originY": 94,
+        "size": 145,
+        "width": 34,
+        "rate": 3,
+        "amount": 30,
+        "seed": 2,
+        "c0": "#1a0516",
+        "c1": "#3d0a33",
+        "c2": "#701560",
+        "c3": "#b0228f",
+        "c4": "#f53cd1",
+        "c5": "#ff86e6",
+        "c6": "#ffd2f6",
+        "c7": "#ffffff"
+      },
+      "label": "Flash and cross",
+      "field": "t = stepTime\nsx = floor(x)\nsy = floor(y+amount)\nk = 1-t/.16\narm = 26*(1-pow(1-min(1,t/.03+.4),3))*k\nreach = if(sx==0,arm*.6,arm)\ncoord = sx+sy\nspan = abs(floor(if(coord<0,-reach,reach)))\nalong = abs(coord)/max(1,span)\nline = t<.16 && (sx==0 || sy==0) && along<=1 && if(along<.5,1,(1-along)*2)*(.5+k)>bayer(screenX,py)\ndisc = t<.07 && hypot(x,y+amount)<=5.5*(1-t/.07)+1\nindex = if(line && along>=.3,if(along<.65,6,5),7)\nalpha = line || disc",
+      "expressions": {
+        "amount": "hoverPx",
+        "size": "starSpeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 94,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Flash glow · spawn",
+      "expressions": {
+        "seed": "burstSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 145,
+        "rate": 1,
+        "width": 12,
+        "amount": 30,
+        "stream": 0
+      },
+      "label": "Flash glow · path",
+      "field": "k = 1-stepTime/.16\ndy = -amount\nvisible = k>0\nglow = .6*k\nscale = (20*k+4)/16\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "size": "starSpeed"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff86e6",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Flash glow",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 56,
+        "originY": 94,
+        "size": 145,
+        "width": 34,
+        "rate": 3,
+        "amount": 30,
+        "seed": 2,
+        "c0": "#1a0516",
+        "c1": "#3d0a33",
+        "c2": "#701560",
+        "c3": "#b0228f",
+        "c4": "#f53cd1",
+        "c5": "#ff86e6",
+        "c6": "#ffd2f6",
+        "c7": "#ffffff"
+      },
+      "label": "Shock and echo",
+      "field": "d = hypot(x,y+amount)\na = stepTime/.32\nb = (stepTime-.04)/.5\nr = 3+23*(1-pow(2,-10*a))\ns = 2+16*(1-pow(1-b,3))\nthreshold = bayer(screenX,py)\none = a<1 && d<=r && d>=r-1 && 1.3-a*1.2>threshold\ntwo = b>0 && b<1 && d<=s && d>=s-max(1,2.6*(1-b)) && 1-b>threshold\nindex = if(two,5,if(a<.3,7,6))\nalpha = one || two\nemitIndex = 5\nemitPower = if(a<1,pow(max(0,1-abs(d-r)/4),2)*.4*(1-a),0)",
+      "expressions": {
+        "amount": "hoverPx",
+        "size": "starSpeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Burst",
+        "count": 14,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 94,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1150,
+        "variation": 0
+      },
+      "label": "Star volley",
+      "expressions": {
+        "seed": "burstSeed"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "repeats": 4
+      },
+      "label": "Head and three trail taps"
+    },
+    {
+      "id": 8,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "size": 145,
+        "rate": 1,
+        "width": 12,
+        "amount": 30,
+        "stream": 0
+      },
+      "label": "Launch, fade and flicker",
+      "field": "big = id%3==0\nstart = 6*id-ceil(id/3)\nsampleAt(j) = rngAt(seed,start+j)\nbearing = id/count*tau+(-.2+.4*sampleAt(0))\nvelocity = (size+80*sampleAt(1))*if(big,1.12,.85)\nturnRate = if(id%2,1,-1)*(2.5+2.5*sampleAt(2))\ndy = -amount\nspan = .75+.4*sampleAt(3)\nk = 1-age/span\narm = if(big,2.6,1.2+.8*sampleAt(4))\nangle = sampleAt(5-big)*tau\ntw = .65+.35*sin(age*26+angle)\nhead = copy==3\nlagTicks = if(head,0,copy+2)\nvisible = k>=0 && (head==0 || k>=.3 || sin(age*40+angle)>=0)\nindex = if(head,if(id%4==0,3,if(id%2,2,1)),copy==0)\nscale = if(head,round(arm*tw*min(1,k*2.5)),1)\nalpha = if(head,1,(1-(copy+1)/4)*k*1.4)\nglow = if(head,.45*k,0)",
+      "expressions": {
+        "amount": "hoverPx",
+        "size": "starSpeed"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_arc",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "angle": -90,
+        "speed": 90,
+        "turn": 200,
+        "falloff": 150,
+        "drag": 430,
+        "gravity": 6,
+        "floorY": -2,
+        "bounce": 50
+      },
+      "label": "Brake and rebound",
+      "expressions": {
+        "drag": "burstDrag",
+        "floorY": "floorPx"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Glint or dot",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#f53cd1",
+        "c1": "#ff86e6",
+        "c2": "#ffd2f6",
+        "c3": "#ffffff",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Fading star trails",
+      "screenDither": true
+    },
+    {
+      "id": 11,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 7,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 94,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Delayed motes · spawn",
+      "expressions": {
+        "seed": "burstSeed"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "size": 145,
+        "rate": 1,
+        "width": 12,
+        "amount": 30,
+        "stream": 0
+      },
+      "label": "Delayed motes · path",
+      "field": "sampleAt(j) = rngAt(seed,79+6*id+j)\nt = stepTime-(.05+.2*sampleAt(4))\nspan = .5+.4*sampleAt(3)\nk = 1-t/span\ndx = -8+16*sampleAt(0)+sin(t*6+sampleAt(5)*tau)*1.5\ndy = -amount+(-4+10*sampleAt(1))-(12+18*sampleAt(2))*t\nindex = k>.5\nvisible = t>=0 && t<=span\nalpha = k*1.5\nglow = .3*k",
+      "expressions": {
+        "amount": "hoverPx",
+        "size": "starSpeed"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "shape": "Pixel center",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff86e6",
+        "c1": "#ffd2f6",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff86e6"
+      },
+      "label": "Delayed motes",
+      "screenDither": true
+    },
+    {
+      "id": 14,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 94,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Decaying light · spawn",
+      "expressions": {
+        "seed": "burstSeed"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": 145,
+        "rate": 1,
+        "width": 12,
+        "amount": 30,
+        "stream": 0
+      },
+      "label": "Decaying light · path",
+      "field": "k = 1-stepTime/if(id,.08,.32)\ndy = -amount\nvisible = k>0\nscale = if(id,14,36)*(.55+.45*k)/16\nglow = if(id,.75,.85)*k*k\nindex = id",
+      "expressions": {
+        "amount": "hoverPx",
+        "size": "starSpeed"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff86e6",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Decaying light",
+      "screenDither": true
+    },
+    {
+      "id": 17,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pickup flash"
+    },
+    {
+      "id": 18,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        17,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pickup flash"
+    },
+    {
+      "id": 19,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        18,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pickup flash"
+    },
+    {
+      "id": 20,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        19,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pickup flash"
+    },
+    {
+      "id": 21,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        20,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pickup flash"
+    }
+  ],
+  "frames": 41,
+  "fps": 30,
+  "loop": false,
+  "variables": {
+    "burstSeed": [
+      3
+    ],
+    "hoverPx": [
+      30
+    ],
+    "burstDrag": [
+      430
+    ],
+    "floorPx": [
+      -2
+    ],
+    "starSpeed": [
+      145
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 56,
+      "y": 94
+    }
+  ]
+}

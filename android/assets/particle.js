@@ -4,12 +4,12 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_repeat','particle_rule','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
-    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow'.split(' ')
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects palette 0..3. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects palette 0..3. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
@@ -47,6 +47,11 @@ const Particle=(()=>{
       start:num('Start ms',0,0,120000),period:num('Period ms · 0 = timeline',0,0,120000),
       rate:num('Stream / second',30,1,1000),life:num('Life ms',600,1,30000),variation:num('Extra life ms',200,0,30000)
     },true);
+    types.particle_arc=node('Arc flight',{
+      angle:num('Launch °',-90,-360,360),speed:num('Speed px/s',90,0,2000),turn:num('Turn rad/s × 100',200,-4000,4000),
+      falloff:num('Turn decay × 100',150,0,4000),drag:num('Drag × 100',180,0,4000),
+      gravity:num('Gravity px/s²',20,-4000,4000),floorY:num('Floor Y px',2048,-2048,2048),bounce:num('Rebound %',50)
+    });
     types.particle_repeat=node('Repeat particles',{repeats:num('Copies',2,1,64)});
     types.particle_motion=node('Particle motion',{
       angle:num('Direction °',-90,-360,360),spread:num('Spread °',60,0,360),
@@ -56,8 +61,13 @@ const Particle=(()=>{
     });
     types.particle_rule=node('Particle rule',{size:num('Size',24,-4096,4096),rate:num('Rate',1,-4096,4096),
       width:num('Width',12,-4096,4096),amount:num('Amount',6,-4096,4096),stream});
+    types.particle_fan=node('Radial fan',{
+      inner:num('Inner radius px',0,0,2048),taper:num('Taper px',40,1,2048),stretch:num('Stretch Y %',100,1,500),
+      thickness:num('Half width × 10',10,1,320),minimum:num('Minimum × 10',5,0,320),
+      c0:color('First','#ffffff'),c1:color('Second','#ffe467'),c2:color('Third','#ed6652'),c3:color('Fourth','#ef34c2')
+    });
     types.particle_paint=node('Particle paint',{
-      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light','Pixel center']),
+      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light','Pixel center','Glint or dot']),
       radius:num('Size px',2,1,32),shrink:num('Shrink %',0),fade:num('Fade %',0),
       c0:color('Start','#fffde9'),c1:color('Early','#ffe185'),c2:color('Late','#ff8850'),c3:color('End','#d8243a'),
       radiusLight:num('Light reach px',4,1,32),intensity:num('Light %',0,0,400),lightColor:color('Light color','#ff9551')
@@ -102,7 +112,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint')throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||parent.type==='particle_fan')throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -151,17 +161,40 @@ const Particle=(()=>{
     q.x+=p.wind*t+p.sway*Math.sin(a);
     q.vx+=p.wind+p.sway*Math.cos(a)*p.cycles*Math.PI*2/q.life;
   }
+  // Reintegrate from the sampled birth point, never from a previous
+  // preview. A lagged copy stops at an earlier tick on the same trajectory.
+  function arc(q,p,budget){
+    const dt=1/120,steps=Math.floor(q.age*120+1e-7)-(q.lagTicks||0);
+    if(steps<0){q.visible=false;return;}
+    if((budget.remaining-=steps)<0)throw Error('Arc flight exceeds 240,000 steps. Reduce lifetime or particles.');
+    let angle=q.bearing??p.angle*Math.PI/180,speed=q.velocity??p.speed;
+    const turn=q.turnRate??p.turn/100;
+    let elapsed=0;
+    for(let i=0;i<steps;i++){
+      elapsed+=dt;
+      angle+=turn*dt*Math.max(0,1-elapsed*p.falloff/100);
+      speed-=speed*(p.drag/100)*dt;
+      q.x+=Math.cos(angle)*speed*dt;
+      q.y+=Math.sin(angle)*speed*dt+p.gravity*elapsed*dt;
+      if(q.y>p.floorY){
+        q.y=p.floorY;angle=-Math.abs(angle);speed*=p.bounce/100;
+      }
+    }
+    q.vx=Math.cos(angle)*speed;q.vy=Math.sin(angle)*speed+p.gravity*elapsed;
+  }
   function calculate(chain,w,h,detail=false){
     const source=chain[0],p=source.p,[frame,frames,fps]=source.fieldClock||[0,24,12];
     const ticks=F.stepTime(frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
     const ox=p.x+(p.origin==='Canvas center'?Math.floor(w/2):0),oy=p.y+(p.origin==='Canvas center'?Math.floor(h/2):0);
     let items=spawn(p,time,period);
+    const budget={remaining:240000};
     for(const n of chain){
       if(n.type==='particle_repeat'){
         const k=n.p.repeats;
         if(items.length*k>1024)throw Error('Over 1024 repeated particles. Reduce copies or count.');
         items=items.flatMap(q=>Array.from({length:k},(_,i)=>({...q,copy:q.copy*k+i,...(detail?{rules:{...q.rules}}:{})})));
       }
+      if(n.type==='particle_arc')for(const q of items)arc(q,n.p,budget);
       if(n.type==='particle_motion')for(const q of items)motion(q,n.p,p.seed);
       if(n.type!=='particle_rule')continue;
       const pr=compile(code(n)),v=pr.initial.slice(),params=n.p;
@@ -176,6 +209,10 @@ const Particle=(()=>{
         q.vx=clamp(a.speedX??q.vx,-1e5,1e5);q.vy=clamp(a.speedY??q.vy,-1e5,1e5);
         q.visible=q.visible&&!!(a.visible??1);q.alpha=clamp(q.alpha*(a.alpha??1));
         q.scale=clamp(q.scale*(a.scale??1),0,8);q.glow=clamp(q.glow*(a.glow??1),0,8);
+        if(a.bearing!==undefined)q.bearing=a.bearing;
+        if(a.velocity!==undefined)q.velocity=clamp(a.velocity,-4000,4000);
+        if(a.turnRate!==undefined)q.turnRate=clamp(a.turnRate,-100,100);
+        if(a.lagTicks!==undefined)q.lagTicks=clamp(Math.floor(a.lagTicks),0,3600);
         if(a.index!==undefined)q.index=clamp(Math.floor(a.index),0,3);
         if(detail)(q.rules??={})[n.id]=a;
       }
@@ -194,7 +231,36 @@ const Particle=(()=>{
       const speed=Math.hypot(q.vx,q.vy)||1;
       dx=-size*q.vx/speed;dy=-size*q.vy/speed;
     }
-    return {size,shape,alpha,color,dx,dy,power:q.visible?(paint?.intensity||0)*q.glow/100:0};
+    const glyph=shape==='Glint or dot'?(q.glow>0?'Glint':'Pixel'):shape;
+    return {size,shape:glyph,alpha,color,dx,dy,power:q.visible?(paint?.intensity||0)*q.glow/100:0};
+  }
+  // A radial array. Each item owns one angular sector and can reach into
+  // its two neighbors. This bounds the raster work to three tests per pixel.
+  function fan(items,p,w,h,ox,oy,reuse){
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    if(!items.length)return out;
+    const cx=ox+items[0].x,cy=oy+items[0].y,n=items.length,tau=Math.PI*2;
+    const sectors=items.map((q,i)=>({
+      angle:q.bearing??tau*(i+.5)/n,
+      inner:p.inner+q.endX,width:p.thickness*q.scale/10,visible:q.visible,
+      color:rgb(p['c'+(q.index??0)]),alpha:q.alpha
+    }));
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const dx=x+.5-cx,dy=(y+.5-cy)*(p.stretch/100);
+      const radius=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+      const slot=Math.floor(((angle+tau)%tau)/(tau/n));
+      for(let k=-1;k<=1;k++){
+        const ray=sectors[(slot+k+n)%n];
+        if(!ray.visible||radius<=ray.inner)continue;
+        const d=((angle-ray.angle)%tau+tau)%tau;
+        const width=Math.max(p.minimum/10,ray.width*clamp((radius-ray.inner)/p.taper));
+        if(Math.min(d,tau-d)*radius>=width)continue;
+        const j=(y*w+x)*4;
+        out.set(ray.color,j);out[j+3]=255*ray.alpha;
+        break;
+      }
+    }
+    return out;
   }
   function render(n,w,h,reuse){
     const chain=n.particleChain||[n],{items,ox,oy}=calculate(chain,w,h);
@@ -207,6 +273,7 @@ const Particle=(()=>{
         q.x+=dx;q.y+=dy;
       }
     }
+    if(n.type==='particle_fan')return fan(items,n.p,w,h,ox,oy,reuse);
     return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse,n.stageMirror);
   }
   function paintItems(w,h,paint,items,ox=0,oy=0,reuse,mirror=false){

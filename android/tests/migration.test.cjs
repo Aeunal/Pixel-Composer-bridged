@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,7,42]){
@@ -26,11 +26,11 @@ test('new graph layers preserve timing, transforms, separate passes and independ
     a.equal(d.tracks.length,ref.tracks.length);
     for(const [i,c] of d.tracks.entries()){
       const r=ref.tracks[i];
-      if(!['front','back'].includes(r.role)){a.deepEqual(c,r);continue;}
+      a.equal(c.fxRole,r.role);
       for(const k of ['flip','scale','rotation','length','speed','offset','z'])a.equal(c[k],r[k]);
       a.equal(c.fxSource,id);a.equal(c.kind,'graph');
       const g=E.validate(JSON.parse(c.graph));
-      a.deepEqual(g.variables[V.verified[id].inputs.seed],[7]);
+      if(['front','back'].includes(r.role))a.deepEqual(g.variables[V.verified[id].inputs.seed],[7]);
       a.ok(S.pointNames(c).includes('Origin'));
     }
     const c=ref.tracks.at(-1);
@@ -73,6 +73,7 @@ for(const id of Object.keys(V.verified)){
     const palette=['#122334','#f65501','#926fc2','#21f299','#eb87e5'];
     const opts={seed:93,palette};
     if(id==='projectiles/laser-bolt')opts.length=53;
+    if(id==='impacts/impact-frame')opts.lines=91;
     const doc=E.validate(JSON.parse(JSON.stringify(V.recipe(id,opts))));
     const check=await V.open(doc);
     try{
@@ -117,4 +118,41 @@ test('facet geometry, light direction and edge formula each alter a saved cut in
   d.nodes.find(n=>n.type==='field_filter').field='index = 3\nalpha = opacity';
   a.notDeepEqual(pixels(d),baseline);
   a.deepEqual(pixels(JSON.parse(JSON.stringify(doc))),baseline);
+});
+
+test('every native template has editable scenery and reopens without loading the reference modules',async()=>{
+  await S.ready();
+  const StageOnly=require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../assets/stage'),'utf8')+'\nStage',
+    {Engine:E,Pipeline:require('../assets/pipeline'),Paths:require('../assets/paths'),structuredClone});
+  for(const id of Object.keys(V.verified)){
+    for(const kind of ['dark','sky','light','ground','black']){
+      const source=S.rig(id);
+      source.tracks[0].backdrop=kind;
+      const raw=S.template(id,source);
+      const saved=JSON.parse(JSON.stringify(V.template(id,source)));
+      StageOnly.validate(saved);
+      for(const [i,c] of saved.tracks.entries()){
+        a.equal(c.kind,'graph');
+        if(!c.fxBackground)continue;
+        const d=JSON.parse(c.graph),expected=S.fxPlayer(raw.tracks[i]).read(0).pixels;
+        a.ok(Buffer.from(expected).equals(Buffer.from(E.render(d).get(d.output))),id+' '+kind);
+      }
+    }
+  }
+});
+test('arc trails sample earlier positions and drag, bounce and new seeds change independent flight',()=>{
+  const doc=V.example('pickups/collect-burst'),motion=require('../assets/motion');
+  const arc=doc.nodes.find(n=>n.type==='particle_arc');
+  function at(id,copy){
+    const sample=motion.sample(doc,6);
+    return E.particles.inspect(E,sample,arc.id,id,copy).particle;
+  }
+  const head=at(3,3),tail=at(3,0);
+  a.notEqual(head.x,tail.x);
+  arc.p.bounce=0;doc.variables.floorPx=[-29];
+  a.equal(at(3,3).y,-29);
+  doc.variables.floorPx=[-2];arc.p.bounce=50;
+  doc.variables.burstDrag=[10];a.notEqual(at(3,3).x,head.x);
+  doc.variables.burstDrag=[430];doc.variables.burstSeed=[91];a.notEqual(at(3,3).x,head.x);
+  doc.variables.burstSeed=[3];a.deepEqual(at(3,3),head);
 });

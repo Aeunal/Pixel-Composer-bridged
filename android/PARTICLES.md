@@ -62,3 +62,9 @@ Run `node --test android/tests/particle.test.cjs` from the repository root. The 
 ## Repeat particles
 
 Insert **Repeat particles** before a rule to give each live point a group of copies. The copies share birth time and random draws. For N copies the new copy number is the old one times N plus the index within the group. Use `copy % N` to position the parts independently. The limit is 1,024 live points including overlapping cycles and animated copy counts. In [Heart Pickup](examples/Heart-Pickup.pcm.json), the glow branches off before the grid so only one light follows each miniature heart.
+
+## Arc flight and radial fans
+
+[Collect Burst](examples/Collect-Burst.pcm.json) runs **Arc flight** from each particle’s birth in 1/120 second steps. A rule can supply `bearing` (radians), `velocity` (px/s) and `turnRate` (rad/s). `lagTicks` stops replay early for a trailing copy. Turn decay reduces the angular velocity over time. Gravity adds vertical drift and Rebound controls speed after floor contact. Keep each evaluation within 240,000 integration steps. Use World particles to retain an emitter’s location at birth on a moving stage layer. Bend trail remains a separate deformation.
+
+[Impact Frame](examples/Impact-Frame.pcm.json) uses **Radial fan**. Feed it an Array in sector order. The first particle sets the center. Each item controls its angle with `bearing`, inner offset with `endX`, width with `scale` and color with `index`. Each pixel checks the local sector and its two neighbors. The field operator `rngAt(seed,index)` returns a stable draw from a zero-based sequence, including when seeking backward.

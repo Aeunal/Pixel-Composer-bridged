@@ -8,6 +8,8 @@ const FxReview=(()=>{
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   const factories={
+    'impacts/impact-frame':(part,palette)=>G.impact(E,part,palette),
+    'pickups/collect-burst':(part,palette)=>G.burst(E,part,palette),
     'pickups/heart-pickup':(part,palette)=>G.heart(E,part,palette),
     'pickups/gem-spin':(part,palette)=>G.gem(E,part,palette),
     'pickups/xp-orb':(part,palette)=>G.orb(E,part,palette),
@@ -16,6 +18,10 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'impacts/impact-frame':{example:'Impact Frame · Ink rays',inputs:{seed:'impactSeed',lines:'rayCount'},
+      evidence:'9 frames at 30 fps. Alternating ink, core jitter, expanding rays and transparent hold.'},
+    'pickups/collect-burst':{example:'Collect Burst · Arc flight',inputs:{seed:'burstSeed'},
+      evidence:'41 frames at 30 fps. Fixed-step flight, impacts, trail taps, light and delayed motes.'},
     'pickups/heart-pickup':{example:'Heart Pickup · Double beat',inputs:{seed:'heartSeed'},
       evidence:'36 frames at 30 fps. Miniature hearts, two beats, bevel, ring, glint and glow.'},
     'pickups/gem-spin':{example:'Gem Spin · Facets',inputs:{seed:'gemSeed'},
@@ -106,7 +112,8 @@ const FxReview=(()=>{
     const [W,H]=meta.size,[x,y]=meta.origin,w=doc.width,h=doc.height,frames=doc.frames||24,fps=doc.fps||12;
     const origin=doc.points?.find(p=>p.name==='Origin'),dx=origin?x-origin.x:0,dy=origin?y-origin.y:0;
     const options={},binding=verified[effect_id]?.inputs||{};
-    for(const [key,value] of Object.entries({length,seed})){
+    for(const key of new Set(['length','seed',...Object.keys(binding)])){
+      const value=key==='length'?length:key==='seed'?seed:undefined;
       const v=value??(binding[key]?doc.variables?.[binding[key]]?.[0]:undefined);
       if(v===undefined)continue;
       if(!Number.isSafeInteger(v)||typeof meta.options?.[key]!=='number'||v<(key==='seed'?0:1)||v>(key==='seed'?999999:512))
@@ -233,13 +240,17 @@ const FxReview=(()=>{
   // Convert only independent, supported passes. Preserve authored cues and
   // custom options in the reference player until their semantics are covered.
   function nativeLayer(d,c){
-    if(c.kind!=='fx'||!['front','back'].includes(c.role)||c.cue!==undefined||c.light!==100||
-      !Object.hasOwn(factories,c.id))return c;
-    const doc=recipe(c.id,c.options,c.role);
+    if(c.kind!=='fx'||c.cue!==undefined||!Object.hasOwn(factories,c.id))return c;
+    const scene=['ground','backdrop'].includes(c.role);
+    if(!scene&&(!['front','back'].includes(c.role)||c.light!==100))return c;
+    const kind=c.role==='ground'?'ground':c.backdrop;
+    if(scene&&!['ground','sky','dark','black','light'].includes(kind))return c;
+    const {w,h,ox,oy,ticks}=S.layout(c.id);
+    const doc=scene?G.scenery(E,kind,w,h,ox,oy,ticks):recipe(c.id,c.options,c.role);
     if(!doc)return c;
     const {id,role,options,edits,actor,target,shake,light,backdrop,...clip}=c;
-    if(record(id).back)doc.title+=role==='back'?' · Rear':' · Front';
-    return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id,fxOptions:structuredClone(options)};
+    if(!scene&&record(id).back)doc.title+=role==='back'?' · Rear':' · Front';
+    return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id,fxOptions:structuredClone(options),fxRole:role,...(scene?{fxBackground:kind}:{})};
   }
   function template(id,source){
     const d=S.template(id,source);

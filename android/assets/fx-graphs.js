@@ -454,6 +454,158 @@ glow = .45`,bind,{shape:'Glint',c0:'#ffffff'});
     doc.output=back?stack('Beating heart',back,front):front;
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart};
+  function burst(E,part,palette){
+    const C=palette||['#1a0516','#3d0a33','#701560','#b0228f','#f53cd1','#ff86e6','#ffd2f6','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Collect Burst · Arc flight',112,108,56,94,41,C,
+      {burstSeed:[3],hoverPx:[30],burstDrag:[430],floorPx:[-2],starSpeed:[145]});
+    doc.loop=false;
+    const knobs={amount:30,size:145},bind={amount:'hoverPx',size:'starSpeed'};
+    const paint=(name,count,formula,style)=>particles(name,{count},'burstSeed',knobs,formula,bind,style);
+    const cross=surface('Flash and cross',{...knobs,c7:'#ffffff'},`
+t = stepTime
+sx = floor(x)
+sy = floor(y+amount)
+k = 1-t/.16
+arm = 26*(1-pow(1-min(1,t/.03+.4),3))*k
+reach = if(sx==0,arm*.6,arm)
+coord = sx+sy
+span = abs(floor(if(coord<0,-reach,reach)))
+along = abs(coord)/max(1,span)
+line = t<.16 && (sx==0 || sy==0) && along<=1 && if(along<.5,1,(1-along)*2)*(.5+k)>bayer(screenX,py)
+disc = t<.07 && hypot(x,y+amount)<=5.5*(1-t/.07)+1
+index = if(line && along>=.3,if(along<.65,6,5),7)
+alpha = line || disc`,bind);
+    const flash=paint('Flash glow',1,`
+k = 1-stepTime/.16
+dy = -amount
+visible = k>0
+glow = .6*k
+scale = (20*k+4)/16
+index = 0`,{shape:'Light',radiusLight:16,c0:C[5]});
+    const rings=surface('Shock and echo',{...knobs,c7:'#ffffff'},`
+d = hypot(x,y+amount)
+a = stepTime/.32
+b = (stepTime-.04)/.5
+r = 3+23*(1-pow(2,-10*a))
+s = 2+16*(1-pow(1-b,3))
+threshold = bayer(screenX,py)
+one = a<1 && d<=r && d>=r-1 && 1.3-a*1.2>threshold
+two = b>0 && b<1 && d<=s && d>=s-max(1,2.6*(1-b)) && 1-b>threshold
+index = if(two,5,if(a<.3,7,6))
+alpha = one || two
+emitIndex = 5
+emitPower = if(a<1,pow(max(0,1-abs(d-r)/4),2)*.4*(1-a),0)`,bind);
+    const src=add('particle_emit','Star volley',[],{origin:'Top left',x:56,y:94,mode:'Burst',count:14,life:1150,variation:0},null,{seed:'burstSeed'});
+    const copies=add('particle_repeat','Head and three trail taps',[src],{repeats:4});
+    const launch=add('particle_rule','Launch, fade and flicker',[copies],knobs,`
+big = id%3==0
+start = 6*id-ceil(id/3)
+sampleAt(j) = rngAt(seed,start+j)
+bearing = id/count*tau+(-.2+.4*sampleAt(0))
+velocity = (size+80*sampleAt(1))*if(big,1.12,.85)
+turnRate = if(id%2,1,-1)*(2.5+2.5*sampleAt(2))
+dy = -amount
+span = .75+.4*sampleAt(3)
+k = 1-age/span
+arm = if(big,2.6,1.2+.8*sampleAt(4))
+angle = sampleAt(5-big)*tau
+tw = .65+.35*sin(age*26+angle)
+head = copy==3
+lagTicks = if(head,0,copy+2)
+visible = k>=0 && (head==0 || k>=.3 || sin(age*40+angle)>=0)
+index = if(head,if(id%4==0,3,if(id%2,2,1)),copy==0)
+scale = if(head,round(arm*tw*min(1,k*2.5)),1)
+alpha = if(head,1,(1-(copy+1)/4)*k*1.4)
+glow = if(head,.45*k,0)`,bind);
+    const arc=add('particle_arc','Brake and rebound',[launch],{drag:430,gravity:6,floorY:-2},null,{drag:'burstDrag',floorY:'floorPx'});
+    const stars=add('particle_paint','Fading star trails',[arc],{shape:'Glint or dot',radius:1,intensity:100,c0:C[4],c1:C[5],c2:C[6],c3:'#ffffff'});
+    doc.nodes[stars-1].screenDither=true;
+    const motes=paint('Delayed motes',7,`
+sampleAt(j) = rngAt(seed,79+6*id+j)
+t = stepTime-(.05+.2*sampleAt(4))
+span = .5+.4*sampleAt(3)
+k = 1-t/span
+dx = -8+16*sampleAt(0)+sin(t*6+sampleAt(5)*tau)*1.5
+dy = -amount+(-4+10*sampleAt(1))-(12+18*sampleAt(2))*t
+index = k>.5
+visible = t>=0 && t<=span
+alpha = k*1.5
+glow = .3*k`,{shape:'Pixel center',c0:C[5],c1:C[6],lightColor:C[5],radiusLight:3});
+    const halo=paint('Decaying light',2,`
+k = 1-stepTime/if(id,.08,.32)
+dy = -amount
+visible = k>0
+scale = if(id,14,36)*(.55+.45*k)/16
+glow = if(id,.75,.85)*k*k
+index = id`,{shape:'Light',radiusLight:16,c0:C[5],c1:'#ffffff'});
+    doc.output=stack('Pickup flash',cross,flash,rings,stars,motes,halo);
+    return doc;
+  }
+  function impact(E,part,palette){
+    const C=palette||['#000000','#ffffff'],ink=C[0],paper=C.at(-1);
+    const {doc,surface,stack,add}=build(E,'Impact Frame · Ink rays',320,180,160,90,9,[ink,paper],
+      {impactSeed:[19],rayCount:[64],stretchPct:[135]});
+    doc.loop=false;
+    const back=surface('Alternating paper',{},`
+index = frame<2
+alpha = frame<4`);
+    const emit=add('particle_emit','Angular array',[],{mode:'Array',count:64,seed:19},null,{seed:'impactSeed',count:'rayCount'});
+    const rule=add('particle_rule','Two sets of wedges',[emit],{},`
+bank = frame%2
+base = 4*(bank*count+id)
+heavy = rngAt(seed,base)<.18
+bearing = (id+(.1+.8*rngAt(seed,base+1)))/count*tau
+inner = rngAt(seed,base+2)
+wide = rngAt(seed,base+3)
+pull = max(0,frame-3)
+endX = if(heavy,30+18*inner,18+52*inner)+pow(pull/4.5,1.5)*150
+scale = if(heavy,5+3*wide,1.2+2.4*wide)*(1-pull/5.5)
+j = count*8+bank*2
+dx = if(frame<4,round(-2+4*rngAt(seed,j)),0)
+dy = if(frame<4,round(-1+2*rngAt(seed,j+1)),0)
+index = frame>=2
+visible = frame<8`);
+    const rays=add('particle_fan','Speed lines',[rule],{stretch:135,inner:0,c0:ink,c1:paper},null,{stretch:'stretchPct'});
+    const center=surface('Spiked core',{seed:19,size:64},`
+j = size*8+frame%2*2
+dx = x-round(-2+4*rngAt(seed,j))
+dy = y-round(-1+2*rngAt(seed,j+1))
+r = hypot(dx,dy*1.1)
+a = atan2(dy*1.1,dx)
+ph = rngAt(seed,size*8+4+frame)*tau
+spikes = 10+6*abs(sin(a*5+ph))+4*abs(sin(a*11+ph*2.7))+2*sin(a*23+ph)
+index = (r<4+frame)!=(frame>=2)
+alpha = frame<4 && r<spikes*if(frame==0,.85,1+frame*.08)`,{size:'rayCount',seed:'impactSeed'});
+    doc.output=stack('Ink on paper',back,rays,center);
+    return doc;
+  }
+  // Native scene planes follow the Patch PixelFX scene palette (MIT).
+  // Use screen coordinates because the original landscape stays fixed
+  // when its actor is mirrored.
+  function scenery(E,kind,w,h,ox,oy,frames){
+    const {doc,surface,add}=build(E,'Scene · '+kind,w,h,ox,oy,frames,[],{});
+    if(kind==='ground'){
+      doc.output=surface('Stone courses',{size:12,width:5,c0:'#4a4263',c1:'#2b2639',c2:'#211d2d',c3:'#1a1724'},`
+row = floor(y)
+shift = if(floor((row-1)/width)%2,size/2,0)
+joint = (row-1)%width==width-1 || (floor(screenX)+shift)%size==0
+index = if(row==0,0,if(joint,3,if(row<3,1,2)))
+alpha = row>=0`);
+    }else if(kind==='sky'){
+      doc.output=surface('Night sky',{c0:'#0d0b14',c1:'#120f1b',c2:'#171423',c3:'#1c182b',c4:'#221d33',c5:'#cfc8ff',seed:77},`
+level = floor(floor(py)/max(1,h-1)*5+bayer(screenX,py)-.5/16)
+coatIndex = min(4,level)
+coatAlpha = 1
+star = hash3(floor(screenX),floor(py),seed)
+index = 5
+alpha = if(star>.994,.35+(star-.994)*90,0)`);
+    }else{
+      const fill={light:'#ebe8f0',black:'#000000',dark:'#15131d'}[kind];
+      if(!fill)throw Error('Unknown scene background');
+      doc.output=add('flat','Backdrop',[],{color:fill});
+    }
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

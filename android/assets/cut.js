@@ -68,7 +68,7 @@ const Cut=(()=>{
     try{
       if(!await lastSave&&!await autosave())return;
       window.closeChat?.();closePanel();stopPlayback();
-      if(d.tracks.some(c=>c.kind==='fx'||c.fxSource))lib=await Stage.ready();
+      if(d.tracks.some(c=>c.kind==='fx'))lib=await Stage.ready();
       Stage.validate(d);
       active?.destroy();active=editor(d,id);
     }catch(err){toast('Cannot open stage. '+err.message);}
@@ -645,6 +645,12 @@ const Cut=(()=>{
       const selected=current();
       links(selected);
       const catalogId=selected?.role?selected.id:selected?.fxSource;
+      if(catalogId&&!lib&&Object.hasOwn(FxIndex.records,catalogId)){
+        button(panelBody,'Add scene parts',async()=>{
+          try{lib=await Stage.ready();if(current()===selected)fields();}
+          catch(err){toast('Cannot load the effect library. '+err.message);}
+        });
+      }
       if(catalogId&&lib&&Object.hasOwn(lib.fx,catalogId)){
         const extra=el(panelBody,'div','cutAdd');
         const addRole=(role,label)=>button(extra,label,()=>insertFX(catalogId,undefined,false,role),'','plus');
@@ -796,6 +802,14 @@ const Cut=(()=>{
     function graphInputs(c){
       links(c);
       const doc=JSON.parse(c.graph);
+      if(c.fxRole==='backdrop'&&c.fxBackground){
+        field(c,'fxBackground','Backdrop',['dark','sky','light','black'],0,0,1,kind=>{
+          const {x,y}=doc.points?.find(p=>p.name==='Origin')||{x:0,y:0};
+          const next=FxGraphs.scenery(Engine,kind,doc.width,doc.height,x,y,doc.frames);
+          c.graph=Stage.graph(d,next,c.start).graph;
+          fields();
+        });
+      }
       const commit=()=>{
         try{Particle.checkBudget(doc,Motion);c.graph=JSON.stringify(doc);}
         catch(e){toast(e.message);fields();}

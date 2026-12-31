@@ -8,6 +8,10 @@
 
 A template exposes each authored rear and front pass and the explicit cues in all 12 chained moves. Effects with a single draw pass can have just one spell track. A verified graph replaces a supported standalone pass in a new template or insert. Coin Spin keeps its shadow and front in separate graphs. The other passes still run in the bundled module. See [verified recipes](FX-REVIEW.md#verified-recipes) for coverage.
 
+## Editable scenery
+
+New supported templates use native graphs for the background and stone floor. The backdrop selector in Graph inputs replaces that layer’s graph with the selected preset. Undo recovers the previous graph. Open the graph to change mortar spacing, sky colors or the star seed. Source links stay available on saved shows. **Add scene parts** opens the library on demand when no reference effect was needed to load the project.
+
 ## Open a layer source
 
 1. Select a track in **Layers**. For an embedded graph tap **Open graph** here or in **Graph inputs**. The editor opens a separate saved working copy at the layer's local frame. Switch between the graph, Canvas, timeline and chat as usual.

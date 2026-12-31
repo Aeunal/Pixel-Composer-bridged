@@ -26,6 +26,8 @@ const NodeGuide=(()=>{
   ].map(([name,tags,chain,tip])=>({name,tags,nodes:chain.split(' '),tip}));
   const descriptions={
     facet_map:'Orthographic convex cut. Red is the light level times 32, green identifies each plane and blue flags lower facets. Connect a Field filter to color the result.',
+    particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
+    particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
     particle_emit:'Spawn particles by ID. Beat spaces births evenly, Cycle randomizes repeat phases, Burst fires once, Stream runs at a fixed rate, Array keeps indexed points. Connect to motion or rule, then paint.',
     particle_motion:'Move particles using velocity, spread, gravity, linear drag, drift and sway. Use for sparks, fountains, embers and rain.',
@@ -180,6 +182,10 @@ const NodeGuide=(()=>{
     }
     else if(E.particles.active(id)&&s.type==='integer'){
       const details={
+        inner:['px','Starting distance from the shared center.'],taper:['px','Distance to reach full width.'],
+        thickness:['px × 10','Ray half width before particle scale.'],minimum:['px × 10','Smallest ray half width.'],stretch:['%','Vertical distance multiplier.'],
+        turn:['rad/s × 100','Angular speed unless a rule sets turnRate.'],falloff:['1/s × 100','Rate at which turning falls to zero.'],
+        floorY:['px','Floor below the emitter, in local pixels.'],bounce:['%','Speed retained when the particle hits the floor.'],
         repeats:['copies','Each live point becomes this many points. Keep the expanded count below 1,025.'],
         count:['particles','Total births in each cycle or batch. Finite streams stop after this many particles.'],
         seed:['seed','Changes each ID’s deterministic sequence.'],stream:['stream','Independent per-ID random stream. Zero on a rule selects the source sequence.'],
