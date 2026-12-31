@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,id==='pickups/key-glint'?17:7,42]){
@@ -73,6 +73,7 @@ for(const id of Object.keys(V.verified)){
     const palette=['#122334','#f65501','#926fc2','#21f299','#eb87e5'];
     const opts={seed:93,palette};
     if(id==='holy/sunburst')opts.rays=11;
+    if(id==='shadow/eclipse')opts.pearl=palette.slice(1,4);
     if(id==='projectiles/laser-bolt')opts.length=53;
     if(id==='projectiles/bullet-tracer')Object.assign(opts,{length:137,speed:729,smoke:palette.slice(0,3)});
     if(id==='impacts/impact-frame')opts.lines=91;

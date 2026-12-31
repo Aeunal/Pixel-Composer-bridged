@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.47.0
+## Composer Preview 0.48.0
+
+Try [Eclipse](examples/Eclipse.pcm.json). Edit **Curved pearl streamers** for the sky and lower the **Light mask** strength to let the glow shine through the moon.
 
 Open [Sunburst](examples/Sunburst.pcm.json) or [Key Glint](examples/Key-Glint.pcm.json) in Templates. Select an effect layer and choose **Graph inputs** to change the original colors or numeric inputs. **Open graph** also lets you edit the individual nodes.
 

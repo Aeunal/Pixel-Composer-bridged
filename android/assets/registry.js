@@ -145,16 +145,18 @@ const Registry=(()=>{
   types.radial_light=source('Radial light',{...location,...lamp});
   types.segment_light=source('Segment light',{...location,x2:num('End X px',24,-2048,2048),y2:num('End Y px',0,-2048,2048),...lamp});
   types.ring_light=source('Ring light',{...location,ring:num('Ring radius px',10,0,2048),...lamp});
+  types.light_mask={title:'Light mask',inputs:['Surface','Matte'],params:{strength:num('Block %',100),
+    channel:choice('Block with',['Alpha','Inverse alpha'])}};
   types.light_pass=effect('Light pass',{view:choice('View',['Composite','Base','Light','Flatten']),gain:num('Light gain %',100,0,400)});
   const particles=typeof module==='undefined'?Particle:require('./particle');
   particles.register({types,num,color,choice});
   const categories={
-    'Particle behavior':['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_taper','particle_ink','particle_volume','particle_paint'],
+    'Particle behavior':['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'],
     'Generate':['pixel_stamp','math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
-    '3D & light':['facet_map','radial_light','segment_light','ring_light','light_pass','material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
+    '3D & light':['facet_map','radial_light','segment_light','ring_light','light_pass','light_mask','material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
     'Simulation':['smoke_domain','smoke_add','cache_frames','feedback_in','life','smoke_density','frame_history']
   };
   const mappings={

@@ -1,0 +1,760 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Eclipse · Pearl corona",
+  "width": 160,
+  "height": 144,
+  "output": 35,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 26,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 80,
+        "y": 72,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1200,
+        "variation": 1400
+      },
+      "label": "Sky points",
+      "expressions": {
+        "seed": "moonSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "repeats": 3
+      },
+      "label": "Center and two wings"
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 19,
+        "rate": -72,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Per-star twinkle",
+      "field": "sx = -78+156*r0\nsy = -70+140*r1\nk = sin(pi*age/life)\nvisible = hypot(sx,sy)>=size+22 && (copy==0 || (k>.85 && r2<.4))\ndx = floor(sx)+if(copy==0,0,if(copy==1,-1,1))\ndy = floor(sy)\nindex = if(copy,2,k<=.7)\nalpha = if(copy,.8,k*1.2)",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_ink",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "c0": "#ffffff",
+        "c1": "#a99be0",
+        "c2": "#5a4f8a",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Stars",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 80,
+        "y": 72,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Pearl bloom · spawn",
+      "expressions": {
+        "seed": "moonSeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 19,
+        "rate": -72,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Pearl bloom · path",
+      "field": "period = frames/fps\nturn = tau*stepTime/period\npulse = 1+.08*sin(turn)\nscale = if(id,46,72)*pulse/16\nindex = id\nglow = if(id,.34,.38)",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#6f2cc0",
+        "c1": "#a99be0",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Pearl bloom",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 30,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 80,
+        "y": 72,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Equatorial streams",
+      "expressions": {
+        "count": "streamCount",
+        "seed": "moonSeed"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 19,
+        "rate": -72,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Length, curl and breathing",
+      "field": "period = frames/fps\nturn = tau*stepTime/period\npulse = 1+.08*sin(turn)\na = if(id%2,0,pi)+(rand(id,1)-.5)*if(rand(id,2)<.7,1.3,3.1)\nlen = (10+rand(id,3)*28)*(.45+.75*abs(cos(a)))\nbearing = a\nvelocity = len*(1+.18*sin(tau*(1+id%3)*stepTime/period+rand(id,5)*tau))\nturnRate = (rand(id,4)-.5)*.00018\nindex = 0\nendX = velocity*.6-4",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_polar",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "inner": 20,
+        "start": 4,
+        "span": 24,
+        "stop": 0,
+        "near": 30,
+        "far": 65,
+        "fadeAt": 75,
+        "tip": 400,
+        "c0": "#e6defa",
+        "c1": "#a99be0",
+        "c2": "#9d5cec"
+      },
+      "label": "Curved pearl streamers",
+      "expressions": {
+        "inner": "moonPx+1"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 19,
+        "rate": -72,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Light along roots",
+      "field": "a = if(id%2,0,pi)+(rand(id,1)-.5)*if(rand(id,2)<.7,1.3,3.1)\nlen = (10+rand(id,3)*28)*(.45+.75*abs(cos(a)))\nreach = len*(1+.18*sin(tau*(1+id%3)*stepTime/(frames/fps)+rand(id,5)*tau))\ndx = cos(a)*(size+4)\ndy = sin(a)*(size+4)\nendX = cos(a)*(size+reach*.6)-dx\nendY = sin(a)*(size+reach*.6)-dy",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#a99be0",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 12,
+        "lightColor": "#ff9551"
+      },
+      "label": "Streamer lights"
+    },
+    {
+      "id": 13,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        4,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sky"
+    },
+    {
+      "id": 14,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        13,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sky"
+    },
+    {
+      "id": 15,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        14,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sky"
+    },
+    {
+      "id": 16,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 80,
+        "originY": 72,
+        "size": 19,
+        "width": 34,
+        "rate": -72,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#fffaf2",
+        "c1": "#e6defa",
+        "c2": "#a99be0",
+        "c3": "#461a84",
+        "c4": "#6f2cc0",
+        "c5": "#9d5cec",
+        "c6": "#cfa6ff",
+        "c7": "#f6eaff"
+      },
+      "label": "Streaked inner corona",
+      "field": "period = frames/fps\nturn = tau*stepTime/period\npulse = 1+.08*sin(turn)\nr = sqrt(x*x+y*y)\na = atan2(y,x)\ne = (r-size)/(9*pulse)\nstreak = .55+.3*cos(a*23+sin(a*5)*2)+.15*cos(a*41-turn)\npower = pow(max(0,1-e),2.2)*streak*(.75+.4*abs(cos(a)))\nedge = r<size+.9\ninside = r>=size-.5 && r<=size+9*pulse\nindex = if(edge,0,if(power>.72,1,if(power>.42,2,if(power>.22,5,4))))\nalpha = inside && (edge || power>=.1)\nemitIndex = index\nemitPower = if(inside && edge==0 && power>.45 && (floor(x)+floor(y))%2==0,.2*power,0)",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 17,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 80,
+        "originY": 72,
+        "size": 19,
+        "width": 34,
+        "rate": -72,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#06040b",
+        "c1": "#150c26",
+        "c2": "#2a1150",
+        "c3": "#461a84",
+        "c4": "#6f2cc0",
+        "c5": "#9d5cec",
+        "c6": "#cfa6ff",
+        "c7": "#f6eaff"
+      },
+      "label": "Moon and earthshine",
+      "field": "r = sqrt(x*x+y*y)\nindex = r>size-2.2 && x< -size*.45\nalpha = r<size-.5",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 80,
+        "y": 72,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Bead rays",
+      "expressions": {
+        "seed": "moonSeed"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "size": 19,
+        "rate": -72,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Flare angles and lengths",
+      "field": "period = frames/fps\nturn = tau*stepTime/period\npulse = 1+.08*sin(turn)\nk = .75+.25*sin(tau*2*stepTime/period+1)\nbx = cos(rate/100)*(size+.4)\nby = sin(rate/100)*(size+.4)\ndx = bx\ndy = by\nbearing = id*pi/4+.12\nvelocity = if(id%2,7,22)*k*if(id==1 || id==5,1.6,1)",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_polar",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "inner": 0,
+        "start": 1,
+        "span": 24,
+        "stop": 185,
+        "near": 35,
+        "far": 70,
+        "fadeAt": 50,
+        "tip": 220,
+        "c0": "#ffffff",
+        "c1": "#e6defa",
+        "c2": "#a99be0"
+      },
+      "label": "Diamond rays",
+      "expressions": {
+        "stop": "moonPx*10-5"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 80,
+        "y": 72,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Diamond bead · spawn",
+      "expressions": {
+        "seed": "moonSeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 19,
+        "rate": -72,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Diamond bead · path",
+      "field": "period = frames/fps\nturn = tau*stepTime/period\npulse = 1+.08*sin(turn)\nk = .75+.25*sin(tau*2*stepTime/period+1)\nbx = cos(rate/100)*(size+.4)\nby = sin(rate/100)*(size+.4)\ndx = bx\ndy = by\nscale = if(id==0,3*k,if(id==1,2.2*k,1.4))\nindex = id",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "shape": "Disc",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#e6defa",
+        "c1": "#fffaf2",
+        "c2": "#ffffff",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Diamond bead",
+      "screenDither": true
+    },
+    {
+      "id": 24,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 80,
+        "y": 72,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Bead radiance · spawn",
+      "expressions": {
+        "seed": "moonSeed"
+      }
+    },
+    {
+      "id": 25,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "size": 19,
+        "rate": -72,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Bead radiance · path",
+      "field": "period = frames/fps\nturn = tau*stepTime/period\npulse = 1+.08*sin(turn)\nk = .75+.25*sin(tau*2*stepTime/period+1)\nbx = cos(rate/100)*(size+.4)\nby = sin(rate/100)*(size+.4)\ndx = bx\ndy = by\nscale = if(id,14,46*k)/16\nindex = id\nglow = if(id,.8,.8*k)",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 26,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#e6defa",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Bead radiance",
+      "screenDither": true
+    },
+    {
+      "id": 27,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 80,
+        "originY": 72,
+        "size": 19,
+        "width": 34,
+        "rate": -72,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#e6defa",
+        "c1": "#150c26",
+        "c2": "#2a1150",
+        "c3": "#461a84",
+        "c4": "#6f2cc0",
+        "c5": "#9d5cec",
+        "c6": "#cfa6ff",
+        "c7": "#f6eaff"
+      },
+      "label": "Outer ring",
+      "field": "period = frames/fps\nturn = tau*stepTime/period\npulse = 1+.08*sin(turn)\nr = sqrt(x*x+y*y)\nf = 1-(r-(size-.5))/16.5\nindex = 0\nalpha = 0\nemitIndex = 0\nemitPower = if(r>=size-.5 && r<size+16,f*f*(.35*pulse),0)",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 28,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 80,
+        "originY": 72,
+        "size": 19,
+        "width": 34,
+        "rate": -72,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#06040b",
+        "c1": "#150c26",
+        "c2": "#2a1150",
+        "c3": "#461a84",
+        "c4": "#6f2cc0",
+        "c5": "#9d5cec",
+        "c6": "#cfa6ff",
+        "c7": "#f6eaff"
+      },
+      "label": "Lunar occlusion",
+      "field": "index = 0\nalpha = x*x+y*y<(size-.6)*(size-.6)",
+      "expressions": {
+        "size": "moonPx",
+        "rate": "beadAngle"
+      }
+    },
+    {
+      "id": 29,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        16,
+        17
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sun and moon"
+    },
+    {
+      "id": 30,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        29,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sun and moon"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        30,
+        23
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sun and moon"
+    },
+    {
+      "id": 32,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        31,
+        26
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sun and moon"
+    },
+    {
+      "id": 33,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        32,
+        27
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sun and moon"
+    },
+    {
+      "id": 34,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        15,
+        33
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Full eclipse"
+    },
+    {
+      "id": 35,
+      "type": "light_mask",
+      "version": 1,
+      "inputs": [
+        34,
+        28
+      ],
+      "p": {
+        "strength": 100,
+        "channel": "Alpha"
+      },
+      "label": "Darken lunar face"
+    }
+  ],
+  "frames": 120,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "moonSeed": [
+      3
+    ],
+    "moonPx": [
+      19
+    ],
+    "beadAngle": [
+      -72
+    ],
+    "streamCount": [
+      30
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 80,
+      "y": 72
+    }
+  ]
+}

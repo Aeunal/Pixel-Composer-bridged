@@ -4,7 +4,7 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness'.split(' ')
@@ -67,6 +67,11 @@ const Particle=(()=>{
       radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
       lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks
     });
+    types.particle_polar=node('Polar strokes',{
+      inner:num('Inner radius px',0,0,256),start:num('Start px',0,0,128),span:num('Length px',24,1,128),
+      stop:num('Stop inside × 10',0,0,4096),near:num('First change %',30),far:num('Second change %',65),
+      fadeAt:num('Fade from %',75),tip:num('Fade slope %',400,0,1000),c0:inks.c0,c1:inks.c1,c2:inks.c2
+    });
     types.particle_taper=node('Tapered strokes',{
       inner:num('Inner radius px',0,0,256),span:num('Length px',36,1,128),
       thickness:num('Width × 10',40,1,320),minimum:num('Extra width × 100',25,0,200),
@@ -125,7 +130,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_polar','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -251,8 +256,6 @@ const Particle=(()=>{
     const glyph=shape==='Glint or dot'?(q.glow>0?'Glint':'Pixel'):shape;
     return {size,shape:glyph,alpha,color,dx,dy,power:q.visible?(paint?.intensity||0)*q.glow/100:0};
   }
-  // A radial array. Each item owns one angular sector and can reach into
-  // its two neighbors. This bounds the raster work to three tests per pixel.
   // Sum bounded spherical kernels and shade their combined surface. Adapted
   // from Patch's cloud helper and Sprite Fusion (MIT, pixelfx/NOTICE.md).
   function volume(items,p,w,h,ox,oy,reuse){
@@ -310,6 +313,29 @@ const Particle=(()=>{
     }
     return out;
   }
+  // Plot short polar curves with bounded, evenly spaced radial samples.
+  function polar(items,p,w,h,ox,oy,reuse,mirror){
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const colors=[p.c0,p.c1,p.c2].map(rgb),near=p.near/100,far=p.far/100,fade=p.fadeAt/100;
+    for(const q of items){
+      if(!q.visible)continue;
+      const max=clamp(q.velocity??p.span,0,128);
+      if(!max)continue;
+      const angle=q.bearing??0,curl=q.turnRate??0;
+      for(let d=p.start;d<=max;d+=.5){
+        const u=d/max,a=angle+curl*d*d,r=p.inner+d;
+        const x=q.x+Math.cos(a)*r,y=q.y+Math.sin(a)*r;
+        if(x*x+y*y<(p.stop/10)**2)break;
+        const col=ox+Math.floor(x),row=oy+Math.floor(y);
+        if(col<0||row<0||col>=w||row>=h)continue;
+        const alpha=q.alpha*(u<fade?1:(1-u)*p.tip/100);
+        if(alpha<=(bayer[(row&3)*4+((mirror?w-1-col:col)&3)]+.5)/16)continue;
+        const i=4*(row*w+col);
+        out.set(colors[u<near?0:u<far?1:2],i);out[i+3]=255;
+      }
+    }
+    return out;
+  }
   // Rasterize strips along the orientation set by a particle rule. Keep
   // coverage on the stage's Bayer lattice, including flipped instances.
   function taper(items,p,w,h,ox,oy,reuse,mirror){
@@ -337,6 +363,8 @@ const Particle=(()=>{
     }
     return out;
   }
+  // A radial array. Each item owns one angular sector and can reach into
+  // its two neighbors. This bounds the raster work to three tests per pixel.
   function fan(items,p,w,h,ox,oy,reuse){
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     if(!items.length)return out;
@@ -380,6 +408,7 @@ const Particle=(()=>{
       for(const q of items)q.index=q.ink??0;
       return paintItems(w,h,paint,items,ox,oy,reuse,n.stageMirror);
     }
+    if(n.type==='particle_polar')return polar(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_taper')return taper(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_fan')return fan(items,n.p,w,h,ox,oy,reuse);
     return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse,n.stageMirror);

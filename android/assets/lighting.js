@@ -6,7 +6,7 @@ const Lighting=(()=>{
   const planes=new WeakMap();
   const generators=['radial_light','segment_light','ring_light'];
   const maps=['transform','tile','wave','sheet','offset','mosaic','mirror'];
-  const active=t=>generators.includes(t)||t==='light_pass';
+  const active=t=>generators.includes(t)||t==='light_pass'||t==='light_mask';
   const split=surface=>planes.get(surface);
   const has=surface=>planes.has(surface);
   const bytes=surface=>surface.byteLength*(has(surface)?3:1);
@@ -78,6 +78,17 @@ const Lighting=(()=>{
   function process(n,w,h,src,fg,reuse,plain){
     const p=n.p,a=split(src),b=split(fg);
     if(generators.includes(n.type))return source(n,w,h,reuse);
+    if(n.type==='light_mask'){
+      if(!a)return src.slice();
+      const light=a.light.slice(),mask=split(fg)?.base||fg;
+      for(let i=0;i<light.length;i+=4){
+        const opacity=mask[i+3]/255;
+        const k=1-(p.channel==='Alpha'?opacity:1-opacity)*p.strength/100;
+        if(k<=0){light.fill(0,i,i+4);continue;}
+        for(let j=i;j<i+3;j++)light[j]=Math.floor(light[j]*k);
+      }
+      return pack(a.base.slice(),light,reuse);
+    }
     if(n.type==='light_pass'){
       const base=a?.base||src;
       if(p.view==='Base')return base.slice();

@@ -30,6 +30,8 @@ const NodeGuide=(()=>{
     particle_ink:'Draw a pixel per particle using rule index 0 through 7. Alpha controls screen-space dithering.',
     particle_volume:'Merge particle density into a softly shaded surface. Adjust the radius, palette steps, opacity ceiling and blur for a wisp or a dense plume.',
     particle_taper:'Paint tapered strokes at each bearing. The velocity output overrides length in pixels. Scale controls width. Palette order is spine, inner fill, midtone, tip and rim.',
+    particle_polar:'Steer curved strokes using bearing, velocity (length) and turnRate (radians per squared pixel). Use the stop radius to clip inward paths.',
+    light_mask:'Remove emission under a matte without removing painted pixels or flattening either layer.',
     particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
@@ -189,6 +191,12 @@ const NodeGuide=(()=>{
       unit=dims[key]?'px × 10':['x','y'].includes(key)?'px':['spin','yaw'].includes(key)?'degrees':['tilt','bevel'].includes(key)?'radians × 100':key==='sides'?'faces':key==='sharpness'?'exponent':'%';
       hint=dims[key]?dims[key]+' in tenths of a pixel.':hints[key];
     }
+    else if(id==='particle_polar'&&s.type==='integer'){
+      unit=['inner','span','start'].includes(key)?'px':key==='stop'?'px × 10':'%';
+      hint=({inner:'Radius at zero distance.',span:'Length unless overridden by velocity.',start:'Skip the start of the curve.',
+        stop:'Stop when entering this radius around the emitter.',near:'End of the first color.',far:'Start of the last color.',
+        fadeAt:'Start of the dithered fade.',tip:'Multiplier for the remaining fraction during fading.'})[key];
+    }
     else if(id==='particle_taper'&&s.type==='integer'){
       const tips={inner:'Gap before the start of the stroke.',span:'Length when velocity is unset.',thickness:'Full root width before scaling.',
         minimum:'Extra half width at every point.',spine:'Half width of the bright center.',rim:'Width of the outside band.',
@@ -228,6 +236,7 @@ const NodeGuide=(()=>{
       const tips={
         radius:['px','Reach of squared falloff, measured from the point, segment or ring edge. Higher spreads light.'],
         ring:['px','Distance from center to the brightest circle.'],
+        strength:['%','How much emitted light to remove where the matte is opaque.'],
         gain:['%','Multiplies just the emission after accumulation. Base view ignores it.'],
         intensity:['%','Peak brightness before clipping, independent of the radius.'],
         pulse:['%','Zero is steady. At 100 the light reaches zero at its dimmest.'],

@@ -122,3 +122,19 @@ test('chat can inspect saturation and confirm a staged change using the emission
   a.deepEqual(seen[0].rgba,seen[2].rgba);a.ok(seen[0].light[0]>0);
   a.deepEqual(seen[2].light,[0,0,0]);a.equal(doc.nodes.at(-1).p.gain,100);
 });
+test('Light mask attenuates only emission, supports inversion and leaves a shared source intact',()=>{
+  const base=new Uint8ClampedArray([40,30,20,180, 10,20,40,255, 9,11,17,50]);
+  const light=new Uint8ClampedArray([100,50,60,255, 100,50,60,255, 100,50,60,255]);
+  const matte=new Uint8ClampedArray([105,0,0,255, 255,0,0,128, 255,255,255,0]);
+  const src=L.pack(base,light),saved=light.slice();
+  for(const [strength,channel,expected] of [
+    [100,'Alpha',[0,0,0,0,49,24,29,255,100,50,60,255]],
+    [100,'Inverse alpha',[100,50,60,255,50,25,30,255,0,0,0,0]],
+    [50,'Alpha',[50,25,30,255,74,37,44,255,100,50,60,255]]
+  ]){
+    const n=E.node(3,'light_mask',[1,2],{strength,channel});
+    const pair=L.split(L.process(n,3,1,src,matte));
+    a.deepEqual(pair.base,base);a.deepEqual([...pair.light],expected);a.deepEqual(light,saved);
+    a.deepEqual(L.process(n,3,1,base,matte),base);
+  }
+});

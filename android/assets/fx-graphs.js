@@ -1067,6 +1067,114 @@ index = u0>.6`);
     doc.output=back?stack('Key above floor',back,front):front;
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint};
+  function eclipse(E,part,palette,tints){
+    const C=palette||['#06040b','#150c26','#2a1150','#461a84','#6f2cc0','#9d5cec','#cfa6ff','#f6eaff'];
+    const Q=tints.pearl||['#5a4f8a','#a99be0','#e6defa','#fffaf2'];
+    const {doc,surface,particles,stack,add}=build(E,'Eclipse · Pearl corona',160,144,80,72,120,C,
+      {moonSeed:[3],moonPx:[19],beadAngle:[-72],streamCount:[30]});
+    const knobs={size:19,rate:-72},bind={size:'moonPx',rate:'beadAngle'};
+    const wave=`
+period = frames/fps
+turn = tau*stepTime/period
+pulse = 1+.08*sin(turn)`;
+    const bead=`${wave}
+k = .75+.25*sin(tau*2*stepTime/period+1)
+bx = cos(rate/100)*(size+.4)
+by = sin(rate/100)*(size+.4)`;
+    const origin={origin:'Top left',x:80,y:72};
+    const polar=(label,src,colors,params,expr)=>{
+      const node=add('particle_polar',label,[src],{...params,c0:colors[0],c1:colors[1],c2:colors[2]},null,expr);
+      doc.nodes[node-1].screenDither=true;
+      return node;
+    };
+    let back;
+    if(part!=='front'){
+      const sky=add('particle_emit','Sky points',[],{...origin,mode:'Cycle',count:26,life:1200,variation:1400},null,{seed:'moonSeed'});
+      const copies=add('particle_repeat','Center and two wings',[sky],{repeats:3});
+      const twinkle=add('particle_rule','Per-star twinkle',[copies],knobs,`
+sx = -78+156*r0
+sy = -70+140*r1
+k = sin(pi*age/life)
+visible = hypot(sx,sy)>=size+22 && (copy==0 || (k>.85 && r2<.4))
+dx = floor(sx)+if(copy==0,0,if(copy==1,-1,1))
+dy = floor(sy)
+index = if(copy,2,k<=.7)
+alpha = if(copy,.8,k*1.2)`,bind);
+      const stars=add('particle_ink','Stars',[twinkle],{c0:'#ffffff',c1:Q[1],c2:Q[0]});
+      doc.nodes[stars-1].screenDither=true;
+      const bloom=particles('Pearl bloom',{count:2},'moonSeed',knobs,`${wave}
+scale = if(id,46,72)*pulse/16
+index = id
+glow = if(id,.34,.38)`,bind,{shape:'Light',radiusLight:16,c0:C[4],c1:Q[1]});
+      const rays=add('particle_emit','Equatorial streams',[],{...origin,mode:'Array',count:30},null,{count:'streamCount',seed:'moonSeed'});
+      const orient=add('particle_rule','Length, curl and breathing',[rays],knobs,`${wave}
+a = if(id%2,0,pi)+(rand(id,1)-.5)*if(rand(id,2)<.7,1.3,3.1)
+len = (10+rand(id,3)*28)*(.45+.75*abs(cos(a)))
+bearing = a
+velocity = len*(1+.18*sin(tau*(1+id%3)*stepTime/period+rand(id,5)*tau))
+turnRate = (rand(id,4)-.5)*.00018
+index = 0
+endX = velocity*.6-4`,bind);
+      const streams=polar('Curved pearl streamers',orient,[Q[2],Q[1],C[5]],{start:4,inner:20},{inner:'moonPx+1'});
+      const endpoints=add('particle_rule','Light along roots',[orient],knobs,`
+a = if(id%2,0,pi)+(rand(id,1)-.5)*if(rand(id,2)<.7,1.3,3.1)
+len = (10+rand(id,3)*28)*(.45+.75*abs(cos(a)))
+reach = len*(1+.18*sin(tau*(1+id%3)*stepTime/(frames/fps)+rand(id,5)*tau))
+dx = cos(a)*(size+4)
+dy = sin(a)*(size+4)
+endX = cos(a)*(size+reach*.6)-dx
+endY = sin(a)*(size+reach*.6)-dy`,bind);
+      const lights=add('particle_paint','Streamer lights',[endpoints],{shape:'Light segment',radiusLight:3,c0:Q[1],intensity:12});
+      back=stack('Sky',stars,bloom,streams,lights);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const collar=surface('Streaked inner corona',{...knobs,c0:Q[3],c1:Q[2],c2:Q[1]},`${wave}
+r = sqrt(x*x+y*y)
+a = atan2(y,x)
+e = (r-size)/(9*pulse)
+streak = .55+.3*cos(a*23+sin(a*5)*2)+.15*cos(a*41-turn)
+power = pow(max(0,1-e),2.2)*streak*(.75+.4*abs(cos(a)))
+edge = r<size+.9
+inside = r>=size-.5 && r<=size+9*pulse
+index = if(edge,0,if(power>.72,1,if(power>.42,2,if(power>.22,5,4))))
+alpha = inside && (edge || power>=.1)
+emitIndex = index
+emitPower = if(inside && edge==0 && power>.45 && (floor(x)+floor(y))%2==0,.2*power,0)`,bind);
+    const moon=surface('Moon and earthshine',knobs,`
+r = sqrt(x*x+y*y)
+index = r>size-2.2 && x< -size*.45
+alpha = r<size-.5`,bind);
+    const src=add('particle_emit','Bead rays',[],{...origin,mode:'Array',count:8},null,{seed:'moonSeed'});
+    const flare=add('particle_rule','Flare angles and lengths',[src],knobs,`${bead}
+dx = bx
+dy = by
+bearing = id*pi/4+.12
+velocity = if(id%2,7,22)*k*if(id==1 || id==5,1.6,1)`,bind);
+    const spikes=polar('Diamond rays',flare,['#ffffff',Q[2],Q[1]],{start:1,near:35,far:70,fadeAt:50,tip:220,stop:185},{stop:'moonPx*10-5'});
+    const gem=particles('Diamond bead',{count:3},'moonSeed',knobs,`${bead}
+dx = bx
+dy = by
+scale = if(id==0,3*k,if(id==1,2.2*k,1.4))
+index = id`,bind,{shape:'Disc',intensity:0,c0:Q[2],c1:Q[3],c2:'#ffffff'});
+    const sparkle=particles('Bead radiance',{count:2},'moonSeed',knobs,`${bead}
+dx = bx
+dy = by
+scale = if(id,14,46*k)/16
+index = id
+glow = if(id,.8,.8*k)`,bind,{shape:'Light',radiusLight:16,c0:Q[2],c1:'#ffffff'});
+    const halo=surface('Outer ring',{...knobs,c0:Q[2]},`${wave}
+r = sqrt(x*x+y*y)
+f = 1-(r-(size-.5))/16.5
+index = 0
+alpha = 0
+emitIndex = 0
+emitPower = if(r>=size-.5 && r<size+16,f*f*(.35*pulse),0)`,bind);
+    const disk=surface('Lunar occlusion',knobs,`index = 0
+alpha = x*x+y*y<(size-.6)*(size-.6)`,bind);
+    const front=stack('Sun and moon',collar,moon,spikes,gem,sparkle,halo);
+    doc.output=add('light_mask','Darken lunar face',[back?stack('Full eclipse',back,front):front,disk]);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

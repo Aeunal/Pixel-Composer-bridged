@@ -78,3 +78,9 @@ Insert **Repeat particles** before a rule to give each live point a group of cop
 ## Tapered strokes
 
 A rule's bearing in radians directs each stroke. Set velocity to override the length in pixels and scale to vary its width. Use inner radius to leave a gap at the root. Adjust spine and rim widths, taper, fade start, tip gain and five colors in **Tapered strokes**. The [Sunburst](examples/Sunburst.pcm.json) example uses an even angular array and a separate **Light segment** pass.
+
+## Polar strokes
+
+Set bearing in radians, velocity for length and turnRate for curl. At distance d the angle is bearing + turnRate × d². The stroke starts at the selected offset and ends at the selected length or when it enters the stop radius around the emitter. Samples are half a pixel apart. Three colors and a separate dither fade let you control the transition to the tip.
+
+In [Eclipse](examples/Eclipse.pcm.json), **Light mask** removes the emission under the moon's matte. Its other input keeps its original paint and alpha. Invert the matte to block light outside a shape.
