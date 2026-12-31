@@ -75,13 +75,22 @@ test('age-based motion matches fly and flyV with and without drag, seeded rule s
   const old=render();a.equal(old.width,96);a.equal(render(),undefined);
   d.nodes[0].p.seed++;a.notDeepEqual(render().pixels,old.pixels);
   d.nodes[0].p.seed--;a.deepEqual(render().pixels,old.pixels);
-  const paints=new Set();
+  const paints=new Set(),byShape=new Map();
   for(const shape of E.types.particle_paint.params.shape.options){
     d.nodes[3].p.shape=shape;d.nodes[2].field='dy=r1*5\nendX=-7\nendY=-2';
     const out=E.render(M.sample(d,6)).get(4),pair=E.lighting.split(out);
-    paints.add(Buffer.from(pair.base).toString('base64'));a.ok(pair.light.some(v=>v>0));
+    const pixels=Buffer.from(pair.base).toString('base64');
+    byShape.set(shape,pixels);
+    if(!['Star','Ramp pixel'].includes(shape))paints.add(pixels);
+    a.ok(pair.light.some(v=>v>0));
   }
   a.equal(paints.size,8);
+  a.ok(byShape.has('Star')&&!paints.has(byShape.get('Star')));
+  a.equal(byShape.get('Ramp pixel'),byShape.get('Pixel'));
+  d.nodes[3].p.shape='Ramp pixel';
+  d.nodes[2].field+='\nrampMix=.5';
+  const ramp=E.lighting.split(E.render(M.sample(d,6)).get(4));
+  a.notEqual(Buffer.from(ramp.base).toString('base64'),byShape.get('Pixel'));
 });
 test('invalid particle inputs, oversized schedules, bad IDs and scripts fail before mutation',()=>{
   const d=fountain();
