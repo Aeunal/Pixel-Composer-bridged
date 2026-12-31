@@ -19,7 +19,7 @@ test('the inventory covers every reference, dependency, option and native mappin
   a.ok(laser.helpers.includes('projectiles/_lib#beat'));
   a.ok((await V.search({effect_id:'weather/fog'})).helpers.includes('weather/_lib#rows'));
   a.equal((await V.search({query:'laser bolt'})).results[0].effect_id,id);
-  a.equal((await V.search({query:'verified'})).total,3);
+  a.equal((await V.search({query:'verified'})).total,Object.keys(V.verified).length);
   a.equal((await V.search({query:'rig'})).results.some(r=>r.rig),true);
   await a.rejects(V.search({effect_id:'__proto__'}),/Unknown effect/);
 });

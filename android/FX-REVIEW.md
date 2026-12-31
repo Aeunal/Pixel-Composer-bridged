@@ -15,17 +15,18 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [XP Orb](examples/XP-Orb.pcm.json) | 27 nodes. Edit orbitPx, liftPx, hoverPx and tailCentisec for the flight and taper. Inspect Released flecks to follow each birth and drift. | [Source](assets/pixelfx/src/fx/pickups/xp-orb.js), 54 frames, seeds 2, 7 and 42 |
 | [Whirlpool](examples/Whirlpool.pcm.json) | 13 nodes. A log spiral drives a translucent water field. Cycle emitters place foam streaks and sparks. Array particles supply three fractional lights. | [Water source](assets/pixelfx/src/fx/water/whirlpool.js), 90 frames, seeds 5, 7 and 42 |
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-All 594 reference frames match the four measured passes at 30 fps. The two new recipes account for 414 of them. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 756 frames at 30 fps. A further 207 frames use a five-color palette, seed 93 and reverse playback. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
 - **Check changes.** Compare one variable at a time. New shapes, palettes and custom rates may intentionally differ from the authored effect. Keep the original player available for regression checks.
 
-Run `node --test android/tests/migration.test.cjs` for both new recipes and the individual coin passes. With `@napi-rs/canvas`, run `node android/tests/fx-stages.cjs` to compare each native template to the same scene using reference passes, then repeat with effect-only layers at 125% scale, mirrored at 24 fps or rotated 32° at 60 fps. All 459 stage frames matched. This test compares the same layer layout on both sides. It does not certify equivalence between a separated scene and a combined rig.
+Run `node --test android/tests/migration.test.cjs` for raw frames and the individual coin passes. With `@napi-rs/canvas`, run `node android/tests/fx-stages.cjs` to compare each native template to the same scene using reference passes, then repeat with effect-only layers at 125% scale, mirrored at 24 fps or rotated 32° at 60 fps. A fourth run checks a transparent background and custom palette, including GIF and sprite-sheet bytes after seeking. This test compares the same layer layout on both sides. It does not certify equivalence between a separated scene and a combined rig.
 
 ## What the checks mean
 
@@ -72,7 +73,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 3 |
+| Full native examples verified | 4 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 

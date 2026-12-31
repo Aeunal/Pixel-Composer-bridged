@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,7,42]){
@@ -35,7 +35,8 @@ test('new graph layers preserve timing, transforms, separate passes and independ
     }
     const c=ref.tracks.at(-1);
     c.light=20;a.equal(V.nativeLayer(d,c),c);
-    c.light=100;c.options.palette=['#000000','#eeeeee'];a.equal(V.nativeLayer(d,c),c);
+    c.light=100;c.options.palette=['#000000','#eeeeee'];a.equal(V.nativeLayer(d,c).kind,'graph');
+    c.options.unknown=true;a.equal(V.nativeLayer(d,c),c);
   }
   const d=V.template('pickups/coin-spin');
   const [, ,rear,front]=d.tracks;
@@ -67,3 +68,19 @@ test('graph snapshots retain desktop wiring and stay detached when taken back to
   src.desktop.nodes[0].name='Renamed';
   a.equal(JSON.parse(S.validate(d).tracks[0].graph).desktop.nodes[0].name,'Original');
 });
+for(const id of Object.keys(V.verified)){
+  test(id+' resamples a custom palette, preserves white highlights and survives reverse seeks',async()=>{
+    const palette=['#122334','#f65501','#926fc2','#21f299','#eb87e5'];
+    const opts={seed:93,palette};
+    if(id==='projectiles/laser-bolt')opts.length=53;
+    const doc=E.validate(JSON.parse(JSON.stringify(V.recipe(id,opts))));
+    const check=await V.open(doc);
+    try{
+      a.deepEqual(check.info.options,opts);
+      for(let frame=doc.frames-1;frame>=0;frame--){
+        const {errors}=check.read(frame);
+        for(const pass of V.channels)a.equal(errors[pass].changed,0,pass+' frame '+frame+' '+JSON.stringify(errors[pass]));
+      }
+    }finally{check.close();}
+  });
+}

@@ -8,25 +8,43 @@ const context={Stage:S,Engine:E,Effects:asset('effects'),Execution:asset('execut
 const C=vm.runInNewContext(fs.readFileSync(lib+'/compositor.js','utf8')+'\nCompositor',context);
 // Compare complete templates and transformed effect-only inserts. Keep the
 // bundled player as an independent control even after a recipe is promoted.
-const V=asset('fx-review');
+const V=asset('fx-review'),Streams=asset('streams');
+async function encode(scene,doc,kind){
+  const parts=[];
+  await Streams.render({doc,kind,profile:E.limits,readPixels:i=>
+    scene.draw(i).getContext('2d').getImageData(0,0,doc.width,doc.height).data},
+    ()=>{},()=>false,p=>parts.push(Buffer.from(p)));
+  return Buffer.concat(parts);
+}
 (async()=>{
   const {core}=await S.ready();
   for(const id of Object.keys(V.verified)){
     const frames=V.example(id).frames;
-    for(const mode of ['default','mirror','rotate']){
-      const raw=S.template(id),native=V.template(id);
+    for(const mode of ['default','mirror','rotate','transparent']){
+      const src=S.rig(id);
+      if(mode==='transparent')src.tracks[0].options={seed:19,palette:['#215489','#8eb8f3','#fbbeaf','#c1f258']};
+      const raw=S.template(id,src),native=V.template(id,src);
+      a.ok(native.tracks.some(c=>c.kind==='graph'&&c.fxSource===id),id+' should be editable');
+      a.ok(native.tracks.every(c=>c.kind!=='fx'||!['front','back'].includes(c.role)));
       for(const s of [raw,native]){
         if(mode==='default')continue;
         const flip=mode==='mirror';
-        s.width+=42;s.height+=54;s.transparent=false;s.bg='#312c60';s.fps=flip?24:60;
+        s.width+=42;s.height+=54;s.transparent=mode==='transparent';s.bg='#312c60';s.fps=flip?24:60;
         s.tracks=s.tracks.filter(c=>!['ground','backdrop'].includes(c.role));
         for(const c of s.tracks)Object.assign(c,{flip,scale:125,rotation:flip?0:32,x:-2,y:4,speed:flip?80:200});
       }
       const left=C.create(raw,core),right=C.create(native,core);
       const pixels=(scene,n)=>scene.draw(n).getContext('2d').getImageData(0,0,raw.width,raw.height).data;
       for(let n=0;n<frames;n++)a.ok(Buffer.from(pixels(left,n)).equals(Buffer.from(pixels(right,n))),id+' '+mode+' frame '+n);
+      if(mode==='transparent'){
+        for(const kind of ['gif','sheet']){
+          for(const i of [frames-1,2,frames>>1,0,7,1])right.draw(i);
+          const baseline=await encode(left,raw,kind);
+          a.ok(baseline.length&&baseline.equals(await encode(right,native,kind)),id+' '+kind);
+        }
+      }
       left.clear();right.clear();
     }
-    console.log(id,frames*3,'exact stage frames');
+    console.log(id,frames*4,'exact stage frames, GIF and sheet');
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

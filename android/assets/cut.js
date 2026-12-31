@@ -567,6 +567,10 @@ const Cut=(()=>{
           track.options=structuredClone(c.options);track.light=c.light;track.flip=c.flip;
           if(c.actor)track.edits=structuredClone(c.edits);
         }
+        if(c.kind==='graph'){
+          track.flip=c.flip;
+          if(c.fxOptions)track.options=structuredClone(c.fxOptions);
+        }
         active=editor(Stage.validate(ref),uuid(),{id,resume});
       }catch(err){resume();toast(err.message);}
     }
@@ -620,14 +624,9 @@ const Cut=(()=>{
       if(layer?.kind==='graph')button(bar,'Open graph',()=>editGraph(c,layer),'tile','graph');
       if(c.kind==='graph'&&c.graph.includes('"desktop":')&&JSON.parse(c.graph).desktop)
         button(bar,'Desktop graph',()=>editGraph(c,c,true),'tile','graph');
-      if(rig&&FxReview.verified[source]){
-        button(bar,'Open graph',()=>{
-          const doc=FxReview.example(source);
-          for(const [key,name] of Object.entries(FxReview.verified[source].inputs)){
-            if(c.options[key]!==undefined)doc.variables[name]=[c.options[key]];
-          }
-          editGraph(c,Stage.graph(d,doc,0));
-        },'tile','graph');
+      if(rig&&c.light===100&&FxReview.verified[source]){
+        const doc=FxReview.recipe(source,c.options);
+        if(doc)button(bar,'Open graph',()=>editGraph(c,Stage.graph(d,doc,0)),'tile','graph');
       }
       if(!rig&&typeof source==='string'&&Object.hasOwn(FxIndex.records,source))
         button(bar,'Open original',()=>original(source,c),'tile','star');

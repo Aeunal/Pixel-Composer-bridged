@@ -7,8 +7,15 @@ const FxReview=(()=>{
   const R=typeof module==='undefined'?Execution:require('./execution');
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
-  const factories={'water/whirlpool':()=>G.whirlpool(E),'pickups/coin-spin':part=>G.coin(E,part),'projectiles/laser-bolt':()=>E.particles.example(E)};
+  const factories={
+    'pickups/xp-orb':(part,palette)=>G.orb(E,part,palette),
+    'water/whirlpool':(_,palette)=>G.whirlpool(E,palette),
+    'pickups/coin-spin':(part,palette)=>G.coin(E,part,palette),
+    'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
+  };
   const verified={
+    'pickups/xp-orb':{example:'XP Orb · Figure eight',inputs:{seed:'orbSeed'},
+      evidence:'54 frames at 30 fps. Independent flecks, floor pool, taper, core, glint and pulsing light.'},
     'water/whirlpool':{example:'Whirlpool · Spiral field',inputs:{seed:'vortexSeed'},
       evidence:'90 frames at 30 fps. Transparent water, foam, additive light and composite.'},
     'pickups/coin-spin':{example:'Coin Spin · Relief',inputs:{seed:'coinSeed'},
@@ -100,6 +107,7 @@ const FxReview=(()=>{
         throw Error('Unsupported reference '+key+' or value outside '+(key==='seed'?'0–999999':'1–512')+'. Check search_pixelfx defaults.');
       options[key]=v;
     }
+    if(effect_id===keyFor(doc)&&validRamp(doc.fxPalette))options.palette=doc.fxPalette.slice();
     const warnings=[];
     if(W!==w||H!==h)warnings.push('Canvas mismatch. Comparing only the reference viewport.');
     if(!origin)warnings.push('No Origin point. Using the top left.');
@@ -205,24 +213,33 @@ const FxReview=(()=>{
     return {candidates:out,unmapped:ops.filter(k=>!out[k]),needs_runtime:blocked,
       helpers_to_review:r.helpers.filter(k=>k.includes('#')||['Particles','Blazes','Lights','Bits','chain'].includes(k))};
   }
+  const validRamp=p=>Array.isArray(p)&&p.length>=2&&p.length<=24&&p.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c));
+  function recipe(id,options={},part){
+    if(!Object.hasOwn(factories,id))return null;
+    const bindings=verified[id].inputs,{palette,...inputs}=options;
+    if(Object.keys(inputs).some(k=>!Object.hasOwn(bindings,k))||palette!==undefined&&!validRamp(palette))return null;
+    const colors=palette&&Array.from({length:8},(_,i)=>palette[Math.round(i*(palette.length-1)/7)]);
+    const doc=factories[id](part,colors);
+    if(palette)doc.fxPalette=palette.slice();
+    for(const [k,v] of Object.entries(inputs))doc.variables[bindings[k]]=[v];
+    return doc;
+  }
   // Convert only independent, supported passes. Preserve authored cues and
   // custom options in the reference player until their semantics are covered.
   function nativeLayer(d,c){
     if(c.kind!=='fx'||!['front','back'].includes(c.role)||c.cue!==undefined||c.light!==100||
       !Object.hasOwn(factories,c.id))return c;
-    const bindings=verified[c.id].inputs;
-    if(Object.keys(c.options).some(k=>!Object.hasOwn(bindings,k)))return c;
-    const doc=factories[c.id](c.role);
-    for(const [k,v] of Object.entries(c.options))doc.variables[bindings[k]]=[v];
+    const doc=recipe(c.id,c.options,c.role);
+    if(!doc)return c;
     const {id,role,options,edits,actor,target,shake,light,backdrop,...clip}=c;
-    if(id==='pickups/coin-spin')doc.title+=role==='back'?' · Shadow':' · Front';
-    return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id};
+    if(record(id).back)doc.title+=role==='back'?' · Rear':' · Front';
+    return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id,fxOptions:structuredClone(options)};
   }
   function template(id,source){
     const d=S.template(id,source);
     d.tracks=d.tracks.map(c=>nativeLayer(d,c));
     return S.validate(d);
   }
-  return {nativeLayer,template,example:id=>factories[id](),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
+  return {nativeLayer,template,recipe,example:id=>recipe(id),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
 })();
 if(typeof module!=='undefined')module.exports=FxReview;

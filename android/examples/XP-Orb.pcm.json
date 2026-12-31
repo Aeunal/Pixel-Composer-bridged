@@ -1,0 +1,618 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "XP Orb · Figure eight",
+  "width": 72,
+  "height": 56,
+  "output": 27,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 48,
+        "size": 16,
+        "width": 9,
+        "rate": 48,
+        "amount": 20,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#1e3a0a",
+        "c2": "#36620e",
+        "c3": "#5c9614",
+        "c4": "#8cd024",
+        "c5": "#c4f060",
+        "c6": "#effcc0",
+        "c7": "#ffffff"
+      },
+      "label": "Floor shadow and pool",
+      "field": "theta = (stepTime-0)/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\nu0 = abs(x-cx)/3.5\nshade = .55*(1-u0*u0)\nrow = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))\nindex = 0\nalpha = u0<=1 && shade*row>bayer(screenX,py)\nrad = hypot((x-cx)/14,(y-.5)/3)\nemitIndex = 5\nemitPower = pow(max(0,1-rad),2)*.3",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 16,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 350,
+        "variation": 350
+      },
+      "label": "Released flecks · spawn",
+      "expressions": {
+        "seed": "orbSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 16,
+        "rate": 48,
+        "width": 9,
+        "amount": 20,
+        "stream": 0
+      },
+      "label": "Released flecks · path",
+      "field": "theta = (stepTime-age)/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\nk = 1-progress\ntw = sin(age*(20+10*r0)+r1*tau)\ndx = cx+(-2+4*r2)+age*(-6+12*r3)\ndy = cy+(-2+4*r4)+age*(4+6*r5)\nindex = if(k>.5,if(tw>.6,2,1),0)\nalpha = tw*k>-.2\nglow = .3*k",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Pixel center",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#c4f060",
+        "c1": "#effcc0",
+        "c2": "#ffffff",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#c4f060"
+      },
+      "label": "Released flecks",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Drift over floor"
+    },
+    {
+      "id": 6,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 60,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Tapered ribbon · spawn",
+      "expressions": {
+        "seed": "orbSeed"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 16,
+        "rate": 48,
+        "width": 9,
+        "amount": 20,
+        "stream": 0
+      },
+      "label": "Tapered ribbon · path",
+      "field": "lag = (count-id)/60\n\ntheta = (stepTime-lag*(rate/100))/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\nscale = 3.1*pow(1-lag,1.1)\ndx = if(scale>.6,cx,floor(cx))\ndy = if(scale>.6,cy,floor(cy))\nalpha = if(scale>.6,if(lag<.7,1,(1-lag)*3.3),(1-lag)*3)\nindex = if(lag<.25,2,if(lag<.55,1,0))",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "shape": "Disc",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#5c9614",
+        "c1": "#8cd024",
+        "c2": "#c4f060",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Tapered ribbon",
+      "screenDither": true
+    },
+    {
+      "id": 9,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 60,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Ribbon light · spawn",
+      "expressions": {
+        "seed": "orbSeed"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 16,
+        "rate": 48,
+        "width": 9,
+        "amount": 20,
+        "stream": 0
+      },
+      "label": "Ribbon light · path",
+      "field": "lag = (count-id)/60\n\ntheta = (stepTime-lag*(rate/100))/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\ndx = cx\ndy = cy\nvisible = id%6==0\nscale = (7*(1-lag)+2)/4\nindex = 0\nglow = .24*(1-lag)",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#c4f060",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Ribbon light",
+      "screenDither": true
+    },
+    {
+      "id": 12,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 36,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Core streak · spawn",
+      "expressions": {
+        "seed": "orbSeed"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "size": 16,
+        "rate": 48,
+        "width": 9,
+        "amount": 20,
+        "stream": 0
+      },
+      "label": "Core streak · path",
+      "field": "lag = (count-id)/60\n\ntheta = (stepTime-lag*(rate/100))/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\ndx = floor(cx)\ndy = floor(cy)\nindex = lag<.2\nalpha = (.6-lag)*4",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#effcc0",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Core streak",
+      "screenDither": true
+    },
+    {
+      "id": 15,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 48,
+        "size": 16,
+        "width": 9,
+        "rate": 48,
+        "amount": 20,
+        "seed": 2,
+        "c0": "#0a1406",
+        "c1": "#ffffff",
+        "c2": "#36620e",
+        "c3": "#5c9614",
+        "c4": "#8cd024",
+        "c5": "#c4f060",
+        "c6": "#effcc0",
+        "c7": "#ffffff"
+      },
+      "label": "Rim, body and highlight",
+      "field": "theta = (stepTime-0)/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\nsx = x-round(cx)\nsy = y-round(cy)\ndist = hypot(sx,sy)\nlit = cos(atan2(sy,sx)+2.4)\ntone = if(dist>3.6,0,if(dist>3.6*.72,if(lit>.3,5,3),if(dist>3.6*.4,if(lit>-.2,6,5),1)))\nindex = if(sy==-1.5 && sx==-1.5,1,if(sy==-1.5 && sx==-.5,7,tone))\nalpha = dist<=4.4",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Pulse · spawn",
+      "expressions": {
+        "seed": "orbSeed"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "size": 16,
+        "rate": 48,
+        "width": 9,
+        "amount": 20,
+        "stream": 0
+      },
+      "label": "Pulse · path",
+      "field": "theta = (stepTime-0)/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\nbeat = .5+.5*sin(theta*3)\ndx = cx\ndy = cy\nscale = (16+3*beat)/16\nglow = .36+.14*beat\nindex = 0",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#c4f060",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Pulse",
+      "screenDither": true
+    },
+    {
+      "id": 19,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 48,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Passing glint · spawn",
+      "expressions": {
+        "seed": "orbSeed"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 16,
+        "rate": 48,
+        "width": 9,
+        "amount": 20,
+        "stream": 0
+      },
+      "label": "Passing glint · path",
+      "field": "theta = (stepTime-0)/(frames/fps)*tau\ncx = size*sin(theta)\ncy = -amount+width*sin(theta)*cos(theta)-1.2*cos(theta*2)\ncycle = (stepTime/(frames/fps)*3)%1\ndx = round(cx)-2\ndy = round(cy)-2\nvisible = cycle<.12\nscale = 2.4*sin(cycle/.12*pi)\nindex = 0\nglow = .4",
+      "expressions": {
+        "size": "orbitPx",
+        "width": "liftPx",
+        "amount": "hoverPx",
+        "rate": "tailCentisec"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Passing glint",
+      "screenDither": true
+    },
+    {
+      "id": 22,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        8,
+        11
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        22,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        23,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 26,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        21
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orbit"
+    },
+    {
+      "id": 27,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        5,
+        26
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Orb over floor"
+    }
+  ],
+  "frames": 54,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "orbSeed": [
+      2
+    ],
+    "orbitPx": [
+      16
+    ],
+    "liftPx": [
+      9
+    ],
+    "hoverPx": [
+      20
+    ],
+    "tailCentisec": [
+      48
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 36,
+      "y": 48
+    }
+  ]
+}
