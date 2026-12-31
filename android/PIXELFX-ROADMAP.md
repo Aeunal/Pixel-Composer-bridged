@@ -76,7 +76,9 @@ Keep the verified-graph count separate. Template clips still call the bundled ef
 
 [Crystal Shard](examples/Crystal-Shard.pcm.json) matched 384 staged frames and both exports. Edit the 22 cutting planes and 11 projected fracture segments, then change the orbit or light pulse.
 
-**Next work continues milestone 7.** Protect smaller device budgets before expanding the remaining pickup effects. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+The low-RAM test loads all available templates with a 32-node budget and checks that oversize passes retain the original source. [Device limits](STAGE-TEMPLATES.md#low-memory-devices) apply to each pass.
+
+**Next work continues milestone 7.** Reconstruct Loot Beam’s floor bands, sword, light column and airborne motes. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 

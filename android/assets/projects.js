@@ -1,4 +1,29 @@
 'use strict';
+let exampleObserver;
+const examplePreviews=new Map();
+function watchExamples(){
+  exampleObserver?.disconnect();
+  const pending=new WeakMap();
+  const observer=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries){
+      if(!isIntersecting||!target.isConnected||observer!==exampleObserver)continue;
+      observer.unobserve(target);
+      const doc=pending.get(target);
+      if(!doc)continue;
+      const key=doc.title;
+      let image=examplePreviews.get(key);
+      if(!image){
+        image=new ImageData(Engine.render(doc).get(doc.output),doc.width,doc.height);
+        if(examplePreviews.size>=24)examplePreviews.delete(examplePreviews.keys().next().value);
+        examplePreviews.set(key,image);
+      }
+      target.getContext('2d').putImageData(image,0,0);
+      pending.delete(target);
+    }
+  });
+  exampleObserver=observer;
+  return (cv,doc)=>{pending.set(cv,doc);observer.observe(cv);};
+}
 let projectId, lastSave=Promise.resolve(), saveGeneration=0, shelfGeneration=0;
 const uuid=()=>crypto.randomUUID();
 let needsThumbnail=false;
@@ -123,13 +148,13 @@ async function showShelf() {
   el(list,'p','cutHint','Play the 244 originals or open a template to edit its layers. Graph badges mark converted effects.');
   button(list,'Compare PixelFX',()=>FxPanel.show(state.doc),'tile','graph').id='compareFX';
   button(list,'Desktop examples and collections',()=>Archive.gallery(),'tile','folder');
-  const examples=el(list,'div','gallery');
-  for(const doc of [Engine.example(),orbitExample(),Fields.example(Engine),Lighting.example(Engine),...Object.keys(FxReview.verified).map(FxReview.example)]){
+  const examples=el(list,'div','gallery'),observe=watchExamples();
+  for(const doc of [Engine.example(),orbitExample(),Fields.example(Engine),Lighting.example(Engine),...FxReview.examples()]){
     const card=el(examples,'article');
     const b=button(card,'',()=>loadProject(doc),'openSaved example');
     const canvas=el(b,'canvas');
     canvas.width=doc.width;canvas.height=doc.height;
-    canvas.getContext('2d').putImageData(new ImageData(Engine.render(doc).get(doc.output),doc.width,doc.height),0,0);
+    observe(canvas,doc);
     el(b,'strong','',doc.title);
     el(b,'small','','Open a fresh copy');
   }

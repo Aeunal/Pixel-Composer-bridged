@@ -76,7 +76,8 @@ const FxPanel=(()=>{
         if(!id){desc.textContent='No match. Try glow, sparkle, rig or fog.';return;}
         const mod=fx[id],q=V.record(id),m=mod.meta,proof=V.verified[id],map=V.map(id);
         el(desc,'strong','',proof?'Verified example available':'Reference only');
-        if(proof)button(desc,'Open editable copy',()=>loadProject(V.example(id)),'');
+        if(proof&&V.canOpen(id))button(desc,'Open editable copy',()=>loadProject(V.example(id)),'');
+        else if(proof)el(desc,'p','','The complete graph exceeds this device’s budget. Open Templates to edit the layers that fit.');
         el(details,'p','',m.desc);
         el(details,'p','','Raw effect · no backdrop, actor performance or camera shake. Preview uses native effect size.');
         if(map.needs_runtime.length)el(details,'p','','Review runtime dependencies · '+map.needs_runtime.join(', '));

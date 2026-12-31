@@ -54,7 +54,7 @@ const Cut=(()=>{
           const card=button(grid,'',()=>{closePanel();choose(id);},'fxCard');
           card.dataset.id=id;
           const cv=el(card,'canvas');cv.width=176;cv.height=98;
-          el(card,'strong','',m.meta.name);el(card,'small','',id.split('/')[0]+(m.act?'  ·  Rig':'')+(verified?' · Graph verified':''));
+          el(card,'strong','',m.meta.name);el(card,'small','',id.split('/')[0]+(m.act?'  ·  Rig':'')+(verified?(FxReview.canOpen(id)?' · Graph verified':' · Layer editing'):''));
           watcher.observe(card);
         }
         note.textContent=grid.childElementCount+' effects · PixelFX by Patch · MIT';
@@ -540,7 +540,7 @@ const Cut=(()=>{
           const row=await Vault.read(item.id);return item.kind?JSON.parse(row.data):Vault.unpack(item.id,row);
         }));
       }
-      for(const g of [Engine.example(),orbitExample(),...Object.keys(FxReview.verified).map(FxReview.example)])button(host,g.title+' · Example',()=>source(()=>g));
+      for(const g of [Engine.example(),orbitExample(),...FxReview.examples()])button(host,g.title+' · Example',()=>source(()=>g));
     }
     // Keep the parent editor and its undo history alive, with no competing
     // preview worker, visibility listener or duplicate DOM IDs.
@@ -626,7 +626,7 @@ const Cut=(()=>{
         button(bar,'Desktop graph',()=>editGraph(c,c,true),'tile','graph');
       if(rig&&c.light===100&&FxReview.verified[source]){
         const doc=FxReview.recipe(source,c.options);
-        if(doc)button(bar,'Open graph',()=>editGraph(c,Stage.graph(d,doc,0)),'tile','graph');
+        if(FxReview.fits(doc))button(bar,'Open graph',()=>editGraph(c,Stage.graph(d,doc,0)),'tile','graph');
       }
       if(!rig&&typeof source==='string'&&Object.hasOwn(FxIndex.records,source))
         button(bar,'Open original',()=>original(source,c),'tile','star');

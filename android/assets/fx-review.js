@@ -296,6 +296,23 @@ const FxReview=(()=>{
   }
   // Convert only independent, supported passes. Preserve authored cues and
   // custom options in the reference player until their semantics are covered.
+  function fits(doc){
+    if(!doc||doc.nodes.length>E.limits.nodes||Math.max(doc.width,doc.height)>E.limits.edge)return false;
+    try{E.validate(doc);return true;}
+    catch(err){
+      if(/exceeds device budget|simultaneous surfaces|Image budget exceeded/.test(err.message))return false;
+      throw err;
+    }
+  }
+  // Cache decisions for immutable bundled recipes only. A layer with
+  // non-default options is always checked independently.
+  const available=new Map();
+  function canOpen(id){
+    if(!Object.hasOwn(factories,id))return false;
+    if(!available.has(id))available.set(id,fits(recipe(id)));
+    return available.get(id);
+  }
+  function examples(){return Object.keys(verified).filter(canOpen).map(id=>recipe(id));}
   function nativeLayer(d,c){
     if(c.kind!=='fx'||c.cue!==undefined||!Object.hasOwn(factories,c.id))return c;
     const scene=['ground','backdrop'].includes(c.role);
@@ -304,7 +321,7 @@ const FxReview=(()=>{
     if(scene&&!['ground','sky','dark','black','light'].includes(kind))return c;
     const {w,h,ox,oy,ticks}=S.layout(c.id);
     const doc=scene?G.scenery(E,kind,w,h,ox,oy,ticks):recipe(c.id,c.options,c.role);
-    if(!doc)return c;
+    if(!fits(doc))return c;
     const {id,role,options,edits,actor,target,shake,light,backdrop,...clip}=c;
     if(!scene&&record(id).back)doc.title+=role==='back'?' · Rear':' · Front';
     return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id,fxOptions:structuredClone(options),fxRole:role,...(scene?{fxBackground:kind}:{})};
@@ -352,6 +369,6 @@ const FxReview=(()=>{
     }
     return {ranges,swatches,tint};
   }
-  return {sourceControls,nativeLayer,template,recipe,example:id=>recipe(id),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
+  return {fits,canOpen,examples,sourceControls,nativeLayer,template,recipe,example:id=>recipe(id),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
 })();
 if(typeof module!=='undefined')module.exports=FxReview;
