@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,7,42]){
@@ -84,3 +84,37 @@ for(const id of Object.keys(V.verified)){
     }finally{check.close();}
   });
 }
+
+test('repeated particles keep independent copies, share birth motion and respect the live budget',()=>{
+  const g=V.example('pickups/heart-pickup');
+  const copies=g.nodes.find(n=>n.type==='particle_repeat');
+  const emit=g.nodes.find(n=>n.type==='particle_emit');
+  const paint=g.nodes.find(n=>n.label==='Miniature hearts');
+  const sampled=require('../assets/motion').sample(g,8);
+  const q=E.particles.inspect(E,sampled,paint.id,0);
+  const [id,copy]=q.first[0];
+  const one=E.particles.inspect(E,sampled,paint.id,id,copy).particle;
+  const two=E.particles.inspect(E,sampled,paint.id,id,copy+1).particle;
+  a.equal(two.age,one.age);a.equal(two.x,one.x+1);
+  a.equal(two.y,one.y);a.notDeepEqual(one.rules,two.rules);
+  emit.p.count=52;
+  a.throws(()=>E.validate(g),/1024/);
+  copies.p.repeats=19;E.validate(g);
+  copies.keys=[{frame:5,key:'repeats',value:20}];
+  a.throws(()=>E.validate(g),/1024/);
+});
+
+test('facet geometry, light direction and edge formula each alter a saved cut independently',()=>{
+  const doc=V.example('pickups/gem-spin');
+  function pixels(g){return E.render(E.validate(g)).get(g.output);}
+  const baseline=pixels(doc);
+  for(const edit of [{sides:5},{tilt:48},{lightX:64},{specular:0}]){
+    const d=structuredClone(doc);
+    Object.assign(d.nodes.find(n=>n.type==='facet_map').p,edit);
+    a.ok(!Buffer.from(baseline).equals(Buffer.from(pixels(d))));
+  }
+  const d=structuredClone(doc);
+  d.nodes.find(n=>n.type==='field_filter').field='index = 3\nalpha = opacity';
+  a.notDeepEqual(pixels(d),baseline);
+  a.deepEqual(pixels(JSON.parse(JSON.stringify(doc))),baseline);
+});

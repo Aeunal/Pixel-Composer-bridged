@@ -284,6 +284,176 @@ glow = .4`,{shape:'Glint',c0:'#ffffff'});
     }
     return doc;
   }
-  return {whirlpool,coin,orb,bolt};
+  function gem(E,part,palette){
+    const C=palette||['#16040e','#3e0a1e','#760e2e','#b8163c','#ec3250','#ff7482','#ffc4c8','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Gem Spin · Facets',64,64,32,56,72,C,
+      {gemSeed:[6],hoverPx:[19],bobTenths:[18],spinDegrees:[180],cutTenths:[75]});
+    const knobs={amount:19,width:18,size:180};
+    const bind={amount:'hoverPx',width:'bobTenths',size:'spinDegrees'};
+    const pose=`
+period = frames/fps
+t = stepTime/period
+cy = -amount-width/10*sin(t*tau)
+spin = t*pi*(size/180)`;
+    const paint=(title,count,formula,params)=>particles(title,{count},'gemSeed',knobs,pose+formula,bind,params);
+    let back;
+    if(part!=='front'){
+      const shadow=surface('Floating shadow',{...knobs,c0:'#0b0814'},`${pose}
+lift = (-cy-amount+2)/4
+u0 = abs(x)/(8-lift*1.5)
+shade = (.75-lift*.2)*(1-u0*u0)
+row = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))
+index = 0
+alpha = u0<=1 && shade*row>bayer(screenX,py)`,bind);
+      const refraction=`
+angle = spin*4+floor(id/3)*tau/3
+k = .5+.5*cos(angle)
+visible = k>=.15`;
+      const spots=paint('Refracted spots',9,`${refraction}
+col = id%3
+dx = floor(sin(angle)*9)+if(col==1,1,if(col==2,-1,0))
+index = if(col,0,if(k>.7,2,1))
+alpha = k*if(col==0,1.2,if(col==1,.8,.6))`,{c0:C[4],c1:C[5],c2:C[6],intensity:0});
+      const pool=paint('Refracted light',9,`${refraction}
+dx = sin(angle)*9+.5
+index = 0
+glow = if(id%3==0,.3*k,0)`,{shape:'Light',c0:C[5],radiusLight:6});
+      back=stack('Floor',shadow,spots,pool);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const ring=surface('Crown light',knobs,`${pose}
+d = abs(hypot(x,y-(cy-1))-5)/15
+index = 0
+alpha = 0
+emitIndex = 4
+emitPower = pow(max(0,1-d),2)*.34`,bind);
+    const halo=paint('Wide glow',1,`
+dy = cy
+glow = .14
+index = 0`,{shape:'Light',c0:C[3],radiusLight:26});
+    const shape=add('facet_map','Cut, pose and illumination',[],{origin:'Top left',x:32,y:37,bob:18,spin:180},null,
+      {y:'56-hoverPx',bob:'bobTenths',spin:'spinDegrees',radius:'cutTenths'});
+    // Low to high colors. The white specular is independent of the ramp.
+    const colors=Object.fromEntries(C.map((color,i)=>['c'+i,color]));
+    // A pure specular is always white. Shared colors resolve to the
+    // first matching stop when the edge pass moves along the ramp.
+    const indices=C.map((color,i)=>C.findIndex(v=>v.toLowerCase()===(i===7?'#ffffff':color.toLowerCase())));
+    const first=indices.reduceRight((rest,k,i)=>k===i?rest:'if(tone=='+i+','+k+','+rest+')','tone');
+    const body=add('field_filter','Palette and facet edges',[shape],{...colors,c0:'#ffffff'},`
+tone = round(red*255/32)
+right = sample(px+1,py,1)
+below = sample(px,py+1,1)
+edge = (right>0 && right!=green) || (below>0 && below!=green)
+base = ${first}
+ridge = if(blue,max(1,base-1),min(7,base+1))
+index = if(edge && base>0,ridge,if(tone==7,0,tone))
+alpha = opacity`);
+    const edge=add('outline','Silhouette',[body],{color:C[0],position:'Outside · diamond'});
+    const flash=paint('Facet flash',1,`
+k = max(0,1-abs((spin*4/tau)%1-.5)/.08)
+visible = k>0
+dx = -3
+dy = floor(cy-3)
+scale = 3.4*(1-(1-k)*(1-k))
+index = 0
+glow = .45*k`,{shape:'Glint',c0:C[6]});
+    const stars=paint('Orbiting sparkles',8,`
+elapsed = ((stepTime-id/8*period-hash3(id,seed,3)*.1)%period+period)%period
+angle = hash3(id,seed,1)*tau+id*2.4
+distance = 10+hash3(id,seed,2)*7
+k = sin(elapsed/.4*pi)
+visible = elapsed<=.4
+dx = floor(cos(angle)*distance)
+dy = floor(cy+sin(angle)*distance*.8-elapsed*6)
+scale = round(2.4*k*(.6+.4*rand(id,9)))
+index = id%3>0
+glow = .4*k`,{shape:'Glint',c0:'#ffffff',c1:C[6]});
+    const front=stack('Cut stone',ring,halo,edge,flash,stars);
+    doc.output=back?stack('Stone above floor',back,front):front;
+    return doc;
+  }
+  function heart(E,part,palette){
+    const C=palette||['#1a0408','#4a0a14','#8a1222','#d02436','#ff4a56','#ff8a8e','#ffd0cc','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Heart Pickup · Double beat',56,60,28,52,36,C,
+      {heartSeed:[4],hoverPx:[18],bobTenths:[12],heartTenths:[72],echoPct:[55]});
+    const knobs={amount:18,width:12,size:72,rate:55};
+    const bind={amount:'hoverPx',width:'bobTenths',size:'heartTenths',rate:'echoPct'};
+    const pose=`
+ph = stepTime/(frames/fps)
+lift = -amount-width/10*sin(ph*tau)
+cy = round(lift)`;
+    const pulse=`${pose}
+beatAt(q) = if(q>=0 && q<=.3,pow(2.718281828459045,-q*16)*cos(q*34),0)
+beat = beatAt(ph-.04)+rate/100*beatAt(ph-.24)`;
+    let back;
+    if(part!=='front'){
+      const shadow=surface('Pulsing shadow',{...knobs,c0:'#0b0814'},`${pulse}
+u0 = abs(x)/(8+1.5*beat)
+shade = .8*(1-u0*u0)
+row = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))
+index = 0
+alpha = u0<=1 && shade*row>bayer(screenX,py)`,bind);
+      const src=add('particle_emit','Drifting hearts',[],{origin:'Top left',x:28,y:52,mode:'Cycle',count:4,life:950,variation:0},null,{seed:'heartSeed'});
+      const drift=add('particle_rule','Rise and wobble',[src],knobs,`${pose}
+dx = if(id%2,1,-1)*(2+3*r0+age*(9+6*r1))+sin(age*7+r2*tau)*1.5
+dy = lift-5-age*(14+5*r3)
+glow = .3*min(1,age/.12)*(1-progress*progress)
+index = 0`,bind);
+      const light=add('particle_paint','Floating lights',[drift],{shape:'Light',c0:C[4],radiusLight:5,intensity:100});
+      const grid=add('particle_repeat','Five by four stamp',[drift],{repeats:20});
+      const stamp=add('particle_rule','Heart pixels',[grid],{},`
+col = copy%5
+row = floor(copy/5)
+dx = round(x-2.5)+col-x
+dy = round(y-2)+row-y
+edge = abs(col-2)
+visible = if(row==0,edge==1,if(row==1,1,edge<=3-row))
+center = (row==1 && edge<=1) || (row==2 && edge==0)
+index = if(center,if(progress<.3,3,2),progress<.5)
+alpha = min(1,age/.12)*(1-progress*progress)*1.3`);
+      const hearts=add('particle_paint','Miniature hearts',[stamp],{c0:C[4],c1:C[5],c2:C[6],c3:'#ffffff'});
+      doc.nodes[hearts-1].screenDither=true;
+      back=stack('Rising hearts',shadow,hearts,light);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const halo=particles('Heartbeat',{},'heartSeed',knobs,`${pulse}
+dy = cy
+scale = (22+6*max(0,beat))/16
+glow = .26+.3*max(0,beat)
+index = 0`,bind,{shape:'Light',radiusLight:16,c0:C[4]});
+    const body=surface('Squash and bevel',{...knobs,c7:'#ffffff'},`${pulse}
+sx = size/10*(1+.16*beat)/1.14
+sy = size/10*(1-.13*beat)/1.14
+sdf(a,b) = heartSdf(a/sx,-(b-cy)/sy+.12)*sx
+depth = -sdf(x,y)
+gx = sdf(x+.5,y)-sdf(x-.5,y)
+gy = sdf(x,y+.5)-sdf(x,y-.5)
+norm = hypot(gx,gy)
+angle = max(0,1-depth/3.6)*1.25
+lit = gx/norm*sin(angle)*-.5+gy/norm*sin(angle)*-.6+cos(angle)*.62
+index = if(lit>.92 && depth>1.2,7,if(lit>.8,6,if(lit>.6,5,if(lit>.38,4,if(lit>.12,3,2)))))
+alpha = depth>=0`,bind);
+    const border=add('outline','Heart silhouette',[body],{color:'#12060c',position:'Outside · diamond'});
+    const wave=surface('Expanding ring',knobs,`${pose}
+k = (((ph-.04)%1+1)%1)/.28
+radius = 9+8*(1-pow(1-k,3))
+distance = hypot(x,y-cy)
+index = if(k<.2,6,5)
+alpha = k<1 && distance<=radius && distance>=radius-1 && .85*(1-k)>bayer(screenX,py)
+emitIndex = 4
+emitPower = if(k<1,pow(max(0,1-abs(distance-radius)/4),2)*.25*(1-k),0)`,bind);
+    const flash=particles('Shoulder glint',{},'heartSeed',knobs,`${pose}
+g = ((ph-.04-.08)%.5+.5)%.5
+dx = -4
+dy = cy-4
+scale = 2.6*sin(g/.12*pi)
+visible = g<.12
+index = 0
+glow = .45`,bind,{shape:'Glint',c0:'#ffffff'});
+    const front=stack('Heartbeat',halo,border,wave,flash);
+    doc.output=back?stack('Beating heart',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

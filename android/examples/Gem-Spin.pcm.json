@@ -1,0 +1,619 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Gem Spin · Facets",
+  "width": 64,
+  "height": 64,
+  "output": 27,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 56,
+        "size": 180,
+        "width": 18,
+        "rate": 3,
+        "amount": 19,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#3e0a1e",
+        "c2": "#760e2e",
+        "c3": "#b8163c",
+        "c4": "#ec3250",
+        "c5": "#ff7482",
+        "c6": "#ffc4c8",
+        "c7": "#ffffff"
+      },
+      "label": "Floating shadow",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nspin = t*pi*(size/180)\nlift = (-cy-amount+2)/4\nu0 = abs(x)/(8-lift*1.5)\nshade = (.75-lift*.2)*(1-u0*u0)\nrow = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))\nindex = 0\nalpha = u0<=1 && shade*row>bayer(screenX,py)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "spinDegrees"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 9,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 56,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Refracted spots · spawn",
+      "expressions": {
+        "seed": "gemSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 180,
+        "rate": 1,
+        "width": 18,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Refracted spots · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nspin = t*pi*(size/180)\nangle = spin*4+floor(id/3)*tau/3\nk = .5+.5*cos(angle)\nvisible = k>=.15\ncol = id%3\ndx = floor(sin(angle)*9)+if(col==1,1,if(col==2,-1,0))\nindex = if(col,0,if(k>.7,2,1))\nalpha = k*if(col==0,1.2,if(col==1,.8,.6))",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "spinDegrees"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ec3250",
+        "c1": "#ff7482",
+        "c2": "#ffc4c8",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Refracted spots",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 9,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 56,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Refracted light · spawn",
+      "expressions": {
+        "seed": "gemSeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 180,
+        "rate": 1,
+        "width": 18,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Refracted light · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nspin = t*pi*(size/180)\nangle = spin*4+floor(id/3)*tau/3\nk = .5+.5*cos(angle)\nvisible = k>=.15\ndx = sin(angle)*9+.5\nindex = 0\nglow = if(id%3==0,.3*k,0)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "spinDegrees"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff7482",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 6,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Refracted light",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Floor"
+    },
+    {
+      "id": 9,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        8,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Floor"
+    },
+    {
+      "id": 10,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 32,
+        "originY": 56,
+        "size": 180,
+        "width": 18,
+        "rate": 3,
+        "amount": 19,
+        "seed": 2,
+        "c0": "#16040e",
+        "c1": "#3e0a1e",
+        "c2": "#760e2e",
+        "c3": "#b8163c",
+        "c4": "#ec3250",
+        "c5": "#ff7482",
+        "c6": "#ffc4c8",
+        "c7": "#ffffff"
+      },
+      "label": "Crown light",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nspin = t*pi*(size/180)\nd = abs(hypot(x,y-(cy-1))-5)/15\nindex = 0\nalpha = 0\nemitIndex = 4\nemitPower = pow(max(0,1-d),2)*.34",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "spinDegrees"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 56,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Wide glow · spawn",
+      "expressions": {
+        "seed": "gemSeed"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "size": 180,
+        "rate": 1,
+        "width": 18,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Wide glow · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nspin = t*pi*(size/180)\ndy = cy\nglow = .14\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "spinDegrees"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#b8163c",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 26,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Wide glow",
+      "screenDither": true
+    },
+    {
+      "id": 14,
+      "type": "facet_map",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 32,
+        "y": 37,
+        "sides": 8,
+        "radius": 75,
+        "table": 50,
+        "crown": 32,
+        "depth": 95,
+        "band": 9,
+        "bevel": 22,
+        "tilt": 22,
+        "yaw": 0,
+        "spin": 180,
+        "bob": 18,
+        "lightX": -55,
+        "lightY": 72,
+        "lightZ": 42,
+        "gain": 100,
+        "reflection": 60,
+        "sharpness": 18,
+        "specular": 60
+      },
+      "label": "Cut, pose and illumination",
+      "expressions": {
+        "y": "56-hoverPx",
+        "bob": "bobTenths",
+        "spin": "spinDegrees",
+        "radius": "cutTenths"
+      }
+    },
+    {
+      "id": 15,
+      "type": "field_filter",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "originX": 0,
+        "originY": 0,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#ffffff",
+        "c1": "#3e0a1e",
+        "c2": "#760e2e",
+        "c3": "#b8163c",
+        "c4": "#ec3250",
+        "c5": "#ff7482",
+        "c6": "#ffc4c8",
+        "c7": "#ffffff"
+      },
+      "label": "Palette and facet edges",
+      "field": "tone = round(red*255/32)\nright = sample(px+1,py,1)\nbelow = sample(px,py+1,1)\nedge = (right>0 && right!=green) || (below>0 && below!=green)\nbase = tone\nridge = if(blue,max(1,base-1),min(7,base+1))\nindex = if(edge && base>0,ridge,if(tone==7,0,tone))\nalpha = opacity"
+    },
+    {
+      "id": 16,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#16040e",
+        "width": 1
+      },
+      "label": "Silhouette"
+    },
+    {
+      "id": 17,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 56,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Facet flash · spawn",
+      "expressions": {
+        "seed": "gemSeed"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "size": 180,
+        "rate": 1,
+        "width": 18,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Facet flash · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nspin = t*pi*(size/180)\nk = max(0,1-abs((spin*4/tau)%1-.5)/.08)\nvisible = k>0\ndx = -3\ndy = floor(cy-3)\nscale = 3.4*(1-(1-k)*(1-k))\nindex = 0\nglow = .45*k",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "spinDegrees"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffc4c8",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Facet flash",
+      "screenDither": true
+    },
+    {
+      "id": 20,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 32,
+        "y": 56,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Orbiting sparkles · spawn",
+      "expressions": {
+        "seed": "gemSeed"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "size": 180,
+        "rate": 1,
+        "width": 18,
+        "amount": 19,
+        "stream": 0
+      },
+      "label": "Orbiting sparkles · path",
+      "field": "period = frames/fps\nt = stepTime/period\ncy = -amount-width/10*sin(t*tau)\nspin = t*pi*(size/180)\nelapsed = ((stepTime-id/8*period-hash3(id,seed,3)*.1)%period+period)%period\nangle = hash3(id,seed,1)*tau+id*2.4\ndistance = 10+hash3(id,seed,2)*7\nk = sin(elapsed/.4*pi)\nvisible = elapsed<=.4\ndx = floor(cos(angle)*distance)\ndy = floor(cy+sin(angle)*distance*.8-elapsed*6)\nscale = round(2.4*k*(.6+.4*rand(id,9)))\nindex = id%3>0\nglow = .4*k",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "spinDegrees"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffc4c8",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Orbiting sparkles",
+      "screenDither": true
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        10,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Cut stone"
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        23,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Cut stone"
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        19
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Cut stone"
+    },
+    {
+      "id": 26,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        22
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Cut stone"
+    },
+    {
+      "id": 27,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        9,
+        26
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Stone above floor"
+    }
+  ],
+  "frames": 72,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "gemSeed": [
+      6
+    ],
+    "hoverPx": [
+      19
+    ],
+    "bobTenths": [
+      18
+    ],
+    "spinDegrees": [
+      180
+    ],
+    "cutTenths": [
+      75
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 32,
+      "y": 56
+    }
+  ]
+}

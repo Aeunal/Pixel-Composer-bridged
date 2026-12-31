@@ -60,3 +60,9 @@ In Graph select native nodes and split them into a subproject. **Master → Reus
 Use guide with a node ID to read the formula, inputs, functions and presets. In edit_project or validate_edit, use `{"op":"field","id":1,"formula":"index = 7*u"}` or supply preset instead of formula. probe_field takes node_id, frame, x and y, returning computed values for a single pixel. Use group with inputs containing member IDs and a label. Read subgraphs in read_project to find the group number and port order. Use instance with that number as id and an inputs array of source IDs. The receipt includes new member and output IDs.
 
 Each field allows 4096 characters, 48 lines, 192 expanded operations and four nested group calls. Total work per graph is bounded by device tier and pixel count. Playback preserves the source coordinate grid. Complex or high-resolution fields may play below the requested frame rate. Execution is currently on the CPU. Use smaller canvases or simpler formulas when a budget check fails. Existing graph node, surface memory and undo limits also apply.
+
+## Facets and distance fields
+
+**3D & light → Facet map** casts parallel rays through a convex cut. The red byte stores the brightness step multiplied by 32. Green is a nonzero face ID, blue marks lower faces and alpha is coverage. In a Field filter, use `round(red*255/32)` for the step. Compare the green channel with its right and lower neighbors for ridges. [Gem Spin](examples/Gem-Spin.pcm.json) keeps palette selection and outline in separate nodes. Change Sides, Crown or Tilt on the map to alter geometry.
+
+`heartSdf(x,y)` estimates the signed distance to a normalized sextic heart, with positive Y upward and negative values inside. The [Heart Pickup](examples/Heart-Pickup.pcm.json) body uses half-pixel differences to light its bevel.

@@ -122,6 +122,15 @@ const Registry=(()=>{
     amount:num('Amount',8,-1000,1000),seed:num('Noise seed',2,0,999999),
     ...Object.fromEntries(fields.colors.map((c,i)=>['c'+i,color('Palette '+i,c)]))
   };
+  types.facet_map=source('Facet map',{
+    origin:choice('Origin',['Canvas center','Top left']),x:num('Center X px',0,-2048,2048),y:num('Center Y px',0,-2048,2048),
+    sides:num('Sides',8,3,16),radius:num('Radius × 10',75,5,320),table:num('Table %',50,1,99),
+    crown:num('Crown × 10',32,1,320),depth:num('Depth × 10',95,1,320),band:num('Belt × 10',9,0,160),
+    bevel:num('Bevel rad × 100',22,0,100),tilt:num('Tilt rad × 100',22,-157,157),
+    yaw:num('Start °',0,-360,360),spin:num('Spin ° / cycle',0,-1440,1440),bob:num('Bob × 10',0,-320,320),
+    lightX:num('Light X %',-55,-100,100),lightY:num('Light Y %',72,-100,100),lightZ:num('Light Z %',42,-100,100),
+    gain:num('Diffuse %',100,0,200),reflection:num('Reflection %',60),sharpness:num('Shininess',18,1,200),specular:num('Specular %',60)
+  });
   types.math_field=source('Math field',ports);
   types.field_filter=effect('Field filter',ports);
   const location={origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
@@ -135,12 +144,12 @@ const Registry=(()=>{
   const particles=typeof module==='undefined'?Particle:require('./particle');
   particles.register({types,num,color,choice});
   const categories={
-    'Particle behavior':['particle_emit','particle_motion','particle_rule','particle_paint'],
+    'Particle behavior':['particle_emit','particle_motion','particle_repeat','particle_rule','particle_paint'],
     'Generate':['math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],
-    '3D & light':['radial_light','segment_light','ring_light','light_pass','material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
+    '3D & light':['facet_map','radial_light','segment_light','ring_light','light_pass','material3d','box3d','cylinder3d','plane3d','scene3d','camera3d','textured_cube','polygon_wall','iso_material','cube','sphere','normal','light','relight'],
     'Simulation':['smoke_domain','smoke_add','cache_frames','feedback_in','life','smoke_density','frame_history']
   };
   const mappings={

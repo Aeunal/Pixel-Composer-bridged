@@ -294,6 +294,10 @@ const Engine = (() => {
     return plain(n,w,h,src,fg,reuse,extra);
   }
   function plain(n,w,h,src,fg,reuse,extra=[]) {
+    if(n.type==='facet_map'){
+      const [frame,total,fps]=n.fieldClock||[0,24,12];
+      return spatial.facets(n,w,h,fields.stepTime(frame,fps)/(total/fps),reuse);
+    }
     if(fields.active(n.type))return fields.render(n,w,h,src,reuse);
     if(n.colorRamp){
       // Sample the generator as a scalar field. Preserve its mapping, seed,

@@ -58,3 +58,7 @@ glow = 1-progress
 Run `node --test android/tests/particle.test.cjs` from the repository root. The [test](tests/particle.test.cjs) renders the bundled PixelFX projectile and the native graph at 128 × 32, origin (108, 16), 30 fps. It compares base RGBA, emission and final RGBA for 15 frames at lengths 20, 40, 56 and 80 with seeds 2, 7 and 42. All 180 cases matched byte for byte. The test also checks seeking. This covers a stationary origin and those inputs. Arbitrary backgrounds, motion paths and the other catalog entries need their own comparisons.
 
 [Roadmap](PIXELFX-ROADMAP.md) · [PixelFX license](assets/pixelfx/LICENSE)
+
+## Repeat particles
+
+Insert **Repeat particles** before a rule to give each live point a group of copies. The copies share birth time and random draws. For N copies the new copy number is the old one times N plus the index within the group. Use `copy % N` to position the parts independently. The limit is 1,024 live points including overlapping cycles and animated copy counts. In [Heart Pickup](examples/Heart-Pickup.pcm.json), the glow branches off before the grid so only one light follows each miniature heart.

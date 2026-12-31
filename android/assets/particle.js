@@ -4,7 +4,7 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_rule','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_repeat','particle_rule','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow'.split(' ')
@@ -47,6 +47,7 @@ const Particle=(()=>{
       start:num('Start ms',0,0,120000),period:num('Period ms · 0 = timeline',0,0,120000),
       rate:num('Stream / second',30,1,1000),life:num('Life ms',600,1,30000),variation:num('Extra life ms',200,0,30000)
     },true);
+    types.particle_repeat=node('Repeat particles',{repeats:num('Copies',2,1,64)});
     types.particle_motion=node('Particle motion',{
       angle:num('Direction °',-90,-360,360),spread:num('Spread °',60,0,360),
       speed:num('Speed px/s',45,0,2000),variation:num('Extra speed px/s',30,0,2000),
@@ -65,6 +66,24 @@ const Particle=(()=>{
   function checkBudget(doc,motion){
     // Validate animated schedules before admitting a project to playback.
     // Count the maximum number of overlapping periods per particle.
+    const byId=new Map(doc.nodes.map(n=>[n.id,n]));
+    for(const repeat of doc.nodes){
+      if(repeat.type!=='particle_repeat'||repeat.bypass)continue;
+      const chain=[];
+      for(let n=repeat;n&&active(n.type);n=byId.get(n.inputs[0])){
+        if(chain.includes(n))throw Error('Cyclic particle chain');
+        chain.push(n);
+      }
+      const frames=chain.some(n=>n.keys?.length||n.expressions)?doc.frames||24:1;
+      for(let i=0;i<frames;i++){
+        const sampled=motion.sample({...doc,nodes:chain},i).nodes;
+        const src=sampled.at(-1).p;
+        const k=sampled.reduce((v,n)=>n.type==='particle_repeat'&&!n.bypass?v*n.p.repeats:v,1);
+        const period=src.period||1000*(doc.frames||24)/(doc.fps||12);
+        const overlap=['Beat','Cycle'].includes(src.mode)?Math.ceil((src.life+src.variation)/period):1;
+        if(k*src.count*overlap>1024)throw Error('Over 1024 possible repeated particles at frame '+i);
+      }
+    }
     for(const emitter of doc.nodes){
       if(emitter.type!=='particle_emit'||!['Beat','Cycle'].includes(emitter.p.mode))continue;
       const count=emitter.keys?.length||emitter.expressions?(doc.frames||24):1;
@@ -136,8 +155,13 @@ const Particle=(()=>{
     const source=chain[0],p=source.p,[frame,frames,fps]=source.fieldClock||[0,24,12];
     const ticks=F.stepTime(frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
     const ox=p.x+(p.origin==='Canvas center'?Math.floor(w/2):0),oy=p.y+(p.origin==='Canvas center'?Math.floor(h/2):0);
-    const items=spawn(p,time,period);
+    let items=spawn(p,time,period);
     for(const n of chain){
+      if(n.type==='particle_repeat'){
+        const k=n.p.repeats;
+        if(items.length*k>1024)throw Error('Over 1024 repeated particles. Reduce copies or count.');
+        items=items.flatMap(q=>Array.from({length:k},(_,i)=>({...q,copy:q.copy*k+i,...(detail?{rules:{...q.rules}}:{})})));
+      }
       if(n.type==='particle_motion')for(const q of items)motion(q,n.p,p.seed);
       if(n.type!=='particle_rule')continue;
       const pr=compile(code(n)),v=pr.initial.slice(),params=n.p;

@@ -8,12 +8,18 @@ const FxReview=(()=>{
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   const factories={
+    'pickups/heart-pickup':(part,palette)=>G.heart(E,part,palette),
+    'pickups/gem-spin':(part,palette)=>G.gem(E,part,palette),
     'pickups/xp-orb':(part,palette)=>G.orb(E,part,palette),
     'water/whirlpool':(_,palette)=>G.whirlpool(E,palette),
     'pickups/coin-spin':(part,palette)=>G.coin(E,part,palette),
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'pickups/heart-pickup':{example:'Heart Pickup · Double beat',inputs:{seed:'heartSeed'},
+      evidence:'36 frames at 30 fps. Miniature hearts, two beats, bevel, ring, glint and glow.'},
+    'pickups/gem-spin':{example:'Gem Spin · Facets',inputs:{seed:'gemSeed'},
+      evidence:'72 frames at 30 fps. Facet lighting, edge shading, refraction and glints.'},
     'pickups/xp-orb':{example:'XP Orb · Figure eight',inputs:{seed:'orbSeed'},
       evidence:'54 frames at 30 fps. Independent flecks, floor pool, taper, core, glint and pulsing light.'},
     'water/whirlpool':{example:'Whirlpool · Spiral field',inputs:{seed:'vortexSeed'},

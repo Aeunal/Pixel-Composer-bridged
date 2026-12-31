@@ -25,6 +25,8 @@ const NodeGuide=(()=>{
     ['Spinning object','rotation spinning rotating turntable sphere ball planet cube orbit','sphere cube transform','Sphere rotates the surface itself. Use Transform for a flat image.']
   ].map(([name,tags,chain,tip])=>({name,tags,nodes:chain.split(' '),tip}));
   const descriptions={
+    facet_map:'Orthographic convex cut. Red is the light level times 32, green identifies each plane and blue flags lower facets. Connect a Field filter to color the result.',
+    particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
     particle_emit:'Spawn particles by ID. Beat spaces births evenly, Cycle randomizes repeat phases, Burst fires once, Stream runs at a fixed rate, Array keeps indexed points. Connect to motion or rule, then paint.',
     particle_motion:'Move particles using velocity, spread, gravity, linear drag, drift and sway. Use for sparks, fountains, embers and rain.',
     particle_rule:'Per-particle equations for trajectories, flicker, size, color selection and light. Use field to set formulas. Inspect any ID with probe_particle.',
@@ -167,8 +169,18 @@ const NodeGuide=(()=>{
       hint=origin?'Local zero in pixels from the top left. Higher shifts the field '+(key==='originX'?'right.':'down.'):
         key==='seed'?'Controls noise(x,y). Explicit rand(a,b) only uses its arguments.':'Numeric input. Inspect the current formula before changing it. Unused inputs have no effect.';
     }
+    else if(id==='facet_map'&&s.type==='integer'){
+      const dims={radius:'Distance to each belt face',crown:'Height above the belt',depth:'Distance to the bottom point',band:'Thickness of the belt',bob:'Vertical oscillation amplitude'};
+      const hints={x:'Offset right from Origin.',y:'Offset down from Origin.',sides:'Main faces around the circumference.',table:'Flat top width relative to the belt.',
+        tilt:'Camera elevation.',bevel:'Additional slope between crown faces.',spin:'Rotation during one timeline cycle.',yaw:'Initial rotation around the upright axis.',
+        lightX:'Positive lights the right side.',lightY:'Positive lights the top.',lightZ:'Positive lights the front.',gain:'Diffuse brightness.',
+        reflection:'Flips lower normals upward for internal reflections.',sharpness:'Larger exponents narrow highlights.',specular:'Contribution of the highlight.'};
+      unit=dims[key]?'px × 10':['x','y'].includes(key)?'px':['spin','yaw'].includes(key)?'degrees':['tilt','bevel'].includes(key)?'radians × 100':key==='sides'?'faces':key==='sharpness'?'exponent':'%';
+      hint=dims[key]?dims[key]+' in tenths of a pixel.':hints[key];
+    }
     else if(E.particles.active(id)&&s.type==='integer'){
       const details={
+        repeats:['copies','Each live point becomes this many points. Keep the expanded count below 1,025.'],
         count:['particles','Total births in each cycle or batch. Finite streams stop after this many particles.'],
         seed:['seed','Changes each ID’s deterministic sequence.'],stream:['stream','Independent per-ID random stream. Zero on a rule selects the source sequence.'],
         x:['px','Origin offset to the right.'],y:['px','Origin offset down.'],

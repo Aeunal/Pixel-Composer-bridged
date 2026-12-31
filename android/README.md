@@ -2,9 +2,13 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.40.0
+## Composer Preview 0.42.0
 
 **Keep the signed 0.23.1 installation in place.** Composer Preview uses `io.github.aeunal.composer.preview`, a separate application ID and signing identity. The original release key was unavailable. The companion has its own projects, local chats and model connection. To move a draft, use **Export → Save editable project (.pcm.json)** in Mobile 0.23.1, then **Assets → Open file** in Preview. Keep editable backups. The disposable test APKs from Actions have a different signer from the privately signed companion.
+
+### Editable pickups
+
+In **Assets**, try [XP Orb](examples/XP-Orb.pcm.json), [Gem Spin](examples/Gem-Spin.pcm.json) and [Heart Pickup](examples/Heart-Pickup.pcm.json). In a template you can change either pass independently. To change the entire pickup, use its complete graph example. See [verified recipes](FX-REVIEW.md#verified-recipes) for controls and comparison coverage.
 
 ### Edit a slideshow layer
 

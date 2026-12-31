@@ -184,7 +184,7 @@ module.exports=async(page,assert)=>{
     assert.ok(added.every(c=>!c.actor&&!c.target&&c.backdrop==='none'));
     await tap('Undo stage change');await saved();await page.reload();await saved();
     assert.equal((await stored()).tracks.length,8);
-    for(const id of ['pickups/coin-spin','pickups/xp-orb']){
+    for(const id of ['pickups/coin-spin','pickups/xp-orb','pickups/gem-spin','pickups/heart-pickup']){
       await tap('Return to assets');await page.tap('#openFXTemplates');
       await page.getByLabel('Search PixelFX').fill(id.split('/')[1].replace('-',' '));
       await page.locator('[data-id="'+id+'"]').tap();await saved();

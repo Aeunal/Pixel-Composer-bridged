@@ -1,0 +1,492 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Heart Pickup · Double beat",
+  "width": 56,
+  "height": 60,
+  "output": 22,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 52,
+        "size": 72,
+        "width": 12,
+        "rate": 55,
+        "amount": 18,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#4a0a14",
+        "c2": "#8a1222",
+        "c3": "#d02436",
+        "c4": "#ff4a56",
+        "c5": "#ff8a8e",
+        "c6": "#ffd0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Pulsing shadow",
+      "field": "ph = stepTime/(frames/fps)\nlift = -amount-width/10*sin(ph*tau)\ncy = round(lift)\nbeatAt(q) = if(q>=0 && q<=.3,pow(2.718281828459045,-q*16)*cos(q*34),0)\nbeat = beatAt(ph-.04)+rate/100*beatAt(ph-.24)\nu0 = abs(x)/(8+1.5*beat)\nshade = .8*(1-u0*u0)\nrow = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))\nindex = 0\nalpha = u0<=1 && shade*row>bayer(screenX,py)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "heartTenths",
+        "rate": "echoPct"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 52,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 950,
+        "variation": 0
+      },
+      "label": "Drifting hearts",
+      "expressions": {
+        "seed": "heartSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 72,
+        "rate": 55,
+        "width": 12,
+        "amount": 18,
+        "stream": 0
+      },
+      "label": "Rise and wobble",
+      "field": "ph = stepTime/(frames/fps)\nlift = -amount-width/10*sin(ph*tau)\ncy = round(lift)\ndx = if(id%2,1,-1)*(2+3*r0+age*(9+6*r1))+sin(age*7+r2*tau)*1.5\ndy = lift-5-age*(14+5*r3)\nglow = .3*min(1,age/.12)*(1-progress*progress)\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "heartTenths",
+        "rate": "echoPct"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff4a56",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Floating lights"
+    },
+    {
+      "id": 5,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "repeats": 20
+      },
+      "label": "Five by four stamp"
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Heart pixels",
+      "field": "col = copy%5\nrow = floor(copy/5)\ndx = round(x-2.5)+col-x\ndy = round(y-2)+row-y\nedge = abs(col-2)\nvisible = if(row==0,edge==1,if(row==1,1,edge<=3-row))\ncenter = (row==1 && edge<=1) || (row==2 && edge==0)\nindex = if(center,if(progress<.3,3,2),progress<.5)\nalpha = min(1,age/.12)*(1-progress*progress)*1.3"
+    },
+    {
+      "id": 7,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff4a56",
+        "c1": "#ff8a8e",
+        "c2": "#ffd0cc",
+        "c3": "#ffffff",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Miniature hearts",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rising hearts"
+    },
+    {
+      "id": 9,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        8,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rising hearts"
+    },
+    {
+      "id": 10,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 52,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Heartbeat · spawn",
+      "expressions": {
+        "seed": "heartSeed"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "size": 72,
+        "rate": 55,
+        "width": 12,
+        "amount": 18,
+        "stream": 0
+      },
+      "label": "Heartbeat · path",
+      "field": "ph = stepTime/(frames/fps)\nlift = -amount-width/10*sin(ph*tau)\ncy = round(lift)\nbeatAt(q) = if(q>=0 && q<=.3,pow(2.718281828459045,-q*16)*cos(q*34),0)\nbeat = beatAt(ph-.04)+rate/100*beatAt(ph-.24)\ndy = cy\nscale = (22+6*max(0,beat))/16\nglow = .26+.3*max(0,beat)\nindex = 0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "heartTenths",
+        "rate": "echoPct"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff4a56",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Heartbeat",
+      "screenDither": true
+    },
+    {
+      "id": 13,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 52,
+        "size": 72,
+        "width": 12,
+        "rate": 55,
+        "amount": 18,
+        "seed": 2,
+        "c0": "#1a0408",
+        "c1": "#4a0a14",
+        "c2": "#8a1222",
+        "c3": "#d02436",
+        "c4": "#ff4a56",
+        "c5": "#ff8a8e",
+        "c6": "#ffd0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Squash and bevel",
+      "field": "ph = stepTime/(frames/fps)\nlift = -amount-width/10*sin(ph*tau)\ncy = round(lift)\nbeatAt(q) = if(q>=0 && q<=.3,pow(2.718281828459045,-q*16)*cos(q*34),0)\nbeat = beatAt(ph-.04)+rate/100*beatAt(ph-.24)\nsx = size/10*(1+.16*beat)/1.14\nsy = size/10*(1-.13*beat)/1.14\nsdf(a,b) = heartSdf(a/sx,-(b-cy)/sy+.12)*sx\ndepth = -sdf(x,y)\ngx = sdf(x+.5,y)-sdf(x-.5,y)\ngy = sdf(x,y+.5)-sdf(x,y-.5)\nnorm = hypot(gx,gy)\nangle = max(0,1-depth/3.6)*1.25\nlit = gx/norm*sin(angle)*-.5+gy/norm*sin(angle)*-.6+cos(angle)*.62\nindex = if(lit>.92 && depth>1.2,7,if(lit>.8,6,if(lit>.6,5,if(lit>.38,4,if(lit>.12,3,2)))))\nalpha = depth>=0",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "heartTenths",
+        "rate": "echoPct"
+      }
+    },
+    {
+      "id": 14,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#12060c",
+        "width": 1
+      },
+      "label": "Heart silhouette"
+    },
+    {
+      "id": 15,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 28,
+        "originY": 52,
+        "size": 72,
+        "width": 12,
+        "rate": 55,
+        "amount": 18,
+        "seed": 2,
+        "c0": "#1a0408",
+        "c1": "#4a0a14",
+        "c2": "#8a1222",
+        "c3": "#d02436",
+        "c4": "#ff4a56",
+        "c5": "#ff8a8e",
+        "c6": "#ffd0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Expanding ring",
+      "field": "ph = stepTime/(frames/fps)\nlift = -amount-width/10*sin(ph*tau)\ncy = round(lift)\nk = (((ph-.04)%1+1)%1)/.28\nradius = 9+8*(1-pow(1-k,3))\ndistance = hypot(x,y-cy)\nindex = if(k<.2,6,5)\nalpha = k<1 && distance<=radius && distance>=radius-1 && .85*(1-k)>bayer(screenX,py)\nemitIndex = 4\nemitPower = if(k<1,pow(max(0,1-abs(distance-radius)/4),2)*.25*(1-k),0)",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "heartTenths",
+        "rate": "echoPct"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 52,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Shoulder glint · spawn",
+      "expressions": {
+        "seed": "heartSeed"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "size": 72,
+        "rate": 55,
+        "width": 12,
+        "amount": 18,
+        "stream": 0
+      },
+      "label": "Shoulder glint · path",
+      "field": "ph = stepTime/(frames/fps)\nlift = -amount-width/10*sin(ph*tau)\ncy = round(lift)\ng = ((ph-.04-.08)%.5+.5)%.5\ndx = -4\ndy = cy-4\nscale = 2.6*sin(g/.12*pi)\nvisible = g<.12\nindex = 0\nglow = .45",
+      "expressions": {
+        "amount": "hoverPx",
+        "width": "bobTenths",
+        "size": "heartTenths",
+        "rate": "echoPct"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Shoulder glint",
+      "screenDither": true
+    },
+    {
+      "id": 19,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        12,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Heartbeat"
+    },
+    {
+      "id": 20,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        19,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Heartbeat"
+    },
+    {
+      "id": 21,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        20,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Heartbeat"
+    },
+    {
+      "id": 22,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        9,
+        21
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Beating heart"
+    }
+  ],
+  "frames": 36,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "heartSeed": [
+      4
+    ],
+    "hoverPx": [
+      18
+    ],
+    "bobTenths": [
+      12
+    ],
+    "heartTenths": [
+      72
+    ],
+    "echoPct": [
+      55
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 28,
+      "y": 52
+    }
+  ]
+}

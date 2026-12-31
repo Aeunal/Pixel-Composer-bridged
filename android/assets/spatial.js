@@ -120,6 +120,72 @@ const Spatial=(()=>{
     }
     return out;
   }
-  return {isStage,validate,compile,draw,view};
+  // Orthographic convex cuts. Adapted from Patch PixelFX pickups/_lib.js
+  // (MIT, see pixelfx/NOTICE.md). A facet map is a surface, independent
+  // of the project palette, outline, material edges and surrounding light.
+  function facets(n,w,h,time,out){
+    const p=n.p;
+    const turn=p.yaw*Math.PI/180+time*Math.PI/180*p.spin;
+    const lean=p.tilt/100,ct=Math.cos(lean),st=Math.sin(lean);
+    const cs=Math.cos(turn),sn=Math.sin(turn);
+    const r=p.radius/10,top=p.crown/10,belt=p.band/20,base=p.depth/10;
+    const centered=p.origin==='Canvas center';
+    const X=p.x+(centered?Math.floor(w/2):0);
+    const Y=Math.round(p.y-p.bob/10*Math.sin(time*2*Math.PI))+(centered?Math.floor(h/2):0);
+    const lx=p.lightX/100,ly=p.lightY/100,lz=p.lightZ/100;
+    const norm=Math.hypot(lx,ly+st,lz+ct)||1;
+    const hx=lx/norm,hy=(ly+st)/norm,hz=(lz+ct)/norm;
+    const planes=[];
+    // Precompute the material response and ray coefficients once per plane.
+    function plane(nx,ny,nz,d,kind){
+      const x=nx*cs-nz*sn,z=nx*sn+nz*cs;
+      const lower=kind===4,y=lower?-ny*p.reflection/100:ny;
+      const length=Math.hypot(x,y,z)||1;
+      const diffuse=Math.max(0,(x*lx+y*ly+z*lz)/length);
+      const gloss=Math.pow(Math.max(0,(x*hx+y*hy+z*hz)/length),p.sharpness);
+      const light=lower ? .02+.72*Math.pow(diffuse,2.4):kind===3 ? .12+.4*diffuse:.04+.66*Math.pow(diffuse,1.8);
+      const tone=light*p.gain/100-(kind===0 ? .04:0)+gloss*p.specular/100;
+      const level=gloss>.8?(lower?6:7):Math.max(1,Math.min(6,Math.round(1+tone*5.6)));
+      planes.push({x,ny,z,d,nd:ny*-st+z*-ct,level,kind,id:planes.length+1});
+    }
+    plane(0,1,0,top+belt,0);
+    const crown=Math.atan2(top,r*(1-p.table/100)),tip=Math.atan2(base,r);
+    for(let i=0;i<2*p.sides;i++){
+      const a=i*Math.PI/p.sides,u=Math.cos(a),v=Math.sin(a),half=i%2;
+      const c=half?Math.min(1.45,crown+p.bevel/100):crown,b=half?tip-.1:tip;
+      plane(Math.sin(c)*u,Math.cos(c),Math.sin(c)*v,r*Math.sin(c)*(half?1.012:1)+belt*Math.cos(c),1);
+      plane(u,0,v,r,3);
+      plane(Math.sin(b)*u,-Math.cos(b),Math.sin(b)*v,r*Math.sin(b)*(half?1.03:1)+belt*Math.cos(b),4);
+    }
+    const result=out?out.fill(0):new Uint8ClampedArray(w*h*4);
+    const extent=Math.ceil(r*1.25+top+base+belt)+1;
+    for(let row=Math.max(0,Y-extent);row<Math.min(h,Y+extent);row++){
+      const sy=Y-row-.5,oy=sy*ct,oz=-sy*st;
+      pixel:for(let col=Math.max(0,X-extent);col<Math.min(w,X+extent);col++){
+        const ox=col+.5-X;
+        let near=-Infinity,far=Infinity,hit;
+        for(const face of planes){
+          const remaining=face.d-(face.x*ox+face.ny*oy+face.z*oz);
+          if(Math.abs(face.nd)<1e-6){
+            if(remaining<0)continue pixel;
+            continue;
+          }
+          const t=remaining/face.nd;
+          if(face.nd<0){
+            if(t>near){near=t;hit=face;}
+          }else if(t<far)far=t;
+          if(near>far)continue pixel;
+        }
+        if(!hit)continue;
+        const i=(row*w+col)*4;
+        result[i]=hit.level*32;
+        result[i+1]=hit.id;
+        result[i+2]=hit.kind===4?255:0;
+        result[i+3]=255;
+      }
+    }
+    return result;
+  }
+  return {facets,isStage,validate,compile,draw,view};
 })();
 if(typeof module!=='undefined')module.exports=Spatial;

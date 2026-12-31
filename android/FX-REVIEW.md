@@ -15,12 +15,14 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [Gem Spin](examples/Gem-Spin.pcm.json) | 27 nodes. Change cutTenths, spinDegrees or the light direction and inspect the edge filter. | [Source](assets/pixelfx/src/fx/pickups/gem-spin.js), 72 frames, seeds 6, 7 and 42 |
+| [Heart Pickup](examples/Heart-Pickup.pcm.json) | 22 nodes. Shape the double beat with echoPct and heartTenths. Edit the miniature hearts in Heart pixels. | [Source](assets/pixelfx/src/fx/pickups/heart-pickup.js), 36 frames, seeds 4, 7 and 42 |
 | [XP Orb](examples/XP-Orb.pcm.json) | 27 nodes. Edit orbitPx, liftPx, hoverPx and tailCentisec for the flight and taper. Inspect Released flecks to follow each birth and drift. | [Source](assets/pixelfx/src/fx/pickups/xp-orb.js), 54 frames, seeds 2, 7 and 42 |
 | [Whirlpool](examples/Whirlpool.pcm.json) | 13 nodes. A log spiral drives a translucent water field. Cycle emitters place foam streaks and sparks. Array particles supply three fractional lights. | [Water source](assets/pixelfx/src/fx/water/whirlpool.js), 90 frames, seeds 5, 7 and 42 |
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-The listed settings match all four passes over 756 frames at 30 fps. A further 207 frames use a five-color palette, seed 93 and reverse playback. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 1,080 frames at 30 fps. A further 315 frames use a five-color palette, seed 93 and reverse playback. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
@@ -73,7 +75,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 4 |
+| Full native examples verified | 6 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 
