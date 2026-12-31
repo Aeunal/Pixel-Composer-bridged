@@ -60,3 +60,10 @@ test('new graph layers preserve timing, transforms, separate passes and independ
   }
   for(const c of S.layersFor('moves/fireball-throw'))a.equal(V.nativeLayer(d,c),c);
 });
+test('graph snapshots retain desktop wiring and stay detached when taken back to the editor',()=>{
+  const src=E.example(),d=S.show();
+  src.desktop={nodes:[{id:11,type:'shape',name:'Original'}]};
+  d.tracks.push(S.graph(d,src,0));
+  src.desktop.nodes[0].name='Renamed';
+  a.equal(JSON.parse(S.validate(d).tracks[0].graph).desktop.nodes[0].name,'Original');
+});

@@ -68,7 +68,7 @@ const Cut=(()=>{
     try{
       if(!await lastSave&&!await autosave())return;
       window.closeChat?.();closePanel();stopPlayback();
-      if(d.tracks.some(c=>c.kind==='fx'))lib=await Stage.ready();
+      if(d.tracks.some(c=>c.kind==='fx'||c.fxSource))lib=await Stage.ready();
       Stage.validate(d);
       active?.destroy();active=editor(d,id);
     }catch(err){toast('Cannot open stage. '+err.message);}
@@ -570,7 +570,7 @@ const Cut=(()=>{
         active=editor(Stage.validate(ref),uuid(),{id,resume});
       }catch(err){resume();toast(err.message);}
     }
-    async function editGraph(c,layer){
+    async function editGraph(c,layer,desktop=false){
       const resume=await suspend();if(!resume)return;
       const copy=uuid();
       try{
@@ -604,6 +604,11 @@ const Cut=(()=>{
         sourceBack=()=>finish(false);
         button(bar,rig?'Back to player':'Back to slideshow',sourceBack);
         if(!rig)button(bar,'Apply to layer',()=>finish(true),'primary');
+        if(desktop){
+          try{await Archive.inspect(Desktop.patch(doc).data,doc.title,closePanel,undefined,true);}
+          catch(err){toast('Cannot inspect desktop source. '+err.message);}
+          return;
+        }
         toast(rig?'Editing a separate graph copy.':'Editing a copy. Apply to update only this layer.');
       }catch(err){resume();toast(err.message);}
     }
@@ -613,6 +618,8 @@ const Cut=(()=>{
       const source=c.kind==='fx'?c.id:c.fxSource;
       const layer=rig?null:FxReview.nativeLayer(d,c);
       if(layer?.kind==='graph')button(bar,'Open graph',()=>editGraph(c,layer),'tile','graph');
+      if(c.kind==='graph'&&c.graph.includes('"desktop":')&&JSON.parse(c.graph).desktop)
+        button(bar,'Desktop graph',()=>editGraph(c,c,true),'tile','graph');
       if(rig&&FxReview.verified[source]){
         button(bar,'Open graph',()=>{
           const doc=FxReview.example(source);
@@ -638,10 +645,11 @@ const Cut=(()=>{
       button(bar,'PixelFX',()=>fxMenu(id=>insertFX(id),'Add effect only'),'','plus');
       const selected=current();
       links(selected);
-      if(selected?.role){
+      const catalogId=selected?.role?selected.id:selected?.fxSource;
+      if(catalogId&&lib&&Object.hasOwn(lib.fx,catalogId)){
         const extra=el(panelBody,'div','cutAdd');
-        const addRole=(role,label)=>button(extra,label,()=>insertFX(selected.id,undefined,false,role),'','plus');
-        const mod=lib.fx[selected.id];
+        const addRole=(role,label)=>button(extra,label,()=>insertFX(catalogId,undefined,false,role),'','plus');
+        const mod=lib.fx[catalogId];
         if(mod.act)addRole('actor','Character');
         if(mod.act&&lib.core.actTiming(mod).targets.length)addRole('target','Dummy');
         if(mod.meta.bg==='ground')addRole('ground','Ground');

@@ -42,7 +42,7 @@ const Stage=(()=>{
   }
   function graph(d,source,start){
     E.validate(source);
-    const snapshot=E.split(P.pack(source).doc,v=>P.base64(E.bytes(v)));
+    const snapshot=E.split(source,v=>P.base64(E.bytes(v)));
     const length=Math.ceil((source.frames||24)*d.fps/(source.fps||12));
     return {...clip('graph',source.title,start,length),graph:JSON.stringify(snapshot),
       repeat:source.loop!==false,scale:Math.max(1,Math.round(100*Math.min(d.width/source.width,d.height/source.height)))};

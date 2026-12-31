@@ -26,12 +26,12 @@ const Fields=(()=>{
   const colors=['#2a0610','#5c0d1c','#9a1428','#d8243a','#ff4d5e','#ff8a94','#ffd0d4','#ffffff'];
   const active=t=>t==='math_field'||t==='field_filter';
   const code=n=>n.field===undefined?presets[n.type==='field_filter'?'Surface bands':'Ripple']:n.field;
-  const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau','stepTime'];
+  const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau','stepTime','screenX'];
   const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer'];
   const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
   const cache=new Map();
-  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
+  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
   function compile(source,domain){
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
     const key=domain?'particle:'+source:'field:'+source;
@@ -190,7 +190,7 @@ const Fields=(()=>{
     const start=probe?probe.y*w+probe.x:0,end=probe?start+1:w*h;
     for(let pixel=start;pixel<end;pixel++){
       const x=pixel%w,y=Math.floor(pixel/w),i=pixel*4;
-      v[0]=x+.5-p.originX;v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;
+      v[0]=x+.5-p.originX;v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;v[25]=n.stageMirror?w-v[2]:v[2];
       if(src){v[6]=src[i]/255;v[7]=src[i+1]/255;v[8]=src[i+2]/255;v[9]=src[i+3]/255;}
       evaluate(steps,v,p,src,w,h);
       const alpha=pr.alpha===undefined?1:v[pr.alpha];

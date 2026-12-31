@@ -114,7 +114,7 @@ dist = abs(x)/rx
 shade = (.85-(-lift-amount+2)*.06)*(1-dist*dist)
 pixel = if(y==.5,1.1,if(y==1.5 && dist<.6,.6,0))
 index = 0
-alpha = rx>=.8 && dist<=1 && shade*pixel>bayer(px,py)`,bind);
+alpha = rx>=.8 && dist<=1 && shade*pixel>bayer(screenX,py)`,bind);
       if(part==='back'){doc.output=back;return doc;}
     }
     const lighting=`${pose}

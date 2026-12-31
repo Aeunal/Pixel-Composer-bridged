@@ -80,6 +80,9 @@ const Compositor=(()=>{
       if(!state){
         if(c.kind==='graph'){
           const doc=Vault.binary(JSON.parse(c.graph));
+          // Dithering is evaluated in the source frame, before stage scale
+          // and rotation. A runner belongs to this one immutable clip.
+          if(c.flip)for(const node of doc.nodes)if(Engine.fields.active(node.type))node.stageMirror=true;
           state={doc,runner:new Execution(),ctx:canvas(doc.width,doc.height)};
         }else if(c.kind==='fx'){
           const g=Stage.layout(c.id);
@@ -114,12 +117,23 @@ const Compositor=(()=>{
         state.frame=n;state.guide=guide;
         return state;
       }
+      // Mirror whole source cells before scaling. A negative canvas scale
+      // rounds half-pixel ties differently from sampling the flipped bitmap.
+      // Never reverse cached runner data in place. Bent paths do their own
+      // inverse mapping above and layer shaders retain their original order.
+      state.mirrored=doc&&c.flip&&!(c.shader!=='None'&&c.strength);
+      const image=bytes=>{
+        if(!state.mirrored)return new ImageData(bytes,width,height);
+        const copy=bytes.slice(),cells=new Uint32Array(copy.buffer);
+        for(let i=0;i<cells.length;i+=width)cells.subarray(i,i+width).reverse();
+        return new ImageData(copy,width,height);
+      };
       if(pair){
         state.emission??=canvas(width,height);
-        state.emission.putImageData(new ImageData(pair.light,width,height),0,0);
+        state.emission.putImageData(image(pair.light),0,0);
         data=pair.base;
       }else state.emission=null;
-      ctx.putImageData(new ImageData(data,width,height),0,0);
+      ctx.putImageData(image(data),0,0);
       shader(ctx,c);
       if(guide&&state.image)bones(ctx,state.image,c,core);
       if(c.role==='actor')state.parts=splitActor(state,c);
@@ -204,7 +218,7 @@ const Compositor=(()=>{
         if(pos.spine){bend(pos);output.restore();continue;}
         output.translate(x,y);output.rotate(pos.angle??c.rotation*Math.PI/180);output.scale(time.scale,time.scale);
         output.translate(shift[0]-px,shift[1]-py);
-        if(c.kind==='graph'&&c.flip){output.translate(ctx.canvas.width,0);output.scale(-1,1);}
+        if(c.kind==='graph'&&c.flip&&!pos.state.mirrored){output.translate(ctx.canvas.width,0);output.scale(-1,1);}
         if(part)output.drawImage(part.ctx.canvas,part.x,part.y);
         else output.drawImage(ctx.canvas,0,0);
         if(!part&&pos.state.emission)illuminate(pos.state.emission.canvas,time.alpha);
