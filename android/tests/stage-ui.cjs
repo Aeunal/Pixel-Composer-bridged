@@ -200,6 +200,17 @@ module.exports=async(page,assert)=>{
       await page.screenshot({path:'layer-source.png'});
       await tap('Open graph');await page.waitForSelector('.sourceActions');
       assert.equal(await page.evaluate(()=>space),'graph');
+      if(id==='projectiles/arrow'){
+        await page.evaluate(()=>choose(state.doc.nodes.find(n=>n.type==='pixel_stamp').id));
+        const stamp=()=>page.evaluate(()=>current().field);
+        const original=await stamp();
+        await tap('Edit pixel stamp');
+        await page.locator('.stampCanvas').tap({position:{x:5,y:5}});
+        await tap('Apply stamp');
+        assert.equal(await stamp(),'0'+original.slice(1));
+        await page.tap('#undo');
+        assert.equal(await stamp(),original);
+      }
       await page.evaluate(key=>edit(()=>{state.doc.variables[key]=[22];}),key);
       await page.screenshot({path:'graph-source.png'});
       await tap('Apply to layer');await saved();

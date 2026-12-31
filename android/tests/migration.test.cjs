@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,7,42]){
@@ -74,6 +74,8 @@ for(const id of Object.keys(V.verified)){
     const opts={seed:93,palette};
     if(id==='projectiles/laser-bolt')opts.length=53;
     if(id==='impacts/impact-frame')opts.lines=91;
+    if(id==='projectiles/energy-disc')Object.assign(opts,{size:13,teeth:11,speed:320});
+    if(id==='projectiles/arrow')Object.assign(opts,{wood:palette.slice(0,2),steel:palette.slice(1),wind:'#55aabb'});
     const doc=E.validate(JSON.parse(JSON.stringify(V.recipe(id,opts))));
     const check=await V.open(doc);
     try{
@@ -155,4 +157,37 @@ test('arc trails sample earlier positions and drag, bounce and new seeds change 
   doc.variables.burstDrag=[10];a.notEqual(at(3,3).x,head.x);
   doc.variables.burstDrag=[430];doc.variables.burstSeed=[91];a.notEqual(at(3,3).x,head.x);
   doc.variables.burstSeed=[3];a.deepEqual(at(3,3),head);
+});
+
+test('disc size, teeth and speed bounds preserve all four passes across out-of-order seeks',async()=>{
+  const id='projectiles/energy-disc';
+  for(const opts of [{size:4,teeth:4,speed:110,seed:0},{size:16,teeth:14,speed:385,seed:99999}]){
+    const d=V.recipe(id,opts),job=await V.open(E.validate(d));
+    try{
+      for(let i=0;i<d.frames;i++){
+        const f=(i*7)%d.frames;
+        for(const [channel,error] of Object.entries(job.read(f).errors))
+          a.equal(error.changed,0,channel+' frame '+f+' '+JSON.stringify(error));
+      }
+    }finally{job.close();}
+  }
+});
+test('pixel stamp edits survive reload, invalidate cached frames and reject invalid pose data',()=>{
+  const d=V.example('projectiles/arrow'),node=d.nodes.find(n=>n.label==='Fluttering feathers');
+  const run=new (require('../assets/execution'))();run.device=null;
+  function read(doc){
+    let bytes;
+    run.visit(doc,0,[doc.output],E.limits,(_,v,get)=>{bytes=Buffer.from(get());});
+    return bytes;
+  }
+  node.p.mode='Fixed';
+  const before=read(E.validate(d)),poses=E.fields.stamps(node.field);
+  poses[0][0]='000000000000';
+  node.field=poses.map(rows=>rows.join('\n')).join('\n\n');
+  const after=read(E.validate(d));
+  a.ok(!before.equals(after));a.ok(after.equals(read(E.validate(JSON.parse(JSON.stringify(d))))));
+  run.clear();
+  for(const invalid of ['','1\n22','1x','.'.repeat(65),'3\n\n'.repeat(33)]){
+    node.field=invalid;a.throws(()=>E.validate(d),/rows|poses/);
+  }
 });

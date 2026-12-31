@@ -679,3 +679,7 @@ select[aria-label="Field recipes"] {flex:1;min-width:0}
 .sourceActions button:first-child{color:var(--mint)}
 .chatOpen .sourceActions{display:none}
 .chatOpen:has(.sourceActions) header{justify-content:flex-end}
+.stampPens{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0}
+.stampPens button{flex:1;min-width:30px;min-height:40px;padding:0;color:white;text-shadow:0 1px 3px #000,0 0 3px #000}
+.stampPens button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
+.stampCanvas{display:block;touch-action:none;image-rendering:pixelated;max-height:46vh;max-width:100%;margin:12px auto}

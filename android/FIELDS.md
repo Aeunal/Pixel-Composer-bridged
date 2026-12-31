@@ -66,3 +66,9 @@ Each field allows 4096 characters, 48 lines, 192 expanded operations and four ne
 **3D & light → Facet map** casts parallel rays through a convex cut. The red byte stores the brightness step multiplied by 32. Green is a nonzero face ID, blue marks lower faces and alpha is coverage. In a Field filter, use `round(red*255/32)` for the step. Compare the green channel with its right and lower neighbors for ridges. [Gem Spin](examples/Gem-Spin.pcm.json) keeps palette selection and outline in separate nodes. Change Sides, Crown or Tilt on the map to alter geometry.
 
 `heartSdf(x,y)` estimates the signed distance to a normalized sextic heart, with positive Y upward and negative values inside. The [Heart Pickup](examples/Heart-Pickup.pcm.json) body uses half-pixel differences to light its bevel.
+
+## Pixel stamp
+
+Use **Generate → Pixel stamp** for small indexed drawings. In **Edit pixel stamp**, tap a color or the eraser, then draw in a pose. Duplicate a pose before changing its silhouette. **Apply stamp** records one undo step. **Cancel** discards changes. The node's eight color inputs affect all poses. Choose Fixed, Cycle with a frame hold, or Seeded.
+
+In a saved node, each row contains palette indices 0 through 7 and dots for transparent cells. Blank lines separate up to 32 poses. Each pose has equal-width rows, at most 64 × 64 pixels. Total text is limited to 16,384 characters.

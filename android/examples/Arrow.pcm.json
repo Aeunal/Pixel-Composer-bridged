@@ -1,0 +1,412 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Arrow · Feather poses",
+  "width": 112,
+  "height": 32,
+  "output": 19,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "count": 9,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 92,
+        "y": 16,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 140,
+        "variation": 120
+      },
+      "label": "Head and feather wake",
+      "expressions": {
+        "seed": "arrowSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "repeats": 26
+      },
+      "label": "Streak samples"
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 36,
+        "rate": 160,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Wind profile",
+      "field": "side = if(r0<.5,-1,1)\nstart = if(r1<.6,-3,6-size)-age*(rate+80*r2)\nend = start-(8+8*r3)*(.5+progress)\nspan = floor(start)-floor(end)\nalong = copy/max(1,span)\nvisible = end>=2-ox && copy<=span\ndx = floor(start)-copy\ndy = floor(.5+side*(3+2*r4+progress*(1+1.5*r5)))\nshine = along<.25 && progress<.4\nindex = if(shine,2,0)\nrampMix = if(shine,.5,max(0,(progress-.4)*1.2))\nalpha = if(along<.65,1,(1-along)/.35)",
+      "expressions": {
+        "size": "shaftPx",
+        "rate": "windSpeed"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Ramp pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#b8c8e8",
+        "c1": "#2a2540",
+        "c2": "#b8c8e8",
+        "c3": "#ffffff",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Feathered air",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "count": 6,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 92,
+        "y": 16,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 150,
+        "variation": 100
+      },
+      "label": "Eddies",
+      "expressions": {
+        "seed": "arrowSeed+3"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "repeats": 4
+      },
+      "label": "Curl samples"
+    },
+    {
+      "id": 7,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 36,
+        "rate": 100,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Swirl",
+      "field": "cx = -size-2-age*(rate+50*r0)\ncy = .5+if(r1<.5,-1,1)*(2+2*r2)\na = age*30+r3*tau+copy*.5\nr = 1.2+progress*1.5\nvisible = cx>=6-ox\ndx = floor(cx+cos(a)*r)\ndy = floor(cy+sin(a)*r)\nindex = 0\nalpha = (1-progress)*(1-copy*.2)",
+      "expressions": {
+        "size": "shaftPx",
+        "rate": "eddySpeed"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#b8c8e8",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Curl pixels",
+      "screenDither": true
+    },
+    {
+      "id": 9,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 92,
+        "originY": 16,
+        "size": 36,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#a8723c",
+        "c1": "#d8a868",
+        "c2": "#e8e2d6",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Wood and highlights",
+      "field": "col = floor(x)\nindex = col>=14-size && col<-8 && (col+size-14)%6==0\nalpha = floor(y)==0 && col>=11-size && col<=-7",
+      "expressions": {
+        "size": "shaftPx"
+      }
+    },
+    {
+      "id": 10,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 56,
+        "y": 13,
+        "mode": "Seeded",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#7a1f2c",
+        "c1": "#b8323c",
+        "c2": "#e8e2d6",
+        "c3": "#ffffff",
+        "c4": "#6e4422",
+        "c5": "#3a2414",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Fluttering feathers",
+      "field": "332.........\n.2332.......\n..22332.....\n544444444444\n..0110......\n.0110.......\n110.........\n\n.332........\n..2332......\n..223332....\n544444444444\n..01110.....\n..0110......\n.110........\n\n3332........\n2332........\n.22332......\n544444444444\n..0010......\n0110........\n110.........",
+      "expressions": {
+        "seed": "arrowSeed",
+        "x": "92-shaftPx"
+      }
+    },
+    {
+      "id": 11,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 85,
+        "y": 14,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#2e3648",
+        "c1": "#5a6680",
+        "c2": "#9aa6ba",
+        "c3": "#dfe7f2",
+        "c4": "#3a2414",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Steel point and binding",
+      "field": "..33....\n..2333..\n44222225\n..0111..\n..11...."
+    },
+    {
+      "id": 12,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 92,
+        "y": 16,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Blade sparkle · spawn",
+      "expressions": {
+        "seed": "arrowSeed"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Blade sparkle · path",
+      "field": "g = (stepTime/(frames/fps)*2)%1\nvisible = g<.25\ndx = -5+g*16\ndy = -1\nscale = 1+round(2*sin(g/.25*pi))\nindex = 0\nglow = .25"
+    },
+    {
+      "id": 14,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "shape": "Star",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#dfe7f2",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Blade sparkle",
+      "screenDither": true
+    },
+    {
+      "id": 15,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        4,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "In flight"
+    },
+    {
+      "id": 16,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        15,
+        9
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "In flight"
+    },
+    {
+      "id": 17,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        16,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "In flight"
+    },
+    {
+      "id": 18,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        17,
+        11
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "In flight"
+    },
+    {
+      "id": 19,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        18,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "In flight"
+    }
+  ],
+  "frames": 18,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "arrowSeed": [
+      3
+    ],
+    "shaftPx": [
+      36
+    ],
+    "windSpeed": [
+      160
+    ],
+    "eddySpeed": [
+      100
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 92,
+      "y": 16
+    }
+  ]
+}

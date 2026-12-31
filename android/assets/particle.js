@@ -7,7 +7,7 @@ const Particle=(()=>{
   const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
-    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks'.split(' ')
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix'.split(' ')
   };
   const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects palette 0..3. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. No image sampling.';
   const presets={
@@ -67,7 +67,7 @@ const Particle=(()=>{
       c0:color('First','#ffffff'),c1:color('Second','#ffe467'),c2:color('Third','#ed6652'),c3:color('Fourth','#ef34c2')
     });
     types.particle_paint=node('Particle paint',{
-      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light','Pixel center','Glint or dot']),
+      shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light','Pixel center','Glint or dot','Ramp pixel','Star']),
       radius:num('Size px',2,1,32),shrink:num('Shrink %',0),fade:num('Fade %',0),
       c0:color('Start','#fffde9'),c1:color('Early','#ffe185'),c2:color('Late','#ff8850'),c3:color('End','#d8243a'),
       radiusLight:num('Light reach px',4,1,32),intensity:num('Light %',0,0,400),lightColor:color('Light color','#ff9551')
@@ -209,6 +209,7 @@ const Particle=(()=>{
         q.vx=clamp(a.speedX??q.vx,-1e5,1e5);q.vy=clamp(a.speedY??q.vy,-1e5,1e5);
         q.visible=q.visible&&!!(a.visible??1);q.alpha=clamp(q.alpha*(a.alpha??1));
         q.scale=clamp(q.scale*(a.scale??1),0,8);q.glow=clamp(q.glow*(a.glow??1),0,8);
+        if(a.rampMix!==undefined)q.rampMix=clamp(a.rampMix);
         if(a.bearing!==undefined)q.bearing=a.bearing;
         if(a.velocity!==undefined)q.velocity=clamp(a.velocity,-4000,4000);
         if(a.turnRate!==undefined)q.turnRate=clamp(a.turnRate,-100,100);
@@ -284,6 +285,10 @@ const Particle=(()=>{
       if(!q.visible)continue;
       const {size,shape,alpha,color,dx,dy,power}=appearance(q,paint);
       const c=rgb(color),x=ox+q.x,y=oy+q.y;
+      if(shape==='Ramp pixel'&&q.rampMix){
+        const to=rgb(paint['c'+Math.min(3,(q.index??0)+1)]);
+        for(let i=0;i<3;i++)c[i]=Math.floor(c[i]+(to[i]-c[i])*q.rampMix);
+      }
       const put=(u,v,ink=c)=>{
         if(u<0||v<0||u>=w||v>=h||alpha<=(bayer[(v&3)*4+((mirror?w-1-u:u)&3)]+.5)/16)return;
         const j=4*(v*w+u);base[j]=ink[0];base[j+1]=ink[1];base[j+2]=ink[2];base[j+3]=255;
@@ -292,6 +297,19 @@ const Particle=(()=>{
       if(shape==='Light'){
         const reach=paint.radiusLight*q.scale;
         if(lit&&power>0&&reach>=1)L.emit(light,w,h,'radial_light',x,y,reach,c,power);
+        continue;
+      }
+      if(shape==='Star'){
+        const arm=Math.round(size);
+        if(!arm)continue;
+        const tip=rgb(paint.c1);
+        for(let d=1;d<=arm;d++){
+          const ink=d>.6*arm?tip:c;
+          put(u+d,v,ink);put(u-d,v,ink);put(u,v+d,ink);put(u,v-d,ink);
+        }
+        for(let d=1;d<=2&&arm>=3*d;d++)for(const sx of [-d,d])for(const sy of [-d,d])put(u+sx,v+sy,d===1?c:tip);
+        put(u,v,[255,255,255]);
+        if(lit&&power>0)L.emit(light,w,h,'radial_light',x,y,4+arm*2,c,power);
         continue;
       }
       if(shape==='Spark'||shape==='Glint'){

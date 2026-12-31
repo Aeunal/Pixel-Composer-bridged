@@ -8,6 +8,8 @@ const FxReview=(()=>{
   const index=typeof module==='undefined'?FxIndex:require('./fx-index');
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   const factories={
+    'projectiles/energy-disc':(part,palette)=>G.disc(E,part,palette),
+    'projectiles/arrow':(_,palette,tints)=>G.arrow(E,palette,tints),
     'impacts/impact-frame':(part,palette)=>G.impact(E,part,palette),
     'pickups/collect-burst':(part,palette)=>G.burst(E,part,palette),
     'pickups/heart-pickup':(part,palette)=>G.heart(E,part,palette),
@@ -18,6 +20,11 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'projectiles/energy-disc':{example:'Energy Disc · Tangent sparks',inputs:{seed:'discSeed',size:'discRadius',teeth:'discTeeth',speed:'discSpeed'},
+      colors:{palette:7},evidence:'15 frames at 30 fps. Wake, teeth, filament paths, sparks and illumination.'},
+    'projectiles/arrow':{example:'Arrow · Feather poses',inputs:{seed:'arrowSeed'},
+      colors:{palette:4,steel:4,wood:4,wind:1},
+      evidence:'18 frames at 30 fps. Editable stamps, wood, steel, air streaks, eddies and glint.'},
     'impacts/impact-frame':{example:'Impact Frame · Ink rays',inputs:{seed:'impactSeed',lines:'rayCount'},
       evidence:'9 frames at 30 fps. Alternating ink, core jitter, expanding rays and transparent hold.'},
     'pickups/collect-burst':{example:'Collect Burst · Arc flight',inputs:{seed:'burstSeed'},
@@ -120,7 +127,13 @@ const FxReview=(()=>{
         throw Error('Unsupported reference '+key+' or value outside '+(key==='seed'?'0–999999':'1–512')+'. Check search_pixelfx defaults.');
       options[key]=v;
     }
-    if(effect_id===keyFor(doc)&&validRamp(doc.fxPalette))options.palette=doc.fxPalette.slice();
+    if(effect_id===keyFor(doc)){
+      if(validRamp(doc.fxPalette))options.palette=doc.fxPalette.slice();
+      for(const [key,count] of Object.entries(verified[effect_id].colors||{})){
+        const value=doc.fxTints?.[key];
+        if(validTint(value,count))options[key]=structuredClone(value);
+      }
+    }
     const warnings=[];
     if(W!==w||H!==h)warnings.push('Canvas mismatch. Comparing only the reference viewport.');
     if(!origin)warnings.push('No Origin point. Using the top left.');
@@ -227,14 +240,22 @@ const FxReview=(()=>{
       helpers_to_review:r.helpers.filter(k=>k.includes('#')||['Particles','Blazes','Lights','Bits','chain'].includes(k))};
   }
   const validRamp=p=>Array.isArray(p)&&p.length>=2&&p.length<=24&&p.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c));
+  const validTint=(v,count)=>count===1?typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v):validRamp(v);
   function recipe(id,options={},part){
     if(!Object.hasOwn(factories,id))return null;
-    const bindings=verified[id].inputs,{palette,...inputs}=options;
-    if(Object.keys(inputs).some(k=>!Object.hasOwn(bindings,k))||palette!==undefined&&!validRamp(palette))return null;
-    const colors=palette&&Array.from({length:8},(_,i)=>palette[Math.round(i*(palette.length-1)/7)]);
-    const doc=factories[id](part,colors);
-    if(palette)doc.fxPalette=palette.slice();
-    for(const [k,v] of Object.entries(inputs))doc.variables[bindings[k]]=[v];
+    const {inputs,colors={palette:8}}=verified[id],tints={};
+    for(const [key,v] of Object.entries(options)){
+      if(Object.hasOwn(inputs,key))continue;
+      const count=colors[key];
+      if(!Object.hasOwn(colors,key)||!validTint(v,count))return null;
+      tints[key]=count===1?v:Array.from({length:count},(_,i)=>v[Math.round(i*(v.length-1)/(count-1))]);
+    }
+    const doc=factories[id](part,tints.palette,tints);
+    for(const [k,v] of Object.entries(options)){
+      if(k==='palette')doc.fxPalette=v.slice();
+      else if(Object.hasOwn(colors,k))(doc.fxTints??={})[k]=structuredClone(v);
+      else doc.variables[inputs[k]]=[v];
+    }
     return doc;
   }
   // Convert only independent, supported passes. Preserve authored cues and

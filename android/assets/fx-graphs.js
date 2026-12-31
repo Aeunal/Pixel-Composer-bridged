@@ -606,6 +606,178 @@ alpha = if(star>.994,.35+(star-.994)*90,0)`);
     }
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery};
+  function arrow(E,palette,tints){
+    const feathers=palette||['#7a1f2c','#b8323c','#e8e2d6','#ffffff'];
+    const {wood=['#3a2414','#6e4422','#a8723c','#d8a868'],
+      steel=['#2e3648','#5a6680','#9aa6ba','#dfe7f2'],wind='#b8c8e8'}=tints;
+    const {doc,particles,surface,stack,add}=build(E,'Arrow · Feather poses',112,32,92,16,18,feathers,
+      {arrowSeed:[3],shaftPx:[36],windSpeed:[160],eddySpeed:[100]});
+    const air=add('particle_emit','Head and feather wake',[],{mode:'Beat',origin:'Top left',x:92,y:16,count:9,life:140,variation:120},null,{seed:'arrowSeed'});
+    const points=add('particle_repeat','Streak samples',[air],{repeats:26});
+    const streaks=add('particle_rule','Wind profile',[points],{size:36,rate:160},`
+side = if(r0<.5,-1,1)
+start = if(r1<.6,-3,6-size)-age*(rate+80*r2)
+end = start-(8+8*r3)*(.5+progress)
+span = floor(start)-floor(end)
+along = copy/max(1,span)
+visible = end>=2-ox && copy<=span
+dx = floor(start)-copy
+dy = floor(.5+side*(3+2*r4+progress*(1+1.5*r5)))
+shine = along<.25 && progress<.4
+index = if(shine,2,0)
+rampMix = if(shine,.5,max(0,(progress-.4)*1.2))
+alpha = if(along<.65,1,(1-along)/.35)`,{size:'shaftPx',rate:'windSpeed'});
+    const wake=add('particle_paint','Feathered air',[streaks],{shape:'Ramp pixel',c0:wind,c1:'#2a2540',c2:wind,c3:'#ffffff'});
+    const stream=add('particle_emit','Eddies',[],{mode:'Beat',origin:'Top left',x:92,y:16,count:6,life:150,variation:100},null,{seed:'arrowSeed+3'});
+    const dots=add('particle_repeat','Curl samples',[stream],{repeats:4});
+    const curl=add('particle_rule','Swirl',[dots],{size:36,rate:100},`
+cx = -size-2-age*(rate+50*r0)
+cy = .5+if(r1<.5,-1,1)*(2+2*r2)
+a = age*30+r3*tau+copy*.5
+r = 1.2+progress*1.5
+visible = cx>=6-ox
+dx = floor(cx+cos(a)*r)
+dy = floor(cy+sin(a)*r)
+index = 0
+alpha = (1-progress)*(1-copy*.2)`,{size:'shaftPx',rate:'eddySpeed'});
+    const eddies=add('particle_paint','Curl pixels',[curl],{c0:wind});
+    for(const i of [wake,eddies])doc.nodes[i-1].screenDither=true;
+    const shaft=surface('Wood and highlights',{size:36,c0:wood[2],c1:wood[3]},`
+col = floor(x)
+index = col>=14-size && col<-8 && (col+size-14)%6==0
+alpha = floor(y)==0 && col>=11-size && col<=-7`,{size:'shaftPx'});
+    const pens=colors=>Object.fromEntries(colors.map((v,i)=>['c'+i,v]));
+    const fletch=add('pixel_stamp','Fluttering feathers',[],{
+      origin:'Top left',mode:'Seeded',x:56,y:13,...pens([...feathers,wood[1],wood[0]])},`
+332.........
+.2332.......
+..22332.....
+544444444444
+..0110......
+.0110.......
+110.........
+
+.332........
+..2332......
+..223332....
+544444444444
+..01110.....
+..0110......
+.110........
+
+3332........
+2332........
+.22332......
+544444444444
+..0010......
+0110........
+110.........`,{seed:'arrowSeed',x:'92-shaftPx'});
+    const head=add('pixel_stamp','Steel point and binding',[],{origin:'Top left',x:85,y:14,...pens([...steel,wood[0],'#ffffff'])},`
+..33....
+..2333..
+44222225
+..0111..
+..11....`);
+    const glint=particles('Blade sparkle',{},'arrowSeed',{},`
+g = (stepTime/(frames/fps)*2)%1
+visible = g<.25
+dx = -5+g*16
+dy = -1
+scale = 1+round(2*sin(g/.25*pi))
+index = 0
+glow = .25`,null,{shape:'Star',c0:'#ffffff',c1:steel[3]});
+    doc.output=stack('In flight',wake,eddies,shaft,fletch,head,glint);
+    return doc;
+  }
+  function disc(E,part,palette){
+    const C=palette||['#0a0f2e','#172a78','#2550d0','#3f8cff','#7cc8ff','#c8f0ff','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Energy Disc · Tangent sparks',120,52,92,26,15,[...C,'#ffffff'],
+      {discSeed:[5],discRadius:[9],discTeeth:[8],discSpeed:[220]});
+    const knobs={size:9,width:8,amount:220};
+    const bind={size:'discRadius',width:'discTeeth',amount:'discSpeed'};
+    const emitter=(label,count,life,variation,seed)=>add('particle_emit',label,[],{
+      origin:'Top left',x:92,y:26,mode:'Beat',count,life,variation},null,{seed});
+    const flow=emitter('Rim wake',8,120,100,'discSeed+4');
+    const samples=add('particle_repeat','Wind samples',[flow],{repeats:26});
+    const cool=add('particle_rule','Cooling speed lines',[samples],knobs,`
+start = -2-age*(180+80*r1)
+end = start-(8+8*r2)*(.5+progress)
+span = floor(start)-floor(end)
+along = copy/max(1,span)
+visible = end>=2-ox && copy<=span
+dx = floor(start)-copy
+dy = floor(if(r0<.5,-1,1)*(size+.5+2.5*r3))
+index = if(progress<.35,2,if(progress<.7,1,0))
+alpha = if(along<.65,1,(1-along)/.35)`,bind);
+    const wake=add('particle_paint','Rim streaks',[cool],{c0:C[3],c1:C[4],c2:C[5]});
+    doc.nodes[wake-1].screenDither=true;
+    const tail=add('segment_light','Air glow',[],{origin:'Top left',align:'Corner',x:90,y:26,x2:66,y2:26,color:C[3],intensity:35,radius:8});
+    const pose='rot = tau*3*stepTime/(frames/fps)';
+    const source=emitter('Tooth sparks',20,120,180,'discSeed');
+    const flight=add('particle_rule','Tangential velocity and drag',[source],knobs,`${pose}
+angle = rot+r1*tau
+tip = size+3.5
+v = 120+110*r2
+air = amount*.6
+fall = 60/2.4
+decay = pow(2.718281828459045,-2.4*age)
+travel = (1-decay)/2.4
+dx = cos(angle)*tip-sin(angle)*v*travel-air*age
+dy = sin(angle)*tip+fall*age+(cos(angle)*v-fall)*travel
+speedX = -sin(angle)*v*decay-air
+speedY = (cos(angle)*v-fall)*decay+fall
+visible = dx>10-ox && abs(dy)<23
+index = if(progress<.4,0,if(progress<.7,1,2))
+glow = .45*(1-progress)`,bind);
+    const tones={c0:'#ffffff',c1:C[5],c2:C[4],c3:C[3]};
+    const glows=add('particle_paint','Spark light',[flight],{...tones,shape:'Light',radiusLight:3,intensity:100});
+    const taps=add('particle_repeat','Head and tail',[flight],{repeats:2});
+    const lines=add('particle_rule','Stretch along velocity',[taps],{size:7,rate:14},`
+v = hypot(vx,vy)
+span = min(size,1+v*rate/1000)
+a = if(copy,.45,1)
+b = if(copy,0,.4)
+dx = floor(x-vx/v*span*a)-x
+dy = floor(y-vy/v*span*a)-y
+endX = floor(x-vx/v*span*b)-floor(x-vx/v*span*a)
+endY = floor(y-vy/v*span*b)-floor(y-vy/v*span*a)
+index = if(copy==0 && progress>=.5,3,if(progress<.4,0,if(progress<.7,1,2)))`);
+    const sparks=add('particle_paint','Tangent sparks',[lines],{...tones,shape:'Line'});
+    const disc=surface('Hooked teeth and hub',knobs,`${pose}
+r = hypot(x,y)
+a = atan2(y,x)
+arm = sin(3*(a-rot*.5)-r*.85)
+spiral = if(arm>.65,5,if(arm>.2,4,if(arm>-.3,3,2)))
+body = if(r<1.8,7,if(r<2.9,1,if(r>size-1.1,5,spiral)))
+u0 = fract((a-rot)/(tau/width))
+tooth = r-size<4.2*pow(u0,1.4)
+edge = if(tooth,if(u0>.86,7,if(u0>.6,6,if(u0>.35,5,4))),2)
+index = if(r<=size,body,edge)
+alpha = r<size+1.6 || tooth`,bind);
+    const arcs=particles('Crackling filaments',{count:12},'discSeed',knobs,`
+strand = floor(id/4)
+j = id%4
+s = hash3(frame,strand,seed)*4294967296
+first = rngAt(s,0)*tau
+angle(i) = first+i*.25+if(i,-.35+.7*rngAt(s,i),0)
+rad(i) = 2.5+(size-3)*i/4
+dx = floor(cos(angle(j))*rad(j))
+dy = floor(sin(angle(j))*rad(j))
+endX = floor(cos(angle(j+1))*rad(j+1))-dx
+endY = floor(sin(angle(j+1))*rad(j+1))-dy
+index = strand>0`,bind,{shape:'Line',intensity:0,c0:'#ffffff',c1:C[6]});
+    const rim=surface('Bright edge',knobs,`
+index = 6
+alpha = abs(hypot(x,y)-size)<=.5`,bind);
+    const halo=particles('Hub and moving glint',{count:3},'discSeed',knobs,`${pose}
+dx = if(id==2,cos(rot)*size,0)
+dy = if(id==2,sin(rot)*size,0)
+scale = if(id==0,30,if(id==1,6,5))/16
+glow = if(id==1,.35,.4)
+index = id`,bind,{shape:'Light',radiusLight:16,c0:C[3],c1:C[5],c2:C[6]});
+    doc.output=stack('Spinning disc',wake,tail,glows,sparks,disc,arcs,rim,halo);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

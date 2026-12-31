@@ -127,6 +127,7 @@ const Fields=(()=>{
     for(const n of doc.nodes){
       if(n.fieldClock!==undefined&&(!Array.isArray(n.fieldClock)||n.fieldClock.length!==3||
         !n.fieldClock.every(Number.isInteger)||n.fieldClock[1]<1||n.fieldClock[2]<1))throw Error('Invalid field clock');
+      if(n.type==='pixel_stamp'){stamps(n.field);continue;}
       if(n.type==='particle_rule')continue;
       if(!active(n.type)){if(n.field!==undefined)throw Error('Formula needs a field node');continue;}
       units+=compile(code(n)).work;
@@ -243,6 +244,36 @@ const Fields=(()=>{
     body.field=presets['Laser body'];body.label='Tapered plasma';
     return {...d,title:'Laser Bolt · Body study',nodes:[body],frames:15,fps:30,loop:true,points:[{name:'Origin',x:108,y:16}]};
   }
-  return {stepTime,evaluate,example,probe,active,code,compile,render,validate,presets,colors,help,slots,ops};
+  // One indexed sprite per block. The text is part of the graph and its
+  // cache key, so a pose can be repainted without changing any other pose.
+  const sampleStamp='..0..\n..0..\n00100\n..0..\n..0..';
+  function stamps(source=sampleStamp){
+    if(typeof source!=='string'||source.length>16384)throw Error('Stamp data exceeds 16,384 characters');
+    const poses=source.trim().split(/\r?\n\r?\n/).map(s=>s.split(/\r?\n/));
+    if(poses.length>32)throw Error('Use at most 32 poses');
+    for(const rows of poses)if(rows.length>64||rows[0].length>64||rows.some(r=>r.length!==rows[0].length||!/^[.0-7]+$/.test(r)))
+      throw Error('Use equal rows up to 64 × 64 with dots and digits 0 through 7');
+    return poses;
+  }
+  function stamp(n,w,h,reuse){
+    const p=n.p,poses=stamps(n.field),frame=n.fieldClock?.[0]||0;
+    const pose=p.mode==='Seeded'?Math.floor(rand(frame,p.seed)*poses.length):
+      (p.pose+(p.mode==='Cycle'?Math.floor(frame/p.hold):0))%poses.length;
+    const rows=poses[pose],center=p.origin==='Canvas center';
+    const x0=p.x+(center?Math.floor((w-rows[0].length)/2):0);
+    const y0=p.y+(center?Math.floor((h-rows.length)/2):0);
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const pal=colors.map((_,i)=>[1,3,5].map(j=>parseInt(p['c'+i].slice(j,j+2),16)));
+    rows.forEach((row,y)=>{
+      if(y+y0<0||y+y0>=h)return;
+      for(let x=0;x<row.length;x++){
+        if(row[x]==='.'||x+x0<0||x+x0>=w)continue;
+        const k=((y+y0)*w+x+x0)*4;
+        out.set(pal[+row[x]],k);out[k+3]=255;
+      }
+    });
+    return out;
+  }
+  return {stamps,stamp,stepTime,evaluate,example,probe,active,code,compile,render,validate,presets,colors,help,slots,ops};
 })();
 if(typeof module!=='undefined')module.exports=Fields;

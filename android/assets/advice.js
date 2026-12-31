@@ -25,6 +25,7 @@ const NodeGuide=(()=>{
     ['Spinning object','rotation spinning rotating turntable sphere ball planet cube orbit','sphere cube transform','Sphere rotates the surface itself. Use Transform for a flat image.']
   ].map(([name,tags,chain,tip])=>({name,tags,nodes:chain.split(' '),tip}));
   const descriptions={
+    pixel_stamp:'Paint independent small indexed shapes with eight editable colors. Use a fixed pose, cycle, or choose a pose by frame and seed.',
     facet_map:'Orthographic convex cut. Red is the light level times 32, green identifies each plane and blue flags lower facets. Connect a Field filter to color the result.',
     particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
@@ -170,6 +171,11 @@ const NodeGuide=(()=>{
       unit=origin?'px':key==='seed'?'seed':'number';
       hint=origin?'Local zero in pixels from the top left. Higher shifts the field '+(key==='originX'?'right.':'down.'):
         key==='seed'?'Controls noise(x,y). Explicit rand(a,b) only uses its arguments.':'Numeric input. Inspect the current formula before changing it. Unused inputs have no effect.';
+    }
+    else if(id==='pixel_stamp'&&s.type==='integer'){
+      unit=key==='pose'?'index':key==='seed'?'seed':key==='hold'?'frames':'px';
+      hint={pose:'Zero-based pose in Fixed or Cycle mode.',hold:'Frames to hold a pose in Cycle mode.',seed:'Chooses a deterministic pose each frame in Seeded mode.',
+        x:'Horizontal offset from the selected origin.',y:'Vertical offset from the selected origin.'}[key];
     }
     else if(id==='facet_map'&&s.type==='integer'){
       const dims={radius:'Distance to each belt face',crown:'Height above the belt',depth:'Distance to the bottom point',band:'Thickness of the belt',bob:'Vertical oscillation amplitude'};

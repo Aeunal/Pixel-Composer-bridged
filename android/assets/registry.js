@@ -122,6 +122,11 @@ const Registry=(()=>{
     amount:num('Amount',8,-1000,1000),seed:num('Noise seed',2,0,999999),
     ...Object.fromEntries(fields.colors.map((c,i)=>['c'+i,color('Palette '+i,c)]))
   };
+  types.pixel_stamp=source('Pixel stamp',{
+    origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
+    mode:choice('Playback',['Fixed','Cycle','Seeded']),pose:num('First pose',0,0,31),hold:num('Frames per pose',1,1,3600),seed,
+    ...Object.fromEntries(fields.colors.map((c,i)=>['c'+i,color('Palette '+i,c)]))
+  });
   types.facet_map=source('Facet map',{
     origin:choice('Origin',['Canvas center','Top left']),x:num('Center X px',0,-2048,2048),y:num('Center Y px',0,-2048,2048),
     sides:num('Sides',8,3,16),radius:num('Radius × 10',75,5,320),table:num('Table %',50,1,99),
@@ -145,7 +150,7 @@ const Registry=(()=>{
   particles.register({types,num,color,choice});
   const categories={
     'Particle behavior':['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_paint'],
-    'Generate':['math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
+    'Generate':['pixel_stamp','math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
     'Transform':['radial_repeat','transform','mirror','offset','mosaic','tile','wave','sheet'],

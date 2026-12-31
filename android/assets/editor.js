@@ -688,6 +688,7 @@ function inspect() {
   if(Particle.active(n.type)||n.id===state.doc.output&&state.doc.nodes.some(v=>Particle.active(v.type)))
     button(inspector,'Inspect particles',()=>inspectParticles(n),'tile primary','graph');
   if(n.id===state.doc.output)button(inspector,'Compare PixelFX',()=>FxPanel.show(state.doc),'tile','graph');
+  if(n.type==='pixel_stamp')button(inspector,'Edit pixel stamp',()=>stampEditor(n),'tile primary','graph');
   if(n.type==='particle_rule')button(inspector,'Edit particle rule',()=>fieldEditor(n),'tile','graph');
   if(Fields.active(n.type))button(inspector,'Edit field',()=>fieldEditor(n),'tile primary','graph');
   if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
@@ -959,6 +960,63 @@ function inspectParticles(n){
     }catch(e){summary.textContent=e.message;}
   }
   pick.onchange=()=>update(true);seek.oninput=id.oninput=copy.oninput=()=>update();update(true);
+}
+function stampEditor(n){
+  panel('Edit pixel stamp');
+  const poses=Fields.stamps(n.field),bar=el(sheet,'div','row'),select=el(bar,'select');
+  select.setAttribute('aria-label','Stamp pose');
+  const tools=el(sheet,'div','stampPens'),cv=el(sheet,'canvas','stampCanvas');
+  let pen='0',painting=false;
+  function draw(){
+    const rows=poses[select.selectedIndex],size=Math.max(1,Math.floor(480/Math.max(rows.length,rows[0].length)));
+    cv.width=rows[0].length*size;cv.height=rows.length*size;
+    const ctx=cv.getContext('2d');
+    rows.forEach((r,y)=>[...r].forEach((c,x)=>{
+      ctx.fillStyle=c==='.'?((x+y)%2?'#393945':'#282933'):n.p['c'+c];
+      ctx.fillRect(x*size,y*size,size-1,size-1);
+    }));
+  }
+  function refresh(i){
+    select.replaceChildren();
+    poses.forEach((_,k)=>el(select,'option','','Pose '+(k+1)));
+    select.selectedIndex=i;draw();
+  }
+  select.onchange=draw;
+  button(bar,'Duplicate',()=>{
+    if(poses.length>=32)return toast('Use up to 32 poses');
+    poses.push(poses[select.selectedIndex].slice());refresh(poses.length-1);
+  });
+  button(bar,'Remove',()=>{
+    if(poses.length===1)return toast('Keep at least one pose');
+    poses.splice(select.selectedIndex,1);refresh(0);
+  });
+  for(const c of '01234567.'){
+    const b=button(tools,c==='.'?'×':c,()=>{
+      pen=c;
+      for(const item of tools.children)item.setAttribute('aria-pressed',item===b);
+    });
+    b.setAttribute('aria-label',c==='.'?'Erase stamp pixel':'Paint palette '+c);
+    b.setAttribute('aria-pressed',pen===c);
+    if(c!=='.')b.style.backgroundColor=n.p['c'+c];
+  }
+  function paint(e){
+    const r=cv.getBoundingClientRect(),rows=poses[select.selectedIndex];
+    const x=Math.floor((e.clientX-r.left)*rows[0].length/r.width);
+    const y=Math.floor((e.clientY-r.top)*rows.length/r.height);
+    if(!rows[y]||!rows[y][x])return;
+    rows[y]=rows[y].slice(0,x)+pen+rows[y].slice(x+1);draw();
+  }
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);painting=e.pointerId;paint(e);};
+  cv.onpointermove=e=>{if(painting===e.pointerId)paint(e);};
+  cv.onlostpointercapture=cv.onpointercancel=cv.onpointerup=()=>{painting=false;};
+  refresh(Math.min(poses.length-1,n.p.pose));
+  const row=el(sheet,'div','row');
+  button(row,'Cancel',closePanel);
+  button(row,'Apply stamp',()=>{
+    const data=poses.map(rows=>rows.join('\n')).join('\n\n');
+    try{Fields.stamps(data);}catch(err){return toast(err.message);}
+    closePanel();edit(()=>{n.field=data;});
+  },'primary');
 }
 function fieldEditor(n){
   const rule=n.type==='particle_rule',language=rule?Particle:Fields;

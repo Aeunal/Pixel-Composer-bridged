@@ -294,6 +294,7 @@ const Engine = (() => {
     return plain(n,w,h,src,fg,reuse,extra);
   }
   function plain(n,w,h,src,fg,reuse,extra=[]) {
+    if(n.type==='pixel_stamp')return fields.stamp(n,w,h,reuse);
     if(n.type==='facet_map'){
       const [frame,total,fps]=n.fieldClock||[0,24,12];
       return spatial.facets(n,w,h,fields.stepTime(frame,fps)/(total/fps),reuse);
