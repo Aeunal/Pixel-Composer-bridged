@@ -569,7 +569,7 @@ const Cut=(()=>{
         }
         if(c.kind==='graph'){
           track.flip=c.flip;
-          if(c.fxOptions)track.options=structuredClone(c.fxOptions);
+          if(c.fxOptions&&source===c.fxSource)track.options=structuredClone(c.fxOptions);
         }
         active=editor(Stage.validate(ref),uuid(),{id,resume});
       }catch(err){resume();toast(err.message);}
@@ -619,7 +619,7 @@ const Cut=(()=>{
     function links(c){
       if(!c||c.kind==='caption')return;
       const bar=el(panelBody,'div','cutLinks');
-      const source=c.kind==='fx'?c.id:c.fxSource;
+      const source=c.kind==='fx'?c.id:c.fxParent||c.fxSource;
       const layer=rig?null:FxReview.nativeLayer(d,c);
       if(layer?.kind==='graph')button(bar,'Open graph',()=>editGraph(c,layer),'tile','graph');
       if(c.kind==='graph'&&c.graph.includes('"desktop":')&&JSON.parse(c.graph).desktop)
@@ -630,6 +630,8 @@ const Cut=(()=>{
       }
       if(!rig&&typeof source==='string'&&Object.hasOwn(FxIndex.records,source))
         button(bar,'Open original',()=>original(source,c),'tile','star');
+      if(c.kind==='graph'&&c.fxParent&&Object.hasOwn(FxIndex.records,c.fxSource))
+        button(bar,'Cue source',()=>original(c.fxSource,c),'tile');
       if(c.cue!==undefined){
         const child=lib.fx[c.id].create.cues[c.cue].fx;
         const id=Object.keys(lib.fx).find(k=>lib.fx[k].meta===child.meta);

@@ -81,3 +81,39 @@ test('reject invalid roles, cues, depth data and cross-layer loops',async()=>{
   d.tracks[0].flight={from:1,to:2,launch:'Center',hit:'Origin',arc:0,bend:0,gravity:0,track:false};
   Object.assign(d.tracks[2],{parent:0,socket:'Center'});a.throws(()=>S.validate(d),/Circular/);
 });
+test('impact cues retain their subframes, camera shake, child options and Cue pivot without modifying the source',async()=>{
+  const V=require('../assets/fx-review'),E=require('../assets/engine'),M=require('../assets/motion');
+  await S.ready();
+  for(const move of ['moves/arrow-shot','moves/pistol-shots']){
+    const raw=S.template(move),doc=V.template(move);
+    const impacts=doc.tracks.filter(c=>c.fxSource==='impacts/hit-spark');
+    a.equal(impacts.length,move==='moves/arrow-shot'?1:3);
+    for(const [i,clip] of doc.tracks.entries()){
+      const src=raw.tracks[i];
+      if(!impacts.includes(clip)){a.deepEqual(clip,src);continue;}
+      a.equal(clip.fxParent,move);
+      a.equal(clip.fxOptions.seed,S.spec(src).options.seed);
+      a.equal(src.kind,'fx');
+      const g=E.validate(JSON.parse(clip.graph));
+      const held=g.variables.cueTicks.slice(clip.start,clip.start+4);
+      const expected=move==='moves/arrow-shot'?[3,3,3,3]:[[1,1,1,5],[0,4,4,4],[2,2,2,2]][impacts.indexOf(clip)];
+      a.deepEqual(held,expected);
+      a.deepEqual(M.sample(g,clip.start).nodes[0].fieldClock,[held[0],60,120]);
+      a.ok(clip.cameraMoves.some(([x,y])=>x||y));
+      const left=S.history(raw),right=S.history(doc);
+      for(const f of [clip.start+3,clip.start,clip.start+1]){
+        for(const point of ['Cue','Origin','Center'])
+          a.deepEqual(S.world(right.where(clip,f),point),S.world(left.where(src,f),point));
+      }
+      const noLight={...src,light:85};
+      a.equal(V.nativeLayer(raw,noLight),noLight);
+      const custom=V.nativeLayer(raw,{...src,options:{height:17,seed:9,aim:.12},shake:false});
+      a.equal(custom.cameraMoves,undefined);
+      a.deepEqual(JSON.parse(custom.graph).variables.strikeHeight,[17]);
+      g.variables.cueTicks[0]=-1;
+      a.throws(()=>E.validate(g),/clock/);
+      const bad=structuredClone(doc);bad.tracks[i].cameraMoves[2]=[3,NaN];
+      a.throws(()=>S.validate(bad));
+    }
+  }
+});

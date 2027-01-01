@@ -173,7 +173,7 @@ const Stage=(()=>{
       valid(c.role==='actor');
       for(const k in limbs)range(c.limbs[k],-100,100);
     }
-    if(c.kind!=='fx')valid(c.role===undefined&&c.phase===undefined);
+    if(c.kind!=='fx')valid(c.role===undefined&&(c.phase===undefined||c.kind==='graph'&&typeof c.fxParent==='string'));
   }
   function valid(condition){if(!condition)throw Error('Invalid stage data');}
   function range(v,min,max){valid(Number.isInteger(v)&&v>=min&&v<=max);}
@@ -314,7 +314,12 @@ const Stage=(()=>{
           }
           if(pivotOnly&&c===target)pos={x,y};
           else{
-            const state=fetchLayer(c,time),[px,py]=point(c,c.pivot,state);
+            let state=fetchLayer(c,time);
+            if(c.cameraMoves&&!c.flight){
+              const tick=sourceFrame(c,time,30,c.cameraMoves.length);
+              state={...state,shift:c.cameraMoves[tick]};
+            }
+            const [px,py]=point(c,c.pivot,state);
             pos={c,state,time,px,py,x,y,route};
             if(c.flow&&c.flow.mode!=='Fixed')(past??=history(d)).orient(pos,frame);
           }
@@ -379,6 +384,13 @@ const Stage=(()=>{
       }else valid(false);
       const points=pointNames(c,graphDoc);names.push(points);
       paths.validate(c,points);
+      if(c.cameraMoves!==undefined){
+        valid(c.kind==='graph'&&Array.isArray(c.cameraMoves)&&c.cameraMoves.length>0&&c.cameraMoves.length<=120);
+        for(const xy of c.cameraMoves){
+          valid(Array.isArray(xy)&&xy.length===2);for(const n of xy)range(n,-2048,2048);
+        }
+      }
+      if(c.kind==='graph'&&c.phase!==undefined)valid(Number.isFinite(c.phase)&&c.phase>=0&&c.phase<1);
       if(c.kind==='graph'&&c.flip!==undefined)valid(typeof c.flip==='boolean');
       if(c.pivot==='Custom'){
         valid(c.kind!=='caption');range(c.pivotX,-2048,2048);range(c.pivotY,-2048,2048);
@@ -419,6 +431,28 @@ const Stage=(()=>{
   function sourceFrame(c,t,fps,frames){
     const f=c.offset+Math.floor(t.seconds*fps+(c.phase||0)+1e-8);
     return c.repeat?f%frames:Math.min(frames-1,f);
+  }
+  // Derive timing only. Neither effect pixels nor executable cue functions
+  // are stored. The child clock advances only while its parent is running.
+  function cuePlan(c){
+    const cue=cueOf(c),mod=fx[c.id];
+    if(!cue||!mod.act||cue.flip||cue.light!==undefined||c.reaction||c.light!==100)return null;
+    const id=Object.keys(fx).find(k=>fx[k].meta===cue.fx.meta);
+    if(id!=='impacts/hit-spark'||c.role!=='front'||![cue.x??0,cue.y??0].every(Number.isInteger))return null;
+    const g=layout(c.id);
+    if(g.ticks>120)return null;
+    let ticks=0,clock;
+    const inert={meta:cue.fx.meta,create:()=>({update(){ticks++;}})};
+    const make=core.chain([{...cue,fx:inert}]);
+    const parent=core.createAct({...mod,create:o=>clock=make(o)},{flip:c.flip,seed:c.options.seed});
+    const track=[],moves=[],duration=Math.round(cue.fx.meta.duration*120);
+    for(let frame=0;frame<g.ticks;frame++){
+      if(frame)parent.update(1/30);
+      track.push(clock.active(0)?Math.min(ticks,duration):duration);
+      moves.push(parent.shake);
+    }
+    const options={...spec(c).options,...c.options};
+    return {id,options,g,x:cue.x??0,y:cue.y??0,track,moves,duration};
   }
   function fxPlayer(c){
     const raw=fx[c.id],g=layout(c.id),{w,h,ox,oy}=g;
@@ -665,6 +699,6 @@ const Stage=(()=>{
       .map(c=>time(c.start)+' --> '+time(Math.min(d.frames,c.start+c.length))+'\n'+
         c.text.trim().replace(/\r/g,'').replace(/\n\s*\n/g,'\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'\n\n').join('');
   }
-  return {moving,canFlow,setFlow,flightPoint,bodyPlanes,layersFor,template,spec,zAt,keyDepth,limbs,history,paths,pathAt,pointNames,point,world,placements,moveLayer,canAttach,ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
+  return {cuePlan,moving,canFlow,setFlow,flightPoint,bodyPlanes,layersFor,template,spec,zAt,keyDepth,limbs,history,paths,pathAt,pointNames,point,world,placements,moveLayer,canAttach,ready,format,show,caption,graph,rig,effect,validate,numbers,fxPlayer,layout,timing,sourceFrame,vtt,poses,poseRanges,blends,fonts,motions,shaders,maxFrames};
 })();
 if(typeof module!=='undefined')module.exports=Stage;

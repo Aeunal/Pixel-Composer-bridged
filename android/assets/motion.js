@@ -47,6 +47,12 @@ const Motion=(()=>{
         Object.hasOwn(functions,name)||!Array.isArray(values)||!values.length||values.length>120||
         !values.every(Number.isFinite))throw Error('Invalid variable '+name);
     }
+    const clock=d.effectClock;
+    if(clock!==undefined&&(!clock||typeof clock.track!=='string'||!Object.hasOwn(vars,clock.track)||
+      !Number.isInteger(clock.fps)||clock.fps<1||clock.fps>240||
+      !Number.isInteger(clock.ticks)||clock.ticks<1||clock.ticks>3600||
+      !vars[clock.track].every(t=>Number.isInteger(t)&&t>=0&&t<=clock.ticks)))
+      throw Error('Invalid effect clock. Choose whole ticks within the source duration.');
     for(const n of d.nodes) for(const [key,expr] of Object.entries(n.expressions||{})) {
       if(typeof types[n.type].params[key]?.value!=='number')throw Error('Expected numeric parameter');
       evaluate(expr,0,n.p[key],vars);
@@ -114,8 +120,12 @@ const Motion=(()=>{
     return r;
   }
   function sample(d,f) {
+    // Only time-based generators follow the optional source clock. Project
+    // keyframes and variables continue to use the outer timeline.
+    const clock=d.effectClock,track=clock&&d.variables[clock.track];
+    const fieldClock=clock?[track[f%track.length],clock.ticks,clock.fps]:[f,d.frames||24,d.fps||12];
     return {...d,nodes:d.nodes.map(n=>{
-      if(n.type==='pixel_stamp'||n.type==='cut_hull'||n.type==='path_light'||n.type==='facet_map'||n.type==='particle_emit'||n.type==='math_field'||n.type==='field_filter'||(['radial_light','segment_light','ring_light'].includes(n.type)&&n.p.pulse))n={...n,fieldClock:[f,d.frames||24,d.fps||12]};
+      if(n.type==='pixel_stamp'||n.type==='cut_hull'||n.type==='path_light'||n.type==='facet_map'||n.type==='particle_emit'||n.type==='math_field'||n.type==='field_filter'||(['radial_light','segment_light','ring_light'].includes(n.type)&&n.p.pulse))n={...n,fieldClock};
       if(n.renderParams?.tracks)n={...n,renderParams:sampleSettings(n.renderParams,f)};
       if(!n.keys?.length&&!n.expressions)return n;
       const p={...n.p};

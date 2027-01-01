@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.55.0
+## Composer Preview 0.56.0
+
+Open [Arrow Shot or Pistol Shots](STAGE-TEMPLATES.md#impact-timing) in Templates. Each Hit Spark has an independent graph with its original impact pauses and camera shake.
 
 [Parry](examples/Parry.pcm.json) exposes the two blade edges, expanding arcs, three-pass flash, sparks and rising stars. Adjust the **Clash height** slider on its slideshow layer.
 

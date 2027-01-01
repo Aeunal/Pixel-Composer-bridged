@@ -345,8 +345,32 @@ const FxReview=(()=>{
     return available.get(id);
   }
   function examples(){return Object.keys(verified).filter(canOpen).map(id=>recipe(id));}
+  function nativeCue(d,c){
+    const plan=S.cuePlan(c);
+    if(!plan)return c;
+    const {id,options,g,x,y,track,moves,duration}=plan;
+    const doc=recipe(id,options,c.role);
+    if(!doc)return c;
+    // Render on the parent canvas so sparks leaving the child's original
+    // viewport and glows near its edge are preserved.
+    const anchor=doc.points.find(p=>p.name==='Origin');
+    const dx=g.ox+x-anchor.x,dy=g.oy+y-anchor.y;
+    for(const n of doc.nodes){
+      if(n.type==='particle_emit'){n.p.x+=dx;n.p.y+=dy;}
+      if(n.type==='math_field'){n.p.originX+=dx;n.p.originY+=dy;}
+    }
+    Object.assign(doc,{width:g.w,height:g.h,frames:g.ticks,effectClock:{track:'cueTicks',fps:120,ticks:duration},
+      points:[{name:'Origin',x:g.ox,y:g.oy},{name:'Cue',x:g.ox+x,y:g.oy+y}]});
+    doc.variables.cueTicks=track;
+    if(!fits(doc))return c;
+    const {id:parent,cue,role,options:old,edits,actor,target,shake,light,backdrop,...clip}=c;
+    return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id,fxParent:parent,
+      fxOptions:structuredClone(options),fxRole:role,...(shake?{cameraMoves:moves}:{})};
+  }
   function nativeLayer(d,c){
-    if(c.kind!=='fx'||c.cue!==undefined||!Object.hasOwn(factories,c.id))return c;
+    if(c.kind!=='fx')return c;
+    if(c.cue!==undefined)return nativeCue(d,c);
+    if(!Object.hasOwn(factories,c.id))return c;
     const scene=['ground','backdrop'].includes(c.role);
     if(!scene&&(!['front','back'].includes(c.role)||c.light!==100))return c;
     const kind=c.role==='ground'?'ground':c.backdrop;

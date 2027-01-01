@@ -88,7 +88,9 @@ The low-RAM test loads all available templates with a 32-node budget and checks 
 
 [Parry](examples/Parry.pcm.json) matched 120 staged frames and both exports. Change the blade angle formulas, widening arcs, launch velocities, friction or rising-star lift.
 
-**Next work continues milestone 7.** Check Hit Spark inside Arrow Shot and Pistol Shots. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+[Impact timing](STAGE-TEMPLATES.md#impact-timing) preserves four Hit Spark cues in Arrow Shot and Pistol Shots. All 680 frames and 64 seeks matched, including isolated transparent cue GIFs and sprite sheets. These moves still need additional layers before the entire performance is native.
+
+**Next work continues milestone 7.** Verify moving projectile placement at fractional cue offsets. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 
