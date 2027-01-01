@@ -38,6 +38,8 @@ const NodeGuide=(()=>{
     particle_band:'Draw a set of rings around the particles. Scale multiplies radius, velocity overrides thickness, index 1 activates the hot edge. Split near and far arcs for depth.',
     particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
     particle_bounce:'Replay fixed time steps with drag, gravity and a floor. Use a rule first to set speedX, speedY, lifeSeconds and delaySeconds.',
+    particle_drift:'Replay lift, angular drift and turbulence. A preceding rule can set dragRate, turnRate, swayPhase, accelY, lifeSeconds and delaySeconds.',
+    particle_slide:'Throw a spinning particle under gravity. A rule can set bearing, turnRate, speedX and speedY. Read rotation and hitAge after landing.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
     particle_emit:'Spawn particles by ID. Beat spaces births evenly, Cycle randomizes repeat phases, Burst fires once, Stream runs at a fixed rate, Array keeps indexed points. Connect to motion or rule, then paint.',

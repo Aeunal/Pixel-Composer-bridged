@@ -108,3 +108,9 @@ At each fixed step gravity acts first, then horizontal and vertical damping, the
 In [Hit Spark](examples/Hit-Spark.pcm.json), nine sparks and six chips launch in two bursts. Both use 120 steps per second. The chips start collision draws at index 80. The rays and flash use local arrays. With **World particles** enabled the bursts use their own birth positions as the layer moves. Existing Fixed, Face travel and Bend trail modes are unchanged. Floor coordinates remain local to the graph.
 
 [Parry](examples/Parry.pcm.json) uses the same spark and rebound controls as Hit Spark. For rising stars, the rule sets `accelY = -5` in pixels per second squared. The simulator adds this acceleration alongside vertical drag, after applying gravity. Keeping these two force calculations separate preserves the original subpixel light positions.
+
+## Drift, volume lighting and sliding
+
+**Particle drift** applies turning, lift and two independently adjustable wind waves at 120 Hz. Use a rule before it to vary `lifeSeconds`, `delaySeconds`, `speedX`, `speedY`, `dragRate`, `turnRate`, `accelY` and `swayPhase`. A delay holds the particle at its spawn position while wind time advances. A rule after it can fade density using `alpha`, change radius with `scale`, and use `warmth` to blend the volume's normal and warm palettes. A zero warmth leaves the original shading intact.
+
+**Bounce and slide** calculates contact times under constant gravity. Use `bearing` for the initial angle in radians and `turnRate` for spin. Adjust horizontal and angular retention independently. When the rebound speed drops below the threshold the particle settles horizontally and friction slows the slide. Rules can read `rotation` and `hitAge` (seconds since contact, initially −1) for orientation and impact highlights.

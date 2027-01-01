@@ -4,12 +4,12 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
-    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
-    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY'.split(' ')
+    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge'.split(' '),
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone and warmth for a second palette. Drift accepts dragRate, turnRate, swayPhase, accelY and delaySeconds. Sliding exposes rotation and hitAge (seconds, negative before landing). Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
@@ -58,6 +58,18 @@ const Particle=(()=>{
       skid:num('Horizontal retention %',50),scatter:num('Scatter px/s',10,0,500),
       rest:num('Max rest ms',500,1,30000),offset:num('Random draws skipped',0,0,1000000)
     });
+    types.particle_drift=node('Particle drift',{
+      drag:num('Drag × 100',250,0,2000),lift:num('Lift px/s²',12,-2000,2000),
+      turn:num('Turn rad/s × 100',0,-4000,4000),wind:num('Sway X px/s²',8,-2000,2000),
+      wave:num('Sway Y px/s²',0,-2000,2000),rateX:num('X rad/s × 10',13,0,1000),
+      rateY:num('Y rad/s × 10',30,0,1000),axis:choice('X wave',['Sine','Cosine'])
+    });
+    types.particle_slide=node('Bounce and slide',{
+      gravity:num('Gravity px/s²',850,1,4000),floorY:num('Floor Y px',0,-2048,2048),
+      inset:num('Contact offset × 100',50,0,1000),bounce:num('Rebound %',42),
+      threshold:num('Min rebound px/s',45,1,4000),skid:num('Horizontal retention %',55),
+      spin:num('Spin retention %',60),slide:num('Sliding speed %',60),brake:num('Friction × 100',700,1,4000)
+    });
     types.particle_arc=node('Arc flight',{
       angle:num('Launch °',-90,-360,360),speed:num('Speed px/s',90,0,2000),turn:num('Turn rad/s × 100',200,-4000,4000),
       falloff:num('Turn decay × 100',150,0,4000),drag:num('Drag × 100',180,0,4000),
@@ -76,7 +88,8 @@ const Particle=(()=>{
     types.particle_ink=node('Indexed particles',{...inks});
     types.particle_volume=node('Particle volume',{
       radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
-      lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks
+      lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks,
+      ...Object.fromEntries(F.colors.map((c,i)=>['hot'+i,color('Warm '+i,c)]))
     });
     types.particle_plot=node('Parametric plot',{
       samples:num('Samples',96,1,4096),size:num('Size',2,-4096,4096),rate:num('Rate',1,-4096,4096),
@@ -263,6 +276,54 @@ const Particle=(()=>{
       q.age=q.life-q.remaining;
     }
   }
+  // Integrate from birth so scrubbing never depends on the preview cache.
+  // The wind clock advances even while the particle waits to be released.
+  function drift(q,p,budget){
+    const steps=Math.floor(q.age*120+1e-7),dt=1/120;
+    if((budget.remaining-=steps)<0)throw Error('Drift exceeds 240,000 steps. Reduce lifetime or particles.');
+    const turn=(q.turnRate??p.turn/100)*dt,c=Math.cos(turn),s=Math.sin(turn);
+    const drag=q.dragRate??p.drag/100,phase=q.swayPhase??0,wind=p.axis==='Cosine'?Math.cos:Math.sin;
+    let t=0,wait=q.delaySeconds??0;
+    q.age=0;q.life=q.lifeSeconds??q.life;
+    for(let i=0;i<steps;i++){
+      t+=dt;
+      if(wait>0){wait-=dt;continue;}
+      if((q.age+=dt)>=q.life)break;
+      const vx=q.vx;
+      q.vx=vx*c-q.vy*s;
+      q.vy=vx*s+q.vy*c;
+      q.vy+=((q.accelY??-p.lift)+Math.sin(t*(p.rateY/10)+phase)*p.wave)*dt;
+      q.vx+=wind(t*(p.rateX/10)+phase)*p.wind*dt;
+      q.vx-=q.vx*drag*dt;q.vy-=q.vy*drag*dt;
+      q.x+=q.vx*dt;q.y+=q.vy*dt;
+    }
+    q.progress=clamp(q.age/q.life);
+    q.visible=q.visible&&wait<=0&&q.age<q.life;
+  }
+  // Solve each ballistic contact analytically, then decay the slide.
+  // Adapted from Sprite Fusion (MIT) via Patch PixelFX projectiles/_lib.js.
+  function slide(q,p,age){
+    const floor=p.floorY-p.inset/100,g=p.gravity;
+    let start=0,spin=q.turnRate??0;
+    q.rotation=q.bearing??0;q.hitAge=-1;
+    for(let i=0;i<6;i++){
+      const t=(-q.vy+Math.sqrt(Math.max(0,q.vy*q.vy+2*g*(floor-q.y))))/g;
+      const u=age-start;
+      if(u<t){
+        q.x+=q.vx*u;q.y+=q.vy*u+.5*g*u*u;q.rotation+=spin*u;
+        q.vy+=g*u;return;
+      }
+      q.x+=q.vx*t;q.y=floor;q.rotation+=spin*t;start+=t;q.hitAge=age-start;
+      q.vy=-(q.vy+g*t)*(p.bounce/100);
+      if(-q.vy<p.threshold){
+        const k=p.brake/100,e=Math.exp(-k*q.hitAge);
+        q.x+=q.vx*(p.slide/100)*((1-e)/k);q.vx*=p.slide/100*e;q.vy=0;
+        q.rotation=Math.round(q.rotation/Math.PI)*Math.PI;return;
+      }
+      q.vx*=p.skid/100;spin*=p.spin/100;
+    }
+    q.vx=q.vy=0;q.rotation=Math.round(q.rotation/Math.PI)*Math.PI;
+  }
   function calculate(chain,w,h,detail=false){
     const source=chain[0],p=source.p,[frame,frames,fps]=source.fieldClock||[0,24,12];
     const ticks=F.stepTime(frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
@@ -276,6 +337,8 @@ const Particle=(()=>{
         items=items.flatMap(q=>Array.from({length:k},(_,i)=>({...q,copy:q.copy*k+i,...(detail?{rules:{...q.rules}}:{})})));
       }
       if(n.type==='particle_bounce')bounce(items,n.p,p.seed,budget);
+      if(n.type==='particle_drift')for(const q of items)drift(q,n.p,budget);
+      if(n.type==='particle_slide')for(const q of items)slide(q,n.p,q.age===time?ticks:q.age);
       if(n.type==='particle_arc')for(const q of items)arc(q,n.p,budget);
       if(n.type==='particle_motion')for(const q of items)motion(q,n.p,p.seed);
       if(n.type!=='particle_rule')continue;
@@ -283,7 +346,7 @@ const Particle=(()=>{
       for(const q of items){
         const r=params.stream?rng(p.seed,q.id,2317,params.stream):rng(p.seed,q.id);
         v.set([q.id,q.copy,p.count,p.seed,q.x,q.y,q.vx,q.vy,q.age,q.life,q.progress,frame,frames,fps,time,frame/frames,w,h,ox,oy,
-          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks]);
+          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1]);
         F.evaluate(pr.steps,v,p,null,w,h);
         const a=Object.fromEntries(pr.signals.map(([key,i])=>[key,v[i]]));
         q.x=clamp(q.x+(a.dx??0),-1e6,1e6);q.y=clamp(q.y+(a.dy??0),-1e6,1e6);
@@ -291,6 +354,9 @@ const Particle=(()=>{
         q.vx=clamp(a.speedX??q.vx,-1e5,1e5);q.vy=clamp(a.speedY??q.vy,-1e5,1e5);
         q.visible=q.visible&&!!(a.visible??1);q.alpha=clamp(q.alpha*(a.alpha??1));
         q.scale=clamp(q.scale*(a.scale??1),0,8);q.glow=clamp(q.glow*(a.glow??1),0,8);
+        if(a.swayPhase!==undefined)q.swayPhase=a.swayPhase;
+        if(a.dragRate!==undefined)q.dragRate=clamp(a.dragRate,0,100);
+        if(a.warmth!==undefined)q.warmth=clamp(a.warmth,0,4);
         if(a.accelY!==undefined)q.accelY=clamp(a.accelY,-4000,4000);
         if(a.lifeSeconds!==undefined)q.lifeSeconds=clamp(a.lifeSeconds,.000001,3600);
         if(a.delaySeconds!==undefined)q.delaySeconds=clamp(a.delaySeconds,0,3600);
@@ -340,6 +406,7 @@ const Particle=(()=>{
     if(!balls.length)return out;
     x0=Math.max(-pad,x0);x1=Math.min(w+pad,x1);y0=Math.max(-pad,y0);y1=Math.min(h+pad,y1);
     const W=x1-x0+1,H=y1-y0+1,D=new Float32Array(W*H),tone=new Float32Array(W*H);
+    const heat=balls.some(b=>b.q.warmth)?new Float32Array(W*H):null;
     for(const {q,x,y,r,l,t,b,a} of balls){
       for(let v=Math.max(y0,t+1);v<=Math.min(y1,b-1);v++){
         const dy=v+.5-y;
@@ -348,6 +415,7 @@ const Particle=(()=>{
           if(s>=1)continue;
           const i=(v-y0)*W+u-x0,k=Math.sqrt(1-s)*q.alpha;
           D[i]+=k;tone[i]+=k*(q.brightness??1);
+          if(heat&&q.warmth)heat[i]+=k*q.warmth*(.5+.5*clamp(.5+dx/r));
         }
       }
     }
@@ -374,9 +442,14 @@ const Particle=(()=>{
       if(alpha<.15)continue;
       const slope=(B[i+W]-B[i-W])*.9+(B[i+1]-B[i-1])*.35;
       const light=clamp(.5+Math.atan(slope/(B[i]*.16+.03))*.42*(p.lit/100));
-      const j=clamp(Math.round(tone[i]/d*(.3+.7*light)*(p.steps-1)+.25),0,p.steps-1);
+      const heatWeight=heat?heat[i]/d:0;
+      const j=clamp(Math.round(tone[i]/d*(.3+.7*light)*(p.steps-1)+.25+heatWeight*1.5),0,p.steps-1);
       const at=(y*w+x)*4;
       out.set(colors[j],at);out[at+3]=Math.floor(alpha*255);
+      if(heatWeight>.03){
+        const hot=rgb(p['hot'+j]),t=Math.min(.9,Math.ceil(heatWeight*10)/10);
+        for(let c=0;c<3;c++)out[at+c]=Math.floor(out[at+c]+(hot[c]-out[at+c])*t);
+      }
     }
     return out;
   }
@@ -395,7 +468,7 @@ const Particle=(()=>{
       if((work-=pr.work*count)<0)throw Error('Reduce plot samples or simplify the curve.');
       const r=rng(seed,q.id);
       v.set([q.id,q.copy,count,seed,q.x,q.y,q.vx,q.vy,q.age,q.life,0,frame,frames,fps,frame/fps,frame/frames,w,h,ox,oy,
-        p.size,p.rate,p.width,p.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks]);
+        p.size,p.rate,p.width,p.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1]);
       for(let i=0;i<count;i++){
         v[10]=i/count;
         F.evaluate(pr.steps,v,p,null,w,h);

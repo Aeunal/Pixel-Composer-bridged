@@ -40,6 +40,12 @@ const Fields=(()=>{
     const lines=source.split(/\r?\n/);
     if(lines.length>48)throw Error('Use at most 48 field lines');
     const names=new Map(inputs.map((s,i)=>[s,i])),groups=new Map(),values=new Array(inputs.length).fill(0),steps=[];
+    // A pre-existing formula may declare these newer particle inputs as
+    // locals (for example Sunburst's rotation). Keep its slot layout intact.
+    if(domain)for(const line of lines){
+      const local=line.match(/^\s*(rotation|hitAge)\s*[=(]/);
+      if(local)names.delete(local[1]);
+    }
     let work=0,visits=0;
     function emit(ast,env,nesting=0){
       if(++visits>1200)throw Error('Group expansion too large');

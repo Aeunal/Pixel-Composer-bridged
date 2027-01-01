@@ -171,3 +171,24 @@ test('fractional aim can be edited by the assistant without rounding the source 
   a.deepEqual(d.variables.hitAim,[.1]);
   for(const value of ['.7',Infinity,1e30])a.throws(()=>aim(value));
 });
+test('drift respects delay, rotation and seek order, slide reports contact and settles',()=>{
+  const d=E.blank(48,48);d.frames=60;d.fps=30;
+  d.nodes=[E.node(1,'particle_emit',[],{mode:'Array',count:1}),E.node(2,'particle_rule',[1]),
+    E.node(3,'particle_drift',[2],{wind:0,lift:0,drag:0}),E.node(4,'particle_rule',[3])];
+  d.nodes[1].field='speedX = 120\nturnRate = 30*pi\ndelaySeconds = .01\nlifeSeconds = 1';
+  d.nodes[3].field='dx = rotation\ndy = hitAge';
+  d.output=4;E.validate(d);
+  const read=f=>P.inspect(E,M.sample(d,f),3,0).particle;
+  a.equal(read(0).visible,false);
+  const q=read(1);
+  a.ok(Math.abs(q.x-Math.SQRT1_2)<1e-9&&Math.abs(q.y-1-Math.SQRT1_2)<1e-9);
+  a.equal(read(35).visible,false);a.deepEqual(read(1),q);
+  d.nodes[1].field='speedX = 30\ndy = -18\nturnRate = 6';
+  d.nodes[2]=E.node(3,'particle_slide',[2],{gravity:400,inset:0,bounce:25});
+  E.validate(d);
+  a.equal(read(8).hitAge,-1);
+  const rest=read(37);
+  a.ok(rest.hitAge>.9&&rest.x>9);a.equal(rest.y,0);a.equal(rest.rotation,Math.PI);
+  a.deepEqual(read(37),rest);
+  a.doesNotThrow(()=>P.compile('rotation = 3\nhitAge = rotation\ndx = hitAge'));
+});
