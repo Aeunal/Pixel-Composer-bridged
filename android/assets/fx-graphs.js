@@ -1752,6 +1752,26 @@ glow = .35*min(1,min(age/.25,(life-age)/.5))`);
     doc.output=back?stack('Rarity reward',back,front):front;
     return doc;
   }
+  // Each copy traces a concentric crest. Copy two is a single bright glint.
+  function wavePlot(strength,birth,wobble,hot){
+    return `noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1
+a = vy
+k = ${strength}*(1-copy*.42)
+need = 1.15-2.3*min(1,k*1.25)
+${birth}
+g = if(copy==2,2.05,progress*tau)
+s = sin(g)
+c = cos(g)
+near = s>0
+broken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35
+visible = copy==2 || (near==(amount>0) && broken>=need)
+lit = k*if(near,1,.7)*(.88-.12*c)
+ra = vx+if(copy==2,0,(${wobble})*noise1(g*2.6+b*1.9+copy,b+11))
+dx = c*ra
+dy = s*ra*(width/100)
+index = if(copy==2 || (near && copy==0 && a<${hot}),3,if(lit>.7,2,lit>.38))
+glow = if(copy==0,.3*lit,0)`;
+  }
   // Water surface and crest sampling adapted from Patch PixelFX (MIT).
   function ripples(E,part,palette){
     const C=palette||['#0a1630','#123063','#1b5596','#2a7fc4','#45a9e3','#86d3f5','#cdf1ff','#ffffff'];
@@ -1777,25 +1797,9 @@ visible = k>.02 && rr>=.6 && (copy<2 || a>.1)
 speedX = rr
 speedY = a
 velocity = if(copy==2,1,max(6,ceil(rr*tau*1.3)))`,bind);
-      const plot=add('particle_plot',name+' crests',[path],{...params,amount:near?1:-1,c0:C[4],c1:C[5],c2:C[6],c3:white,lightColor:C[4]},`
-noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1
-a = vy
-k = .85*pow(1-a/(frames/fps),1.5)*min(1,a/.08)*(1-copy*.42)
-need = 1.15-2.3*min(1,k*1.25)
-span = frames/fps
-b = round((((stepTime-a)%span+span)%span)/(span/4))+1
-g = if(copy==2,2.05,progress*tau)
-s = sin(g)
-c = cos(g)
-near = s>0
-broken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35
-visible = copy==2 || (near==(amount>0) && broken>=need)
-lit = k*if(near,1,.7)*(.88-.12*c)
-ra = vx+if(copy==2,0,(.4+a*1.1)*noise1(g*2.6+b*1.9+copy,b+11))
-dx = c*ra
-dy = s*ra*(width/100)
-index = if(copy==2 || (near && copy==0 && a<.14),3,if(lit>.7,2,lit>.38))
-glow = if(copy==0,.3*lit,0)`,{width:'squashPct'});
+      const plot=add('particle_plot',name+' crests',[path],{...params,amount:near?1:-1,c0:C[4],c1:C[5],c2:C[6],c3:white,lightColor:C[4]},wavePlot(
+        '.85*pow(1-a/(frames/fps),1.5)*min(1,a/.08)',
+        'span = frames/fps\nb = round((((stepTime-a)%span+span)%span)/(span/4))+1','.4+a*1.1','.14'),{width:'squashPct'});
       return plot;
     }
     let back;
@@ -1859,6 +1863,128 @@ glow = if(id,.12,.14)`,null,{shape:'Light',radiusLight:10,c0:C[4],c1:C[5]});
     doc.output=back?stack('Still water',back,front):front;
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples};
+  // Stretched drop and tail adapted from Patch and Sprite Fusion (MIT).
+  function drip(E,part,palette){
+    const C=palette||['#0a1630','#123063','#1b5596','#2a7fc4','#45a9e3','#86d3f5','#cdf1ff','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Drip · Cave pool',72,88,36,78,48,C,
+      {dripSeed:[1],dropHeight:[62],showStone:[1],gravityPx:[760]});
+    const white='#ffffff',origin={origin:'Top left',x:36,y:78};
+    const params={size:62,width:760},bind={size:'dropHeight',width:'gravityPx'};
+    const clock=`t = stepTime
+f = t-.78
+land = .78+sqrt(2*size/width)
+elapsed = t-land`;
+    const paint=(label,count,rule,props)=>particles(label,{count},'dripSeed',params,clock+'\n'+rule,bind,props);
+    function waves(near,echo){
+      const label=(near?'Near':'Far')+(echo?' rebound':' impact');
+      const source=add('particle_emit',label+' origin',[],{...origin,mode:'Array',count:1},null,{seed:'dripSeed'});
+      const pair=echo?source:add('particle_repeat',label+' edges',[source],{repeats:near?3:2});
+      const path=add('particle_rule',label+' expansion',[pair],params,`
+${clock}
+a = elapsed${echo?'-.06-.2':''}
+k = ${echo?'.9*(1-a/.5)':'1.1*(1-a/.75)'}
+r = ${echo?'1.5+9*(1-pow(1-a/.5,3))':'2+17*(1-pow(1-a/.75,3))'}
+rr = r-if(copy==1,2.5,0)
+visible = a>=0 && k>.02 && rr>=.6 && (copy<2 || a<.5)
+speedX = rr
+speedY = a
+velocity = if(copy==2,1,max(6,ceil(rr*tau*1.3)))`,bind);
+      return add('particle_plot',label+' crest',[path],{width:28,amount:near?1:-1,c0:C[4],c1:C[5],c2:C[6],c3:white,lightColor:C[4]},
+        wavePlot(echo?'.9*(1-a/.5)':'1.1*(1-a/.75)',echo?'b = 2':'b = 1',echo?'0':'.4',echo?'.06':'.08'));
+    }
+    let back;
+    if(part!=='front'){
+      const puddle=surface('Puddle and far edge',{size:20,width:28},`
+ry = size*(width/100)
+d = pow(x/size,2)+pow(y/ry,2)
+coatIndex = 1
+coatAlpha = .72*clamp((1-d)*5,0,1)
+rim = floor(-sqrt(1-pow(x/size,2))*ry+.5)
+alpha = abs(x)<size-3 && floor(y)==rim && .95>bayer(screenX,py)
+index = if(abs(x)<size*.5,4,3)`);
+      back=stack('Pond surface',puddle,waves(false,false),waves(false,true));
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const stone=surface('Dripstone and wet seam',{size:62,amount:1,c0:'#141219',c1:'#221f2b',c2:'#34303f',c3:'#4a4558',c4:'#655f74',c5:'#5d6a86',c6:'#9fb6d6',c7:white},`
+z = y+size+14
+under = 7+sin(x*.45)*1.2+sin(x*1.3+1)*.6-abs(x+4)*.12
+base = max(under,14-abs(x)*1.25)
+span = if(x<0,24,22)
+rim = z>base-1 || abs(x)>span-1
+v0 = z/14
+lx = (x+24)/46
+patch = abs(x-9-z*.4)<.5 && v0>.3 && v0<.7
+wet = floor(x)==-1 && z>=7 && z<14
+rock = if(rim || patch,0,if(v0<.25,1,if(z>under && abs(x)<6,if(x<0,4,2),if(lx<.3,4,if(lx<.62,3,2)))))
+index = if(wet,if(floor(z)==12,7,if(floor(z)>11,6,5)),rock)
+alpha = amount && (wet || (z>=0 && z<=base && abs(x)<=span-max(0,3-z)*4))`,{size:'dropHeight',amount:'showStone'});
+    const tip=surface('Swelling bead and pinched neck',{size:62,c7:white},`
+k = stepTime/.78
+r = .7+2.3*k*k
+wob = .15*sin(stepTime*26)*k
+neck = smooth(.82,1,k)*2.5
+z = y+size
+cy = r+neck
+s = (stepTime-.78)/.15
+dx = x/if(k<1,r*(1-wob),1.2*(1-s*.6))
+dy = (z-if(k<1,cy,.8))/if(k<1,r*(1+wob)+.3*k,1+sin(s*pi)*.8)
+d = sqrt(dx*dx+dy*dy)
+glint = k<1 && r>1 && floor(x)==floor(-r*.4) && floor(z)==floor(cy-r*.45)
+stem = k<1 && neck>.2 && floor(x)==0 && z>=0 && floor(z)<=floor(neck)
+alpha = s<1 && (stem || d<=1 || glint)
+tone = if(d>.72,if(dx<0 && dy/d<.3,5,3),if(d<.35 && dx>0,6,4))
+index = if(glint,7,if(d>1,5,if(k<1,tone,4)))`,{size:'dropHeight'});
+    const fall=surface('Falling bead · velocity tail',{...params,c7:white},`
+${clock}
+cy = -size+3+.5*width*f*f
+z = y-cy
+tail = min(5,width*f*.011)
+first = floor(cy-(tail+1))
+last = floor(cy-1.2)
+line = tail>=1 && floor(x)==0 && floor(y)>=first && floor(y)<=last
+spot = floor(x)==-1 && floor(y)==floor(cy-.7)
+shell = x*x+z*z<=1.75*1.75
+core = pow(x+.25,2)+pow(z+.25,2)<=1.15*1.15
+alpha = f>0 && elapsed<0 && (line || shell || core || spot)
+index = if(spot,7,if(core,6,if(shell,4,if((floor(y)-first)/max(1,last-first)<.45,3,5))))`,bind);
+    const splash=paint('Impact and crown',6,`
+a = elapsed
+j = id-3
+height = if(j==0,70,if(j==1,64,90))*a-.5*width*a*a
+visible = a>=0 && if(id<3,a<.06,height>0 && a<.3)
+dx = if(id<3,id-1,if(j==0,-26,if(j==1,24,-6))*a)
+dy = if(id<3,0,-height)
+index = if(id<3,id!=1,a>=.1)`,{shape:'Pixel',c0:white,c1:C[6],intensity:0});
+    const spring=surface('Rebound column',{...params,c7:white},`
+${clock}
+a = elapsed-.06
+height = 52*a-.5*width*.5*a*a*2
+column = floor(x)==0 && floor(y)>=min(-1,floor(-height+1)) && floor(y)<=max(-1,floor(-height+1))
+cap = x*x+pow(y+height,2)<=1.1*1.1
+spot = floor(x)==0 && floor(y)==floor(-height-1)
+alpha = a>0 && height>0 && (column || cap || spot)
+index = if(spot,7,if(cap,6,5))`,bind);
+    const shine=paint('Reflections',2,`
+sh = sin(t*20)<=0
+visible = id==0 || (f>0 && elapsed<0)
+dx = sh-1+id
+dy = if(id,min(4,2+.5*width*f*f*.04),2)
+index = id`,{shape:'Pixel',c0:C[4],c1:C[5],intensity:0});
+    const lamps=paint('Drop and pool light',7,`
+a = elapsed
+r = .7+2.3*pow(t/.78,2)
+g = 1-a*2
+crest = 2+17*(1-pow(1-a/.75,3))
+visible = if(id==0,f<0,if(id==1,f>0 && a<0,if(id==2,a>=0 && a<.06,if(id==3,a>=0,if(id==4,a>=0 && a<.5,1)))))
+dx = if(id==4,cos(2.05)*crest,0)
+dy = if(id==0,-size+r+smooth(.82,1,t/.78)*2.5,if(id==1,-size+3+.5*width*f*f,if(id==2,-1,if(id==4,sin(2.05)*crest*.28,if(id==5,-size+2,0)))))
+scale = if(id==0,4+r*2,if(id==1,6,if(id==2,10,if(id==3,18,if(id==4,3+g*2,if(id==5,8,26))))))/4
+index = if(id==6,2,id==3)
+glow = if(id==0,.14+.14*t/.78,if(id==1,.2,if(id==2,.5*(1-a/.06),if(id==3,.22*(1-clamp(a/.6,0,1)),if(id==4,.35*g,if(id==5,.16,.14))))))`,{shape:'Light',radiusLight:4,c0:C[5],c1:C[4],c2:C[3]});
+    const front=stack('Fall and splash',stone,tip,fall,waves(true,false),splash,spring,waves(true,true),shine,lamps);
+    doc.output=back?stack('Cave pool',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

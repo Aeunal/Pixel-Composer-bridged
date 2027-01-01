@@ -1,0 +1,848 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Drip · Cave pool",
+  "width": 72,
+  "height": 88,
+  "output": 39,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 78,
+        "size": 20,
+        "width": 28,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Puddle and far edge",
+      "field": "ry = size*(width/100)\nd = pow(x/size,2)+pow(y/ry,2)\ncoatIndex = 1\ncoatAlpha = .72*clamp((1-d)*5,0,1)\nrim = floor(-sqrt(1-pow(x/size,2))*ry+.5)\nalpha = abs(x)<size-3 && floor(y)==rim && .95>bayer(screenX,py)\nindex = if(abs(x)<size*.5,4,3)"
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 78,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Far impact origin",
+      "expressions": {
+        "seed": "dripSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Far impact edges"
+    },
+    {
+      "id": 4,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "size": 62,
+        "rate": 1,
+        "width": 760,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Far impact expansion",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\na = elapsed\nk = 1.1*(1-a/.75)\nr = 2+17*(1-pow(1-a/.75,3))\nrr = r-if(copy==1,2.5,0)\nvisible = a>=0 && k>.02 && rr>=.6 && (copy<2 || a<.5)\nspeedX = rr\nspeedY = a\nvelocity = if(copy==2,1,max(6,ceil(rr*tau*1.3)))",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 28,
+        "amount": -1,
+        "intensity": 100,
+        "lightColor": "#45a9e3",
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#cdf1ff",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Far impact crest",
+      "field": "noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1\na = vy\nk = 1.1*(1-a/.75)*(1-copy*.42)\nneed = 1.15-2.3*min(1,k*1.25)\nb = 1\ng = if(copy==2,2.05,progress*tau)\ns = sin(g)\nc = cos(g)\nnear = s>0\nbroken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35\nvisible = copy==2 || (near==(amount>0) && broken>=need)\nlit = k*if(near,1,.7)*(.88-.12*c)\nra = vx+if(copy==2,0,(.4)*noise1(g*2.6+b*1.9+copy,b+11))\ndx = c*ra\ndy = s*ra*(width/100)\nindex = if(copy==2 || (near && copy==0 && a<.08),3,if(lit>.7,2,lit>.38))\nglow = if(copy==0,.3*lit,0)"
+    },
+    {
+      "id": 6,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 78,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Far rebound origin",
+      "expressions": {
+        "seed": "dripSeed"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 62,
+        "rate": 1,
+        "width": 760,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Far rebound expansion",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\na = elapsed-.06-.2\nk = .9*(1-a/.5)\nr = 1.5+9*(1-pow(1-a/.5,3))\nrr = r-if(copy==1,2.5,0)\nvisible = a>=0 && k>.02 && rr>=.6 && (copy<2 || a<.5)\nspeedX = rr\nspeedY = a\nvelocity = if(copy==2,1,max(6,ceil(rr*tau*1.3)))",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 28,
+        "amount": -1,
+        "intensity": 100,
+        "lightColor": "#45a9e3",
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#cdf1ff",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Far rebound crest",
+      "field": "noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1\na = vy\nk = .9*(1-a/.5)*(1-copy*.42)\nneed = 1.15-2.3*min(1,k*1.25)\nb = 2\ng = if(copy==2,2.05,progress*tau)\ns = sin(g)\nc = cos(g)\nnear = s>0\nbroken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35\nvisible = copy==2 || (near==(amount>0) && broken>=need)\nlit = k*if(near,1,.7)*(.88-.12*c)\nra = vx+if(copy==2,0,(0)*noise1(g*2.6+b*1.9+copy,b+11))\ndx = c*ra\ndy = s*ra*(width/100)\nindex = if(copy==2 || (near && copy==0 && a<.06),3,if(lit>.7,2,lit>.38))\nglow = if(copy==0,.3*lit,0)"
+    },
+    {
+      "id": 9,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pond surface"
+    },
+    {
+      "id": 10,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        9,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pond surface"
+    },
+    {
+      "id": 11,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 78,
+        "size": 62,
+        "width": 34,
+        "rate": 3,
+        "amount": 1,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#221f2b",
+        "c2": "#34303f",
+        "c3": "#4a4558",
+        "c4": "#655f74",
+        "c5": "#5d6a86",
+        "c6": "#9fb6d6",
+        "c7": "#ffffff"
+      },
+      "label": "Dripstone and wet seam",
+      "field": "z = y+size+14\nunder = 7+sin(x*.45)*1.2+sin(x*1.3+1)*.6-abs(x+4)*.12\nbase = max(under,14-abs(x)*1.25)\nspan = if(x<0,24,22)\nrim = z>base-1 || abs(x)>span-1\nv0 = z/14\nlx = (x+24)/46\npatch = abs(x-9-z*.4)<.5 && v0>.3 && v0<.7\nwet = floor(x)==-1 && z>=7 && z<14\nrock = if(rim || patch,0,if(v0<.25,1,if(z>under && abs(x)<6,if(x<0,4,2),if(lx<.3,4,if(lx<.62,3,2)))))\nindex = if(wet,if(floor(z)==12,7,if(floor(z)>11,6,5)),rock)\nalpha = amount && (wet || (z>=0 && z<=base && abs(x)<=span-max(0,3-z)*4))",
+      "expressions": {
+        "size": "dropHeight",
+        "amount": "showStone"
+      }
+    },
+    {
+      "id": 12,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 78,
+        "size": 62,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Swelling bead and pinched neck",
+      "field": "k = stepTime/.78\nr = .7+2.3*k*k\nwob = .15*sin(stepTime*26)*k\nneck = smooth(.82,1,k)*2.5\nz = y+size\ncy = r+neck\ns = (stepTime-.78)/.15\ndx = x/if(k<1,r*(1-wob),1.2*(1-s*.6))\ndy = (z-if(k<1,cy,.8))/if(k<1,r*(1+wob)+.3*k,1+sin(s*pi)*.8)\nd = sqrt(dx*dx+dy*dy)\nglint = k<1 && r>1 && floor(x)==floor(-r*.4) && floor(z)==floor(cy-r*.45)\nstem = k<1 && neck>.2 && floor(x)==0 && z>=0 && floor(z)<=floor(neck)\nalpha = s<1 && (stem || d<=1 || glint)\ntone = if(d>.72,if(dx<0 && dy/d<.3,5,3),if(d<.35 && dx>0,6,4))\nindex = if(glint,7,if(d>1,5,if(k<1,tone,4)))",
+      "expressions": {
+        "size": "dropHeight"
+      }
+    },
+    {
+      "id": 13,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 78,
+        "size": 62,
+        "width": 760,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Falling bead · velocity tail",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\ncy = -size+3+.5*width*f*f\nz = y-cy\ntail = min(5,width*f*.011)\nfirst = floor(cy-(tail+1))\nlast = floor(cy-1.2)\nline = tail>=1 && floor(x)==0 && floor(y)>=first && floor(y)<=last\nspot = floor(x)==-1 && floor(y)==floor(cy-.7)\nshell = x*x+z*z<=1.75*1.75\ncore = pow(x+.25,2)+pow(z+.25,2)<=1.15*1.15\nalpha = f>0 && elapsed<0 && (line || shell || core || spot)\nindex = if(spot,7,if(core,6,if(shell,4,if((floor(y)-first)/max(1,last-first)<.45,3,5))))",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 6,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 78,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Impact and crown · spawn",
+      "expressions": {
+        "seed": "dripSeed"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": 62,
+        "rate": 1,
+        "width": 760,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Impact and crown · path",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\n\na = elapsed\nj = id-3\nheight = if(j==0,70,if(j==1,64,90))*a-.5*width*a*a\nvisible = a>=0 && if(id<3,a<.06,height>0 && a<.3)\ndx = if(id<3,id-1,if(j==0,-26,if(j==1,24,-6))*a)\ndy = if(id<3,0,-height)\nindex = if(id<3,id!=1,a>=.1)",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#cdf1ff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Impact and crown",
+      "screenDither": true
+    },
+    {
+      "id": 17,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 36,
+        "originY": 78,
+        "size": 62,
+        "width": 760,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Rebound column",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\na = elapsed-.06\nheight = 52*a-.5*width*.5*a*a*2\ncolumn = floor(x)==0 && floor(y)>=min(-1,floor(-height+1)) && floor(y)<=max(-1,floor(-height+1))\ncap = x*x+pow(y+height,2)<=1.1*1.1\nspot = floor(x)==0 && floor(y)==floor(-height-1)\nalpha = a>0 && height>0 && (column || cap || spot)\nindex = if(spot,7,if(cap,6,5))",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 78,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Reflections · spawn",
+      "expressions": {
+        "seed": "dripSeed"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "size": 62,
+        "rate": 1,
+        "width": 760,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Reflections · path",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\n\nsh = sin(t*20)<=0\nvisible = id==0 || (f>0 && elapsed<0)\ndx = sh-1+id\ndy = if(id,min(4,2+.5*width*f*f*.04),2)\nindex = id",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Reflections",
+      "screenDither": true
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 7,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 78,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Drop and pool light · spawn",
+      "expressions": {
+        "seed": "dripSeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 62,
+        "rate": 1,
+        "width": 760,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Drop and pool light · path",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\n\na = elapsed\nr = .7+2.3*pow(t/.78,2)\ng = 1-a*2\ncrest = 2+17*(1-pow(1-a/.75,3))\nvisible = if(id==0,f<0,if(id==1,f>0 && a<0,if(id==2,a>=0 && a<.06,if(id==3,a>=0,if(id==4,a>=0 && a<.5,1)))))\ndx = if(id==4,cos(2.05)*crest,0)\ndy = if(id==0,-size+r+smooth(.82,1,t/.78)*2.5,if(id==1,-size+3+.5*width*f*f,if(id==2,-1,if(id==4,sin(2.05)*crest*.28,if(id==5,-size+2,0)))))\nscale = if(id==0,4+r*2,if(id==1,6,if(id==2,10,if(id==3,18,if(id==4,3+g*2,if(id==5,8,26))))))/4\nindex = if(id==6,2,id==3)\nglow = if(id==0,.14+.14*t/.78,if(id==1,.2,if(id==2,.5*(1-a/.06),if(id==3,.22*(1-clamp(a/.6,0,1)),if(id==4,.35*g,if(id==5,.16,.14))))))",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#86d3f5",
+        "c1": "#45a9e3",
+        "c2": "#2a7fc4",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Drop and pool light",
+      "screenDither": true
+    },
+    {
+      "id": 24,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 78,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Near impact origin",
+      "expressions": {
+        "seed": "dripSeed"
+      }
+    },
+    {
+      "id": 25,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "repeats": 3
+      },
+      "label": "Near impact edges"
+    },
+    {
+      "id": 26,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "size": 62,
+        "rate": 1,
+        "width": 760,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Near impact expansion",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\na = elapsed\nk = 1.1*(1-a/.75)\nr = 2+17*(1-pow(1-a/.75,3))\nrr = r-if(copy==1,2.5,0)\nvisible = a>=0 && k>.02 && rr>=.6 && (copy<2 || a<.5)\nspeedX = rr\nspeedY = a\nvelocity = if(copy==2,1,max(6,ceil(rr*tau*1.3)))",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 27,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 28,
+        "amount": 1,
+        "intensity": 100,
+        "lightColor": "#45a9e3",
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#cdf1ff",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Near impact crest",
+      "field": "noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1\na = vy\nk = 1.1*(1-a/.75)*(1-copy*.42)\nneed = 1.15-2.3*min(1,k*1.25)\nb = 1\ng = if(copy==2,2.05,progress*tau)\ns = sin(g)\nc = cos(g)\nnear = s>0\nbroken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35\nvisible = copy==2 || (near==(amount>0) && broken>=need)\nlit = k*if(near,1,.7)*(.88-.12*c)\nra = vx+if(copy==2,0,(.4)*noise1(g*2.6+b*1.9+copy,b+11))\ndx = c*ra\ndy = s*ra*(width/100)\nindex = if(copy==2 || (near && copy==0 && a<.08),3,if(lit>.7,2,lit>.38))\nglow = if(copy==0,.3*lit,0)"
+    },
+    {
+      "id": 28,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 36,
+        "y": 78,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Near rebound origin",
+      "expressions": {
+        "seed": "dripSeed"
+      }
+    },
+    {
+      "id": 29,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        28
+      ],
+      "p": {
+        "size": 62,
+        "rate": 1,
+        "width": 760,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Near rebound expansion",
+      "field": "t = stepTime\nf = t-.78\nland = .78+sqrt(2*size/width)\nelapsed = t-land\na = elapsed-.06-.2\nk = .9*(1-a/.5)\nr = 1.5+9*(1-pow(1-a/.5,3))\nrr = r-if(copy==1,2.5,0)\nvisible = a>=0 && k>.02 && rr>=.6 && (copy<2 || a<.5)\nspeedX = rr\nspeedY = a\nvelocity = if(copy==2,1,max(6,ceil(rr*tau*1.3)))",
+      "expressions": {
+        "size": "dropHeight",
+        "width": "gravityPx"
+      }
+    },
+    {
+      "id": 30,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 28,
+        "amount": 1,
+        "intensity": 100,
+        "lightColor": "#45a9e3",
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#cdf1ff",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Near rebound crest",
+      "field": "noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1\na = vy\nk = .9*(1-a/.5)*(1-copy*.42)\nneed = 1.15-2.3*min(1,k*1.25)\nb = 2\ng = if(copy==2,2.05,progress*tau)\ns = sin(g)\nc = cos(g)\nnear = s>0\nbroken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35\nvisible = copy==2 || (near==(amount>0) && broken>=need)\nlit = k*if(near,1,.7)*(.88-.12*c)\nra = vx+if(copy==2,0,(0)*noise1(g*2.6+b*1.9+copy,b+11))\ndx = c*ra\ndy = s*ra*(width/100)\nindex = if(copy==2 || (near && copy==0 && a<.06),3,if(lit>.7,2,lit>.38))\nglow = if(copy==0,.3*lit,0)"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        11,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 32,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        31,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 33,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        32,
+        27
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 34,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        33,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 35,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        34,
+        17
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 36,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        35,
+        30
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 37,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        36,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 38,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        37,
+        23
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Fall and splash"
+    },
+    {
+      "id": 39,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        10,
+        38
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Cave pool"
+    }
+  ],
+  "frames": 48,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "dripSeed": [
+      1
+    ],
+    "dropHeight": [
+      62
+    ],
+    "showStone": [
+      1
+    ],
+    "gravityPx": [
+      760
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 36,
+      "y": 78
+    }
+  ]
+}

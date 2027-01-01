@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "water/drip":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"height":62,"source":true,"seed":1},
     "water/ripples":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"seed":2},
     "pickups/loot-beam":{"palette":["#140a24","#2c1250","#4b1d86","#7330c0","#a050f0","#c890ff","#ecd4ff","#ffffff"],"seed":4},
     "pickups/crystal-shard":{"palette":["#1a0a04","#3e1606","#702a08","#a8480c","#e07818","#ffa838","#ffd890","#ffffff"],"seed":8},
@@ -30,6 +31,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'water/drip':(part,palette)=>G.drip(E,part,palette),
     'water/ripples':(part,palette)=>G.ripples(E,part,palette),
     'pickups/loot-beam':(part,palette)=>G.loot(E,part,palette),
     'pickups/crystal-shard':(part,palette)=>G.shard(E,part,palette),
@@ -51,6 +53,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'water/drip':{example:'Drip · Cave pool',inputs:{seed:'dripSeed',height:'dropHeight',source:'showStone'},evidence:'48 frames at 30 fps. Height, optional source, falling bead and two independent splashes.'},
     'water/ripples':{example:'Ripples · Still water',inputs:{seed:'rippleSeed'},evidence:'60 frames at 30 fps. Translucent surface with plotted wave crests, a falling bead and glints.'},
     'pickups/loot-beam':{example:'Loot Beam · Rarity light',inputs:{seed:'lootSeed'},evidence:'72 frames at 30 fps. Beam, floor waves, moving motes and editable sword stamps.'},
     'pickups/crystal-shard':{example:'Crystal Shard · Rising fracture',inputs:{seed:'shardSeed'},evidence:'96 frames at 30 fps. Convex cuts, projected cracks, two orbits and light.'},
@@ -164,6 +167,11 @@ const FxReview=(()=>{
       const value=key==='length'?length:key==='seed'?seed:undefined;
       const v=value??(binding[key]?doc.variables?.[binding[key]]?.[0]:undefined);
       if(v===undefined)continue;
+      if(typeof meta.options?.[key]==='boolean'){
+        if(v!==0&&v!==1)throw Error('Use 0 or 1 for '+key);
+        options[key]=!!v;
+        continue;
+      }
       const max=key==='seed'?999999:key==='speed'?Math.max(512,Math.ceil(meta.options?.speed*1.75)):512;
       if(!Number.isSafeInteger(v)||typeof meta.options?.[key]!=='number'||v<(key==='seed'?0:1)||v>max)
         throw Error('Unsupported reference '+key+' or value outside '+(key==='seed'?'0–999999':'1–'+max)+'. Check search_pixelfx defaults.');
@@ -287,7 +295,10 @@ const FxReview=(()=>{
     if(!Object.hasOwn(factories,id))return null;
     const {inputs,colors={palette:8}}=verified[id],tints={};
     for(const [key,v] of Object.entries(options)){
-      if(Object.hasOwn(inputs,key))continue;
+      if(Object.hasOwn(inputs,key)){
+        if(typeof defaults[id][key]==='boolean'&&typeof v!=='boolean')return null;
+        continue;
+      }
       const count=colors[key];
       if(!Object.hasOwn(colors,key)||!validTint(v,count))return null;
       tints[key]=count===1?v:Array.from({length:count},(_,i)=>v[Math.round(i*(v.length-1)/(count-1))]);
@@ -296,7 +307,7 @@ const FxReview=(()=>{
     for(const [k,v] of Object.entries(options)){
       if(k==='palette')doc.fxPalette=v.slice();
       else if(Object.hasOwn(colors,k))(doc.fxTints??={})[k]=structuredClone(v);
-      else doc.variables[inputs[k]]=[v];
+      else doc.variables[inputs[k]]=[typeof v==='boolean'?Number(v):v];
     }
     return doc;
   }
@@ -339,10 +350,11 @@ const FxReview=(()=>{
   }
   function sourceControls(doc,id,part){
     if(!Object.hasOwn(defaults,id)||!['front','back'].includes(part)||keyFor(doc)!==id)return null;
-    const base=defaults[id],ranges={},swatches={},opts={},spec=verified[id];
+    const base=defaults[id],ranges={},switches={},swatches={},opts={},spec=verified[id];
     for(const [key,range] of Object.entries(S.numbers(base)))ranges[spec.inputs[key]]=range;
     for(const [key,value] of Object.entries(base)){
       if(typeof value==='number')continue;
+      if(typeof value==='boolean'){switches[spec.inputs[key]]=key;continue;}
       const v=key==='palette'?doc.fxPalette:doc.fxTints?.[key];
       if(validTint(v,Array.isArray(value)?value.length:1))opts[key]=structuredClone(v);
       swatches[key]=structuredClone(opts[key]??value);
@@ -373,7 +385,7 @@ const FxReview=(()=>{
       previous=next;
       return true;
     }
-    return {ranges,swatches,tint};
+    return {ranges,switches,swatches,tint};
   }
   return {fits,canOpen,examples,sourceControls,nativeLayer,template,recipe,example:id=>recipe(id),search,open,scan,picture,diff,keyFor,verified,matches,map,channels,record,revision:index.revision};
 })();

@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.52.0
+## Composer Preview 0.53.0
+
+[Drip](examples/Drip.pcm.json) adds the **Show stone** switch and **Drop height** slider to Graph inputs on its front layer. Each pass fits the 32-node budget separately. The combined example needs 39 nodes.
 
 [Ripples](examples/Ripples.pcm.json) adds editable water shading and a [Parametric plot](PARTICLES.md#parametric-plot) for tracing curves with individual pixels and light.
 

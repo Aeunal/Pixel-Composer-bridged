@@ -20,6 +20,6 @@ test('low RAM keeps small layers editable without opening oversized combined gra
       a.equal(doc.tracks.find(c=>c.role==='front').kind,'fx');
       a.ok(doc.tracks.some(c=>c.kind==='graph'&&c.fxRole==='back'));
     }
-    if(id==='pickups/potion'||id==='pickups/loot-beam')a.ok(doc.tracks.every(c=>c.kind==='graph'));
+    if(id==='pickups/potion'||id==='pickups/loot-beam'||id==='water/drip')a.ok(doc.tracks.every(c=>c.kind==='graph'));
   }
 });
