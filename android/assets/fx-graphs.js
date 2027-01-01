@@ -1985,6 +1985,27 @@ glow = if(id==0,.14+.14*t/.78,if(id==1,.2,if(id==2,.5*(1-a/.06),if(id==3,.22*(1-
     doc.output=back?stack('Cave pool',back,front):front;
     return doc;
   }
+  function sparkStreaks(add,rule,spark,inks){
+    const flying=add('particle_bounce','Spark drag and rebound',[spark],{ticks:120,gravityScale:45,dragX:220,dragY:220,threshold:0,chance:100,bounce:45,skid:70,scatter:0},null,{floorY:'floorPx'});
+    const ends=add('particle_repeat','Head and tail',[flying],{repeats:2});
+    const strokes=rule('Velocity streaks',ends,`
+k = 1-progress
+v = hypot(vx,vy)
+len = min(9,1+v*.022)
+d = len*if(copy,.45,1)
+dx = -vx/v*d
+dy = -vy/v*d
+endX = vx/v*len*if(copy,.45,.6)
+endY = vy/v*len*if(copy,.45,.6)
+index = if(copy==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2)))`);
+    const lines=add('particle_paint','Two-tone streaks',[strokes],{...inks,shape:'Line'});
+    const heat=rule('Cooling sparks',flying,`
+k = 1-progress
+index = if(k>.6,0,if(k>.3,1,2))
+glow = .45*k`);
+    const halos=add('particle_paint','Spark light',[heat],{...inks,shape:'Light',intensity:100,radiusLight:3});
+    return {lines,halos};
+  }
   // Hit Spark (Patch and Sprite Fusion, MIT). The first six draws set
   // the tilt and ray lengths. Sparks consume draws 6–43, then debris 44–79.
   function hit(E,part,palette){
@@ -2007,25 +2028,8 @@ speedX = cos(a)*v
 speedY = sin(a)*v-40
 lifeSeconds = .25+(.45-.25)*rngAt(seed,j+2)
 delaySeconds = if(id>6,.01+(.03-.01)*rngAt(seed,j+3),0)`);
-    const flying=add('particle_bounce','Spark drag and rebound',[spark],{ticks:120,gravityScale:45,dragX:220,dragY:220,threshold:0,chance:100,bounce:45,skid:70,scatter:0},null,{floorY:'floorPx'});
-    const ends=add('particle_repeat','Head and tail',[flying],{repeats:2});
-    const strokes=rule('Velocity streaks',ends,`
-k = 1-progress
-v = hypot(vx,vy)
-len = min(9,1+v*.022)
-d = len*if(copy,.45,1)
-dx = -vx/v*d
-dy = -vy/v*d
-endX = vx/v*len*if(copy,.45,.6)
-endY = vy/v*len*if(copy,.45,.6)
-index = if(copy==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2)))`);
     const inks={c0:C[6],c1:C[5],c2:C[4],c3:C[2]};
-    const lines=add('particle_paint','Two-tone streaks',[strokes],{...inks,shape:'Line'});
-    const heat=rule('Cooling sparks',flying,`
-k = 1-progress
-index = if(k>.6,0,if(k>.3,1,2))
-glow = .45*k`);
-    const halos=add('particle_paint','Spark light',[heat],{...inks,shape:'Light',intensity:100,radiusLight:3});
+    const {lines,halos}=sparkStreaks(add,rule,spark,inks);
     const chips=rule('Hot fragments',emitter('Chip births',6,'Burst'),`
 j = 44+6*id
 a = rate/1000+(-1.1+1.6*rngAt(seed,j))-.3
@@ -2100,6 +2104,181 @@ glow = .25*k`);
     doc.output=stack('Sparks and impact',lines,halos,grit,cross,gem,flash,shaft,after);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit};
+  // Parry (Patch and Sprite Fusion, MIT). Keep the three radial passes
+  // separate in sample order so the white inner facets paint last.
+  function parry(E,part,palette){
+    const C=palette||['#2a1a08','#6a4410','#b07a1a','#e8b030','#ffe066','#fff6c4','#ffffff'];
+    const white='#ffffff',seed='parrySeed',origin={origin:'Top left',x:100,y:96,life:1000,variation:0};
+    const {doc,particles,stack,add,surface}=build(E,'Parry · Blade clash',200,112,100,96,30,C,
+      {parrySeed:[11],clashHeight:[30],floorPx:[0]});
+    doc.loop=false;
+    const params={size:30},bindings={size:'clashHeight'};
+    const emitter=(name,count,mode='Array')=>add('particle_emit',name,[],{...origin,count,mode},null,{seed});
+    const rule=(name,src,code)=>add('particle_rule',name,[src],params,code,bindings);
+    const paint=(name,count,code,props)=>particles(name,{count},seed,params,code,bindings,props);
+    const plot=(name,path,colors,code)=>{
+      const id=add('particle_plot',name,[path],{...colors,...params},code,bindings);
+      doc.nodes[id-1].screenDither=true;
+      return id;
+    };
+    const phase=`u0 = (stepTime-.03)/.36
+r = 8+24*(1-pow(1-u0,3))
+brk = smooth(.15,.6,u0)`;
+    const arc=`${phase}
+j = 16+id*3
+span = tau/6*(1-(.55+.25*rngAt(seed,j+1))*brk)+.02
+rr = r*(1+(.1+(.35-.1)*rngAt(seed,j+2))*brk)`;
+    const radii=rule('Expanding arcs',emitter('Six fragments',6),`
+${arc}
+visible = u0>=0 && u0<1
+dy = -size
+velocity = (max(4,ceil(rr*span*1.8))+1)*6`);
+    const arcs=plot('Broken edges',radii,{c0:C[2],c1:C[3],c2:C[4],c3:C[5],c4:C[6]},`
+${arc}
+n = round(progress*count)
+u = floor(n/6)/(count/6-1)
+a = id/6*tau+(-.1+.2*rngAt(seed,j))+(u-.5)*span
+th = max(1,2.6*pow(1-u0,1.2))
+w0 = max(.5,th*(1-brk*pow(abs(2*u-1),1.6)))
+off = -w0/2+(n%6)*.5
+dx = cos(a)*(rr+off)
+dy = sin(a)*(rr+off)
+visible = off<=w0/2+.01 && y+dy<0
+i = if(u0<.15,4,if(u0<.35,3,if(u0<.6,2,1)))
+index = if(off>-.26,i,max(0,i-2))
+alpha = if(u0<.6,1,(1-u0)/.4)`);
+    const ring=surface('Ring glow',params,`
+${phase}
+d = abs(hypot(x,y+size)-r)/5
+index = 0
+alpha = 0
+emitIndex = 4
+emitPower = if(u0>=0 && u0<.5 && d<1,(1-d)*(1-d)*(.3*(1-u0/.5)),0)`,bindings);
+    const spark=rule('Twin spray',emitter('Fan births',24,'Burst'),`
+j = 36+id*5+max(0,id-18)
+side = if(id%2,1,-1)
+a = -pi/2+side*(.3+rngAt(seed,j))
+v = 130+160*rngAt(seed,j+1)
+dx = side*(1+2*rngAt(seed,j+2))
+dy = -size
+speedX = cos(a)*v
+speedY = sin(a)*v
+lifeSeconds = .45+(.85-.45)*rngAt(seed,j+3)
+delaySeconds = if(id>17,.02+(.07-.02)*rngAt(seed,j+4),0)`);
+    const {lines,halos}=sparkStreaks(add,rule,spark,{c0:C[4],c1:C[4],c2:C[3],c3:C[2]});
+    const launch=rule('Mote scatter',emitter('Mote births',8,'Burst'),`
+j = 162+id*6
+a = rngAt(seed,j)*tau
+v = 40+70*rngAt(seed,j+1)
+dy = -size
+speedX = cos(a)*v
+speedY = sin(a)*v-20
+lifeSeconds = .3+(.55-.3)*rngAt(seed,j+2)
+delaySeconds = .04*rngAt(seed,j+4)`);
+    const flight=add('particle_bounce','Air resistance',[launch],{ticks:120,gravity:0,dragX:60,dragY:60,floorY:2048});
+    const ends=add('particle_repeat','Mote tips',[flight],{repeats:2});
+    const trail=rule('Fading streaks',ends,`
+v = hypot(vx,vy)
+len = min(16,.5+v*.026)*.6
+d = len*if(copy,.4,1)
+dx = -vx/v*d
+dy = -vy/v*d
+endX = vx/v*len*if(copy,.4,.65)
+endY = vy/v*len*if(copy,.4,.65)
+alpha = min(1,(1-progress)/.35)
+index = copy*2+(rngAt(seed,165+6*id)>=.5)`);
+    const dim=c=>'#'+[1,3,5].map(i=>Math.floor(parseInt(c.slice(i,i+2),16)*.55).toString(16).padStart(2,'0')).join('');
+    const motes=add('particle_paint','Pale slivers',[trail],{shape:'Line',c0:dim(C[5]),c1:dim(C[6]),c2:C[5],c3:C[6]});
+    doc.nodes[motes-1].screenDither=true;
+    const warmth=rule('Mote heat',flight,`
+index = rngAt(seed,165+id*6)>=.5
+scale = 3.1
+glow = .4*(1-progress)`);
+    const hot=add('particle_paint','Mote glow',[warmth],{shape:'Light',radiusLight:1,intensity:100,c0:C[5],c1:C[6]});
+    const stars=rule('Delayed stars',emitter('Star births',3,'Burst'),`
+j = 210+id*6
+a = rngAt(seed,j)*tau
+d = 12+14*rngAt(seed,j+1)
+dx = cos(a)*d
+dy = -size+sin(a)*d
+speedY = -3
+accelY = -5
+lifeSeconds = .22+(.34-.22)*rngAt(seed,j+2)
+delaySeconds = .1+(.3-.1)*rngAt(seed,j+4)`);
+    const rising=add('particle_bounce','Gentle lift',[stars],{ticks:120,gravity:0,dragX:160,dragY:160,floorY:2048});
+    const blink=rule('Star twinkle',rising,`
+j = 210+id*6
+s = rngAt(seed,j+5)*100
+tw = .6+.4*sin(stepTime*(8+s%5)+s)
+k = 1-progress
+scale = (1.6+rngAt(seed,j+3))*tw*min(1,k*3)
+index = 0
+glow = .5*k*tw`);
+    const gleam=add('particle_paint','Falling stars',[blink],{shape:'Star',radius:1,intensity:100,c0:white,c1:'#bfbfbf'});
+    const metal=rule('Blade angles',emitter('Opposing blades',2),`
+visible = stepTime<.058
+dy = -size
+speedX = if(id,pi+.62,-.62)+(-.08+.16*rngAt(seed,34+id))
+speedY = if(stepTime<.025,26,32)
+velocity = 4*if(stepTime<.025,26,32)+1`);
+    const blades=plot('Crossing blades',metal,{c0:white,c1:C[5],c2:C[4]},`
+d = -vy+round(progress*count)*.5
+q = abs(d)/vy
+dx = cos(vx)*d
+dy = sin(vx)*d
+index = if(q<.4,0,if(q<.75,1,2))
+alpha = if(q<.6,1,if(stepTime<.025,1,.6)*(1.3-q))`);
+    const shafts=rule('Blade spans',metal,`
+dx = -cos(vx)*vy
+dy = -sin(vx)*vy
+endX = -2*dx
+endY = -2*dy
+index = 0
+glow = .35*if(stepTime<.025,1,.6)`);
+    const edge=add('particle_paint','Edge shine',[shafts],{shape:'Light segment',radiusLight:4,intensity:100,c0:C[5]});
+    const timing=`a0 = stepTime<.025
+a1 = stepTime<.058
+sc = if(a0,1,if(a1,1.25,1.4))
+th = if(a0,1,if(a1,.65,.3))`;
+    const spokes=rule('Rim, body and core',emitter('Star passes',24),`
+${timing}
+i = id%8
+dy = -size
+visible = stepTime<.092
+speedY = i*pi/4+(-.04+.08*rngAt(seed,i*2))
+l0 = if(i%2,6,if(i%4,14,19))+if(i%2,2,3)*rngAt(seed,i*2+1)
+speedX = l0*sc
+velocity = (floor(l0*sc*2)+1)*13`);
+    const star=plot('Star facets',spokes,{c0:C[2],c1:C[4],c2:C[5],c3:C[6],c4:white},`
+${timing}
+n = round(progress*count)
+pass = floor(id/8)
+d = floor(n/13)*.5
+w0 = if(id%2,1.2,2.2)*th*(1-d/vx)*min(1,.5+d/3)
+half = if(pass==0,w0+.8,if(pass==1,w0,w0*.45))
+off = -half+(n%13)*.5
+visible = off<=half && (pass<2 || d<=vx*.55)
+dx = cos(vy)*d-sin(vy)*off
+dy = sin(vy)*d+cos(vy)*off
+tone = if(pass==0,0,if(pass==1,if(d<vx*.35,2,1),3))
+index = if(a0,if(tone,4,1),tone+(a1 && tone>0))`);
+    const core=surface('Solid heart',{...params,c7:white},`
+${timing}
+r = if(a1,2.6,2)*sc*sqrt(th)
+d = x*x+pow(y+size,2)
+index = if(a0,7,if(a1,7,6)-(d>r*r))
+alpha = stepTime<.092 && d<=pow(r+.8,2)`,bindings);
+    const lights=paint('Clash and afterglow',4,`
+dy = -size
+k = 1-stepTime/if(id==2,.4,.08)
+pop = exp(-stepTime/.05)
+visible = if(id<2,pop>.02,k>0)
+scale = if(id<2,if(id,10,30),if(id==2,60,22)*(.55+.45*k))/8
+index = id%2
+glow = if(id<2,if(id,.4,.5)*pop,if(id==2,.65,.8)*k*k)`,{shape:'Light',radiusLight:8,c0:C[4],c1:white});
+    doc.output=stack('Blade clash',arcs,ring,lines,halos,motes,hot,gleam,blades,edge,star,core,lights);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

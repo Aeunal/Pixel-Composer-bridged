@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.54.0
+## Composer Preview 0.55.0
+
+[Parry](examples/Parry.pcm.json) exposes the two blade edges, expanding arcs, three-pass flash, sparks and rising stars. Adjust the **Clash height** slider on its slideshow layer.
 
 [Hit Spark](examples/Hit-Spark.pcm.json) fits 32 nodes. Change **Hit aim** or **Strike height** in Graph inputs. Use [Floor collision](PARTICLES.md#floor-collision) to make the chips skid or bounce.
 

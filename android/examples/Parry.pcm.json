@@ -1,0 +1,1024 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Parry · Blade clash",
+  "width": 200,
+  "height": 112,
+  "output": 48,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 6,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 100,
+        "y": 96,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1000,
+        "variation": 0
+      },
+      "label": "Six fragments",
+      "expressions": {
+        "seed": "parrySeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Expanding arcs",
+      "field": "u0 = (stepTime-.03)/.36\nr = 8+24*(1-pow(1-u0,3))\nbrk = smooth(.15,.6,u0)\nj = 16+id*3\nspan = tau/6*(1-(.55+.25*rngAt(seed,j+1))*brk)+.02\nrr = r*(1+(.1+(.35-.1)*rngAt(seed,j+2))*brk)\nvisible = u0>=0 && u0<1\ndy = -size\nvelocity = (max(4,ceil(rr*span*1.8))+1)*6",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "samples": 96,
+        "size": 30,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#b07a1a",
+        "c1": "#e8b030",
+        "c2": "#ffe066",
+        "c3": "#fff6c4",
+        "c4": "#ffffff",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Broken edges",
+      "field": "u0 = (stepTime-.03)/.36\nr = 8+24*(1-pow(1-u0,3))\nbrk = smooth(.15,.6,u0)\nj = 16+id*3\nspan = tau/6*(1-(.55+.25*rngAt(seed,j+1))*brk)+.02\nrr = r*(1+(.1+(.35-.1)*rngAt(seed,j+2))*brk)\nn = round(progress*count)\nu = floor(n/6)/(count/6-1)\na = id/6*tau+(-.1+.2*rngAt(seed,j))+(u-.5)*span\nth = max(1,2.6*pow(1-u0,1.2))\nw0 = max(.5,th*(1-brk*pow(abs(2*u-1),1.6)))\noff = -w0/2+(n%6)*.5\ndx = cos(a)*(rr+off)\ndy = sin(a)*(rr+off)\nvisible = off<=w0/2+.01 && y+dy<0\ni = if(u0<.15,4,if(u0<.35,3,if(u0<.6,2,1)))\nindex = if(off>-.26,i,max(0,i-2))\nalpha = if(u0<.6,1,(1-u0)/.4)",
+      "expressions": {
+        "size": "clashHeight"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 4,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 100,
+        "originY": 96,
+        "size": 30,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#2a1a08",
+        "c1": "#6a4410",
+        "c2": "#b07a1a",
+        "c3": "#e8b030",
+        "c4": "#ffe066",
+        "c5": "#fff6c4",
+        "c6": "#ffffff",
+        "c7": "#ffffff"
+      },
+      "label": "Ring glow",
+      "field": "u0 = (stepTime-.03)/.36\nr = 8+24*(1-pow(1-u0,3))\nbrk = smooth(.15,.6,u0)\nd = abs(hypot(x,y+size)-r)/5\nindex = 0\nalpha = 0\nemitIndex = 4\nemitPower = if(u0>=0 && u0<.5 && d<1,(1-d)*(1-d)*(.3*(1-u0/.5)),0)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Burst",
+        "count": 24,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 100,
+        "y": 96,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1000,
+        "variation": 0
+      },
+      "label": "Fan births",
+      "expressions": {
+        "seed": "parrySeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Twin spray",
+      "field": "j = 36+id*5+max(0,id-18)\nside = if(id%2,1,-1)\na = -pi/2+side*(.3+rngAt(seed,j))\nv = 130+160*rngAt(seed,j+1)\ndx = side*(1+2*rngAt(seed,j+2))\ndy = -size\nspeedX = cos(a)*v\nspeedY = sin(a)*v\nlifeSeconds = .45+(.85-.45)*rngAt(seed,j+3)\ndelaySeconds = if(id>17,.02+(.07-.02)*rngAt(seed,j+4),0)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_bounce",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "ticks": 120,
+        "gravity": 950,
+        "gravityScale": 45,
+        "dragX": 220,
+        "dragY": 220,
+        "floorY": 0,
+        "inset": 25,
+        "threshold": 0,
+        "chance": 100,
+        "bounce": 45,
+        "skid": 70,
+        "scatter": 0,
+        "rest": 500,
+        "offset": 0
+      },
+      "label": "Spark drag and rebound",
+      "expressions": {
+        "floorY": "floorPx"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Head and tail"
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Velocity streaks",
+      "field": "k = 1-progress\nv = hypot(vx,vy)\nlen = min(9,1+v*.022)\nd = len*if(copy,.45,1)\ndx = -vx/v*d\ndy = -vy/v*d\nendX = vx/v*len*if(copy,.45,.6)\nendY = vy/v*len*if(copy,.45,.6)\nindex = if(copy==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2)))",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffe066",
+        "c1": "#ffe066",
+        "c2": "#e8b030",
+        "c3": "#b07a1a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Two-tone streaks"
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Cooling sparks",
+      "field": "k = 1-progress\nindex = if(k>.6,0,if(k>.3,1,2))\nglow = .45*k",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffe066",
+        "c1": "#ffe066",
+        "c2": "#e8b030",
+        "c3": "#b07a1a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Spark light"
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Burst",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 100,
+        "y": 96,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1000,
+        "variation": 0
+      },
+      "label": "Mote births",
+      "expressions": {
+        "seed": "parrySeed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Mote scatter",
+      "field": "j = 162+id*6\na = rngAt(seed,j)*tau\nv = 40+70*rngAt(seed,j+1)\ndy = -size\nspeedX = cos(a)*v\nspeedY = sin(a)*v-20\nlifeSeconds = .3+(.55-.3)*rngAt(seed,j+2)\ndelaySeconds = .04*rngAt(seed,j+4)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_bounce",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "ticks": 120,
+        "gravity": 0,
+        "gravityScale": 100,
+        "dragX": 60,
+        "dragY": 60,
+        "floorY": 2048,
+        "inset": 25,
+        "threshold": 130,
+        "chance": 40,
+        "bounce": 25,
+        "skid": 50,
+        "scatter": 10,
+        "rest": 500,
+        "offset": 0
+      },
+      "label": "Air resistance"
+    },
+    {
+      "id": 16,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Mote tips"
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Fading streaks",
+      "field": "v = hypot(vx,vy)\nlen = min(16,.5+v*.026)*.6\nd = len*if(copy,.4,1)\ndx = -vx/v*d\ndy = -vy/v*d\nendX = vx/v*len*if(copy,.4,.65)\nendY = vy/v*len*if(copy,.4,.65)\nalpha = min(1,(1-progress)/.35)\nindex = copy*2+(rngAt(seed,165+6*id)>=.5)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#8c876b",
+        "c1": "#8c8c8c",
+        "c2": "#fff6c4",
+        "c3": "#ffffff",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Pale slivers",
+      "screenDither": true
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Mote heat",
+      "field": "index = rngAt(seed,165+id*6)>=.5\nscale = 3.1\nglow = .4*(1-progress)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff6c4",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 1,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Mote glow"
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Burst",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 100,
+        "y": 96,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1000,
+        "variation": 0
+      },
+      "label": "Star births",
+      "expressions": {
+        "seed": "parrySeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Delayed stars",
+      "field": "j = 210+id*6\na = rngAt(seed,j)*tau\nd = 12+14*rngAt(seed,j+1)\ndx = cos(a)*d\ndy = -size+sin(a)*d\nspeedY = -3\naccelY = -5\nlifeSeconds = .22+(.34-.22)*rngAt(seed,j+2)\ndelaySeconds = .1+(.3-.1)*rngAt(seed,j+4)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_bounce",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "ticks": 120,
+        "gravity": 0,
+        "gravityScale": 100,
+        "dragX": 160,
+        "dragY": 160,
+        "floorY": 2048,
+        "inset": 25,
+        "threshold": 130,
+        "chance": 40,
+        "bounce": 25,
+        "skid": 50,
+        "scatter": 10,
+        "rest": 500,
+        "offset": 0
+      },
+      "label": "Gentle lift"
+    },
+    {
+      "id": 24,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Star twinkle",
+      "field": "j = 210+id*6\ns = rngAt(seed,j+5)*100\ntw = .6+.4*sin(stepTime*(8+s%5)+s)\nk = 1-progress\nscale = (1.6+rngAt(seed,j+3))*tw*min(1,k*3)\nindex = 0\nglow = .5*k*tw",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 25,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "shape": "Star",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#bfbfbf",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Falling stars"
+    },
+    {
+      "id": 26,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 100,
+        "y": 96,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1000,
+        "variation": 0
+      },
+      "label": "Opposing blades",
+      "expressions": {
+        "seed": "parrySeed"
+      }
+    },
+    {
+      "id": 27,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Blade angles",
+      "field": "visible = stepTime<.058\ndy = -size\nspeedX = if(id,pi+.62,-.62)+(-.08+.16*rngAt(seed,34+id))\nspeedY = if(stepTime<.025,26,32)\nvelocity = 4*if(stepTime<.025,26,32)+1",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 28,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "samples": 96,
+        "size": 30,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#ffffff",
+        "c1": "#fff6c4",
+        "c2": "#ffe066",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Crossing blades",
+      "field": "d = -vy+round(progress*count)*.5\nq = abs(d)/vy\ndx = cos(vx)*d\ndy = sin(vx)*d\nindex = if(q<.4,0,if(q<.75,1,2))\nalpha = if(q<.6,1,if(stepTime<.025,1,.6)*(1.3-q))",
+      "expressions": {
+        "size": "clashHeight"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 29,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Blade spans",
+      "field": "dx = -cos(vx)*vy\ndy = -sin(vx)*vy\nendX = -2*dx\nendY = -2*dy\nindex = 0\nglow = .35*if(stepTime<.025,1,.6)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 30,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff6c4",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Edge shine"
+    },
+    {
+      "id": 31,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 24,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 100,
+        "y": 96,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1000,
+        "variation": 0
+      },
+      "label": "Star passes",
+      "expressions": {
+        "seed": "parrySeed"
+      }
+    },
+    {
+      "id": 32,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        31
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Rim, body and core",
+      "field": "a0 = stepTime<.025\na1 = stepTime<.058\nsc = if(a0,1,if(a1,1.25,1.4))\nth = if(a0,1,if(a1,.65,.3))\ni = id%8\ndy = -size\nvisible = stepTime<.092\nspeedY = i*pi/4+(-.04+.08*rngAt(seed,i*2))\nl0 = if(i%2,6,if(i%4,14,19))+if(i%2,2,3)*rngAt(seed,i*2+1)\nspeedX = l0*sc\nvelocity = (floor(l0*sc*2)+1)*13",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 33,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        32
+      ],
+      "p": {
+        "samples": 96,
+        "size": 30,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#b07a1a",
+        "c1": "#ffe066",
+        "c2": "#fff6c4",
+        "c3": "#ffffff",
+        "c4": "#ffffff",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Star facets",
+      "field": "a0 = stepTime<.025\na1 = stepTime<.058\nsc = if(a0,1,if(a1,1.25,1.4))\nth = if(a0,1,if(a1,.65,.3))\nn = round(progress*count)\npass = floor(id/8)\nd = floor(n/13)*.5\nw0 = if(id%2,1.2,2.2)*th*(1-d/vx)*min(1,.5+d/3)\nhalf = if(pass==0,w0+.8,if(pass==1,w0,w0*.45))\noff = -half+(n%13)*.5\nvisible = off<=half && (pass<2 || d<=vx*.55)\ndx = cos(vy)*d-sin(vy)*off\ndy = sin(vy)*d+cos(vy)*off\ntone = if(pass==0,0,if(pass==1,if(d<vx*.35,2,1),3))\nindex = if(a0,if(tone,4,1),tone+(a1 && tone>0))",
+      "expressions": {
+        "size": "clashHeight"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 34,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 100,
+        "originY": 96,
+        "size": 30,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#2a1a08",
+        "c1": "#6a4410",
+        "c2": "#b07a1a",
+        "c3": "#e8b030",
+        "c4": "#ffe066",
+        "c5": "#fff6c4",
+        "c6": "#ffffff",
+        "c7": "#ffffff"
+      },
+      "label": "Solid heart",
+      "field": "a0 = stepTime<.025\na1 = stepTime<.058\nsc = if(a0,1,if(a1,1.25,1.4))\nth = if(a0,1,if(a1,.65,.3))\nr = if(a1,2.6,2)*sc*sqrt(th)\nd = x*x+pow(y+size,2)\nindex = if(a0,7,if(a1,7,6)-(d>r*r))\nalpha = stepTime<.092 && d<=pow(r+.8,2)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 35,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 100,
+        "y": 96,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Clash and afterglow · spawn",
+      "expressions": {
+        "seed": "parrySeed"
+      }
+    },
+    {
+      "id": 36,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        35
+      ],
+      "p": {
+        "size": 30,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Clash and afterglow · path",
+      "field": "dy = -size\nk = 1-stepTime/if(id==2,.4,.08)\npop = exp(-stepTime/.05)\nvisible = if(id<2,pop>.02,k>0)\nscale = if(id<2,if(id,10,30),if(id==2,60,22)*(.55+.45*k))/8\nindex = id%2\nglow = if(id<2,if(id,.4,.5)*pop,if(id==2,.65,.8)*k*k)",
+      "expressions": {
+        "size": "clashHeight"
+      }
+    },
+    {
+      "id": 37,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        36
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffe066",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Clash and afterglow",
+      "screenDither": true
+    },
+    {
+      "id": 38,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 39,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        38,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 40,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        39,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 41,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        40,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 42,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        41,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 43,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        42,
+        25
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 44,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        43,
+        28
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 45,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        44,
+        30
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 46,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        45,
+        33
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 47,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        46,
+        34
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    },
+    {
+      "id": 48,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        47,
+        37
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Blade clash"
+    }
+  ],
+  "frames": 30,
+  "fps": 30,
+  "loop": false,
+  "variables": {
+    "parrySeed": [
+      11
+    ],
+    "clashHeight": [
+      30
+    ],
+    "floorPx": [
+      0
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 100,
+      "y": 96
+    }
+  ]
+}
