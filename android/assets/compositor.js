@@ -82,7 +82,7 @@ const Compositor=(()=>{
           const doc=Vault.binary(JSON.parse(c.graph));
           // Dithering is evaluated in the source frame, before stage scale
           // and rotation. A runner belongs to this one immutable clip.
-          if(c.flip)for(const node of doc.nodes)if(Engine.fields.active(node.type)||['particle_paint','particle_polar','particle_taper','particle_ink'].includes(node.type)&&node.screenDither===true)node.stageMirror=true;
+          if(c.flip)for(const node of doc.nodes)if(Engine.fields.active(node.type)||['particle_paint','particle_band','particle_polar','particle_taper','particle_ink'].includes(node.type)&&node.screenDither===true)node.stageMirror=true;
           state={doc,runner:new Execution(),ctx:canvas(doc.width,doc.height)};
         }else if(c.kind==='fx'){
           const g=Stage.layout(c.id);

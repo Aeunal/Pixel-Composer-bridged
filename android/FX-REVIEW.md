@@ -15,6 +15,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [Loot Beam](examples/Loot-Beam.pcm.json) | 53 nodes. Adjust beamHeight, floorWidth and ringReach. Edit the grip, guard and blade as separate pixel stamps. | [Source](assets/pixelfx/src/fx/pickups/loot-beam.js), 72 frames, seeds 4, 7 and 42 |
 | [Crystal Shard](examples/Crystal-Shard.pcm.json) | 55 nodes. Edit the 22 cutting planes and 11 projected fracture segments, then change the orbit or light pulse. | [Source](assets/pixelfx/src/fx/pickups/crystal-shard.js), 96 frames, seeds 8, 7 and 42 |
 | [Potion](examples/Potion.pcm.json) | 33 nodes. Use tiltPct and sloshPct to vary the glass rotation and liquid motion separately. The bubbles pop where they meet the surface. | [Source](assets/pixelfx/src/fx/pickups/potion.js), 72 frames, seeds 5, 7 and 42 |
 | [Power Star](examples/Power-Star.pcm.json) | 35 nodes. Adjust rockPct and swellPct or edit the beveled face, alternating rays and spinning sparks independently. | [Source](assets/pixelfx/src/fx/pickups/power-star.js), 48 frames, seeds 9, 7 and 42 |
@@ -33,7 +34,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-The listed settings match all four passes over 2,931 frames at 30 fps. A further 932 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer and 240 for Sunburst, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 3,147 frames at 30 fps. A further 1,004 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer and 240 for Sunburst, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
@@ -86,7 +87,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 17 |
+| Full native examples verified | 18 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 

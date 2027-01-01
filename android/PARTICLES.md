@@ -9,6 +9,12 @@ Open [Attack Lab](examples/Attack-Lab.pcm.json) through **Assets → Open file**
 3. In **Transform**, inspect the graph's **Pivot**, the layer it follows and the **Near hand** point. The whole effect moves in the hand's coordinate system. Released sparks still move with the hand. World-space trails need a history of past positions.
 4. Open [Storm Hand](examples/Storm-Hand.pcm.json) separately for its complete 15-node graph. Edit keys, expressions and rules there. The clip panel exposes scalar integer variables and supported static native settings. It leaves animated and expression-driven fields under graph control.
 
+## Elliptical bands
+
+Open [Loot Beam](examples/Loot-Beam.pcm.json) and change `ringReach` to move the floor waves and their two end lights together. The **Far** arc renders behind the sword and the **Near** arc in front. On a device limited to 32 nodes, open the slideshow template and edit its rear and front layers separately.
+
+Connect **Elliptical bands** to an emitter or particle rule. Use **Both** for a complete ring. Radius and thickness use tenths of a pixel. Vertical scale at 100% draws a circle. A particle rule can multiply the radius with `scale`, set thickness in pixels with `velocity` and choose the hot edge with `index = 1`.
+
 ## Inspect a moving trail
 
 Open **Assets → Laser Bolt · Particle graph** or [the project file](examples/Laser-Bolt.pcm.json). Select the output or a particle node and tap **Inspect particles**. Pick **Cooling dashes**, frame 1, ID 0. Scrub to see age, local and canvas positions, velocity, color, emitted light and individual rule values. A live particle can be hidden by a rule. Copy 0 is the newest live occurrence of that ID. Older overlapping occurrences have higher copy numbers.

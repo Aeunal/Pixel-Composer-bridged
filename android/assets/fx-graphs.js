@@ -1574,6 +1574,184 @@ glow = .35*heat`,{shape:'Pixel center',radiusLight:3,c0:'#ffffff',c1:C[6],c2:C[5
     doc.output=back?stack('Shard and orbit',back,front):front;
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard};
+  // Stamped equipment and layered beams based on the bundled MIT pickup.
+  function loot(E,part,palette){
+    const C=palette||['#140a24','#2c1250','#4b1d86','#7330c0','#a050f0','#c890ff','#ecd4ff','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Loot Beam · Rarity light',96,176,48,162,72,C,
+      {lootSeed:[4],beamHeight:[150],floorWidth:[34],ringReach:[24]});
+    const origin={origin:'Top left',x:48,y:162},white='#ffffff';
+    const clock=`period = frames/fps
+t = stepTime/period`;
+    const beat=`${clock}
+s0 = fract((t-.08)*2)*period*.5
+beat = max(if(s0<.5,pow(2.718281828459045,-s0*7),0),pow(2.718281828459045,-((period*.5-s0)*30)))`;
+    const glider=`
+gq = (t-.22)/.42
+gh = if(gq>0 && gq<1,4+(size-4)*gq*gq,-100)`;
+    const height={size:150},bind={size:'beamHeight'};
+    const paint=(name,count,text,params)=>particles(name,{count},'lootSeed',height,text,bind,params);
+    const ringSrc=add('particle_emit','Two pulses',[],{...origin,mode:'Array',count:2},null,{seed:'lootSeed'});
+    const ringPath=add('particle_rule','Wave propagation',[ringSrc],{size:24},`${clock}
+k = (((t-if(id,.58,.08))%1+1)%1)*period/1.1
+visible = k<1
+dx = .5
+scale = (3+size*(1-pow(1-k,3)))/4
+velocity = max(1,3.2*(1-k))
+alpha = 1.25*(1-k)
+index = k<.12`,{size:'ringReach'});
+    const ring=half=>{
+      const out=add('particle_band',half+' floor waves',[ringPath],{half,radius:40,c0:C[2],c1:C[4],c2:C[5],c3:C[6]});
+      doc.nodes[out-1].screenDither=true;
+      return out;
+    };
+    let back;
+    if(part!=='front'){
+      const floor=surface('Wide floor pool',{width:34,c7:white},`
+d = pow((x-.5)/width,2)+pow(y/5,2)
+q = abs(floor(x))/16.5
+a = 1.35-q*1.25
+row = floor(y)
+index = if(row==0,if(q<.3,7,if(q<.6,6,5)),if(row==1,if(q<.3,6,if(q<.55,5,4)),4))
+alpha = if(row==0 && q<1,a,if(row==1 && q<.75,a*.8,if(row==2 && q<.4,a*.5,0)))>bayer(screenX,py)
+emitIndex = 4
+emitPower = .14*pow(max(0,1-sqrt(d)),2)`,{width:'floorWidth'});
+      const pool=surface('Near floor pool',{},`
+d = pow((x-.5)/30,2)+pow(y/6,2)
+index = 0
+alpha = 0
+emitIndex = 5
+emitPower = if(y>=-.5,.4*pow(max(0,1-sqrt(d)),2),0)`);
+      const column=surface('Column, threads and shimmer',{...height,c7:white},`${beat}${glider}
+h0 = -y
+u0 = h0/size
+fade = 1-smooth(.25,1,u0)
+span = (4.2*(1-.45*u0)+3.2*pow(2.718281828459045,-h0/7))*(1+.2*beat)
+seg = floor(h0/3+rand(floor(h0/9),5)*2)
+flick = floor(t*12)
+clear = u0>.66 && hash3(seg,flick,7)>1.75-u0*1.65
+thread = u0>.58 && hash3(seg,flick,9)<(u0-.58)*3
+climb = ((h0/30-t*3)%1+1)%1<.1
+trail = gh-h0>0 && gh-h0<18 && 1-(gh-h0)/18>.3
+dx = floor(x)
+q = abs(dx)/span
+cw = .2+.18*(1-smooth(0,.5,u0))
+tone = if(q<cw,0,if(q<.47,1,if(q<.72,2,if(q<1,3,4))))
+theta = h0*.09+t*tau
+delta = t*tau+2
+off = span*.55
+hit = (abs(dx+off-sin(theta)*.9)<.5)+(abs(dx-sin(theta+delta)*.9)<.5)+(abs(dx-off-sin(theta+2*delta)*.9)<.5)
+flash = hash3(floor(y),floor(t*24),3)<.05
+lvl = max(0,tone-hit-flash-if(q<.72,climb+trail,0))
+density = if(lvl<=2,1,(1.55-q)/.75*fade*1.2)
+index = if(thread,if(u0>.85,6,7),if(lvl==0,if(u0>.8,6,7),7-lvl))
+alpha = y<0 && h0<size && clear==0 && abs(dx)<=if(thread,0,ceil(span*1.6)) && density>bayer(screenX,py)`,bind);
+      const lights=paint('Column lights',46,`${beat}
+wide = id>=37
+d = if(wide,(id-36)*16,(id+1)*4)
+h0 = d-.5
+u0 = h0/size
+seg = floor(h0/3+rand(floor(h0/9),5)*2)
+clear = u0>.66 && hash3(seg,floor(t*12),7)>1.75-u0*1.65
+visible = d<=size && clear==0
+dx = .5
+dy = -d
+fade = 1-smooth(.25,1,u0)
+span = (4.2*(1-.45*u0)+3.2*pow(2.718281828459045,-h0/7))*(1+.2*beat)
+scale = if(wide,34,span*2.6+6)/8
+near = smooth(8,20,h0)
+glow = if(wide,.2*near*(.25+.75*fade),.36*near*(.3+.7*fade)*(1+.4*beat))
+index = wide`,{shape:'Light',radiusLight:8,c0:C[5],c1:C[4]});
+      const rise=paint('Climbing glint',1,`${clock}${glider}
+visible = gh>0
+dy = floor(-gh)
+scale = 3.5*(1-gq*.5)
+glow = .6
+index = 0`,{shape:'Glint',c0:C[6]});
+      const lamp=paint('Traveling and root lights',2,`${beat}${glider}
+visible = id==1 || gh>0
+dx = .5
+dy = if(id,-16,-gh)
+scale = if(id,1,.875)
+glow = if(id,.12+.25*beat,.45)
+index = id`,{shape:'Light',radiusLight:16,c0:C[5],c1:C[4]});
+      const rays=paint('Eight-way flare',184,`${beat}
+i = floor(id/23)
+a = i*pi/4
+reach = (8+3*beat+sin(t*tau*4)*.8)*if(i%4==0,1,if(i%2==0,.6,.3))
+d = id%23*.5
+u0 = d/reach
+visible = d<=reach
+dx = floor(.5+cos(a)*d)
+dy = floor(-5+sin(a)*d)
+index = if(u0<.35,0,if(u0<.7,1,2))
+alpha = if(u0<.6,1,(.6+.4*beat)*1.5*(1-u0)+.2)`,{intensity:0,c0:white,c1:C[6],c2:C[5]});
+      back=stack('Rarity beam',floor,pool,ring('Far'),column,lights,rise,lamp,rays);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const shadow=surface('Sword shadow',{c0:'#0b0814'},`
+u0 = abs(x-3.5)/12.5
+row = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))
+index = 0
+alpha = u0<=1 && .95*(1-u0*u0)*row>bayer(screenX,py)`);
+    const stamp=(label,left,colors,rows)=>add('pixel_stamp',label,[],{origin:'Top left',x:48+left,y:155,
+      ...Object.fromEntries(colors.map((c,i)=>['c'+i,c]))},rows.join('\n'));
+    const handle=stamp('Pommel and grip',-7,[C[6],white,C[4],C[5],C[3],'#633620','#3e2016','#1e0f0e'],
+      ['.......','.0.....','3146...','.2.7565','....676']);
+    const guard=stamp('Gold crossguard',0,['#e8b432','#3a2008',mixInk('#ffe27a',C[6],.3),'#7a4a10',C[6],C[4]],
+      ['01','23','23','45','23','23','01']);
+    const blade=stamp('Steel blade',2,[C[6],mixInk('#d6dcef',C[6],.45),mixInk('#8a93b3',C[4],.2),'#151726','#4f5775'],
+      ['.............','.............','00...........','220001111....','33222222211..','..3333333221.','.........3334']);
+    const sword=add('outline','Sword edge',[stack('Sword',handle,guard,blade)],{position:'Outside · diamond',color:'#0d0b14'});
+    const glint=paint('Edge glint',1,`${clock}
+g = (t-.72)/.16
+pos = -1+9*(-(cos(pi*g)-1)/2)
+visible = g>0 && g<1
+dx = floor(pos+4)
+dy = floor(-4+(round(pos)+4)/7+.5)-1
+scale = 2.6*sin(g*pi)
+index = 0
+glow = .5`,{shape:'Glint',c0:white});
+    const ends=paint('Ring ends',4,`${clock}
+k = (((t-if(id<2,.08,.58))%1+1)%1)*period/1.1
+visible = k<1
+dx = .5+if(id%2,1,-1)*(3+width*(1-pow(1-k,3)))
+dy = -1
+index = 0
+glow = .35*(1-k)`,{shape:'Light',radiusLight:8,c0:C[5]});
+    doc.nodes[ends-2].expressions.width='ringReach';
+    const src=add('particle_emit','Mote births',[],{...origin,mode:'Cycle',count:30,life:1000,variation:1200},null,{seed:'lootSeed'});
+    const flight=add('particle_rule','Inner and outer updraft',[src],height,`
+inner = r0<.3
+x0 = if(inner,-3+r2*6,if(r1<.5,-1,1)*(4+11*r2))
+dy = -(1+r6*9)-(22+30*r3)*if(inner,1.5,1)*age
+dx = x0+sin(age*(1.5+2*r4)+tau*r5)*1.6
+visible = dy>=-size`,bind);
+    const hist=add('particle_repeat','Three-pixel trails',[flight],{repeats:3});
+    const flicker=add('particle_rule','Select stars or motes',[hist],{},`
+k = min(1,min(age/.25,(life-age)/.5))
+s = rand(seed,id)*4294967296
+tw = .5+.5*sin(age*(9+5*rngAt(s,8))+tau*rngAt(s,9))
+star = r7<.22
+visible = k>0 && (star==0 || (copy==0 && tw*k>.3))
+dy = copy
+glow = if(star,.4*k,0)
+scale = if(star && tw>.75,2,1)
+index = if(star,1,if(copy==2,3,copy+(r0>=.3)))
+alpha = if(star,1,k*if(copy==0,1.5,if(copy==1,1,.6)))`);
+    const motes=add('particle_paint','Ascending motes',[flicker],{shape:'Glint or dot',radius:1,c0:white,c1:C[6],c2:C[4],c3:C[3],intensity:100});
+    doc.nodes[motes-1].screenDither=true;
+    const halos=add('particle_rule','Mote centers',[flight],{},`
+visible = r7>=.22
+dx = .5
+dy = .5
+index = 0
+scale = .875
+glow = .35*min(1,min(age/.25,(life-age)/.5))`);
+    const emitted=add('particle_paint','Mote glow',[halos],{shape:'Light',c0:C[5],radiusLight:4,intensity:100});
+    const front=stack('Glint and motes',shadow,sword,glint,ring('Near'),ends,motes,emitted);
+    doc.output=back?stack('Rarity reward',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

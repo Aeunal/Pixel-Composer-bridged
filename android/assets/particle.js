@@ -4,7 +4,7 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness'.split(' ')
@@ -66,6 +66,11 @@ const Particle=(()=>{
     types.particle_volume=node('Particle volume',{
       radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
       lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks
+    });
+    types.particle_band=node('Elliptical bands',{
+      half:choice('Visible arc',['Both','Near','Far']),radius:num('Radius × 10',30,1,2560),
+      width:num('Thickness × 10',30,1,160),squash:num('Vertical scale %',20,1,300),
+      c0:inks.c0,c1:inks.c1,c2:inks.c2,c3:inks.c3,hot:color('Hot edge','#ffffff')
     });
     types.particle_polar=node('Polar strokes',{
       inner:num('Inner radius px',0,0,256),start:num('Start px',0,0,128),span:num('Length px',24,1,128),
@@ -130,7 +135,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_polar','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_polar','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -313,6 +318,33 @@ const Particle=(()=>{
     }
     return out;
   }
+  // Elliptical bands sampled in angle order (Patch PixelFX, MIT).
+  function bands(items,p,w,h,ox,oy,reuse,mirror){
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const colors=[p.c0,p.c1,p.c2,p.c3,p.hot].map(rgb);
+    let budget=2000000;
+    for(const q of items){
+      if(!q.visible||!q.alpha)continue;
+      const r=Math.min(256,p.radius*q.scale/10),width=clamp(q.velocity??p.width/10,0,16);
+      if(!width||!r)continue;
+      const count=Math.ceil(r*Math.PI*2*1.2);
+      budget-=count*(Math.floor(width*2)+1);
+      if(budget<0)throw Error('Reduce the band count, radius or thickness.');
+      for(let j=0;j<count;j++){
+        const a=j/count*(Math.PI*2),s=Math.sin(a),c=Math.cos(a);
+        if((s<0&&p.half==='Near')||(s>=0&&p.half==='Far'))continue;
+        for(let d=width;d>=0;d-=.5){
+          const u=d/width,x=ox+Math.floor(q.x+c*(r-d)),y=oy+Math.floor(q.y+s*(r-d)*(p.squash/100));
+          if(x<0||y<0||x>=w||y>=h)continue;
+          const alpha=q.alpha*(u<.4?1.2:1.15-u);
+          if(alpha<=(bayer[(y&3)*4+((mirror?w-1-x:x)&3)]+.5)/16)continue;
+          const at=4*(y*w+x);
+          out.set(colors[u<.15?(q.index===1?4:3):u<.4?2:u<.7?1:0],at);out[at+3]=255;
+        }
+      }
+    }
+    return out;
+  }
   // Plot short polar curves with bounded, evenly spaced radial samples.
   function polar(items,p,w,h,ox,oy,reuse,mirror){
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
@@ -408,6 +440,7 @@ const Particle=(()=>{
       for(const q of items)q.index=q.ink??0;
       return paintItems(w,h,paint,items,ox,oy,reuse,n.stageMirror);
     }
+    if(n.type==='particle_band')return bands(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_polar')return polar(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_taper')return taper(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_fan')return fan(items,n.p,w,h,ox,oy,reuse);

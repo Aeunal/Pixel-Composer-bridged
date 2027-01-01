@@ -1,0 +1,1092 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Loot Beam · Rarity light",
+  "width": 96,
+  "height": 176,
+  "output": 53,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Two pulses",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Wave propagation",
+      "field": "period = frames/fps\nt = stepTime/period\nk = (((t-if(id,.58,.08))%1+1)%1)*period/1.1\nvisible = k<1\ndx = .5\nscale = (3+size*(1-pow(1-k,3)))/4\nvelocity = max(1,3.2*(1-k))\nalpha = 1.25*(1-k)\nindex = k<.12",
+      "expressions": {
+        "size": "ringReach"
+      }
+    },
+    {
+      "id": 3,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 48,
+        "originY": 162,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#140a24",
+        "c1": "#2c1250",
+        "c2": "#4b1d86",
+        "c3": "#7330c0",
+        "c4": "#a050f0",
+        "c5": "#c890ff",
+        "c6": "#ecd4ff",
+        "c7": "#ffffff"
+      },
+      "label": "Wide floor pool",
+      "field": "d = pow((x-.5)/width,2)+pow(y/5,2)\nq = abs(floor(x))/16.5\na = 1.35-q*1.25\nrow = floor(y)\nindex = if(row==0,if(q<.3,7,if(q<.6,6,5)),if(row==1,if(q<.3,6,if(q<.55,5,4)),4))\nalpha = if(row==0 && q<1,a,if(row==1 && q<.75,a*.8,if(row==2 && q<.4,a*.5,0)))>bayer(screenX,py)\nemitIndex = 4\nemitPower = .14*pow(max(0,1-sqrt(d)),2)",
+      "expressions": {
+        "width": "floorWidth"
+      }
+    },
+    {
+      "id": 4,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 48,
+        "originY": 162,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#140a24",
+        "c1": "#2c1250",
+        "c2": "#4b1d86",
+        "c3": "#7330c0",
+        "c4": "#a050f0",
+        "c5": "#c890ff",
+        "c6": "#ecd4ff",
+        "c7": "#ffffff"
+      },
+      "label": "Near floor pool",
+      "field": "d = pow((x-.5)/30,2)+pow(y/6,2)\nindex = 0\nalpha = 0\nemitIndex = 5\nemitPower = if(y>=-.5,.4*pow(max(0,1-sqrt(d)),2),0)"
+    },
+    {
+      "id": 5,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 48,
+        "originY": 162,
+        "size": 150,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#140a24",
+        "c1": "#2c1250",
+        "c2": "#4b1d86",
+        "c3": "#7330c0",
+        "c4": "#a050f0",
+        "c5": "#c890ff",
+        "c6": "#ecd4ff",
+        "c7": "#ffffff"
+      },
+      "label": "Column, threads and shimmer",
+      "field": "period = frames/fps\nt = stepTime/period\ns0 = fract((t-.08)*2)*period*.5\nbeat = max(if(s0<.5,pow(2.718281828459045,-s0*7),0),pow(2.718281828459045,-((period*.5-s0)*30)))\ngq = (t-.22)/.42\ngh = if(gq>0 && gq<1,4+(size-4)*gq*gq,-100)\nh0 = -y\nu0 = h0/size\nfade = 1-smooth(.25,1,u0)\nspan = (4.2*(1-.45*u0)+3.2*pow(2.718281828459045,-h0/7))*(1+.2*beat)\nseg = floor(h0/3+rand(floor(h0/9),5)*2)\nflick = floor(t*12)\nclear = u0>.66 && hash3(seg,flick,7)>1.75-u0*1.65\nthread = u0>.58 && hash3(seg,flick,9)<(u0-.58)*3\nclimb = ((h0/30-t*3)%1+1)%1<.1\ntrail = gh-h0>0 && gh-h0<18 && 1-(gh-h0)/18>.3\ndx = floor(x)\nq = abs(dx)/span\ncw = .2+.18*(1-smooth(0,.5,u0))\ntone = if(q<cw,0,if(q<.47,1,if(q<.72,2,if(q<1,3,4))))\ntheta = h0*.09+t*tau\ndelta = t*tau+2\noff = span*.55\nhit = (abs(dx+off-sin(theta)*.9)<.5)+(abs(dx-sin(theta+delta)*.9)<.5)+(abs(dx-off-sin(theta+2*delta)*.9)<.5)\nflash = hash3(floor(y),floor(t*24),3)<.05\nlvl = max(0,tone-hit-flash-if(q<.72,climb+trail,0))\ndensity = if(lvl<=2,1,(1.55-q)/.75*fade*1.2)\nindex = if(thread,if(u0>.85,6,7),if(lvl==0,if(u0>.8,6,7),7-lvl))\nalpha = y<0 && h0<size && clear==0 && abs(dx)<=if(thread,0,ceil(span*1.6)) && density>bayer(screenX,py)",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 46,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Column lights · spawn",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 150,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Column lights · path",
+      "field": "period = frames/fps\nt = stepTime/period\ns0 = fract((t-.08)*2)*period*.5\nbeat = max(if(s0<.5,pow(2.718281828459045,-s0*7),0),pow(2.718281828459045,-((period*.5-s0)*30)))\nwide = id>=37\nd = if(wide,(id-36)*16,(id+1)*4)\nh0 = d-.5\nu0 = h0/size\nseg = floor(h0/3+rand(floor(h0/9),5)*2)\nclear = u0>.66 && hash3(seg,floor(t*12),7)>1.75-u0*1.65\nvisible = d<=size && clear==0\ndx = .5\ndy = -d\nfade = 1-smooth(.25,1,u0)\nspan = (4.2*(1-.45*u0)+3.2*pow(2.718281828459045,-h0/7))*(1+.2*beat)\nscale = if(wide,34,span*2.6+6)/8\nnear = smooth(8,20,h0)\nglow = if(wide,.2*near*(.25+.75*fade),.36*near*(.3+.7*fade)*(1+.4*beat))\nindex = wide",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#c890ff",
+        "c1": "#a050f0",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Column lights",
+      "screenDither": true
+    },
+    {
+      "id": 9,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Climbing glint · spawn",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 150,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Climbing glint · path",
+      "field": "period = frames/fps\nt = stepTime/period\ngq = (t-.22)/.42\ngh = if(gq>0 && gq<1,4+(size-4)*gq*gq,-100)\nvisible = gh>0\ndy = floor(-gh)\nscale = 3.5*(1-gq*.5)\nglow = .6\nindex = 0",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ecd4ff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Climbing glint",
+      "screenDither": true
+    },
+    {
+      "id": 12,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Traveling and root lights · spawn",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "size": 150,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Traveling and root lights · path",
+      "field": "period = frames/fps\nt = stepTime/period\ns0 = fract((t-.08)*2)*period*.5\nbeat = max(if(s0<.5,pow(2.718281828459045,-s0*7),0),pow(2.718281828459045,-((period*.5-s0)*30)))\ngq = (t-.22)/.42\ngh = if(gq>0 && gq<1,4+(size-4)*gq*gq,-100)\nvisible = id==1 || gh>0\ndx = .5\ndy = if(id,-16,-gh)\nscale = if(id,1,.875)\nglow = if(id,.12+.25*beat,.45)\nindex = id",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#c890ff",
+        "c1": "#a050f0",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Traveling and root lights",
+      "screenDither": true
+    },
+    {
+      "id": 15,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 184,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Eight-way flare · spawn",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "size": 150,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Eight-way flare · path",
+      "field": "period = frames/fps\nt = stepTime/period\ns0 = fract((t-.08)*2)*period*.5\nbeat = max(if(s0<.5,pow(2.718281828459045,-s0*7),0),pow(2.718281828459045,-((period*.5-s0)*30)))\ni = floor(id/23)\na = i*pi/4\nreach = (8+3*beat+sin(t*tau*4)*.8)*if(i%4==0,1,if(i%2==0,.6,.3))\nd = id%23*.5\nu0 = d/reach\nvisible = d<=reach\ndx = floor(.5+cos(a)*d)\ndy = floor(-5+sin(a)*d)\nindex = if(u0<.35,0,if(u0<.7,1,2))\nalpha = if(u0<.6,1,(.6+.4*beat)*1.5*(1-u0)+.2)",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ecd4ff",
+        "c2": "#c890ff",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Eight-way flare",
+      "screenDither": true
+    },
+    {
+      "id": 18,
+      "type": "particle_band",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "half": "Far",
+        "radius": 40,
+        "width": 30,
+        "squash": 20,
+        "c0": "#4b1d86",
+        "c1": "#a050f0",
+        "c2": "#c890ff",
+        "c3": "#ecd4ff",
+        "hot": "#ffffff"
+      },
+      "label": "Far floor waves",
+      "screenDither": true
+    },
+    {
+      "id": 19,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity beam"
+    },
+    {
+      "id": 20,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        19,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity beam"
+    },
+    {
+      "id": 21,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        20,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity beam"
+    },
+    {
+      "id": 22,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        21,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity beam"
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        22,
+        11
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity beam"
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        23,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity beam"
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        17
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity beam"
+    },
+    {
+      "id": 26,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 48,
+        "originY": 162,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0b0814",
+        "c1": "#2c1250",
+        "c2": "#4b1d86",
+        "c3": "#7330c0",
+        "c4": "#a050f0",
+        "c5": "#c890ff",
+        "c6": "#ecd4ff",
+        "c7": "#ffffff"
+      },
+      "label": "Sword shadow",
+      "field": "u0 = abs(x-3.5)/12.5\nrow = if(y==.5,1.1,if(y==1.5 && u0<.6,.6,0))\nindex = 0\nalpha = u0<=1 && .95*(1-u0*u0)*row>bayer(screenX,py)"
+    },
+    {
+      "id": 27,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 41,
+        "y": 155,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#ecd4ff",
+        "c1": "#ffffff",
+        "c2": "#a050f0",
+        "c3": "#c890ff",
+        "c4": "#7330c0",
+        "c5": "#633620",
+        "c6": "#3e2016",
+        "c7": "#1e0f0e"
+      },
+      "label": "Pommel and grip",
+      "field": ".......\n.0.....\n3146...\n.2.7565\n....676"
+    },
+    {
+      "id": 28,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 48,
+        "y": 155,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#e8b432",
+        "c1": "#3a2008",
+        "c2": "#f9dda1",
+        "c3": "#7a4a10",
+        "c4": "#ecd4ff",
+        "c5": "#a050f0",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Gold crossguard",
+      "field": "01\n23\n23\n45\n23\n23\n01"
+    },
+    {
+      "id": 29,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 50,
+        "y": 155,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#ecd4ff",
+        "c1": "#dfd8f6",
+        "c2": "#8e85bf",
+        "c3": "#151726",
+        "c4": "#4f5775",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Steel blade",
+      "field": ".............\n.............\n00...........\n220001111....\n33222222211..\n..3333333221.\n.........3334"
+    },
+    {
+      "id": 30,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        27,
+        28
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sword"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        30,
+        29
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Sword"
+    },
+    {
+      "id": 32,
+      "type": "outline",
+      "version": 1,
+      "inputs": [
+        31
+      ],
+      "p": {
+        "position": "Outside · diamond",
+        "color": "#0d0b14",
+        "width": 1
+      },
+      "label": "Sword edge"
+    },
+    {
+      "id": 33,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Edge glint · spawn",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 34,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        33
+      ],
+      "p": {
+        "size": 150,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Edge glint · path",
+      "field": "period = frames/fps\nt = stepTime/period\ng = (t-.72)/.16\npos = -1+9*(-(cos(pi*g)-1)/2)\nvisible = g>0 && g<1\ndx = floor(pos+4)\ndy = floor(-4+(round(pos)+4)/7+.5)-1\nscale = 2.6*sin(g*pi)\nindex = 0\nglow = .5",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 35,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        34
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Edge glint",
+      "screenDither": true
+    },
+    {
+      "id": 36,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Ring ends · spawn",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 37,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        36
+      ],
+      "p": {
+        "size": 150,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Ring ends · path",
+      "field": "period = frames/fps\nt = stepTime/period\nk = (((t-if(id<2,.08,.58))%1+1)%1)*period/1.1\nvisible = k<1\ndx = .5+if(id%2,1,-1)*(3+width*(1-pow(1-k,3)))\ndy = -1\nindex = 0\nglow = .35*(1-k)",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 38,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        37
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#c890ff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Ring ends",
+      "screenDither": true
+    },
+    {
+      "id": 39,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Cycle",
+        "count": 30,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 48,
+        "y": 162,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1000,
+        "variation": 1200
+      },
+      "label": "Mote births",
+      "expressions": {
+        "seed": "lootSeed"
+      }
+    },
+    {
+      "id": 40,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "size": 150,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Inner and outer updraft",
+      "field": "inner = r0<.3\nx0 = if(inner,-3+r2*6,if(r1<.5,-1,1)*(4+11*r2))\ndy = -(1+r6*9)-(22+30*r3)*if(inner,1.5,1)*age\ndx = x0+sin(age*(1.5+2*r4)+tau*r5)*1.6\nvisible = dy>=-size",
+      "expressions": {
+        "size": "beamHeight",
+        "width": "ringReach"
+      }
+    },
+    {
+      "id": 41,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        40
+      ],
+      "p": {
+        "repeats": 3
+      },
+      "label": "Three-pixel trails"
+    },
+    {
+      "id": 42,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        41
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Select stars or motes",
+      "field": "k = min(1,min(age/.25,(life-age)/.5))\ns = rand(seed,id)*4294967296\ntw = .5+.5*sin(age*(9+5*rngAt(s,8))+tau*rngAt(s,9))\nstar = r7<.22\nvisible = k>0 && (star==0 || (copy==0 && tw*k>.3))\ndy = copy\nglow = if(star,.4*k,0)\nscale = if(star && tw>.75,2,1)\nindex = if(star,1,if(copy==2,3,copy+(r0>=.3)))\nalpha = if(star,1,k*if(copy==0,1.5,if(copy==1,1,.6)))"
+    },
+    {
+      "id": 43,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        42
+      ],
+      "p": {
+        "shape": "Glint or dot",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ecd4ff",
+        "c2": "#a050f0",
+        "c3": "#7330c0",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Ascending motes",
+      "screenDither": true
+    },
+    {
+      "id": 44,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        40
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Mote centers",
+      "field": "visible = r7>=.22\ndx = .5\ndy = .5\nindex = 0\nscale = .875\nglow = .35*min(1,min(age/.25,(life-age)/.5))"
+    },
+    {
+      "id": 45,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        44
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#c890ff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Mote glow"
+    },
+    {
+      "id": 46,
+      "type": "particle_band",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "half": "Near",
+        "radius": 40,
+        "width": 30,
+        "squash": 20,
+        "c0": "#4b1d86",
+        "c1": "#a050f0",
+        "c2": "#c890ff",
+        "c3": "#ecd4ff",
+        "hot": "#ffffff"
+      },
+      "label": "Near floor waves",
+      "screenDither": true
+    },
+    {
+      "id": 47,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        26,
+        32
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Glint and motes"
+    },
+    {
+      "id": 48,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        47,
+        35
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Glint and motes"
+    },
+    {
+      "id": 49,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        48,
+        46
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Glint and motes"
+    },
+    {
+      "id": 50,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        49,
+        38
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Glint and motes"
+    },
+    {
+      "id": 51,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        50,
+        43
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Glint and motes"
+    },
+    {
+      "id": 52,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        51,
+        45
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Glint and motes"
+    },
+    {
+      "id": 53,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        52
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rarity reward"
+    }
+  ],
+  "frames": 72,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "lootSeed": [
+      4
+    ],
+    "beamHeight": [
+      150
+    ],
+    "floorWidth": [
+      34
+    ],
+    "ringReach": [
+      24
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 48,
+      "y": 162
+    }
+  ]
+}

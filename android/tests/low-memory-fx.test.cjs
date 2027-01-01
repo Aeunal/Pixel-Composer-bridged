@@ -8,6 +8,7 @@ test('low RAM keeps small layers editable without opening oversized combined gra
   a.equal(E.limits.nodes,32);
   a.ok(V.canOpen('projectiles/arrow'));
   a.ok(!V.canOpen('pickups/crystal-shard'));
+  a.ok(!V.canOpen('pickups/loot-beam'));
   a.ok(!V.canOpen('unknown'));
   const examples=V.examples();
   for(const doc of examples)E.validate(doc);
@@ -19,6 +20,6 @@ test('low RAM keeps small layers editable without opening oversized combined gra
       a.equal(doc.tracks.find(c=>c.role==='front').kind,'fx');
       a.ok(doc.tracks.some(c=>c.kind==='graph'&&c.fxRole==='back'));
     }
-    if(id==='pickups/potion')a.ok(doc.tracks.every(c=>c.kind==='graph'));
+    if(id==='pickups/potion'||id==='pickups/loot-beam')a.ok(doc.tracks.every(c=>c.kind==='graph'));
   }
 });

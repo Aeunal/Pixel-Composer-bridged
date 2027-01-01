@@ -163,7 +163,7 @@ const Registry=(()=>{
   const particles=typeof module==='undefined'?Particle:require('./particle');
   particles.register({types,num,color,choice});
   const categories={
-    'Particle behavior':['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'],
+    'Particle behavior':['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'],
     'Generate':['pixel_stamp','math_field','strands','sprite_emitter','path_cloud','path_stroke','gear','image','flat','gradient','shape','checker','noise','ridge','stripes','particles'],
     'Composite':['junction','flood_region','de_corner','blend','mask','mask_mix','outline','blur','shader'],
     'Color':['field_filter','combine_rgb','combine_hsv','lookup','adjust','gray','hue','ramp','threshold','poster','dither','invert'],
