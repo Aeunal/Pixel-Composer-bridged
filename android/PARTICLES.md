@@ -124,3 +124,5 @@ Use an Array or Burst and a Particle rule to arrange petals. Set `dx` and `dy` f
 ## Step clock
 
 **Timeline** is the default for existing emitters. **120 Hz substeps** accumulates four increments per frame at 30 fps. This changes the `stepTime` input of rules and plots and the clock used for a one-shot bounce and slide. Birth schedules still use timeline seconds. In [Shotgun blast](examples/Shotgun-blast.pcm.json), twelve simulation steps land just below the 100 ms flash cutoff. The third color ramp is therefore still visible on frame 3 (zero based).
+
+[SMG burst](examples/SMG-burst.pcm.json) uses the Beat schedule for twelve shots per second. Each shot's ID and each repeated particle's copy number enter `mixSeed(hash,salt)` before a random draw. Overlapping generations share that shot's shape across the loop. The largest `rimScale` of the visible lobes controls the edge noise amplitude so a shrinking flash can have a smoother edge.

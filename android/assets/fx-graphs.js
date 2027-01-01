@@ -2283,6 +2283,43 @@ glow = if(id<2,if(id,.4,.5)*pop,if(id==2,.65,.8)*k*k)`,{shape:'Light',radiusLigh
     doc.output=stack('Blade clash',arcs,ring,lines,halos,motes,hot,gleam,blades,edge,star,core,lights);
     return doc;
   }
+  // A repeating volley keys each shot by its beat ID. A single shot
+  // obtains a fresh stream from the first draw of the shared seed.
+  function jetGeometry(repeat){
+    return `
+air = ${repeat?'age':'stepTime'}
+f = if(air<1/30,1,2)
+ray = ${repeat?'copy':'id'}
+s = ${repeat?'mixSeed(seedHash(seed),id)':'seedHash(floor(rngAt(seed,0)*1000001))'}
+tilt = ${repeat?'-.06+.12*rngAt(s,0)':'-.05+.1*rngAt(seed,1)'}
+mult = ${repeat?'.95+.25*rngAt(s,1)':'1.15'}
+start = ${repeat?2:0}
+a = 6+start
+b = a+4+(rngAt(s,a+3)<.85)
+c = b+4+(rngAt(s,b+3)<.6)
+d = c+3+(rngAt(s,c+2)<.7 && f==1)
+e = d+4+(rngAt(s,d+3)<.85)
+g = e+4+(rngAt(s,e+3)<.6)
+j = if(ray<2,3*ray+start,if(ray==2,a,if(ray==3,b,if(ray==4,c,if(ray==5,d,if(ray==6,e,g))))))
+u0 = rngAt(s,j)
+u1 = rngAt(s,j+1)
+u2 = rngAt(s,j+2)
+u3 = rngAt(s,j+3)
+diag = ray==2 || ray==5
+side = ray==3 || ray==6
+on = if(diag,u3<.85,if(side,u3<.6,u2<.7 && f==1))
+visible = air<2/30 && (ray<2 || ray==8 || on)
+off = if(ray==0 || ray==8,.5,if(ray==1,2,.5+1.5*rngAt(s,j+if(diag||side,4,3))))
+dx = cos(tilt)*off
+dy = -size+sin(tilt)*off
+bearing = tilt+if(ray==0,-.08+.16*u0,if(ray==1,-.07+.14*u0,if(ray<5,-1,1)*if(diag,.3+.5*u0,if(side,1.15+.55*u0,2+.7*u0))))
+velocity = if(ray==8,0,if(ray==0,5.5+2.5*u1,if(ray==1,${repeat?'12+9':'15+7'}*u1,if(diag,${repeat?6:7}+5*u1,if(side,${repeat?4:4.5}+3.5*u1,${repeat?2.5:3}+2.5*u1)))))*mult*if(f==1,1,.6)
+scale = if(ray==8,1.6,if(ray==0,2.1+.5*u2,if(ray==1||side,1+.3*u2,if(diag,1.1+.4*u2,1)))*mult*if(f==1,1,.72))
+rampMix = if(ray==8,.625,if(ray==0,.35,if(ray==1,.245,.175)))
+rimScale = min(1,(off+velocity+2)/14)
+swayPhase = ${repeat?'id*7+f-seed':'f'}
+index = (f-1)*4`;
+  }
   function powderGlow(add,rule,inks,light,colors,grains,first){
     const rise=add('particle_drift','Grain turbulence',[grains],{wind:45,axis:'Cosine',rateX:23,lift:30,wave:20,drag:160});
     const cooling=rule('Grain flicker',rise,`
@@ -2362,34 +2399,7 @@ visible = hitAge>=0 && hitAge<.07
 glow = .55*(1-hitAge/.07)
 index = 0`);
     const shine=light('Brass reflection',contact,5,[B[3]]);
-    const flare=rule('Flash ray geometry',emit('Core, spike and side jets',9),`
-f = if(stepTime<1/30,1,2)
-s = seedHash(floor(rngAt(seed,0)*1000001))
-tilt = -.05+.1*rngAt(seed,1)
-a = 6
-b = a+4+(rngAt(s,a+3)<.85)
-c = b+4+(rngAt(s,b+3)<.6)
-d = c+3+(rngAt(s,c+2)<.7 && f==1)
-e = d+4+(rngAt(s,d+3)<.85)
-g = e+4+(rngAt(s,e+3)<.6)
-j = if(id<2,3*id,if(id==2,a,if(id==3,b,if(id==4,c,if(id==5,d,if(id==6,e,g))))))
-u0 = rngAt(s,j)
-u1 = rngAt(s,j+1)
-u2 = rngAt(s,j+2)
-u3 = rngAt(s,j+3)
-diag = id==2 || id==5
-side = id==3 || id==6
-on = if(diag,u3<.85,if(side,u3<.6,u2<.7 && f==1))
-visible = stepTime<2/30 && (id<2 || id==8 || on)
-off = if(id==0 || id==8,.5,if(id==1,2,.5+1.5*rngAt(s,j+if(diag||side,4,3))))
-dx = cos(tilt)*off
-dy = -size+sin(tilt)*off
-bearing = tilt+if(id==0,-.08+.16*u0,if(id==1,-.07+.14*u0,if(id<5,-1,1)*if(diag,.3+.5*u0,if(side,1.15+.55*u0,2+.7*u0))))
-velocity = if(id==8,0,if(id==0,5.5+2.5*u1,if(id==1,15+7*u1,if(diag,7+5*u1,if(side,4.5+3.5*u1,3+2.5*u1)))))*1.15*if(f==1,1,.6)
-scale = if(id==8,1.6,if(id==0,2.1+.5*u2,if(id==1||side,1+.3*u2,if(diag,1.1+.4*u2,1)))*1.15*if(f==1,1,.72))
-rampMix = if(id==8,.625,if(id==0,.35,if(id==1,.245,.175)))
-swayPhase = f
-index = (f-1)*4`);
+    const flare=rule('Flash ray geometry',emit('Core, spike and side jets',9),jetGeometry(false));
     const flash=add('particle_lobes','Flame profile and rim',[flare],inks([W,C[7],C[6],C[3],C[7],C[6],C[4],C[2]]));
     const sparks=rule('Spark cone',emit('Hot sparks',6),`
 j = 2+id*4
@@ -2566,6 +2576,117 @@ index = id`);
     doc.output=stack('Blast passes',smoke,shell,shine,flash,pellets,glints,lines,halos,powder,heat,lamps);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun};
+  // SMG burst (Patch PixelFX and Sprite Fusion, MIT). Twelve phase-shifted
+  // Beat births share the cadence but keep separate smoke and spark streams.
+  function smg(E,part,palette,tints={}){
+    const C=palette||['#4a1712','#8a1f17','#c9281f','#f2561d','#ff8a2a','#ffc23d','#ffe26b','#fff3a6','#ffffff'];
+    const B=tints.brass||['#4a2e10','#8c5c1c','#d9a441','#ffe39a'];
+    const S=tints.smoke||['#26222e','#3b3644','#544e5e','#6f6979','#8c8596','#aca5b5','#cbc4d2'];
+    const W='#ffffff',seed='smgSeed',origin={origin:'Top left',x:56,y:66,mode:'Beat',period:1000,variation:0};
+    const {doc,add,stack}=build(E,'SMG burst · Repeating shots',112,72,56,66,30,C,
+      {smgSeed:[6],muzzleHeight:[26],floorPx:[0],rounds:[12]});
+    const inks=(colors,key='c')=>Object.fromEntries(colors.map((c,i)=>[key+i,c]));
+    const emit=(name,life)=>add('particle_emit',name,[],{...origin,count:12,life},null,{seed,count:'rounds'});
+    const repeat=(name,src,repeats)=>add('particle_repeat',name,[src],{repeats});
+    const rule=(name,src,code)=>add('particle_rule',name,[src],{size:26},code,{size:'muzzleHeight'});
+    const light=(name,src,radiusLight,colors)=>add('particle_paint',name,[src],{shape:'Light',intensity:100,radiusLight,...inks(colors)});
+    const puffs=repeat('Two gas jets and one port',emit('Overlapping clouds',2200),3);
+    const roll=rule('Haze drift and backlight',puffs,`
+j = copy%3
+s = mixSeed(mixSeed(mixSeed(seedHash(seed),id),j),3)
+t = age-j*.03
+k = t/(1.5+.7*rngAt(s,0))
+port = j==2
+a = rngAt(s,1)
+b = rngAt(s,2)
+sx = if(port,-12+18*a,(45+55*a)*(1-j*.4))
+sy = if(port,-(14+12*b),-(4+12*b))
+dx = if(port,-7,3)+sx*(1-exp(-3.2*t))/3.2-(3+4*rngAt(s,3))*t*t+sin(t*2.1+rngAt(s,4)*tau)*t*2.5
+dy = -size-if(port,2,0)+sy*(1-exp(-2.4*t))/2.4-.5*(9+7*rngAt(s,5))*t*t
+scale = if(port,1,1.2)+(2+2.5*rngAt(s,6))*(1-exp(-1.4*t))
+edge = dy-scale+65
+visible = t>=0 && k<1 && edge>=1
+alpha = min(1,t*10)*pow(max(0,1-k),1.6)*if(port,.24,.34)*min(1,edge/12)
+brightness = clamp(.92-k*.6,0,1)
+pop = exp(-(fract((time+.0000001)*count)/count+.008)/.035)
+warmth = pop*exp(-hypot(dx,dy+size)/9)`);
+    const warm=[S[0],mixInk(C[1],S[1],.5),mixInk(C[2],S[2],.4),C[3],C[4],C[5],C[7]];
+    const smoke=add('particle_volume','Overlapping haze',[roll],{radius:10,lit:130,density:140,opacity:70,steps:7,...inks(S),...inks(warm,'hot')});
+    const toss=rule('Per-shot ejection',emit('Brass births',1000),`
+s = mixSeed(mixSeed(seedHash(seed),id),7)
+dx = -7
+dy = -size-1
+speedX = -(18+30*rngAt(s,0))
+speedY = -(85+50*rngAt(s,1))
+turnRate = if(rngAt(s,2)<.5,-1,1)*(20+12*rngAt(s,3))
+bearing = rngAt(s,4)*tau`);
+    const flight=add('particle_slide','Tumble and settle',[toss],{},null,{floorY:'floorPx'});
+    const facets=rule('Turn and fade',repeat('Three tones and a glint',flight,4),`
+dx = cos(rotation)*if(copy==3,.5,copy-1)
+dy = floor((y-.5)+if(copy==3,-1,sin(rotation)*(copy-1)))-y
+visible = copy<3 || (hitAge>=0 && hitAge<.07)
+alpha = if(copy==3,1,(1-age)/.25)
+index = copy`);
+    const brass=add('particle_paint','Casing metal',[facets],{shape:'Pixel',...inks([...B.slice(1),W])});
+    doc.nodes[brass-1].screenDither=true;
+    const contact=rule('Floor strikes',flight,`
+dy = -.5
+visible = hitAge>=0 && hitAge<.07
+glow = .55*(1-hitAge/.07)
+index = 0`);
+    const shine=light('Brass reflection',contact,5,[B[3]]);
+    const rays=repeat('Core, spike and side jets',emit('Flashes',67),9);
+    const flare=rule('Rotating flash lobes',rays,jetGeometry(true));
+    const flash=add('particle_lobes','Flame profile and rim',[flare],inks([W,C[7],C[6],C[3],C[7],C[6],C[4],C[2]]));
+    const grains=repeat('Three sparks and two grains',emit('Ignition',300),5);
+    const stream=`
+j = copy%5
+s = mixSeed(mixSeed(mixSeed(seedHash(seed),id),j),11)
+k = 1-age/((.05+.11*rngAt(s,0))*if(j>2,1.8,1))`;
+    const flightRule=rule('Damped flight',grains,stream+`
+a = -.3+.6*rngAt(s,1)
+v = (170+210*rngAt(s,2))*if(j>2,.5,1)
+sx = cos(a)*v
+sy = sin(a)*v
+e = exp(-2.2*age)
+t = (1-e)/2.2
+fall = 420/2.2
+dx = 2+sx*t
+dy = -size+fall*age+(sy-fall)*t
+speedX = sx*e
+speedY = fall+(sy-fall)*e
+visible = k>0`);
+    const segments=repeat('Back and front strokes',flightRule,2);
+    const strokes=rule('Streak lengths and colors',segments,stream.replace('copy%5','floor(copy/2)')+`
+v = hypot(vx,vy)
+len = if(j>2,0,min(9,1+v*.011))
+d = if(copy%2,.45,1)
+ax = vx/v*len
+ay = vy/v*len
+sx = floor(x-ax*d)
+sy = floor(y-ay*d)
+dx = sx+.5-x
+dy = sy+.5-y
+endX = floor(x-if(copy%2,0,ax*.4))-sx
+endY = floor(y-if(copy%2,0,ay*.4))-sy
+index = if(j>2,if(k>.5,1,2),if(copy%2==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2))))`);
+    const colors=[C[7],C[6],C[4],C[3]];
+    const lines=add('particle_paint','Streaks and powder',[strokes],{shape:'Line',...inks(colors)});
+    const heat=rule('Glowing spark heads',flightRule,stream+`
+visible = j<3
+index = if(k>.6,0,if(k>.3,1,2))
+glow = .45*k`);
+    const halos=light('Spark glow',heat,3,colors);
+    const pool=rule('Pop, core and floor',repeat('Three light passes',emit('Pulses',150),3),`
+dx = if(copy==0,4,2)
+dy = if(copy==2,0,-size)
+scale = if(copy==0,26,if(copy==1,7,12))/4
+glow = exp(-(age+.008)/.03)*if(copy==0,.8,if(copy==1,.45,.16))
+index = copy`);
+    const lamps=light('Flash lighting',pool,4,[C[4],W,C[4]]);
+    doc.output=stack('Stream passes',smoke,brass,shine,flash,lines,halos,lamps);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

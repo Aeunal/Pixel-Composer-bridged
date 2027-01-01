@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "projectiles/muzzle-smg":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"brass":["#4a2e10","#8c5c1c","#d9a441","#ffe39a"],"smoke":["#26222e","#3b3644","#544e5e","#6f6979","#8c8596","#aca5b5","#cbc4d2"],"height":26,"seed":6},
     "projectiles/muzzle-shotgun":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"smoke":["#221e2a","#36313f","#4e4858","#6a6474","#888192","#a8a1b1","#c8c1cf"],"shell":["#4a0f14","#9a1e22","#d8423a","#8c5c1c","#e9b54a"],"height":26,"seed":5},
     "projectiles/muzzle-pistol":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"brass":["#4a2e10","#8c5c1c","#d9a441","#ffe39a"],"smoke":["#26222e","#3b3644","#544e5e","#6f6979","#8c8596","#aca5b5","#cbc4d2"],"height":26,"seed":3},
     "impacts/parry":{"palette":["#2a1a08","#6a4410","#b07a1a","#e8b030","#ffe066","#fff6c4","#ffffff"],"height":30,"seed":11},
@@ -35,6 +36,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'projectiles/muzzle-smg':(part,palette,tints)=>G.smg(E,part,palette,tints),
     'projectiles/muzzle-shotgun':(part,palette,tints)=>G.shotgun(E,part,palette,tints),
     'projectiles/muzzle-pistol':(part,palette,tints)=>G.pistol(E,part,palette,tints),
     'impacts/parry':(part,palette)=>G.parry(E,part,palette),
@@ -61,6 +63,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'projectiles/muzzle-smg':{example:'SMG burst · Repeating shots',inputs:{seed:'smgSeed',height:'muzzleHeight'},colors:{palette:9,brass:4,smoke:7},evidence:'30 frames at 30 fps. Repeating flashes, overlapping smoke, sparks, brass and light.'},
     'projectiles/muzzle-shotgun':{example:'Shotgun blast · Fan and pellets',inputs:{seed:'blastSeed',height:'muzzleHeight'},colors:{palette:9,shell:5,smoke:7},evidence:'96 frames at 30 fps. Three flash ramps, pellets, ejected hull, smoke, sparks and lights.'},
     'projectiles/muzzle-pistol':{example:'Pistol shot · Flash and casing',inputs:{seed:'pistolSeed',height:'muzzleHeight'},colors:{palette:9,brass:4,smoke:7},evidence:'54 frames at 30 fps. Smoke, brass, lobes, sparks, powder and flash lighting.'},
     'impacts/parry':{example:'Parry · Blade clash',inputs:{seed:'parrySeed',height:'clashHeight'},colors:{palette:7},evidence:'30 frames at 30 fps. Crossing blades, a three-pass star, broken arcs and bouncing sparks.'},

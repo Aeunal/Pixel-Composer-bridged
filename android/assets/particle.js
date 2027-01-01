@@ -7,7 +7,7 @@ const Particle=(()=>{
   const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge'.split(' '),
-    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth'.split(' ')
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth rimScale'.split(' ')
   };
   const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone and warmth for a second palette. Drift accepts dragRate, turnRate, swayPhase, accelY and delaySeconds. Sliding exposes rotation and hitAge (seconds, negative before landing). Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
   const presets={
@@ -369,6 +369,7 @@ const Particle=(()=>{
         q.vx=clamp(a.speedX??q.vx,-1e5,1e5);q.vy=clamp(a.speedY??q.vy,-1e5,1e5);
         q.visible=q.visible&&!!(a.visible??1);q.alpha=clamp(q.alpha*(a.alpha??1));
         q.scale=clamp(q.scale*(a.scale??1),0,8);q.glow=clamp(q.glow*(a.glow??1),0,8);
+        if(a.rimScale!==undefined)q.rimScale=clamp(a.rimScale);
         if(a.swayPhase!==undefined)q.swayPhase=a.swayPhase;
         if(a.dragRate!==undefined)q.dragRate=clamp(a.dragRate,0,100);
         if(a.warmth!==undefined)q.warmth=clamp(a.warmth,0,4);
@@ -411,10 +412,11 @@ const Particle=(()=>{
   function lobes(items,p,w,h,ox,oy,reuse,seed){
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     const shapes=[];
-    let x0=w,y0=h,x1=0,y1=0;
+    let jitterScale=0,x0=w,y0=h,x1=0,y1=0;
     for(const q of items){
       if(!q.visible||q.scale<=0)continue;
       const length=clamp(q.velocity??p.length,0,256),r=q.scale*p.radius/10;
+      jitterScale=Math.max(jitterScale,q.rimScale??1);
       const pad=length+r+p.rim/100+3;
       const x=ox+q.x,y=oy+q.y;
       x0=Math.min(x0,Math.floor(x-pad));x1=Math.max(x1,Math.ceil(x+pad));
@@ -440,7 +442,7 @@ const Particle=(()=>{
         d=Math.max(d,r-v);hot||=t<l.core&&v<=r*.5;warm||=r-v>r*.4;
       }
       const jitter=hash((x-ox)*73+(y-oy)*151,seed+shapes[0].phase)/4294967296;
-      d+=(jitter-.5)*p.noise/100;
+      d+=(jitter-.5)*(p.noise/100)*jitterScale;
       if(d< -p.rim/100)continue;
       const i=(y*w+x)*4;
       out.set(colors[shapes[0].ink+(d<0?3:hot?0:warm?1:2)],i);out[i+3]=255;

@@ -1,0 +1,696 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "SMG burst · Repeating shots",
+  "width": 112,
+  "height": 72,
+  "output": 34,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 12,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 66,
+        "start": 0,
+        "period": 1000,
+        "rate": 30,
+        "life": 2200,
+        "variation": 0
+      },
+      "label": "Overlapping clouds",
+      "expressions": {
+        "seed": "smgSeed",
+        "count": "rounds"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "repeats": 3
+      },
+      "label": "Two gas jets and one port"
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Haze drift and backlight",
+      "field": "j = copy%3\ns = mixSeed(mixSeed(mixSeed(seedHash(seed),id),j),3)\nt = age-j*.03\nk = t/(1.5+.7*rngAt(s,0))\nport = j==2\na = rngAt(s,1)\nb = rngAt(s,2)\nsx = if(port,-12+18*a,(45+55*a)*(1-j*.4))\nsy = if(port,-(14+12*b),-(4+12*b))\ndx = if(port,-7,3)+sx*(1-exp(-3.2*t))/3.2-(3+4*rngAt(s,3))*t*t+sin(t*2.1+rngAt(s,4)*tau)*t*2.5\ndy = -size-if(port,2,0)+sy*(1-exp(-2.4*t))/2.4-.5*(9+7*rngAt(s,5))*t*t\nscale = if(port,1,1.2)+(2+2.5*rngAt(s,6))*(1-exp(-1.4*t))\nedge = dy-scale+65\nvisible = t>=0 && k<1 && edge>=1\nalpha = min(1,t*10)*pow(max(0,1-k),1.6)*if(port,.24,.34)*min(1,edge/12)\nbrightness = clamp(.92-k*.6,0,1)\npop = exp(-(fract((time+.0000001)*count)/count+.008)/.035)\nwarmth = pop*exp(-hypot(dx,dy+size)/9)",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_volume",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "radius": 10,
+        "density": 140,
+        "opacity": 70,
+        "lit": 130,
+        "blur": 2,
+        "steps": 7,
+        "c0": "#26222e",
+        "c1": "#3b3644",
+        "c2": "#544e5e",
+        "c3": "#6f6979",
+        "c4": "#8c8596",
+        "c5": "#aca5b5",
+        "c6": "#cbc4d2",
+        "c7": "#ffffff",
+        "hot0": "#26222e",
+        "hot1": "#622a2d",
+        "hot2": "#9a3738",
+        "hot3": "#f2561d",
+        "hot4": "#ff8a2a",
+        "hot5": "#ffc23d",
+        "hot6": "#fff3a6",
+        "hot7": "#ffffff"
+      },
+      "label": "Overlapping haze"
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 12,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 66,
+        "start": 0,
+        "period": 1000,
+        "rate": 30,
+        "life": 1000,
+        "variation": 0
+      },
+      "label": "Brass births",
+      "expressions": {
+        "seed": "smgSeed",
+        "count": "rounds"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Per-shot ejection",
+      "field": "s = mixSeed(mixSeed(seedHash(seed),id),7)\ndx = -7\ndy = -size-1\nspeedX = -(18+30*rngAt(s,0))\nspeedY = -(85+50*rngAt(s,1))\nturnRate = if(rngAt(s,2)<.5,-1,1)*(20+12*rngAt(s,3))\nbearing = rngAt(s,4)*tau",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_slide",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "gravity": 850,
+        "floorY": 0,
+        "inset": 50,
+        "bounce": 42,
+        "threshold": 45,
+        "skid": 55,
+        "spin": 60,
+        "slide": 60,
+        "brake": 700
+      },
+      "label": "Tumble and settle",
+      "expressions": {
+        "floorY": "floorPx"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "repeats": 4
+      },
+      "label": "Three tones and a glint"
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Turn and fade",
+      "field": "dx = cos(rotation)*if(copy==3,.5,copy-1)\ndy = floor((y-.5)+if(copy==3,-1,sin(rotation)*(copy-1)))-y\nvisible = copy<3 || (hitAge>=0 && hitAge<.07)\nalpha = if(copy==3,1,(1-age)/.25)\nindex = copy",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#8c5c1c",
+        "c1": "#d9a441",
+        "c2": "#ffe39a",
+        "c3": "#ffffff",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Casing metal",
+      "screenDither": true
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Floor strikes",
+      "field": "dy = -.5\nvisible = hitAge>=0 && hitAge<.07\nglow = .55*(1-hitAge/.07)\nindex = 0",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffe39a",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Brass reflection"
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 12,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 66,
+        "start": 0,
+        "period": 1000,
+        "rate": 30,
+        "life": 67,
+        "variation": 0
+      },
+      "label": "Flashes",
+      "expressions": {
+        "seed": "smgSeed",
+        "count": "rounds"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "repeats": 9
+      },
+      "label": "Core, spike and side jets"
+    },
+    {
+      "id": 15,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Rotating flash lobes",
+      "field": "air = age\nf = if(air<1/30,1,2)\nray = copy\ns = mixSeed(seedHash(seed),id)\ntilt = -.06+.12*rngAt(s,0)\nmult = .95+.25*rngAt(s,1)\nstart = 2\na = 6+start\nb = a+4+(rngAt(s,a+3)<.85)\nc = b+4+(rngAt(s,b+3)<.6)\nd = c+3+(rngAt(s,c+2)<.7 && f==1)\ne = d+4+(rngAt(s,d+3)<.85)\ng = e+4+(rngAt(s,e+3)<.6)\nj = if(ray<2,3*ray+start,if(ray==2,a,if(ray==3,b,if(ray==4,c,if(ray==5,d,if(ray==6,e,g))))))\nu0 = rngAt(s,j)\nu1 = rngAt(s,j+1)\nu2 = rngAt(s,j+2)\nu3 = rngAt(s,j+3)\ndiag = ray==2 || ray==5\nside = ray==3 || ray==6\non = if(diag,u3<.85,if(side,u3<.6,u2<.7 && f==1))\nvisible = air<2/30 && (ray<2 || ray==8 || on)\noff = if(ray==0 || ray==8,.5,if(ray==1,2,.5+1.5*rngAt(s,j+if(diag||side,4,3))))\ndx = cos(tilt)*off\ndy = -size+sin(tilt)*off\nbearing = tilt+if(ray==0,-.08+.16*u0,if(ray==1,-.07+.14*u0,if(ray<5,-1,1)*if(diag,.3+.5*u0,if(side,1.15+.55*u0,2+.7*u0))))\nvelocity = if(ray==8,0,if(ray==0,5.5+2.5*u1,if(ray==1,12+9*u1,if(diag,6+5*u1,if(side,4+3.5*u1,2.5+2.5*u1)))))*mult*if(f==1,1,.6)\nscale = if(ray==8,1.6,if(ray==0,2.1+.5*u2,if(ray==1||side,1+.3*u2,if(diag,1.1+.4*u2,1)))*mult*if(f==1,1,.72))\nrampMix = if(ray==8,.625,if(ray==0,.35,if(ray==1,.245,.175)))\nrimScale = min(1,(off+velocity+2)/14)\nswayPhase = id*7+f-seed\nindex = (f-1)*4",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_lobes",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "length": 8,
+        "radius": 10,
+        "power": 80,
+        "rim": 85,
+        "noise": 50,
+        "c0": "#ffffff",
+        "c1": "#fff3a6",
+        "c2": "#ffe26b",
+        "c3": "#f2561d",
+        "c4": "#fff3a6",
+        "c5": "#ffe26b",
+        "c6": "#ff8a2a",
+        "c7": "#c9281f",
+        "c8": "#2a0610",
+        "c9": "#5c0d1c",
+        "c10": "#9a1428",
+        "c11": "#d8243a"
+      },
+      "label": "Flame profile and rim"
+    },
+    {
+      "id": 17,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 12,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 66,
+        "start": 0,
+        "period": 1000,
+        "rate": 30,
+        "life": 300,
+        "variation": 0
+      },
+      "label": "Ignition",
+      "expressions": {
+        "seed": "smgSeed",
+        "count": "rounds"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "repeats": 5
+      },
+      "label": "Three sparks and two grains"
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Damped flight",
+      "field": "j = copy%5\ns = mixSeed(mixSeed(mixSeed(seedHash(seed),id),j),11)\nk = 1-age/((.05+.11*rngAt(s,0))*if(j>2,1.8,1))\na = -.3+.6*rngAt(s,1)\nv = (170+210*rngAt(s,2))*if(j>2,.5,1)\nsx = cos(a)*v\nsy = sin(a)*v\ne = exp(-2.2*age)\nt = (1-e)/2.2\nfall = 420/2.2\ndx = 2+sx*t\ndy = -size+fall*age+(sy-fall)*t\nspeedX = sx*e\nspeedY = fall+(sy-fall)*e\nvisible = k>0",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Back and front strokes"
+    },
+    {
+      "id": 21,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Streak lengths and colors",
+      "field": "j = floor(copy/2)\ns = mixSeed(mixSeed(mixSeed(seedHash(seed),id),j),11)\nk = 1-age/((.05+.11*rngAt(s,0))*if(j>2,1.8,1))\nv = hypot(vx,vy)\nlen = if(j>2,0,min(9,1+v*.011))\nd = if(copy%2,.45,1)\nax = vx/v*len\nay = vy/v*len\nsx = floor(x-ax*d)\nsy = floor(y-ay*d)\ndx = sx+.5-x\ndy = sy+.5-y\nendX = floor(x-if(copy%2,0,ax*.4))-sx\nendY = floor(y-if(copy%2,0,ay*.4))-sy\nindex = if(j>2,if(k>.5,1,2),if(copy%2==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2))))",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Streaks and powder"
+    },
+    {
+      "id": 23,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Glowing spark heads",
+      "field": "j = copy%5\ns = mixSeed(mixSeed(mixSeed(seedHash(seed),id),j),11)\nk = 1-age/((.05+.11*rngAt(s,0))*if(j>2,1.8,1))\nvisible = j<3\nindex = if(k>.6,0,if(k>.3,1,2))\nglow = .45*k",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 24,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Spark glow"
+    },
+    {
+      "id": 25,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 12,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 56,
+        "y": 66,
+        "start": 0,
+        "period": 1000,
+        "rate": 30,
+        "life": 150,
+        "variation": 0
+      },
+      "label": "Pulses",
+      "expressions": {
+        "seed": "smgSeed",
+        "count": "rounds"
+      }
+    },
+    {
+      "id": 26,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "repeats": 3
+      },
+      "label": "Three light passes"
+    },
+    {
+      "id": 27,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Pop, core and floor",
+      "field": "dx = if(copy==0,4,2)\ndy = if(copy==2,0,-size)\nscale = if(copy==0,26,if(copy==1,7,12))/4\nglow = exp(-(age+.008)/.03)*if(copy==0,.8,if(copy==1,.45,.16))\nindex = copy",
+      "expressions": {
+        "size": "muzzleHeight"
+      }
+    },
+    {
+      "id": 28,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#ffffff",
+        "c2": "#ff8a2a",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Flash lighting"
+    },
+    {
+      "id": 29,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        4,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Stream passes"
+    },
+    {
+      "id": 30,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        29,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Stream passes"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        30,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Stream passes"
+    },
+    {
+      "id": 32,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        31,
+        22
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Stream passes"
+    },
+    {
+      "id": 33,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        32,
+        24
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Stream passes"
+    },
+    {
+      "id": 34,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        33,
+        28
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Stream passes"
+    }
+  ],
+  "frames": 30,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "smgSeed": [
+      6
+    ],
+    "muzzleHeight": [
+      26
+    ],
+    "floorPx": [
+      0
+    ],
+    "rounds": [
+      12
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 56,
+      "y": 66
+    }
+  ]
+}

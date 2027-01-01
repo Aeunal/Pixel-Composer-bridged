@@ -27,11 +27,11 @@ const Fields=(()=>{
   const active=t=>t==='math_field'||t==='field_filter';
   const code=n=>n.field===undefined?presets[n.type==='field_filter'?'Surface bands':'Ripple']:n.field;
   const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau','stepTime','screenX'];
-  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer','heartSdf','rngAt','exp','seedHash'];
+  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer','heartSdf','rngAt','exp','seedHash','mixSeed'];
   const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
   const cache=new Map();
-  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. rngAt(seed,index), seedHash(seed), heartSdf(x,y), exp, log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
+  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. rngAt(seed,index), seedHash(seed), mixSeed(hash,salt), heartSdf(x,y), exp, log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
   function compile(source,domain){
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
     const key=domain?'particle:'+source:'field:'+source;
@@ -74,7 +74,7 @@ const Fields=(()=>{
         const take=t=>{if(parts[pos]!==t)throw Error('Expected '+t);pos++;};
         function identifier(){
           const id=parts[pos++];
-          if(!id||!/^[a-zA-Z_]\w{0,30}$/.test(id)||(ops.includes(id)&&id!=='exp'&&id!=='seedHash')||groups.has(id)||Object.hasOwn(Object.prototype,id))
+          if(!id||!/^[a-zA-Z_]\w{0,30}$/.test(id)||(ops.includes(id)&&id!=='exp'&&id!=='seedHash'&&id!=='mixSeed')||groups.has(id)||Object.hasOwn(Object.prototype,id))
             throw Error('Invalid or reserved name '+id);
           return id;
         }
@@ -104,7 +104,7 @@ const Fields=(()=>{
           else if(parts[pos]==='('){
             if(domain&&t==='sample')throw Error('A particle rule has no image input');
             const k=ops.indexOf(t);
-            const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:k<33?3:k<36||k>=41?1:k>=38?2:3);
+            const count=groups.get(t)?.ports.length??(k<14?0:k<22?1:k<29?2:k<33?3:k<36||k===41||k===42?1:k>=38?2:3);
             if(!count)throw Error('Unknown group or function '+t);
             pos++;a=[t];
             for(let i=0;i<count;i++){if(i)take(',');a.push(expr(1,depth+1));}
@@ -169,7 +169,7 @@ const Fields=(()=>{
           case 25:r=Math.hypot(a,b);break;case 26:r=Math.atan2(a,b);break;
           case 27:r=rand(a,b);break;case 28:r=noise(a,b,p.seed);break;
           case 29:r=a?b:c;break;case 30:r=a+(b-a)*c;break;case 31:r=Math.max(b,Math.min(c,a));break;
-          case 42:r=hash(0x9e3779b9,a);break;case 41:r=Math.exp(a);break;case 33:r=Math.log(a);break;case 34:r=Math.asin(a);break;case 35:r=Math.sign(a);break;
+          case 43:r=hash(a,b);break;case 42:r=hash(0x9e3779b9,a);break;case 41:r=Math.exp(a);break;case 33:r=Math.log(a);break;case 34:r=Math.asin(a);break;case 35:r=Math.sign(a);break;
           case 36:{const t=Math.max(0,Math.min(1,(c-a)/(b-a)));r=t*t*(3-2*t);break;}
           case 37:r=rand(b,c,hash(0x9e3779b9,a));break;
           case 38:r=(bayer[(Math.floor(b)&3)*4+(Math.floor(a)&3)]+.5)/16;break;
