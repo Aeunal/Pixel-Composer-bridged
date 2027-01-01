@@ -18,7 +18,9 @@ async function encode(scene,doc,kind){
 }
 (async()=>{
   const {core}=await S.ready();
-  for(const id of Object.keys(V.verified)){
+  const selection=process.argv.slice(3);
+  for(const id of selection)a.ok(Object.hasOwn(V.verified,id),'Unknown native graph '+id);
+  for(const id of selection.length?new Set(selection):Object.keys(V.verified)){
     const frames=V.example(id).frames;
     for(const mode of ['default','mirror','rotate','transparent']){
       const src=S.rig(id);

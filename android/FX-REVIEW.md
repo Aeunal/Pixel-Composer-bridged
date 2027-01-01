@@ -104,3 +104,13 @@ A candidate suggests a starting point for a graph. It is not a proven substituti
 The Laser Bolt regression suite checks 15 frames, four lengths and three seeds. Intentional faults remove the spiral sparks, disable one light, shift the pivot by one pixel and advance the draft by one frame. The first changes base and final output. The second changes light, alpha and final output. The spatial and timing changes affect all four passes.
 
 The optional [transform test](tests/fx-transform.cjs) needs `@napi-rs/canvas` available to Node. Run `node android/tests/fx-transform.cjs` to compare the saved graph to independently placed source frames over a dark backdrop. Its 64 cases combine a moving Origin, two mirror states, four right-angle rotations, two scales and four non-sequential frames. The stage trail brush is disabled for this rigid projectile check.
+
+## Checking a batch of recipes
+
+Run the stage comparisons from the repository root. For example, this checks two recipes against the original layers, including mirror, rotation, transparency, seeks, GIF and sheet encoding.
+
+```sh
+node android/tests/fx-stages.cjs android/assets projectiles/arrow impacts/hit-spark
+```
+
+Use the extracted APK assets directory in place of `android/assets` to verify a package. Omit the IDs for a full run. Unknown IDs fail the run. Run the migration tests separately for the four pixel channels, source inputs and seed variations.
