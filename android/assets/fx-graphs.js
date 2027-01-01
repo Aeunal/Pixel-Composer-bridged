@@ -2812,6 +2812,145 @@ index = if(k<.3,0,1)`);
     doc.output=stack('Plasma passes',trail,skin,corona,glint,rays,sparks,halos,pool,shaft,tips,lights);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma};
+  // Cannonball, adapted from Patch PixelFX / Sprite Fusion (MIT).
+  // The first 34 puffs are followed by births sampled along the ball path.
+  function cannon(E,part,palette,tints={}){
+    const C=palette||['#4a1712','#8a1f17','#c9281f','#f2561d','#ff8a2a','#ffc23d','#ffe26b','#fff3a6','#ffffff'];
+    const S=tints.smoke||['#3a3542','#55505e','#736d7c','#938d9b','#b3adba','#d2cdd6','#ece8ee'];
+    const IR=tints.iron||['#141218','#2c2a34','#4c4a58','#8a8898'];
+    const W='#ffffff',seed='cannonSeed',origin={origin:'Top left',x:48,y:102,mode:'Burst',clock:'120 Hz substeps',life:3800,variation:0};
+    const {doc,add,stack,surface}=build(E,'Cannonball · Iron and smoke',208,116,48,102,114,C.slice(0,8),
+      {cannonSeed:[4],boreHeight:[12],boreAngle:[-32],ballSpeed:[330],floorPx:[0]});
+    doc.loop=false;
+    const inks=(colors,key='c')=>Object.fromEntries(colors.map((c,i)=>[key+i,c]));
+    const emit=(name,count)=>add('particle_emit',name,[],{...origin,count},null,{seed});
+    const bind={size:'boreHeight',rate:'boreAngle',amount:'ballSpeed'};
+    const rule=(name,src,code)=>add('particle_rule',name,[src],{size:12,rate:-32,amount:330},code,bind);
+    const light=(name,src,radiusLight,colors)=>add('particle_paint',name,[src],{shape:'Light',intensity:100,radiusLight,...inks(colors)});
+    const ballistics=`
+dx = 4
+dy = -size
+speedX = cos(rate/100)*amount
+speedY = sin(rate/100)*amount`;
+    const sources=rule('Trail launch',emit('Smoke sources',35),ballistics);
+    const path=add('particle_distance','Two-pixel spacing',[sources],{carrier:34,minX:24,maxX:149,offset:686});
+    const random=`
+jet = id<34
+j = if(jet,176+id*15,randStart)
+u0 = rngAt(seed,j)
+u1 = rngAt(seed,j+1)
+u2 = rngAt(seed,j+2)`;
+    const launch=rule('Bore smoke and ball wisps',path,random+`
+a = rate/100+(-.4+.75*u0)
+v = (40+220*u1)*if(id<12,1.1,.75)
+dx = if(jet,2+6*u2,-3)
+dy = if(jet,-2+4*rngAt(seed,j+3),0)
+speedX = if(jet,cos(a)*v,-vx*.04)
+speedY = if(jet,sin(a)*v,-vy*.04)
+lifeSeconds = if(jet,2.7+.8*rngAt(seed,j+6),.7+.4*u1)
+dragRate = if(jet,2.2+rngAt(seed,j+9),2)
+accelY = if(jet,-(7+6*rngAt(seed,j+10)),-5)
+turnRate = if(jet,-1.2+1.6*rngAt(seed,j+12),0)
+delaySeconds = if(jet,.05*rngAt(seed,j+13),0)
+swayPhase = if(jet,rngAt(seed,j+14),u2)*100`);
+    const rising=add('particle_drift','Turbulent lift',[launch]);
+    const swell=rule('Expansion and warmth',rising,random+`
+pop = exp(-(stepTime+.008)/.06)
+small = if(jet,3+1.5*rngAt(seed,j+4),1)
+big = if(jet,9+7*rngAt(seed,j+5),(2.5+1.1*u0)*(1-bornTime))
+scale = (small+(big-small)*(1-exp(-if(jet,1.5+.9*rngAt(seed,j+11),2)*age)))/2
+alpha = if(jet,.6+.15*rngAt(seed,j+7),.5*(1-bornTime))*min(1,age*30)*pow(1-progress,1.3)
+brightness = if(jet,.9+.1*rngAt(seed,j+8),.95)*(1-progress*.5)
+warmth = jet*exp(-age*5)*(.2+pop*1.3)`);
+    const warm=[S[0],mixInk(C[1],S[1],.5),mixInk(C[2],S[2],.45),C[3],C[4],C[6],C[7]];
+    const smoke=add('particle_volume','Gunsmoke',[swell],{density:135,lit:130,steps:7,...inks(S),...inks(warm,'hot')});
+    const sparks=rule('Wide and narrow spark cones',emit('Spark births',32),`
+j = 16+4*id
+fast = id<22
+a = rate/100+if(fast,-.45+.9*rngAt(seed,j),-.3+.6*rngAt(seed,j))
+v = if(fast,140+240*rngAt(seed,j+1),70+100*rngAt(seed,j+1))
+dx = 6
+dy = -size
+speedX = cos(a)*v
+speedY = sin(a)*v
+lifeSeconds = if(fast,.1+(.4-.1)*rngAt(seed,j+2),.5+.4*rngAt(seed,j+2))`);
+    const colors=[C[7],C[6],C[4],C[3]];
+    const {lines,halos}=sparkStreaks(add,rule,sparks,inks(colors));
+    const grains=rule('Wadding launch',emit('Burning grains',8),`
+j = 144+id*4
+a = rate/100+(-.5+.8*rngAt(seed,j))
+v = 40+70*rngAt(seed,j+1)
+dx = 8
+dy = -size
+speedX = cos(a)*v
+speedY = sin(a)*v
+lifeSeconds = .7+.7*rngAt(seed,j+2)
+swayPhase = rngAt(seed,j+3)*100`);
+    const rise=add('particle_drift','Wadding turbulence',[grains],{wind:45,axis:'Cosine',rateX:23,lift:30,wave:20,drag:160});
+    const cooling=rule('Grain flicker',rise,`
+k = 1-progress
+visible = k>=.25 || sin(stepTime*40+rngAt(seed,147+4*id)*100)>=0
+index = if(k>.6,0,if(k>.3,1,2))
+glow = .35*k`);
+    const heat=light('Powder glow',cooling,5,colors);
+    const pair=add('particle_repeat','Two cells per grain',[cooling],{repeats:2});
+    const tails=rule('Dark trailing edge',pair,`
+dy = copy
+index = if(copy,3,if(progress<.4,0,if(progress<.7,1,2)))`);
+    const grit=add('particle_paint','Grains',[tails],{...inks(colors),shape:'Pixel'});
+    const shot=rule('Initial velocity',emit('Iron ball',1),ballistics);
+    const fly=add('particle_bounce','Gravity',[shot],{ticks:120,gravity:260,dragX:0,floorY:2048});
+    const visible=rule('Ball heat',fly,`
+visible = x<=157 && y>=-99
+glow = .45*(1-stepTime/.5)
+index = 0`);
+    const halo=light('Hot skin',visible,6,[C[4]]);
+    const circles=add('particle_repeat','Three iron bands',[visible],{repeats:3});
+    const discs=rule('Lit crescent',circles,`
+dx = if(copy==2,-.7,0)
+dy = dx
+scale = if(copy==0,3.2,if(copy==1,2.6,1.8))
+index = copy`);
+    const iron=add('particle_paint','Iron',[discs],{shape:'Disc',radius:1,...inks(IR)});
+    const shine=rule('Highlight positions',circles,`
+dx = if(copy==0,-1,if(copy==1,-2,1.5))
+dy = if(copy==0,-1.5,if(copy==1,-1,1))
+index = if(copy<2,0,if(stepTime<.3,1,2))`);
+    const highlights=add('particle_paint','Glints',[shine],{shape:'Pixel',...inks([IR[3],C[5],IR[2]])});
+    const flare=rule('Ground clipped flare',emit('Spike and rays',9),`
+f = if(stepTime<1/30,1,if(stepTime<2/30,2,3))
+k = if(f==1,1,if(f==2,1.15,.8))*1.3
+i = id-2
+a = if(id<2,0,if(i<3,-1,1)*(.4+i%3*.45+rngAt(seed,i+1)*.2))
+bearing = rate/100+a
+down = sin(bearing)
+len = (8+rngAt(seed,i+7)*7)*k*if(f==3,.7,1)
+off = if(id==0,0,if(id==8,.5,2))
+dx = 4+cos(rate/100)*off
+dy = -size+sin(rate/100)*off
+visible = stepTime<3/30
+velocity = if(id==8,0,if(id==0,12*k,if(id==1,(24+rngAt(seed,0)*8)*k,if(down>.1,min(len,(size-3)/down),len))))
+scale = if(id==8,1.6,if(id==0,5,if(id==1,2.2,1.6))*k)
+rampMix = if(id==8,.625,if(id==0,.55,if(id==1,.4,.25)))
+swayPhase = f-seed
+index = (f-1)*4`);
+    const flash=add('particle_lobes','Burning gas',[flare],inks([W,C[7],C[6],C[3],C[7],C[6],C[4],C[2],C[5],C[4],C[3],C[1]]));
+    const ring=surface('Ignition ring',{c0:W,c1:C[7]},`
+d = hypot(x-7,y+size+1)
+index = if(d>=6.5,1,0)
+alpha = stepTime<1/30 && d<=7.5`,{size:'boreHeight'});
+    const lightRule=rule('Flash decay',emit('Flare and floor',3),`
+k = 1-stepTime/if(id==0,.35,.08)
+visible = id==2 || k>0
+dx = if(id==0,12,if(id==1,6,14))
+dy = if(id==0,-size-2,if(id==1,-size,0))
+scale = if(id==2,22,if(id==0,44,18)*(.55+.45*k))/8
+glow = if(id==2,.25*exp(-(stepTime+.008)/.06),if(id==0,1,.9)*k*k)
+index = id`);
+    const lamps=light('Ignition lights',lightRule,8,['#ffb060',W,C[4]]);
+    doc.output=stack('Cannon passes',smoke,lines,halos,grit,heat,iron,highlights,halo,flash,ring,lamps);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

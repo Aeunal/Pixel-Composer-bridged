@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['projectiles/plasma-shot',24],['projectiles/muzzle-smg',30],['projectiles/muzzle-shotgun',96],['projectiles/muzzle-pistol',54],['impacts/parry',30],['impacts/hit-spark',15],['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['projectiles/cannonball',114],['projectiles/plasma-shot',24],['projectiles/muzzle-smg',30],['projectiles/muzzle-shotgun',96],['projectiles/muzzle-pistol',54],['impacts/parry',30],['impacts/hit-spark',15],['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,id==='pickups/key-glint'?17:7,42]){
@@ -83,6 +83,7 @@ for(const id of Object.keys(V.verified)){
     if(id==='projectiles/laser-bolt')opts.length=53;
     if(id==='projectiles/bullet-tracer')Object.assign(opts,{length:137,speed:729,smoke:palette.slice(0,3)});
     if(id==='impacts/impact-frame')opts.lines=91;
+    if(id==='projectiles/cannonball')Object.assign(opts,{height:15,iron:palette.slice(0,3),smoke:palette.slice(1)});
     if(id==='projectiles/plasma-shot')Object.assign(opts,{size:9,speed:319});
     if(id==='projectiles/energy-disc')Object.assign(opts,{size:13,teeth:11,speed:320});
     if(id==='projectiles/arrow')Object.assign(opts,{wood:palette.slice(0,2),steel:palette.slice(1),wind:'#55aabb'});
@@ -382,6 +383,18 @@ test('projectiles/muzzle-smg replays both height limits in shuffled order',async
 test('projectiles/plasma-shot replays both size and speed limits in shuffled order',async()=>{
   for(const opts of [{size:3,speed:350,seed:0},{size:11,speed:100,seed:99999}]){
     const d=V.recipe('projectiles/plasma-shot',opts),job=await V.open(E.validate(d));
+    try{
+      for(let i=0;i<d.frames;i++){
+        const f=(i*7)%d.frames;
+        for(const [channel,error] of Object.entries(job.read(f).errors))
+          a.equal(error.changed,0,channel+' frame '+f+' '+JSON.stringify(opts)+' '+JSON.stringify(error));
+      }
+    }finally{job.close();}
+  }
+});
+test('projectiles/cannonball replays both height limits in shuffled order',async()=>{
+  for(const opts of [{height:6,seed:0},{height:21,seed:99999}]){
+    const d=V.recipe('projectiles/cannonball',opts),job=await V.open(E.validate(d));
     try{
       for(let i=0;i<d.frames;i++){
         const f=(i*7)%d.frames;

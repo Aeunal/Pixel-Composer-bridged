@@ -222,3 +222,20 @@ test('timed plasma drops and lights keep independent birth transforms while the 
   render(23,70);render(0,70);a.deepEqual(render(12,70),world);a.deepEqual(render(12,0),local);
   run.clear();
 });
+test('distance emission advances a filtered stream, preserves siblings and bounds dense trails',()=>{
+  const d=E.blank(64,32);d.frames=24;d.fps=30;
+  d.nodes=[E.node(1,'particle_emit',[],{mode:'Burst',count:2,life:850,variation:0}),
+    E.node(2,'particle_rule',[1]),E.node(3,'particle_distance',[2],{carrier:1,gravity:0,spacing:100,minX:1,offset:8,stride:3}),
+    E.node(4,'particle_rule',[3])];
+  d.nodes[1].field='speedX = id*120';
+  d.nodes[3].field='dy = bornTime\nindex = randStart%4';d.output=4;E.validate(d);
+  const read=(f,id=1,copy=0)=>P.inspect(E,M.sample(d,f),4,id,copy).particle;
+  a.equal(read(1,0).y,0);
+  const first=read(1);
+  a.equal(first.bornTime,2/120);a.equal(first.age,3/120);a.equal(first.randStart,9);
+  a.equal(read(1,1,1).randStart,13);
+  read(20);a.deepEqual(read(1),first);
+  d.nodes[2].p.minX=2;a.equal(read(1).randStart,10);
+  d.nodes[1].field='speedX = 3000';d.nodes[2].p.spacing=1;
+  a.throws(()=>read(20),/1024 distance/);
+});

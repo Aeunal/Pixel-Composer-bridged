@@ -132,3 +132,9 @@ Use an Array or Burst and a Particle rule to arrange petals. Set `dx` and `dy` f
 The Particle metaballs node combines the density of nearby points. Set each radius with `scale`, the color cap with `brightness` and inner heat with `coreStrength`. Raising the edge threshold separates nearby drops. Inner, Pale and Hot change the highlighted bands. Clip from X bounds the tail in local coordinates. The renderer limits the product of the covered rectangle and visible particle count to four million.
 
 [Plasma shot](examples/Plasma-shot.pcm.json) uses **Timed array** to keep the head attached while droplets detach. Select a slideshow layer, enable **World particles** and choose Fixed or Face travel. A rule's `worldAge` measures elapsed seconds since release. A negative or omitted value keeps the point local. The drop and light use the same age, so they retain the same release position while the layer moves. An ordinary Array stays local, and Bend trail still deforms the painted image.
+
+## Distance emission
+
+Select the source ID in a burst and give it an initial velocity. Distance emission replaces that point with particles along its ballistic flight. All other IDs pass through. Travel sets spacing in hundredths of a pixel. Emission ends at the chosen time. Within each step a seeded draw picks the position, even when the X limits exclude it. Each accepted birth reserves the configured number of following draws. Read `randStart` with `rngAt(seed,randStart)` and `bornTime` in seconds in a downstream rule.
+
+[Cannonball](examples/Cannonball.pcm.json) combines 34 initial puffs with smoke emitted every two pixels by ID 34. Each wisp inherits velocity before the rule scales it back. The simulation replays from launch on every seek with limits of 1,024 live points and 240,000 steps and emission opportunities.

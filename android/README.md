@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.63.0
+## Composer Preview 0.64.0
+
+[Cannonball](examples/Cannonball.pcm.json) has editable launch velocity, smoke spacing, ball shading and light. The Distance emission node places particles along the flight, including between preview frames.
 
 [Plasma shot](examples/Plasma-shot.pcm.json) has a merging droplet field and independent light passes. Enable World particles in a slideshow to leave droplets behind as the head moves.
 

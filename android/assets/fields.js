@@ -43,7 +43,7 @@ const Fields=(()=>{
     // A pre-existing formula may declare these newer particle inputs as
     // locals (for example Sunburst's rotation). Keep its slot layout intact.
     if(domain)for(const line of lines){
-      const local=line.match(/^\s*(rotation|hitAge)\s*[=(]/);
+      const local=line.match(/^\s*(rotation|hitAge|bornTime|randStart)\s*[=(]/);
       if(local)names.delete(local[1]);
     }
     const inputCount=names.size;

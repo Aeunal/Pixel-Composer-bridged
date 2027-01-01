@@ -38,6 +38,7 @@ const NodeGuide=(()=>{
     particle_band:'Draw a set of rings around the particles. Scale multiplies radius, velocity overrides thickness, index 1 activates the hot edge. Split near and far arcs for depth.',
     particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
     particle_bounce:'Replay fixed time steps with drag, gravity and a floor. Use a rule first to set speedX, speedY, lifeSeconds and delaySeconds.',
+    particle_distance:'Replace a selected particle with points emitted as it travels under gravity. Set speedX and speedY upstream. Read bornTime and randStart downstream.',
     particle_drift:'Replay lift, angular drift and turbulence. A preceding rule can set dragRate, turnRate, swayPhase, accelY, lifeSeconds and delaySeconds.',
     particle_slide:'Throw a spinning particle under gravity. A rule can set bearing, turnRate, speedX and speedY. Read rotation and hitAge after landing.',
     particle_metaballs:'Merge particle radii into a continuous field. Change scale, brightness and coreStrength in an upstream rule to shape the skin and its inner bands.',
@@ -241,6 +242,10 @@ const NodeGuide=(()=>{
     }
     else if(E.particles.active(id)&&s.type==='integer'){
       const details={
+        carrier:['ID','Particle whose motion generates births. Other IDs pass through.'],
+        spacing:['px × 100','Distance between emission opportunities.'],
+        untilMs:['ms','Stop emitting at this time.'],minX:['px','Exclude births at or left of this local X.'],
+        maxX:['px','Exclude births at or right of this local X.'],stride:['draws','Random values reserved after each accepted birth.'],
         spin:['%','Angular speed retained per bounce.'],slide:['%','Horizontal speed retained when sliding starts.'],
         brake:['1/s × 100','Higher friction stops sliding sooner.'],
         lift:['px/s²','Upward acceleration unless a rule supplies accelY.'],wave:['px/s²','Amplitude of vertical wind.'],

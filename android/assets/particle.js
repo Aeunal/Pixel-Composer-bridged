@@ -4,9 +4,9 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_distance','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
-    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge'.split(' '),
+    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge bornTime randStart'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth rimScale coreStrength worldAge'.split(' ')
   };
   const help='One assignment per line. Positions are local to the emitter. For Timed array, worldAge sets seconds since detachment in World particles. Negative or omitted stays attached. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone and warmth for a second palette. Drift accepts dragRate, turnRate, swayPhase, accelY and delaySeconds. Sliding exposes rotation and hitAge (seconds, negative before landing). Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
@@ -58,6 +58,12 @@ const Particle=(()=>{
       threshold:num('Min impact px/s',130,0,4000),chance:num('Bounce chance %',40),bounce:num('Rebound %',25),
       skid:num('Horizontal retention %',50),scatter:num('Scatter px/s',10,0,500),
       rest:num('Max rest ms',500,1,30000),offset:num('Random draws skipped',0,0,1000000)
+    });
+    types.particle_distance=node('Distance emission',{
+      carrier:num('Source particle ID',0,0,511),spacing:num('Travel × 100',200,1,3200),
+      gravity:num('Gravity px/s²',260,-4000,4000),untilMs:num('Emit for ms',600,1,30000),
+      minX:num('From X px',-2048,-2048,2048),maxX:num('To X px',2048,-2048,2048),
+      offset:num('Random draws skipped',0,0,1000000),stride:num('Draws per birth',3,0,64)
     });
     types.particle_drift=node('Particle drift',{
       drag:num('Drag × 100',250,0,2000),lift:num('Lift px/s²',12,-2000,2000),
@@ -288,6 +294,38 @@ const Particle=(()=>{
       q.age=q.life-q.remaining;
     }
   }
+  // Emit along a ballistic path at equal travel intervals. Draw the
+  // substep position first, then reserve the child's random parameters.
+  function distance(items,p,seed,budget){
+    const out=[],dt=1/120;
+    for(const q of items){
+      if(q.id!==p.carrier){out.push(q);continue;}
+      const steps=Math.floor(q.age*120+1e-7),random=streamAt(seed,p.offset);
+      let x=q.x,y=q.y,vy=q.vy,time=0,carry=0,copy=0,next=p.offset;
+      for(let i=0;i<steps;i++){
+        if(--budget.remaining<0)throw Error('Distance emission exceeds 240,000 steps.');
+        const prev=time;
+        if((time+=dt)>=p.untilMs/1000)break;
+        const x0=x,y0=y;
+        vy+=p.gravity*dt;x+=q.vx*dt;y+=vy*dt;
+        carry+=Math.hypot(x-x0,y-y0)/(p.spacing/100);
+        while(carry>1){
+          if(--budget.remaining<0)throw Error('Increase particle spacing or reduce speed.');
+          carry--;
+          const f=random(),px=x0+(x-x0)*f;next++;
+          if(px<=p.minX||px>=p.maxX)continue;
+          if(out.length>=1024)throw Error('Over 1024 distance particles. Increase spacing.');
+          const age=(steps-i)*dt;
+          out.push({...q,copy:copy++,x:px,y:y0+(y-y0)*f,vy,age,progress:age/q.life,
+            bornTime:time,windStart:prev,randStart:next});
+          next+=p.stride;
+          for(let n=0;n<p.stride;n++)random();
+        }
+      }
+    }
+    if(out.length>1024)throw Error('Over 1024 distance particles. Increase spacing.');
+    return out;
+  }
   // Integrate from birth so scrubbing never depends on the preview cache.
   // The wind clock advances even while the particle waits to be released.
   function drift(q,p,budget){
@@ -295,7 +333,7 @@ const Particle=(()=>{
     if((budget.remaining-=steps)<0)throw Error('Drift exceeds 240,000 steps. Reduce lifetime or particles.');
     const turn=(q.turnRate??p.turn/100)*dt,c=Math.cos(turn),s=Math.sin(turn);
     const drag=q.dragRate??p.drag/100,phase=q.swayPhase??0,wind=p.axis==='Cosine'?Math.cos:Math.sin;
-    let t=0,wait=q.delaySeconds??0;
+    let t=q.windStart??0,wait=q.delaySeconds??0;
     q.age=0;q.life=q.lifeSeconds??q.life;
     for(let i=0;i<steps;i++){
       t+=dt;
@@ -358,6 +396,7 @@ const Particle=(()=>{
         items=items.flatMap(q=>Array.from({length:k},(_,i)=>({...q,copy:q.copy*k+i,...(detail?{rules:{...q.rules}}:{})})));
       }
       if(n.type==='particle_bounce')bounce(items,n.p,p.seed,budget);
+      if(n.type==='particle_distance')items=distance(items,n.p,p.seed,budget);
       if(n.type==='particle_drift')for(const q of items)drift(q,n.p,budget);
       if(n.type==='particle_slide')for(const q of items)slide(q,n.p,q.age===time-p.start/1000?Math.max(0,ticks-p.start/1000):q.age);
       if(n.type==='particle_arc')for(const q of items)arc(q,n.p,budget);
@@ -367,7 +406,7 @@ const Particle=(()=>{
       for(const q of items){
         const r=params.stream?rng(p.seed,q.id,2317,params.stream):rng(p.seed,q.id);
         v.set([q.id,q.copy,p.count,p.seed,q.x,q.y,q.vx,q.vy,q.age,q.life,q.progress,frame,frames,fps,time,frame/frames,w,h,ox,oy,
-          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1]);
+          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1,q.bornTime??0,q.randStart??0]);
         F.evaluate(pr.steps,v,p,null,w,h);
         const a=Object.fromEntries(pr.signals.map(([key,i])=>[key,v[i]]));
         q.x=clamp(q.x+(a.dx??0),-1e6,1e6);q.y=clamp(q.y+(a.dy??0),-1e6,1e6);
@@ -571,7 +610,7 @@ const Particle=(()=>{
       if((work-=pr.work*count)<0)throw Error('Reduce plot samples or simplify the curve.');
       const r=rng(seed,q.id);
       v.set([q.id,q.copy,count,seed,q.x,q.y,q.vx,q.vy,q.age,q.life,0,frame,frames,fps,frame/fps,frame/frames,w,h,ox,oy,
-        p.size,p.rate,p.width,p.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1]);
+        p.size,p.rate,p.width,p.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1,q.bornTime??0,q.randStart??0]);
       for(let i=0;i<count;i++){
         v[10]=i/count;
         F.evaluate(pr.steps,v,p,null,w,h);
