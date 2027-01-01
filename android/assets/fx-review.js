@@ -388,7 +388,7 @@ const FxReview=(()=>{
     }
     if(!fits(doc))return c;
     const {id:parent,cue,role,options:old,edits,actor,target,shake,light,backdrop,...clip}=c;
-    return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id,fxParent:parent,
+    return {...clip,kind:'graph',offset:c.offset-plan.first,graph:S.graph(d,doc,c.start).graph,fxSource:id,fxParent:parent,
       ...(travel?{travelMode:id==='projectiles/arrow'?'Face travel':'Bend trail'}:{}),
       fxOptions:structuredClone(options),fxRole:role,...(shake?{cameraMoves:moves}:{})};
   }

@@ -9,17 +9,27 @@ const C=vm.runInNewContext(fs.readFileSync(lib+'/compositor.js','utf8')+'\nCompo
 // Compare complete templates and transformed effect-only inserts. Keep the
 // bundled player as an independent control even after a recipe is promoted.
 const V=asset('fx-review'),Streams=asset('streams');
-async function encode(scene,doc,kind){
+function read(scene,doc,n){
+  if(doc.frames>120&&n%12===0)global.gc?.();
+  return scene.draw(n).getContext('2d').getImageData(0,0,doc.width,doc.height).data;
+}
+async function encode(scene,doc,kind,start,count){
   const parts=[];
-  await Streams.render({doc,kind,profile:E.limits,readPixels:i=>
-    scene.draw(i).getContext('2d').getImageData(0,0,doc.width,doc.height).data},
+  await Streams.render({doc:{...doc,frames:count},kind,profile:E.limits,readPixels:i=>read(scene,doc,i+start)},
     ()=>{},()=>false,p=>parts.push(Buffer.from(p)));
   return Buffer.concat(parts);
 }
 (async()=>{
   const {core}=await S.ready();
-  for(const id of ['moves/arrow-shot','moves/pistol-shots']){
+  for(const id of ['moves/arrow-shot','moves/pistol-shots','moves/rocket-launcher']){
     for(const mode of ['default','mirror','rotate','transparent']){
+      if(process.argv[3]&&id!==process.argv[3]||process.argv[4]&&mode!==process.argv[4])continue;
+      // Isolate the long move so Node releases all native canvas buffers.
+      if(id==='moves/rocket-launcher'&&!process.argv[4]){
+        require('node:child_process').execFileSync(process.execPath,
+          ['--expose-gc',__filename,lib,id,mode],{stdio:'inherit'});
+        continue;
+      }
       const src=S.rig(id);
       if(mode!=='default'){
         src.tracks[0].options={seed:91};src.tracks[0].speed=85;
@@ -28,7 +38,7 @@ async function encode(scene,doc,kind){
       }
       const raw=S.template(id,src),native=V.template(id,src);
       const inserts=native.tracks.filter(c=>c.kind==='graph'&&c.fxParent===id);
-      a.equal(inserts.length,id==='moves/arrow-shot'?2:9);
+      a.equal(inserts.length,id==='moves/arrow-shot'?2:id==='moves/pistol-shots'?9:1);
       const isolated=mode==='transparent';
       if(isolated){
         const indices=native.tracks.flatMap((c,i)=>inserts.includes(c)?[i]:[]);
@@ -38,12 +48,20 @@ async function encode(scene,doc,kind){
         }
       }
       const left=C.create(raw,core),right=C.create(S.validate(JSON.parse(JSON.stringify(native))),isolated?undefined:core);
-      const pixels=(scene,n)=>Buffer.from(scene.draw(n).getContext('2d').getImageData(0,0,raw.width,raw.height).data);
+      const pixels=(scene,n)=>Buffer.from(read(scene,raw,n));
       for(let n=0;n<raw.frames;n++)a.ok(pixels(left,n).equals(pixels(right,n)),id+' '+mode+' frame '+n);
-      for(const n of [raw.frames-1,42,34,41,38,19,39,0])a.ok(pixels(left,n).equals(pixels(right,n)),id+' seek '+n);
+      for(const n of [raw.frames-1,Math.floor(raw.frames*.6),34,41,38,19,39,0])a.ok(pixels(left,n).equals(pixels(right,n)),id+' seek '+n);
       if(isolated)for(const kind of ['gif','sheet']){
-        const baseline=await encode(left,raw,kind);
-        a.ok(baseline.length&&baseline.equals(await encode(right,native,kind)),id+' '+kind);
+        // Keep sheets within the actual profile's pixel budget. Exercise
+        // every frame, including the boundaries between pages.
+        const limit=kind==='sheet'?E.limits.sheetPixels:E.limits.gifPixels;
+        const page=Math.floor(limit/(raw.width*raw.height));
+        a.ok(page>0);
+        for(let start=0;start<raw.frames;start+=page){
+          const count=Math.min(page,raw.frames-start);
+          const baseline=await encode(left,raw,kind,start,count);
+          a.ok(baseline.length&&baseline.equals(await encode(right,native,kind,start,count)),id+' '+kind+' '+start);
+        }
       }
       left.clear();right.clear();
       console.log(id,mode,raw.frames,'exact frames and eight seeks',isolated?'plus both exports':'');

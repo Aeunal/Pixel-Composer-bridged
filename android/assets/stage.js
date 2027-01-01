@@ -447,24 +447,29 @@ const Stage=(()=>{
     const id=Object.keys(fx).find(k=>fx[k].meta===cue.fx.meta);
     const moving=id==='projectiles/arrow'&&c.id==='moves/arrow-shot'||
       id==='projectiles/bullet-tracer'&&c.id==='moves/pistol-shots';
-    const muzzle=id==='projectiles/muzzle-pistol'&&c.id==='moves/pistol-shots';
+    const muzzle=id==='projectiles/muzzle-pistol'&&c.id==='moves/pistol-shots'||
+      id==='projectiles/muzzle-shotgun'&&c.id==='moves/rocket-launcher';
     if((!moving&&!muzzle&&id!=='impacts/hit-spark')||c.role!=='front'||!Number.isInteger(cue.y??0))return null;
     if(!moving&&!Number.isInteger(cue.x??0))return null;
     const g=layout(c.id);
-    if(g.ticks>120)return null;
+    // Long moves can still contain short cues. Keep the entire active
+    // window, including pauses, and rebase the clip's source offset.
+    const [first,last]=g.ticks>120?spans(c.id)[c.cue]:[0,g.ticks];
+    if(first===undefined||last-first>120||c.offset<first||c.offset>=last||first&&c.repeat)return null;
     let ticks=0,clock;
     const inert={meta:cue.fx.meta,create:()=>({update(){ticks++;}})};
     const make=core.chain([{...cue,fx:inert}]);
     const parent=core.createAct({...mod,create:o=>clock=make(o)},{flip:c.flip,seed:c.options.seed});
     const track=[],moves=[],travel=moving?[]:null,duration=Math.round(cue.fx.meta.duration*120);
-    for(let frame=0;frame<g.ticks;frame++){
+    for(let frame=0;frame<last;frame++){
       if(frame)parent.update(1/30);
+      if(frame<first)continue;
       track.push(clock.active(0)?Math.min(ticks,duration):duration);
       moves.push(parent.shake);
       if(travel)travel.push(clock.position(0)[0]);
     }
     const options={...spec(c).options,...c.options};
-    return {id,options,g,x:moving?0:cue.x??0,y:cue.y??0,track,moves,duration,travel};
+    return {id,options,g:{...g,ticks:last-first},first,x:moving?0:cue.x??0,y:cue.y??0,track,moves,duration,travel};
   }
   function fxPlayer(c){
     const raw=fx[c.id],g=layout(c.id),{w,h,ox,oy}=g;

@@ -100,7 +100,9 @@ The arrow and three tracers now travel on editable subframe tracks. With both th
 
 [SMG burst](examples/SMG-burst.pcm.json) matched 120 staged frames and both exports. Twelve overlapping shots have separate per-shot random streams, casing flights, haze, streaks and flashes.
 
-**Next work continues milestone 7.** Check Rocket Launcher cue timing beyond the 120-frame graph limit, then migrate Plasma Shot. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+Rocket Launcher's [Shotgun blast cue](STAGE-TEMPLATES.md#impact-timing) matched 884 staged frames, 32 out-of-order seeks, a transparent GIF and six sheet pages. Its rocket, explosion and actors still use the reference player.
+
+**Next work continues milestone 7.** Migrate Plasma shot with a reusable field for merging particles. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 

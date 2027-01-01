@@ -148,3 +148,22 @@ test('impact cues retain their subframes, camera shake, child options and Cue pi
     }
   }
 });
+test('long moves rebase only the flash timeline and keep the authored parent offset',async()=>{
+  await S.ready();
+  const E=require('../assets/engine'),V=require('../assets/fx-review'),move='moves/rocket-launcher';
+  const source=S.rig(move);
+  for(const [offset,speed] of [[0,100],[4,85],[50,125]]){
+    Object.assign(source.tracks[0],{offset,speed});
+    const raw=S.template(move,source),doc=V.template(move,source);
+    const index=raw.tracks.findIndex(c=>c.cue===0);
+    const src=raw.tracks[index],clip=doc.tracks[index],g=E.validate(JSON.parse(clip.graph));
+    a.equal(clip.fxSource,'projectiles/muzzle-shotgun');
+    a.equal(clip.fxParent,move);a.equal(clip.start,src.start);a.equal(clip.phase,src.phase);
+    a.equal(clip.offset,src.offset-34);a.equal(clip.length,src.length);
+    a.equal(g.frames,105);a.equal(g.variables.cueTicks.length,105);
+    a.equal(clip.cameraMoves.length,105);
+    for(const [i,c] of doc.tracks.entries())if(i!==index)a.deepEqual(c,raw.tracks[i]);
+    a.equal(V.nativeLayer(raw,{...src,offset:0}).kind,'fx');
+    a.equal(V.nativeLayer(raw,{...src,repeat:true}).kind,'fx');
+  }
+});
