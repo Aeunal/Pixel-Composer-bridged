@@ -219,6 +219,18 @@ module.exports=async(page,assert)=>{
       await page.screenshot({path:'layer-source.png'});
       await tap('Open graph');await page.waitForSelector('.sourceActions');
       assert.equal(await page.evaluate(()=>space),'graph');
+      if(id==='water/ripples'){
+        await page.evaluate(()=>choose(state.doc.nodes.find(n=>n.type==='particle_plot').id));
+        const original=await page.evaluate(()=>current().field);
+        await tap('Edit plot formula');
+        const formula=original.replace('dy = s*ra','dy = .8*s*ra');
+        assert.notEqual(formula,original);
+        await page.getByLabel('Field formula',{exact:true}).fill(formula);
+        await tap('Apply field');
+        assert.equal(await page.evaluate(()=>current().field),formula);
+        await page.tap('#undo');
+        assert.equal(await page.evaluate(()=>current().field),original);
+      }
       if(id==='pickups/crystal-shard'){
         for(const [type,label,input,value] of [['cut_hull','Edit cutting planes','Offset','2.5'],['path_light','Edit path segments','End Y','-3.5']]){
           await page.evaluate(type=>choose(state.doc.nodes.find(n=>n.type===type).id),type);

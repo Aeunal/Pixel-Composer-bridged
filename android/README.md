@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.51.0
+## Composer Preview 0.52.0
+
+[Ripples](examples/Ripples.pcm.json) adds editable water shading and a [Parametric plot](PARTICLES.md#parametric-plot) for tracing curves with individual pixels and light.
 
 Ten pickup effects now have editable graphs for the supported settings. Chest Open still uses the original renderer. Try [Loot Beam](examples/Loot-Beam.pcm.json) and select **Elliptical bands** to change the ripples in front of or behind the sword.
 

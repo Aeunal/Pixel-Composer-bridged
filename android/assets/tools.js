@@ -81,7 +81,7 @@ const ComposerTools=(()=>{
     if(Object.hasOwn(E.types,topic)){
       const t=E.types[topic];
       return {id:t.id,title:t.title,inputs:t.inputs,...G.info(topic),
-        ...(topic==='particle_rule'?{language:E.particles.help,inputs_numeric:E.particles.domain.slots,outputs:E.particles.domain.outputs,operators:E.fields.ops.filter(k=>k!=='sample'),presets:Object.keys(E.particles.presets),formula:E.particles.code(node||{})}:{}),
+        ...((topic==='particle_rule'||topic==='particle_plot')?{language:E.particles.help,inputs_numeric:E.particles.domain.slots,outputs:E.particles.domain.outputs,operators:E.fields.ops.filter(k=>k!=='sample'),presets:Object.keys(E.particles.presets),formula:E.particles.code(node||{type:topic})}:{}),
         ...(E.fields.active(topic)?{language:E.fields.help,inputs_numeric:E.fields.slots,operators:E.fields.ops,
           presets:Object.keys(E.fields.presets).filter(k=>topic==='field_filter'||k!=='Surface bands'),
           formula:E.fields.code(node||{type:topic})}:{}),
@@ -233,8 +233,8 @@ const ComposerTools=(()=>{
       }
       switch(o.op){
         case 'field':{
-          const language=n.type==='particle_rule'?E.particles:E.fields;
-          if(language===E.fields&&!E.fields.active(n.type))throw Error('Expected math_field, field_filter or particle_rule');
+          const language=(n.type==='particle_rule'||n.type==='particle_plot')?E.particles:E.fields;
+          if(language===E.fields&&!E.fields.active(n.type))throw Error('Expected math_field, field_filter, particle_rule or particle_plot');
           if((o.formula===undefined)===(o.preset===undefined))throw Error('Supply either formula or preset');
           if(o.formula!==undefined&&typeof o.formula!=='string'||o.preset!==undefined&&typeof o.preset!=='string')throw Error('Expected formula or preset text');
           if(o.preset!==undefined&&(!Object.hasOwn(language.presets,o.preset)||n.type==='math_field'&&o.preset==='Surface bands'))throw Error('Unknown or incompatible field preset');

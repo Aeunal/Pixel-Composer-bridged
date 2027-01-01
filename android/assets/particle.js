@@ -4,19 +4,19 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
     'Fountain':'dx = (r0-0.5)*width*age\ndy = age*(age*amount-size)\nscale = 1-progress\nalpha = 1-progress',
     'Flicker':'visible = rand(frame, floor(r0*1000)) >= progress*0.5\nglow = 1-progress'
   };
-  const code=n=>n.field??presets.Sway;
+  const code=n=>n.field??(n.type==='particle_plot'?'dx = cos(progress*tau)*size\ndy = sin(progress*tau)*width':presets.Sway);
   const compile=text=>F.compile(text,domain);
   const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
   function hash(...ns){
@@ -66,6 +66,11 @@ const Particle=(()=>{
     types.particle_volume=node('Particle volume',{
       radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
       lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks
+    });
+    types.particle_plot=node('Parametric plot',{
+      samples:num('Samples',96,1,4096),size:num('Size',2,-4096,4096),rate:num('Rate',1,-4096,4096),
+      width:num('Width',1,-4096,4096),amount:num('Amount',6,-4096,4096),
+      intensity:num('Light %',100,0,400),lightColor:color('Light color','#fdaf54'),...inks
     });
     types.particle_band=node('Elliptical bands',{
       half:choice('Visible arc',['Both','Near','Far']),radius:num('Radius × 10',30,1,2560),
@@ -132,10 +137,10 @@ const Particle=(()=>{
     const byId=new Map(nodes.map(n=>[n.id,n]));
     for(const n of nodes){
       if(!active(n.type))continue;
-      if(n.type==='particle_rule')compile(code(n));
+      if(n.type==='particle_rule'||n.type==='particle_plot')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_polar','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -318,6 +323,42 @@ const Particle=(()=>{
     }
     return out;
   }
+  // Evaluate a bounded parametric curve per input, retaining sample order
+  // for overdraw. No list of expanded particles or per-point allocations.
+  function plot(n,source,items,w,h,ox,oy,reuse,mirror){
+    const pr=compile(code(n)),v=pr.initial.slice(),ports=Object.fromEntries(pr.signals);
+    const p=n.p,seed=source.p.seed,[frame,frames,fps]=source.fieldClock||[0,24,12];
+    const base=new Uint8ClampedArray(w*h*4),light=new Uint8ClampedArray(base.length);
+    const colors=F.colors.map((_,i)=>rgb(p['c'+i])),tint=rgb(p.lightColor);
+    const ticks=F.stepTime(frame,fps);
+    let work=2000000;
+    for(const q of items){
+      if(!q.visible)continue;
+      const count=clamp(Math.ceil(q.velocity??p.samples),0,4096);
+      if((work-=pr.work*count)<0)throw Error('Reduce plot samples or simplify the curve.');
+      const r=rng(seed,q.id);
+      v.set([q.id,q.copy,count,seed,q.x,q.y,q.vx,q.vy,q.age,q.life,0,frame,frames,fps,frame/fps,frame/frames,w,h,ox,oy,
+        p.size,p.rate,p.width,p.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks]);
+      for(let i=0;i<count;i++){
+        v[10]=i/count;
+        F.evaluate(pr.steps,v,p,null,w,h);
+        if(!(v[ports.visible]??1))continue;
+        const x=ox+Math.floor(q.x+(v[ports.dx]??0)),y=oy+Math.floor(q.y+(v[ports.dy]??0));
+        if(x<0||y<0||x>=w||y>=h)continue;
+        const at=4*(y*w+x),a=q.alpha*(v[ports.alpha]??1);
+        if(a>(bayer[(y&3)*4+((mirror?w-1-x:x)&3)]+.5)/16){
+          base.set(colors[clamp(Math.floor(v[ports.index]??q.ink??0),0,7)],at);
+          base[at+3]=255;
+        }
+        const k=q.glow*(v[ports.glow]??0)*(p.intensity/100);
+        if(k>.004){
+          for(let j=0;j<3;j++)light[at+j]=Math.min(255,Math.floor(light[at+j]+tint[j]*k));
+          light[at+3]=255;
+        }
+      }
+    }
+    return L.pack(base,light,reuse);
+  }
   // Elliptical bands sampled in angle order (Patch PixelFX, MIT).
   function bands(items,p,w,h,ox,oy,reuse,mirror){
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
@@ -440,6 +481,7 @@ const Particle=(()=>{
       for(const q of items)q.index=q.ink??0;
       return paintItems(w,h,paint,items,ox,oy,reuse,n.stageMirror);
     }
+    if(n.type==='particle_plot')return plot(n,source,items,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_band')return bands(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_polar')return polar(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_taper')return taper(items,n.p,w,h,ox,oy,reuse,n.stageMirror);

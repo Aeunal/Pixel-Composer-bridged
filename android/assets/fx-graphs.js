@@ -1752,6 +1752,113 @@ glow = .35*min(1,min(age/.25,(life-age)/.5))`);
     doc.output=back?stack('Rarity reward',back,front):front;
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot};
+  // Water surface and crest sampling adapted from Patch PixelFX (MIT).
+  function ripples(E,part,palette){
+    const C=palette||['#0a1630','#123063','#1b5596','#2a7fc4','#45a9e3','#86d3f5','#cdf1ff','#ffffff'];
+    const {doc,surface,particles,stack,add}=build(E,'Ripples · Still water',136,52,68,30,60,C,
+      {rippleSeed:[2],spreadPx:[60],squashPct:[26],patchRadius:[64]});
+    const origin={origin:'Top left',x:68,y:30},white='#ffffff';
+    const clock=`period = frames/fps
+since(n) = ((stepTime-n*period/4)%period+period)%period
+power(a) = pow(1-a/period,1.5)*min(1,a/.08)
+radius(a) = 2+(size-2)*(1-pow(1-a/period,3))`;
+    const params={size:60,width:26},bind={size:'spreadPx',width:'squashPct'};
+    function crests(near){
+      const name=near?'Near':'Far';
+      const source=add('particle_emit',name+' wave births',[],{...origin,mode:'Array',count:4},null,{seed:'rippleSeed'});
+      const pair=add('particle_repeat',name+' echoes',[source],{repeats:near?3:2});
+      const path=add('particle_rule',name+' wave speed and spacing',[pair],params,`
+${clock}
+a = since(id)
+r = radius(a)
+rr = r-if(copy==1,3+a*1.4,0)
+k = .85*power(a)
+visible = k>.02 && rr>=.6 && (copy<2 || a>.1)
+speedX = rr
+speedY = a
+velocity = if(copy==2,1,max(6,ceil(rr*tau*1.3)))`,bind);
+      const plot=add('particle_plot',name+' crests',[path],{...params,amount:near?1:-1,c0:C[4],c1:C[5],c2:C[6],c3:white,lightColor:C[4]},`
+noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1
+a = vy
+k = .85*pow(1-a/(frames/fps),1.5)*min(1,a/.08)*(1-copy*.42)
+need = 1.15-2.3*min(1,k*1.25)
+span = frames/fps
+b = round((((stepTime-a)%span+span)%span)/(span/4))+1
+g = if(copy==2,2.05,progress*tau)
+s = sin(g)
+c = cos(g)
+near = s>0
+broken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35
+visible = copy==2 || (near==(amount>0) && broken>=need)
+lit = k*if(near,1,.7)*(.88-.12*c)
+ra = vx+if(copy==2,0,(.4+a*1.1)*noise1(g*2.6+b*1.9+copy,b+11))
+dx = c*ra
+dy = s*ra*(width/100)
+index = if(copy==2 || (near && copy==0 && a<.14),3,if(lit>.7,2,lit>.38))
+glow = if(copy==0,.3*lit,0)`,{width:'squashPct'});
+      return plot;
+    }
+    let back;
+    if(part!=='front'){
+      const pool=surface('Four swells · light and shade',{...params,amount:64},`
+${clock}
+z = y/(width/100)
+r = hypot(x,z)
+edge = 1-smooth(.6,1,r/amount)
+coatIndex = 1
+coatAlpha = .55*edge
+swell(d,k,w0) = if(abs(d)>2.2*w0,0,k*exp(-pow(d/w0,2))*(-sin(d*1.15))*1.15)
+wave(t) = swell(r-radius(t),power(t),3+t*2.2)
+slope = wave(since(0))+wave(since(1))+wave(since(2))+wave(since(3))
+face = slope*(-(x*(-.55)+z*(-.84))/max(1,r))
+index = if(face>.18,if(face>.6,5,4),0)
+alpha = if(face>.18,min(.9,(face-.18)*2.2),if(face<-.25,min(.8,(-face-.25)*2),0))*edge`,{...bind,amount:'patchRadius'});
+      back=stack('Water and far arcs',pool,crests(false));
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const ring=crests(true);
+    const peaks=particles('Reflected light',{count:4},'rippleSeed',params,`
+${clock}
+a = since(id)
+k = power(a)
+visible = .85*k>.02 && a>.1
+dx = cos(2.05)*radius(a)
+dy = sin(2.05)*radius(a)*(width/100)
+scale = 3+k*2
+glow = .35*k
+index = 0`,bind,{shape:'Light',radiusLight:1,c0:C[5]});
+    const splash=particles('Impact and returning drop',{count:5},'rippleSeed',{},`
+period = frames/fps
+a = ((stepTime%period+period)%period)%(period/4)
+b = a-.04
+height = 90*b-.5*700*b*b
+visible = if(id<3,a<.08,b>0 && height>0)
+dx = if(id<3,id-1,0)
+dy = if(id<3,0,-height+(id==4))
+index = if(id==1 || id==3,0,if(id==4,2,1))
+glow = if(id==1,.5*(1-a/.08),0)`,null,{shape:'Pixel',radiusLight:8,lightColor:C[5],c0:white,c1:C[6],c2:C[5]});
+    const stars=add('particle_emit','Winking glints',[],{...origin,mode:'Cycle',count:10,life:250,variation:200},null,{seed:'rippleSeed+5'});
+    const arms=add('particle_repeat','Cross arms',[stars],{repeats:5});
+    const ride=add('particle_rule','Crest positions',[arms],params,`
+${clock}
+a = since(floor(r0*4))
+g = .3+(pi-.6)*r1
+r = radius(a)
+k = sin(pi*age/life)*power(a)
+visible = k>=.15 && r>=6 && (copy==0 || k>.5)
+dx = cos(g)*r+(copy==1)-(copy==2)
+dy = sin(g)*r*(width/100)+(copy==3)-(copy==4)
+index = copy>0
+glow = if(copy==0,.4*k,0)`,bind);
+    const glints=add('particle_paint','White flecks',[ride],{shape:'Pixel',intensity:100,radiusLight:5,c0:white,c1:C[6],lightColor:C[5]});
+    const lights=particles('Pool light',{count:2},'rippleSeed',{},`
+index = id
+scale = if(id,1.4,4)
+glow = if(id,.12,.14)`,null,{shape:'Light',radiusLight:10,c0:C[4],c1:C[5]});
+    const front=stack('Near arcs and spray',ring,peaks,splash,glints,lights);
+    doc.output=back?stack('Still water',back,front):front;
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

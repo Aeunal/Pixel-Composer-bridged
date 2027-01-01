@@ -690,7 +690,7 @@ function inspect() {
   if(n.id===state.doc.output)button(inspector,'Compare PixelFX',()=>FxPanel.show(state.doc),'tile','graph');
   if(n.type==='cut_hull'||n.type==='path_light')button(inspector,n.type==='cut_hull'?'Edit cutting planes':'Edit path segments',()=>geometryEditor(n),'tile primary','graph');
   if(n.type==='pixel_stamp')button(inspector,'Edit pixel stamp',()=>stampEditor(n),'tile primary','graph');
-  if(n.type==='particle_rule')button(inspector,'Edit particle rule',()=>fieldEditor(n),'tile','graph');
+  if(n.type==='particle_rule'||n.type==='particle_plot')button(inspector,n.type==='particle_plot'?'Edit plot formula':'Edit particle rule',()=>fieldEditor(n),'tile','graph');
   if(Fields.active(n.type))button(inspector,'Edit field',()=>fieldEditor(n),'tile primary','graph');
   if(state.doc.desktop&&Number.isInteger(n.desktopIndex))
     button(inspector,'Original inputs · #'+(n.desktopIndex+1),()=>Archive.inspect(Desktop.patch(state.doc).data,state.doc.title,closePanel,n.desktopIndex,true));
@@ -1066,7 +1066,7 @@ function stampEditor(n){
   },'primary');
 }
 function fieldEditor(n){
-  const rule=n.type==='particle_rule',language=rule?Particle:Fields;
+  const rule=(n.type==='particle_rule'||n.type==='particle_plot'),language=rule?Particle:Fields;
   panel(rule?'Particle rule':'Math field');
   const d=state.doc,top=el(sheet,'div','fieldPreview'),cv=el(top,'canvas');
   cv.width=d.width;cv.height=d.height;

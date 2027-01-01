@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "water/ripples":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"seed":2},
     "pickups/loot-beam":{"palette":["#140a24","#2c1250","#4b1d86","#7330c0","#a050f0","#c890ff","#ecd4ff","#ffffff"],"seed":4},
     "pickups/crystal-shard":{"palette":["#1a0a04","#3e1606","#702a08","#a8480c","#e07818","#ffa838","#ffd890","#ffffff"],"seed":8},
     "pickups/potion":{"palette":["#1a0516","#3d0a33","#701560","#b0228f","#f53cd1","#ff86e6","#ffd2f6","#ffffff"],"seed":5},
@@ -29,6 +30,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'water/ripples':(part,palette)=>G.ripples(E,part,palette),
     'pickups/loot-beam':(part,palette)=>G.loot(E,part,palette),
     'pickups/crystal-shard':(part,palette)=>G.shard(E,part,palette),
     'pickups/potion':(part,palette)=>G.potion(E,part,palette),
@@ -49,6 +51,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'water/ripples':{example:'Ripples · Still water',inputs:{seed:'rippleSeed'},evidence:'60 frames at 30 fps. Translucent surface with plotted wave crests, a falling bead and glints.'},
     'pickups/loot-beam':{example:'Loot Beam · Rarity light',inputs:{seed:'lootSeed'},evidence:'72 frames at 30 fps. Beam, floor waves, moving motes and editable sword stamps.'},
     'pickups/crystal-shard':{example:'Crystal Shard · Rising fracture',inputs:{seed:'shardSeed'},evidence:'96 frames at 30 fps. Convex cuts, projected cracks, two orbits and light.'},
     'pickups/potion':{example:'Potion · Sloshing brew',inputs:{seed:'potionSeed'},evidence:'72 frames at 30 fps. Flask, sloshing fluid, vapor, bubbles, shadow and glints.'},

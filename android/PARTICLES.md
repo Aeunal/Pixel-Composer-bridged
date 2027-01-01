@@ -90,3 +90,11 @@ A rule's bearing in radians directs each stroke. Set velocity to override the le
 Set bearing in radians, velocity for length and turnRate for curl. At distance d the angle is bearing + turnRate × d². The stroke starts at the selected offset and ends at the selected length or when it enters the stop radius around the emitter. Samples are half a pixel apart. Three colors and a separate dither fade let you control the transition to the tip.
 
 In [Eclipse](examples/Eclipse.pcm.json), **Light mask** removes the emission under the moon's matte. Its other input keeps its original paint and alpha. Invert the matte to block light outside a shape.
+
+## Parametric plot
+
+Connect an emitter or particle rule to **Parametric plot**. Choose **Edit plot formula**. For each incoming particle the plot evaluates a curve in order, using `progress = i / count` from sample zero through count minus one. **Samples** sets the count unless the upstream rule supplies `velocity`. It is rounded up and clamped to 0–4,096. The plot stops at two million units of formula work. Use fewer samples or simplify the expression if a project exceeds this budget.
+
+Use `dx` and `dy` to move from the incoming position. `index` selects a color, `alpha` sets dithered coverage and `glow` adds light at the sample. A later sample may repaint the pixel while its light continues to accumulate. The original particle ID, copy, age and velocity components remain available.
+
+In [Ripples](examples/Ripples.pcm.json), select **Near crests**. Change the sine term in `dy` to adjust the near arc separately. The preceding rule sets each radius and the number of points needed to draw it. **Four swells** uses `exp` in a field to calculate the slope before blending the highlights over translucent water. The seeded breakup follows the original accumulated clock even where the wrapped birth time rounds to a full period.

@@ -122,3 +122,25 @@ test('assistant reads a live ID, changes shared length and re-probes the staged 
   a.equal(result.changes[0].field,'variables');model.commitAssistant(result.draft,'beam');model.undoAssistant('beam');
   a.deepEqual(model.doc,doc);
 });
+test('parametric plots keep ordered light, editable curves, old exp names and bounded work',()=>{
+  const d=E.blank(7,3);
+  d.nodes=[E.node(1,'particle_emit',[],{mode:'Array',count:1}),
+    E.node(2,'particle_rule',[1]),E.node(3,'particle_plot',[2],{c0:'#010203',c1:'#040506',lightColor:'#154579'})];
+  d.output=3;
+  d.nodes[1].field='velocity = 4';
+  const formula='dx = floor(progress*2)\nindex = progress>=.75\nglow = .5';
+  const changed=T.apply(d,[{op:'field',id:3,formula}]);
+  const out=E.render(E.validate(changed)).get(3),pair=E.lighting.split(out);
+  a.deepEqual([...pair.base.slice(40,48)],[1,2,3,255,4,5,6,255]);
+  a.deepEqual([...pair.light.slice(40,44)],[20,68,120,255]);
+  a.equal(d.nodes[2].field,undefined);
+  a.match(T.guide('particle_plot').formula,/progress/);
+  a.doesNotThrow(()=>P.compile('exp = 3\ndx = exp'));
+  a.doesNotThrow(()=>P.compile('exp(z) = z+1\ndx = exp(4)'));
+  a.doesNotThrow(()=>P.compile('dx = exp(-1)'));
+  a.throws(()=>T.apply(d,[{op:'field',id:3,formula:'dx=sample(1,2,3)'}]),/image input/);
+  d.nodes[0].p.count=512;
+  d.nodes[1].field='velocity = 4000';
+  d.nodes[2].field='dx = '+Array(55).fill('progress').join('+');
+  a.throws(()=>E.render(E.validate(d)),/Reduce plot samples/);
+});

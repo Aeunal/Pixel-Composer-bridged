@@ -34,6 +34,7 @@ const NodeGuide=(()=>{
     particle_taper:'Paint tapered strokes at each bearing. The velocity output overrides length in pixels. Scale controls width. Palette order is spine, inner fill, midtone, tip and rim.',
     particle_polar:'Steer curved strokes using bearing, velocity (length) and turnRate (radians per squared pixel). Use the stop radius to clip inward paths.',
     light_mask:'Remove emission under a matte without removing painted pixels or flattening either layer.',
+    particle_plot:'Trace a curve for each particle. Edit the plot formula to position, color and light individual samples.',
     particle_band:'Draw a set of rings around the particles. Scale multiplies radius, velocity overrides thickness, index 1 activates the hot edge. Split near and far arcs for depth.',
     particle_fan:'Arrange an array around a shared center. Each point controls one ray with bearing, endX (additional inner radius), scale and index. Keep bearings in sector order.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
@@ -203,6 +204,10 @@ const NodeGuide=(()=>{
         reflection:'Flips lower normals upward for internal reflections.',sharpness:'Larger exponents narrow highlights.',specular:'Contribution of the highlight.'};
       unit=dims[key]?'px × 10':['x','y'].includes(key)?'px':['spin','yaw'].includes(key)?'degrees':['tilt','bevel'].includes(key)?'radians × 100':key==='sides'?'faces':key==='sharpness'?'exponent':'%';
       hint=dims[key]?dims[key]+' in tenths of a pixel.':hints[key];
+    }
+    else if(id==='particle_plot'&&s.type==='integer'){
+      [unit,hint]=key==='samples'?['points','Samples along each curve unless the incoming rule sets velocity.']:
+        key==='intensity'?['%','Scales per-sample light.']:['number','Input to the plot formula.'];
     }
     else if(id==='particle_band'&&s.type==='integer'){
       unit=key==='squash'?'%':'px × 10';
