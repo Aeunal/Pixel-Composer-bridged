@@ -1,0 +1,978 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Rocket · Jet and wake",
+  "width": 288,
+  "height": 76,
+  "output": 48,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 66,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 252,
+        "y": 42,
+        "start": 0,
+        "period": 1200,
+        "rate": 30,
+        "life": 1100,
+        "variation": 350
+      },
+      "label": "Puffs",
+      "expressions": {
+        "seed": "rocketSeed+1"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Height, drift and cooling",
+      "field": "by = round(sin((stepTime-age)/1.2*tau)*.62)\ns = mixSeed(seedHash(seed),id)\ntravel = (1-exp(-3*age))/3\ndx = -14-22*(.62+.18*r0)-(75+30*r2)*travel-amount*age\ndy = by+(-1+2*r1)+(-20+40*r3)*travel-.5*(6+10*r4)*age*age+sin(age*2.3+r5*tau)*age*2\nrad = 2.2+.8*r6+(if(r7<.25,14,8)+5*rngAt(s,8)-2.6)*(1-exp(-2.2*age))\nvisible = dx-rad>=-249\nscale = rad/3\nalpha = min(1,age*16)*pow(1-progress,1.25)*.68*smooth(-250,-210,dx-rad)\nbrightness = clamp(.95-progress*.75+(-.08+.16*rngAt(s,9)),0,1)\nwarmth = exp(-age*(3.5+2.5*rngAt(s,10)))",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_volume",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "radius": 30,
+        "density": 130,
+        "opacity": 86,
+        "lit": 150,
+        "blur": 2,
+        "steps": 7,
+        "c0": "#26222e",
+        "c1": "#3d3846",
+        "c2": "#5a5463",
+        "c3": "#7e7887",
+        "c4": "#a7a1ad",
+        "c5": "#d0cad2",
+        "c6": "#f1ecee",
+        "c7": "#ffffff",
+        "hot0": "#381c20",
+        "hot1": "#672a2c",
+        "hot2": "#a23736",
+        "hot3": "#f2561d",
+        "hot4": "#ff8a2a",
+        "hot5": "#ffe26b",
+        "hot6": "#fff3a6",
+        "hot7": "#ffffff"
+      },
+      "label": "Lit smoke"
+    },
+    {
+      "id": 4,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 9,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 252,
+        "y": 42,
+        "start": 0,
+        "period": 1200,
+        "rate": 30,
+        "life": 600,
+        "variation": 500
+      },
+      "label": "Embers",
+      "expressions": {
+        "seed": "rocketSeed+4"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Cooling and flicker",
+      "field": "by = round(sin((stepTime-age)/1.2*tau)*.62)\nt = (1-exp(-2.5*age))/2.5\ndx = -14-22*.6-(40+80*r0)*t-amount*age\ndy = by-3.2*age+(-40+70*r1+3.2)*t\nk = 1-progress\nvisible = dx>=-248 && (k>=.3 || rand(floor(stepTime*30+.000001),floor(r2*1000))>=.5)\nindex = if(k>.6,0,if(k>.3,1,2))\nglow = .35*k",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffe26b",
+        "c1": "#ff8a2a",
+        "c2": "#c9281f",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Cinders"
+    },
+    {
+      "id": 7,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffe26b",
+        "c1": "#ff8a2a",
+        "c2": "#c9281f",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Cinder glow"
+    },
+    {
+      "id": 8,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 30,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 252,
+        "y": 42,
+        "start": 0,
+        "period": 1200,
+        "rate": 30,
+        "life": 80,
+        "variation": 80
+      },
+      "label": "Detached gas",
+      "expressions": {
+        "seed": "rocketSeed+3"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Falling flames",
+      "field": "by = round(sin((stepTime-age)/1.2*tau)*.62)\nt = (1-exp(-4*age))/4\ndx = -14-22*(.6+.3*r0)-(10+40*r2)*t-amount*age\ndy = by+(-1.5+3*r1)-7.5*age+(-12+24*r3+7.5)*t",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Rim and center"
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Concentric drops",
+      "field": "rad = (1.2+r4)*(1-progress*.6)\ndx = copy*rad*.25\ndy = -copy*rad*.1\nscale = if(copy,rad*.65,rad)\nindex = 7-floor(pow(progress,.7)*4)-if(copy,0,2)",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_ink",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Disc",
+        "c0": "#4a1712",
+        "c1": "#8a1f17",
+        "c2": "#c9281f",
+        "c3": "#f2561d",
+        "c4": "#ff8a2a",
+        "c5": "#ffc23d",
+        "c6": "#ffe26b",
+        "c7": "#fff3a6"
+      },
+      "label": "Hot gas"
+    },
+    {
+      "id": 13,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Gas light falloff",
+      "field": "scale = ((1.2+r4)*(1-progress*.6)*2.4+2)/4\nglow = .2*(1-progress)\nindex = 3-floor(pow(progress,.7)*4)",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#ffc23d",
+        "c2": "#ffe26b",
+        "c3": "#fff3a6",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Gas light"
+    },
+    {
+      "id": 15,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 30,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 252,
+        "y": 42,
+        "start": 0,
+        "period": 1200,
+        "rate": 30,
+        "life": 180,
+        "variation": 270
+      },
+      "label": "Short sparks",
+      "expressions": {
+        "seed": "rocketSeed+2"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Drag and gravity",
+      "field": "by = round(sin((stepTime-age)/1.2*tau)*.62)\nsx = -(20+170*r2)\nsy = -80+130*r3\ndrag = 2.6\nfall = 160/drag\ne = exp(-drag*age)\nt = (1-e)/drag\ndx = -14-(2+13.4*r0)+sx*t-amount*age\ndy = by+(-1.5+3*r1)+fall*age+(sy-fall)*t\nspeedX = sx*e-amount\nspeedY = fall+(sy-fall)*e\nvisible = dx> -240\nindex = if(progress<.4,0,if(progress<.7,1,2))\nglow = 0.45*(1-progress)",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Head and tail"
+    },
+    {
+      "id": 18,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "size": 9,
+        "rate": 22,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Velocity streaks",
+      "field": "v = hypot(vx,vy)\nspan = min(size,1+v*rate/1000)\na = if(copy,.45,1)\nb = if(copy,0,.4)\ndx = floor(x-vx/v*span*a)-x\ndy = floor(y-vy/v*span*a)-y\nendX = floor(x-vx/v*span*b)-floor(x-vx/v*span*a)\nendY = floor(y-vy/v*span*b)-floor(y-vy/v*span*a)\nindex = if(copy==0 && progress>=.5,3,if(progress<.4,0,if(progress<.7,1,2)))"
+    },
+    {
+      "id": 19,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Streaks"
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Hot tips"
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 252,
+        "y": 42,
+        "start": 0,
+        "period": 1200,
+        "rate": 30,
+        "life": 500,
+        "variation": 300
+      },
+      "label": "Long sparks",
+      "expressions": {
+        "seed": "rocketSeed+6"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Drag and gravity",
+      "field": "by = round(sin((stepTime-age)/1.2*tau)*.62)\nsx = -(10+70*r2)\nsy = -60+70*r3\ndrag = 1.8\nfall = 170/drag\ne = exp(-drag*age)\nt = (1-e)/drag\ndx = -14-(4+13.6*r0)+sx*t-amount*age\ndy = by+(-1+2*r1)+fall*age+(sy-fall)*t\nspeedX = sx*e-amount\nspeedY = fall+(sy-fall)*e\nvisible = dx> -240\nindex = if(progress<.4,0,if(progress<.7,1,2))\nglow = 0.5*(1-progress)",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Head and tail"
+    },
+    {
+      "id": 24,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "size": 9,
+        "rate": 22,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Velocity streaks",
+      "field": "v = hypot(vx,vy)\nspan = min(size,1+v*rate/1000)\na = if(copy,.45,1)\nb = if(copy,0,.4)\ndx = floor(x-vx/v*span*a)-x\ndy = floor(y-vy/v*span*a)-y\nendX = floor(x-vx/v*span*b)-floor(x-vx/v*span*a)\nendY = floor(y-vy/v*span*b)-floor(y-vy/v*span*a)\nindex = if(copy==0 && progress>=.5,3,if(progress<.4,0,if(progress<.7,1,2)))"
+    },
+    {
+      "id": 25,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Streaks"
+    },
+    {
+      "id": 26,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#f2561d",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Hot tips"
+    },
+    {
+      "id": 27,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 252,
+        "originY": 42,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#8a1f17",
+        "c1": "#c9281f",
+        "c2": "#f2561d",
+        "c3": "#ff8a2a",
+        "c4": "#ffc23d",
+        "c5": "#ffe26b",
+        "c6": "#fff3a6",
+        "c7": "#ffffff",
+        "extentX": 44,
+        "extentY": 9
+      },
+      "label": "Exhaust cone and shock diamonds",
+      "field": "fr = floor(stepTime*30+.000001)\nby = round(sin(stepTime/1.2*tau)*.62)\nfl = .84+.32*hash3(fr,seed,1)\nj = 22*fl\nwob = .92+.16*hash3(fr,seed,2)\ng = fr+seed*31\nu0 = -14-x\nq = u0/j\nqq = clamp(q,0,1)\nv0 = abs(y-by-.5)\nhalf = (2.6+2.4*pow(qq,.7))*(1-qq*qq)*wob\nm = half-v0+(rand(floor(x)*7+floor(y)*131,g)-.5)*.9*min(1,.25+q*2)\ndist(i,d) = if(d>j*.72,2,abs(u0-d)/(1.9-i*.15)+v0/(1.7-i*.25))\ndiamond(i) = dist(i,3.6+i*4.3+(hash3(g,i,41)-.5)*.7)\nd = min(diamond(0),min(diamond(1),diamond(2)))\nlvl = (1-v0/max(.6,half))*(1-pow(qq,1.5))\nheat = if(lvl>.62,if(u0<3,6,4),if(lvl>.38,4,if(lvl>.16,3,2)))\ncore = if(u0<1.6 && v0<1.6,7,heat)\nindex = if(m<.5,if(q<.45,2,1),if(d<.55,7,if(d<1 || diamond(3)<1,6,core)))\nalpha = u0>=0 && q<=1.05 && m>=-.5",
+      "expressions": {
+        "seed": "rocketSeed"
+      }
+    },
+    {
+      "id": 28,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 237,
+        "y": 33,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#100d17",
+        "c1": "#25243a",
+        "c2": "#3e4058",
+        "c3": "#61667f",
+        "c4": "#8e97b0",
+        "c5": "#c4cce0",
+        "c6": "#f2f6ff",
+        "c7": "#ffffff"
+      },
+      "label": "Hull, seam and fins",
+      "field": "..............................\n..000.........................\n.04450........................\n.044450.......................\n.0333350......................\n.0333335000000000000000.......\n0.2044..4444344444444..00.....\n0.2366..6666466666666....00...\n0.1355..5555455555555......00.\n0.1244..4444344444444........0\n0.1233..3333233333333......00.\n0.1222..2222122222222....00...\n0.1011..1111111111111..00.....\n.0222223000000000000000.......\n.0222230......................\n.011130.......................\n.01130........................\n..000.........................\n..............................",
+      "expressions": {
+        "y": "base+round(sin(frame/36*6.283185307179586)*0.62)"
+      }
+    },
+    {
+      "id": 29,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 237,
+        "y": 33,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#3a0d14",
+        "c1": "#7c1a22",
+        "c2": "#bd2f2c",
+        "c3": "#ec5a45",
+        "c4": "#ff9b7e",
+        "c5": "#ffffff",
+        "c6": "#ffc23d",
+        "c7": "#ffffff"
+      },
+      "label": "Paint, bell and highlights",
+      "field": "..............................\n..............................\n..............................\n..............................\n..............................\n..............................\n.6....33.............33.......\n.6....44.............4554.....\n.7....44.............444444...\n.7....33.............33333334.\n.7....22.............222222...\n.6....11.............1111.....\n.6....00.............00.......\n..............................\n..............................\n..............................\n..............................\n..............................\n..............................",
+      "expressions": {
+        "y": "base+round(sin(frame/36*6.283185307179586)*0.62)"
+      }
+    },
+    {
+      "id": 30,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 252,
+        "y": 42,
+        "start": 0,
+        "period": 1200,
+        "rate": 30,
+        "life": 1200,
+        "variation": 0
+      },
+      "label": "Body lights",
+      "expressions": {
+        "seed": "rocketSeed"
+      }
+    },
+    {
+      "id": 31,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        30
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Jet pulse",
+      "field": "fr = floor(stepTime*30+.000001)\nby = round(sin(stepTime/1.2*tau)*.62)\nfl = .84+.32*hash3(fr,seed,1)\ndx = if(id==0,-42,if(id==1,-24,if(id==2,-15,-11)))\ndy = by+if(id<2,0,if(id==2,.5,5))\nscale = if(id==0,26,if(id==1,60,if(id==2,8,12)))/8\nglow = if(id==0,.24*fl,if(id==1,.28*fl,if(id==2,.45,.22*fl)))\nindex = id==2",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 32,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        31
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#fff3a6",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Nozzle and pool"
+    },
+    {
+      "id": 33,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 252,
+        "y": 42,
+        "start": 0,
+        "period": 1200,
+        "rate": 30,
+        "life": 1200,
+        "variation": 0
+      },
+      "label": "Flame axis",
+      "expressions": {
+        "seed": "rocketSeed"
+      }
+    },
+    {
+      "id": 34,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        33
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 120,
+        "stream": 0
+      },
+      "label": "Jet reach",
+      "field": "fr = floor(stepTime*30+.000001)\nby = round(sin(stepTime/1.2*tau)*.62)\nfl = .84+.32*hash3(fr,seed,1)\ndx = -17\ndy = by+.5\nendX = 3-22*fl*.9\nglow = .2\nindex = 0",
+      "expressions": {
+        "amount": "airSpeed"
+      }
+    },
+    {
+      "id": 35,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        34
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 11,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Flame light"
+    },
+    {
+      "id": 36,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 37,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        36,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 38,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        37,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 39,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        38,
+        14
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 40,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        39,
+        19
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 41,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        40,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 42,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        41,
+        25
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 43,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        42,
+        26
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 44,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        43,
+        27
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 45,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        44,
+        28
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 46,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        45,
+        29
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 47,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        46,
+        32
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    },
+    {
+      "id": 48,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        47,
+        35
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rocket passes"
+    }
+  ],
+  "frames": 36,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "rocketSeed": [
+      5
+    ],
+    "airSpeed": [
+      120
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 252,
+      "y": 42
+    }
+  ]
+}

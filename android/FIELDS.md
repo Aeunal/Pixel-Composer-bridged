@@ -78,3 +78,7 @@ In a saved node, each row contains palette indices 0 through 7 and dots for tran
 [Crystal Shard](examples/Crystal-Shard.pcm.json) demonstrates both nodes. Select **Body, cap and chipped faces → Edit cutting planes**. Set a plane's direction, offset and finish. Duplicate a plane and move it inward to chip another corner. Each half space keeps points whose dot product with the plane normal is at most its offset. Like Facet map, Convex cuts outputs lighting in red, face ID in green and a lower-face flag in blue. A Field filter applies the palette.
 
 **Light climbing fractures → Edit path segments** edits 3D endpoints in object coordinates, with positive Y pointing up. Match the turn, roll, tilt and bob of the solid to keep the lines attached. The connected surface clips the projected marks. Exclude color also skips the specified RGB. The original surface is a separate branch that can be shaded independently. Apply geometry makes one undoable change. A node accepts up to 48 planes or 96 line segments.
+
+## Local math fields
+
+Set Half width and Half height to evaluate a rectangle around the field origin. Zero keeps the full canvas dimension. Pixels outside the rectangle stay transparent. Animated extents reserve the full dimension during validation. Rocket uses a 44 by 9 pixel half extent to keep exhaust calculations local.

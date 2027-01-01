@@ -2951,6 +2951,165 @@ index = id`);
     doc.output=stack('Cannon passes',smoke,lines,halos,grit,heat,iron,highlights,halo,flash,ring,lamps);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon};
+  // Rocket (Patch PixelFX and Sprite Fusion, MIT). The two color stamps
+  // split the bundled pixelShape into independently editable materials.
+  function rocket(E,part,palette,tints={}){
+    const F=palette||['#4a1712','#8a1f17','#c9281f','#f2561d','#ff8a2a','#ffc23d','#ffe26b','#fff3a6','#ffffff'];
+    const A=tints.paint||['#3a0d14','#7c1a22','#bd2f2c','#ec5a45','#ff9b7e'];
+    const M=tints.metal||['#0f0d16','#25243a','#3e4058','#61667f','#8e97b0','#c4cce0','#f2f6ff'];
+    const S=tints.smoke||['#26222e','#3d3846','#5a5463','#7e7887','#a7a1ad','#d0cad2','#f1ecee'];
+    const {doc,add,stack,surface}=build(E,'Rocket · Jet and wake',288,76,252,42,36,F.slice(1),
+      {rocketSeed:[5],airSpeed:[120]});
+    const inks=(colors,key='c')=>Object.fromEntries(colors.map((c,i)=>[key+i,c]));
+    const emit=(name,count,life,variation,seed)=>add('particle_emit',name,[],{
+      origin:'Top left',x:252,y:42,mode:life?'Beat':'Array',period:1200,count,life:life||1200,variation},null,{seed});
+    const rule=(name,src,code)=>add('particle_rule',name,[src],{amount:120},code,{amount:'airSpeed'});
+    const light=(name,src,radiusLight,colors)=>add('particle_paint',name,[src],{shape:'Light',intensity:100,radiusLight,...inks(colors)});
+    const bob='by = round(sin((stepTime-age)/1.2*tau)*.62)';
+    const smoke=rule('Height, drift and cooling',emit('Puffs',66,1100,350,'rocketSeed+1'),bob+`
+s = mixSeed(seedHash(seed),id)
+travel = (1-exp(-3*age))/3
+dx = -14-22*(.62+.18*r0)-(75+30*r2)*travel-amount*age
+dy = by+(-1+2*r1)+(-20+40*r3)*travel-.5*(6+10*r4)*age*age+sin(age*2.3+r5*tau)*age*2
+rad = 2.2+.8*r6+(if(r7<.25,14,8)+5*rngAt(s,8)-2.6)*(1-exp(-2.2*age))
+visible = dx-rad>=-249
+scale = rad/3
+alpha = min(1,age*16)*pow(1-progress,1.25)*.68*smooth(-250,-210,dx-rad)
+brightness = clamp(.95-progress*.75+(-.08+.16*rngAt(s,9)),0,1)
+warmth = exp(-age*(3.5+2.5*rngAt(s,10)))`);
+    const warm=[mixInk(F[0],S[0],.5),mixInk(F[1],S[1],.45),mixInk(F[2],S[2],.35),F[3],F[4],F[6],F[7]];
+    const plume=add('particle_volume','Lit smoke',[smoke],{density:130,lit:150,steps:7,radius:30,...inks(S),...inks(warm,'hot')});
+    const grain=rule('Cooling and flicker',emit('Embers',9,600,500,'rocketSeed+4'),bob+`
+t = (1-exp(-2.5*age))/2.5
+dx = -14-22*.6-(40+80*r0)*t-amount*age
+dy = by-3.2*age+(-40+70*r1+3.2)*t
+k = 1-progress
+visible = dx>=-248 && (k>=.3 || rand(floor(stepTime*30+.000001),floor(r2*1000))>=.5)
+index = if(k>.6,0,if(k>.3,1,2))
+glow = .35*k`);
+    const embers=[F[6],F[4],F[2]];
+    const specks=add('particle_paint','Cinders',[grain],{...inks(embers),shape:'Pixel'});
+    const sparkLight=light('Cinder glow',grain,3,embers);
+    const fire=rule('Falling flames',emit('Detached gas',30,80,80,'rocketSeed+3'),bob+`
+t = (1-exp(-4*age))/4
+dx = -14-22*(.6+.3*r0)-(10+40*r2)*t-amount*age
+dy = by+(-1.5+3*r1)-7.5*age+(-12+24*r3+7.5)*t`);
+    const circles=add('particle_repeat','Rim and center',[fire],{repeats:2});
+    const discs=rule('Concentric drops',circles,`
+rad = (1.2+r4)*(1-progress*.6)
+dx = copy*rad*.25
+dy = -copy*rad*.1
+scale = if(copy,rad*.65,rad)
+index = 7-floor(pow(progress,.7)*4)-if(copy,0,2)`);
+    const tongues=add('particle_ink','Hot gas',[discs],{...inks(F.slice(0,8)),shape:'Disc'});
+    const decay=rule('Gas light falloff',fire,`
+scale = ((1.2+r4)*(1-progress*.6)*2.4+2)/4
+glow = .2*(1-progress)
+index = 3-floor(pow(progress,.7)*4)`);
+    const flameLight=light('Gas light',decay,4,F.slice(4,8));
+    function wake(long){
+      const src=long?emit('Long sparks',8,500,300,'rocketSeed+6'):emit('Short sparks',30,180,270,'rocketSeed+2');
+      const flight=rule('Drag and gravity',src,bob+`
+sx = -(${long?'10+70':'20+170'}*r2)
+sy = ${long?'-60+70':'-80+130'}*r3
+drag = ${long?1.8:2.6}
+fall = ${long?170:160}/drag
+e = exp(-drag*age)
+t = (1-e)/drag
+dx = -14-(${long?'4+13.6':'2+13.4'}*r0)+sx*t-amount*age
+dy = by+(${long?'-1+2':'-1.5+3'}*r1)+fall*age+(sy-fall)*t
+speedX = sx*e-amount
+speedY = fall+(sy-fall)*e
+visible = dx> -240
+index = if(progress<.4,0,if(progress<.7,1,2))
+glow = ${long?.5:.45}*(1-progress)`);
+      const colors=[F[7],F[6],F[4],F[3]];
+      const taps=add('particle_repeat','Head and tail',[flight],{repeats:2});
+      const path=add('particle_rule','Velocity streaks',[taps],{size:9,rate:22},sparkSegments);
+      return [add('particle_paint','Streaks',[path],{shape:'Line',...inks(colors)}),light('Hot tips',flight,3,colors)];
+    }
+    const short=wake(false),long=wake(true);
+    const pulse=`
+fr = floor(stepTime*30+.000001)
+by = round(sin(stepTime/1.2*tau)*.62)
+fl = .84+.32*hash3(fr,seed,1)`;
+    const jet=surface('Exhaust cone and shock diamonds',{extentX:44,extentY:9},pulse+`
+j = 22*fl
+wob = .92+.16*hash3(fr,seed,2)
+g = fr+seed*31
+u0 = -14-x
+q = u0/j
+qq = clamp(q,0,1)
+v0 = abs(y-by-.5)
+half = (2.6+2.4*pow(qq,.7))*(1-qq*qq)*wob
+m = half-v0+(rand(floor(x)*7+floor(y)*131,g)-.5)*.9*min(1,.25+q*2)
+dist(i,d) = if(d>j*.72,2,abs(u0-d)/(1.9-i*.15)+v0/(1.7-i*.25))
+diamond(i) = dist(i,3.6+i*4.3+(hash3(g,i,41)-.5)*.7)
+d = min(diamond(0),min(diamond(1),diamond(2)))
+lvl = (1-v0/max(.6,half))*(1-pow(qq,1.5))
+heat = if(lvl>.62,if(u0<3,6,4),if(lvl>.38,4,if(lvl>.16,3,2)))
+core = if(u0<1.6 && v0<1.6,7,heat)
+index = if(m<.5,if(q<.45,2,1),if(d<.55,7,if(d<1 || diamond(3)<1,6,core)))
+alpha = u0>=0 && q<=1.05 && m>=-.5`,{seed:'rocketSeed'});
+    const stamp=(name,colors,rows)=>add('pixel_stamp',name,[],{origin:'Top left',x:237,y:33,...inks(colors)},rows,
+      {y:'base+round(sin(frame/36*6.283185307179586)*0.62)'});
+    const hull=stamp('Hull, seam and fins',['#100d17',...M.slice(1)],`
+..............................
+..000.........................
+.04450........................
+.044450.......................
+.0333350......................
+.0333335000000000000000.......
+0.2044..4444344444444..00.....
+0.2366..6666466666666....00...
+0.1355..5555455555555......00.
+0.1244..4444344444444........0
+0.1233..3333233333333......00.
+0.1222..2222122222222....00...
+0.1011..1111111111111..00.....
+.0222223000000000000000.......
+.0222230......................
+.011130.......................
+.01130........................
+..000.........................
+..............................`);
+    const trim=stamp('Paint, bell and highlights',[...A,'#ffffff',F[5],F[8]],`
+..............................
+..............................
+..............................
+..............................
+..............................
+..............................
+.6....33.............33.......
+.6....44.............4554.....
+.7....44.............444444...
+.7....33.............33333334.
+.7....22.............222222...
+.6....11.............1111.....
+.6....00.............00.......
+..............................
+..............................
+..............................
+..............................
+..............................
+..............................`);
+    const glow=rule('Jet pulse',emit('Body lights',4,0,0,'rocketSeed'),pulse+`
+dx = if(id==0,-42,if(id==1,-24,if(id==2,-15,-11)))
+dy = by+if(id<2,0,if(id==2,.5,5))
+scale = if(id==0,26,if(id==1,60,if(id==2,8,12)))/8
+glow = if(id==0,.24*fl,if(id==1,.28*fl,if(id==2,.45,.22*fl)))
+index = id==2`);
+    const lamps=light('Nozzle and pool',glow,8,[F[4],F[7]]);
+    const shaft=rule('Jet reach',emit('Flame axis',1,0,0,'rocketSeed'),pulse+`
+dx = -17
+dy = by+.5
+endX = 3-22*fl*.9
+glow = .2
+index = 0`);
+    const shaftLight=add('particle_paint','Flame light',[shaft],{shape:'Light segment',intensity:100,radiusLight:11,c0:F[4]});
+    doc.output=stack('Rocket passes',plume,specks,sparkLight,tongues,flameLight,...short,...long,jet,hull,trim,lamps,shaftLight);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

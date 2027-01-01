@@ -92,7 +92,7 @@ const Particle=(()=>{
     types.particle_rule=node('Particle rule',{size:num('Size',24,-4096,4096),rate:num('Rate',1,-4096,4096),
       width:num('Width',12,-4096,4096),amount:num('Amount',6,-4096,4096),stream});
     const inks=Object.fromEntries(F.colors.map((c,i)=>['c'+i,color('Color '+i,c)]));
-    types.particle_ink=node('Indexed particles',{...inks});
+    types.particle_ink=node('Indexed particles',{shape:choice('Shape',['Pixel','Disc']),...inks});
     types.particle_metaballs=node('Particle metaballs',{
       radius:num('Radius × 10',20,1,320),edge:num('Edge density × 100',100,1,1000),
       body:num('Body density × 100',140,1,1000),inner:num('Inner × 100',220,0,4000),
@@ -753,7 +753,7 @@ const Particle=(()=>{
     if(n.type==='particle_lobes')return lobes(items,n.p,w,h,ox,oy,reuse,source.p.seed);
     if(n.type==='particle_volume')return volume(items,n.p,w,h,ox,oy,reuse);
     if(n.type==='particle_ink'){
-      const paint={...n.p,shape:'Pixel',radius:1,fade:0,shrink:0,intensity:0};
+      const paint={...n.p,shape:n.p.shape||'Pixel',radius:1,fade:0,shrink:0,intensity:0};
       for(const q of items)q.index=q.ink??0;
       return paintItems(w,h,paint,items,ox,oy,reuse,n.stageMirror);
     }

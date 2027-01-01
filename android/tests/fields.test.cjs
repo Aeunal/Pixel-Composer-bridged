@@ -97,3 +97,16 @@ test('assistant validates, repairs, stages and probes a field through the real t
   a.equal(r.changes[0].field,'formula');a.equal(T.inspect(r.draft,1).formula,'index=x+frame');
   a.equal(d.nodes[0].field,'index=0');
 });
+test('local math fields clip around the origin and charge the full budget for animated extents',()=>{
+  const d=field('index = 1'),n=d.nodes[0];
+  Object.assign(n.p,{originX:3,originY:2,extentX:2,extentY:1});
+  const img=E.render(E.validate(d)).get(1);
+  for(let y=0;y<4;y++)for(let x=0;x<8;x++)
+    a.equal(img[(y*8+x)*4+3],x>=1&&x<5&&y>=1&&y<3?255:0);
+  a.equal(F.render(n,8,4,null,null,{x:5,y:2}).alpha,0);
+  n.field='index = '+Array(5).fill('noise(x,y)').join('+');
+  d.width=d.height=512;
+  a.doesNotThrow(()=>F.validate(d,0));
+  n.expressions={extentX:'frame',extentY:'frame'};
+  a.throws(()=>F.validate(d,0),/budget/);
+});

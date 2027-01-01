@@ -148,7 +148,8 @@ const Registry=(()=>{
     lower:num('Low Y px',-9,-256,256),span:num('Height px',22,1,512),width:num('Pulse width %',14,1,200),
     cycles:num('Pulses',2,1,24),start:num('Start %',-30,-300,300),travel:num('Travel %',170,-600,600),
     ambient:num('Base %',30),gain:num('Glow %',16,0,200)});
-  types.math_field=source('Math field',ports);
+  types.math_field=source('Math field',{...ports,
+    extentX:num('Half width px · 0 = full',0,0,2048),extentY:num('Half height px · 0 = full',0,0,2048)});
   types.field_filter=effect('Field filter',ports);
   const location={origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
     align:choice('Align',['Pixel center','Corner','Row center','Column center'])};

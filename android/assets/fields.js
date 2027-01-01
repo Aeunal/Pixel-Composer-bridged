@@ -138,9 +138,12 @@ const Fields=(()=>{
       if(n.type==='pixel_stamp'){stamps(n.field);continue;}
       if(n.type==='particle_rule'||n.type==='particle_plot')continue;
       if(!active(n.type)){if(n.field!==undefined)throw Error('Formula needs a field node');continue;}
-      units+=compile(code(n)).work;
+      // Animated extents may expand to the full dimension at any time.
+      const span=(key,max)=>n.type==='math_field'&&n.p[key]&&!n.expressions?.[key]&&!n.keys?.some(k=>k.key===key)
+        ?Math.min(2*n.p[key],max):max;
+      units+=compile(code(n)).work*span('extentX',doc.width)*span('extentY',doc.height);
     }
-    if(units*doc.width*doc.height>([6000000,12000000,22000000][tier]||6000000))throw Error('Field work exceeds device budget. Reduce canvas dimensions or simplify the formulas.');
+    if(units>([6000000,12000000,22000000][tier]||6000000))throw Error('Field work exceeds device budget. Reduce canvas dimensions or simplify the formulas.');
   }
   // Integer hash compatible with vendored PixelFX core/math.js (MIT).
   function hash(h,n){
@@ -209,9 +212,18 @@ const Fields=(()=>{
     const light=!probe&&ports.emitIndex!==undefined&&ports.emitPower!==undefined?new Uint8ClampedArray(w*h*4):null;
     const colorAt=t=>pal[Math.min(7,Math.max(0,Math.floor(t)))];
     const out=probe?null:reuse&&!light?reuse.fill(0):new Uint8ClampedArray(w*h*4);
-    const start=probe?probe.y*w+probe.x:0,end=probe?start+1:w*h;
-    for(let pixel=start;pixel<end;pixel++){
-      const x=pixel%w,y=Math.floor(pixel/w),i=pixel*4;
+    let x0=0,y0=0,x1=w,y1=h;
+    if(n.type==='math_field'){
+      if(p.extentX){x0=Math.max(0,p.originX-p.extentX);x1=Math.min(w,p.originX+p.extentX);}
+      if(p.extentY){y0=Math.max(0,p.originY-p.extentY);y1=Math.min(h,p.originY+p.extentY);}
+    }
+    if(probe){
+      const {x,y}=probe;
+      if(x<x0||y<y0||x>=x1||y>=y1)return {x,y,frame,alpha:0,signals:{}};
+      x0=x;y0=y;x1=x+1;y1=y+1;
+    }
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+      const i=(y*w+x)*4;
       v[0]=x+.5-p.originX-(n.lampOffset||0);v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;v[25]=n.stageMirror?w-v[2]:v[2];
       if(src){v[6]=src[i]/255;v[7]=src[i+1]/255;v[8]=src[i+2]/255;v[9]=src[i+3]/255;}
       evaluate(steps,v,p,src,w,h);

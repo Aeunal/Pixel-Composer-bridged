@@ -182,9 +182,10 @@ const NodeGuide=(()=>{
     let hint='';
     const rule=numeric[id+'.'+key];
     if(E.fields.active(id)&&s.type==='integer'){
+      const bounded=key==='extentX'||key==='extentY';
       const origin=key==='originX'||key==='originY';
-      unit=origin?'px':key==='seed'?'seed':'number';
-      hint=origin?'Local zero in pixels from the top left. Higher shifts the field '+(key==='originX'?'right.':'down.'):
+      unit=origin||bounded?'px':key==='seed'?'seed':'number';
+      hint=bounded?'Only evaluate pixels within this distance from the origin. Zero uses the full dimension.':origin?'Local zero in pixels from the top left. Higher shifts the field '+(key==='originX'?'right.':'down.'):
         key==='seed'?'Controls noise(x,y). Explicit rand(a,b) only uses its arguments.':'Numeric input. Inspect the current formula before changing it. Unused inputs have no effect.';
     }
     else if(id==='pixel_stamp'&&s.type==='integer'){
