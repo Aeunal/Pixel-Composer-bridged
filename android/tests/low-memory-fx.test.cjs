@@ -24,3 +24,11 @@ test('low RAM keeps small layers editable without opening oversized combined gra
     if(id==='pickups/potion'||id==='pickups/loot-beam'||id==='water/drip')a.ok(doc.tracks.every(c=>c.kind==='graph'));
   }
 });
+test('Pistol Shots falls back only for the three oversized flashes on low RAM',async()=>{
+  await S.ready();
+  const stage=V.template('moves/pistol-shots');
+  S.validate(JSON.parse(JSON.stringify(stage)));
+  a.deepEqual(stage.tracks.filter(c=>c.cue!==undefined).map(c=>c.cue),[0,3,6]);
+  for(const id of ['impacts/hit-spark','projectiles/bullet-tracer'])
+    a.equal(stage.tracks.filter(c=>c.fxSource===id&&c.kind==='graph').length,3);
+});

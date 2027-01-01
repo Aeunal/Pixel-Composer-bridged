@@ -94,7 +94,9 @@ The arrow and three tracers now travel on editable subframe tracks. With both th
 
 [Pistol shot](examples/Pistol-shot.pcm.json) matched 216 staged frames and both exports. Edit the smoke curl, warm and cool ramps, brass spin and slide, flame lobes, flying grains, spark streaks and light separately.
 
-**Next work continues milestone 7.** Check all three muzzle cues in Pistol Shots. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+[Pistol Shots](STAGE-TEMPLATES.md#impact-timing) now has nine separately editable effect layers on supported profiles. The same 680 frames, 64 seeks and isolated GIF and sheet tests passed with all three flashes included. The character, target and scenery still use the original renderer.
+
+**Next work continues milestone 7.** Reuse the smoke, spark and collision controls for Shotgun blast. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 

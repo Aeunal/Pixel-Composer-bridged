@@ -87,12 +87,25 @@ test('impact cues retain their subframes, camera shake, child options and Cue pi
   for(const move of ['moves/arrow-shot','moves/pistol-shots']){
     const raw=S.template(move),doc=V.template(move);
     const impacts=doc.tracks.filter(c=>c.fxSource==='impacts/hit-spark');
+    const flashes=doc.tracks.filter(c=>c.fxSource==='projectiles/muzzle-pistol');
+    a.equal(flashes.length,move==='moves/pistol-shots'?3:0);
     a.equal(impacts.length,move==='moves/arrow-shot'?1:3);
     for(const [i,clip] of doc.tracks.entries()){
       const src=raw.tracks[i];
       if(!impacts.includes(clip)){
         if(!clip.fxSource?.startsWith('projectiles/')){a.deepEqual(clip,src);continue;}
         const g=E.validate(JSON.parse(clip.graph));
+        if(flashes.includes(clip)){
+          const j=flashes.indexOf(clip);
+          a.equal(clip.fxParent,move);
+          a.equal(clip.fxOptions.seed,1+j*3);
+          a.deepEqual(g.variables.muzzleHeight,[32]);
+          a.deepEqual(M.sample(g,clip.start).nodes[0].fieldClock,[[3,2,0][j],216,120]);
+          a.equal(g.variables.cueTicks[clip.start-1],216);
+          a.equal(g.variables.cueX,undefined);
+          a.equal(V.nativeLayer(raw,{...src,light:25}).kind,'fx');
+          continue;
+        }
         a.ok(g.variables.cueX.length===g.frames);
         const auto=structuredClone(clip);
         S.setFlow(auto);

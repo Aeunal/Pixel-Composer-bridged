@@ -295,26 +295,31 @@ module.exports=async(page,assert)=>{
       await tap('Back to slideshow');await saved();
       assert.deepEqual(await stored(),beforeGraph);
     }
-    await tap('Return to assets');await page.tap('#openFXTemplates');
-    await page.getByLabel('Search PixelFX').fill('arrow shot');
-    await page.locator('[data-id="moves/arrow-shot"]').tap();await saved();
-    const shot=await stored(),index=shot.tracks.findIndex(c=>c.fxSource==='impacts/hit-spark');
-    assert.ok(index>=0);
-    await page.locator('.cutClip').filter({hasText:shot.tracks[index].name}).tap();
-    for(const [action,source] of [['Open original','moves/arrow-shot'],['Cue source','impacts/hit-spark']]){
-      await tap(action);await saved();
-      assert.equal((await stored()).tracks[0].id,source);
-      await tap('Back to slideshow');await saved();
-      assert.deepEqual(await stored(),shot);
+    for(const [move,child,key,prefix] of [
+      ['moves/arrow-shot','impacts/hit-spark','strikeHeight'],
+      ['moves/pistol-shots','projectiles/muzzle-pistol','muzzleHeight','4 ·']
+    ]){
+      await tap('Return to assets');await page.tap('#openFXTemplates');
+      await page.getByLabel('Search PixelFX').fill(move.split('/')[1].replace('-',' '));
+      await page.locator('[data-id="'+move+'"]').tap();await saved();
+      const shot=await stored(),index=shot.tracks.findIndex(c=>c.fxSource===child&&(!prefix||c.name.startsWith(prefix)));
+      assert.ok(index>=0);
+      await page.locator('.cutClip').filter({hasText:shot.tracks[index].name}).tap();
+      for(const [action,source] of [['Open original',move],['Cue source',child]]){
+        await tap(action);await saved();
+        assert.equal((await stored()).tracks[0].id,source);
+        await tap('Back to slideshow');await saved();
+        assert.deepEqual(await stored(),shot);
+      }
+      await tap('Open graph');await page.waitForSelector('.sourceActions');
+      await page.evaluate(key=>edit(()=>{state.doc.variables[key]=[14];}),key);
+      await tap('Apply to layer');await saved();
+      const revised=await stored(),changed=JSON.parse(revised.tracks[index].graph);
+      assert.deepEqual(changed.variables[key],[14]);
+      assert.deepEqual(changed.variables.cueTicks,JSON.parse(shot.tracks[index].graph).variables.cueTicks);
+      assert.deepEqual(revised.tracks.filter((c,i)=>i!==index),shot.tracks.filter((c,i)=>i!==index));
+      await tap('Undo stage change');await saved();assert.deepEqual(await stored(),shot);
     }
-    await tap('Open graph');await page.waitForSelector('.sourceActions');
-    await page.evaluate(()=>edit(()=>{state.doc.variables.strikeHeight=[14];}));
-    await tap('Apply to layer');await saved();
-    const revised=await stored(),changed=JSON.parse(revised.tracks[index].graph);
-    assert.deepEqual(changed.variables.strikeHeight,[14]);
-    assert.deepEqual(changed.variables.cueTicks,JSON.parse(shot.tracks[index].graph).variables.cueTicks);
-    assert.deepEqual(revised.tracks.filter((c,i)=>i!==index),shot.tracks.filter((c,i)=>i!==index));
-    await tap('Undo stage change');await saved();assert.deepEqual(await stored(),shot);
     console.log('Graph source, original player, apply, return and undo passed');
     console.log('Depth, cue shot, template import and effect-only insert passed');
     console.log('Zoomed path recording, undo/redo, world trail, guide isolation, seek, reload and editable export passed');

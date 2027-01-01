@@ -447,7 +447,8 @@ const Stage=(()=>{
     const id=Object.keys(fx).find(k=>fx[k].meta===cue.fx.meta);
     const moving=id==='projectiles/arrow'&&c.id==='moves/arrow-shot'||
       id==='projectiles/bullet-tracer'&&c.id==='moves/pistol-shots';
-    if((!moving&&id!=='impacts/hit-spark')||c.role!=='front'||!Number.isInteger(cue.y??0))return null;
+    const muzzle=id==='projectiles/muzzle-pistol'&&c.id==='moves/pistol-shots';
+    if((!moving&&!muzzle&&id!=='impacts/hit-spark')||c.role!=='front'||!Number.isInteger(cue.y??0))return null;
     if(!moving&&!Number.isInteger(cue.x??0))return null;
     const g=layout(c.id);
     if(g.ticks>120)return null;

@@ -95,4 +95,6 @@ The graph contains an editable project variable named `cueTicks`. Each entry is 
 
 The arrow and each bullet tracer use the same clock. Their `cueX` array stores the horizontal offset at each frame, including fractional travel. The Cue pivot follows that movement. The shaft and feathers share a pixel anchor while lamps retain their own fractional offsets. A new guided path defaults to Face travel for the arrow and Bend trail for a tracer. Explicit Fixed choices are retained.
 
-Run `node android/tests/fx-cues.cjs` with `@napi-rs/canvas`. It checks the complete moves at normal, mirrored and rotated settings, then isolates the impacts and projectiles on transparency with the Cue pivot, seeks out of order and compares GIF and sheet exports. The actor, targets and unsupported effects in the full moves still use the reference player.
+**Pistol Shots** contains a muzzle flash, tracer and impact for each shot. Select **4 · Pistol shot** to adjust the second flash. The three flashes start three, two and zero simulation ticks after ignition. Each includes its own seed, smoke and casing. Devices limited to 32 nodes retain the reference flash while still editing the six tracers and impacts.
+
+Run `node android/tests/fx-cues.cjs` with `@napi-rs/canvas`. It checks the complete moves at normal, mirrored and rotated settings, then isolates the flashes, impacts and projectiles on transparency with the Cue pivot, seeks out of order and compares GIF and sheet exports. The actor, targets and unsupported effects in the full moves still use the reference player.

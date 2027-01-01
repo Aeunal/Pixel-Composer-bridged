@@ -2,11 +2,11 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.58.0
+## Composer Preview 0.59.0
 
 [Pistol shot](examples/Pistol-shot.pcm.json) exposes Muzzle height, seed and three color ramps. Its smoke, cartridge, flame and lights can be edited independently on devices supporting 41 nodes.
 
-The flying arrow and three bullet tracers in these moves now have their own editable graphs. Change the travel curve in the graph or draw a new path in the slideshow.
+In Pistol Shots, edit the three flashes, three tracers and three impacts independently. Arrow Shot also has an editable arrow and impact. Change the travel curve in the graph or draw a new path in the slideshow.
 
 Open [Arrow Shot or Pistol Shots](STAGE-TEMPLATES.md#impact-timing) in Templates. Each Hit Spark has an independent graph with its original impact pauses and camera shake.
 
