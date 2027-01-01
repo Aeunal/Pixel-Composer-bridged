@@ -17,11 +17,11 @@ const ComposerTools=(()=>{
     insert:'For a wire from ID 3 to port 1 of ID 4 use [{"op":"add","ref":"fx","type":"invert","inputs":[3]},{"op":"connect","id":4,"port":1,"source":"fx"}]. Ports start at zero. Refs last one batch.',
     animate:'Frames are zero-based. Set {"op":"timing","loop":false} for one pass in playback and GIF. Key integers and #RRGGBB colors with {"op":"key","id":3,"key":"y","frame":0,"value":55}. Interpolation goes from this key to the next. Choices are static. Keys override static values, expressions run last. Check endpoints and middle with sample_frame.',
     inspect:'read_project includes keys, expressions, wiring, static params and output. Use node_id for schema. Use IDs for edits, layer numbers for display. session_status gives live permissions and undo ID. The app confirms committed changes after a complete turn.',
-    particle_graph:'Connect particle_emit to optional particle_motion, particle_repeat and particle_rule nodes, then particle_paint. Use field on a rule after reading guide. Check probe_particle and probe_light. Use variable with key and integer value to change shared scalar variables like beamLength. Editing a static parameter driven by an expression will not override it.',
+    particle_graph:'Connect particle_emit to optional particle_motion, particle_repeat and particle_rule nodes, then particle_paint. Use field on a rule after reading guide. Check probe_particle and probe_light. Use variable with key and finite numeric value to change shared scalar variables like beamLength. Editing a static parameter driven by an expression will not override it.',
     edit:'Send ordered operations in one batch. add takes type, inputs and optional params, ref or numeric id. set takes id and params. connect takes id, port, source. map takes id, key and source. unmap takes id and key. output takes id. rename takes id and label. bypass takes id and enabled. key takes id, key, frame, value and optional interpolation. remove_key takes id, key and frame. remove takes an unused id. field takes id and formula (or preset). Check guide first. group takes inputs (member IDs) and label. instance takes id (group number), inputs (one RGBA source per input port in read_project order), optional label. point takes label, x, y in whole pixels from top left. Use Origin for the pivot. remove_point takes label. timing takes frames (1–120), fps (1–30) or loop. Validate without writing via validate_edit. Undo only the latest assistant transaction.'
   };
   const M=typeof module==='undefined'?Motion:require('./motion.js');
-  const str={type:'string'},int={type:'integer'},bool={type:'boolean'},id={anyOf:[int,str]},value={anyOf:[int,str]};
+  const str={type:'string'},int={type:'integer'},bool={type:'boolean'},id={anyOf:[int,str]},value={anyOf:[{type:'number'},str]};
   const methods={
     add_node:['add','type','inputs?','params?','ref?','id?'],set_param:['set','id','key','value'],
     connect:['connect','id','port','source'],add_key:['key','id','key','frame','value','interpolation?'],
@@ -186,8 +186,8 @@ const ComposerTools=(()=>{
       for(const k of Object.keys(o))if(k!=='op'&&!fields[o.op].split(' ').includes(k))throw Error('Unexpected field '+k);
       let n=find(o.id);
       if(o.op==='variable'){
-        if(typeof o.key!=='string'||!Object.hasOwn(d.variables||{},o.key)||d.variables[o.key].length!==1||!Number.isSafeInteger(o.value))
-          throw Error('Choose an existing scalar variable and an integer value');
+        if(typeof o.key!=='string'||!Object.hasOwn(d.variables||{},o.key)||d.variables[o.key].length!==1||!Number.isFinite(o.value)||Math.abs(o.value)>Number.MAX_SAFE_INTEGER)
+          throw Error('Choose an existing scalar variable and a finite value within the safe numeric range');
         d.variables={...d.variables,[o.key]:[o.value]};continue;
       }
       if(o.op==='point'||o.op==='remove_point'){

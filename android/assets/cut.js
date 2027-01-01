@@ -817,14 +817,14 @@ const Cut=(()=>{
       el(panelBody,'p','cutHint','Edits affect this clip only. Choose Transform to attach its pivot to a moving layer.');
       const source=FxReview.sourceControls(doc,c.fxSource,c.fxRole);
       for(const [key,values] of Object.entries(doc.variables||{})){
-        if(values.length!==1||!Number.isSafeInteger(values[0]))continue;
+        if(values.length!==1||!Number.isFinite(values[0]))continue;
         const label=title(key.replace(/([A-Z])/g,s=>' '+s.toLowerCase()));
         const range=source?.ranges[key];
         if(source?.switches?.[key]&&(values[0]===0||values[0]===1)){
           field({on:!!values[0]},'on',label,'checkbox',0,0,1,on=>{values[0]=Number(on);commit();});
         }else if(range&&values[0]>=range[0]&&values[0]<=range[1])
           field(values,0,label,'range',...range,commit);
-        else field(values,0,label,'number',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,1,commit);
+        else if(Number.isSafeInteger(values[0]))field(values,0,label,'number',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,1,commit);
       }
       for(const [key,colors] of Object.entries(source?.swatches||{})){
         const titleText=title(key),values=Array.isArray(colors)?colors:[colors];

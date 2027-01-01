@@ -4,12 +4,12 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime'.split(' '),
-    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness'.split(' ')
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone. Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
@@ -29,7 +29,10 @@ const Particle=(()=>{
     return h>>>0;
   }
   function rng(...ns){
-    let s=hash(...ns)||1;
+    return streamAt(hash(...ns),0);
+  }
+  function streamAt(seed,offset){
+    let s=(((seed>>>0)||1)+Math.imul(offset,0x6d2b79f5))>>>0;
     return ()=>{
       let t=s=(s+0x6d2b79f5)>>>0;
       t=Math.imul(t^(t>>>15),t|1);
@@ -47,6 +50,14 @@ const Particle=(()=>{
       start:num('Start ms',0,0,120000),period:num('Period ms · 0 = timeline',0,0,120000),
       rate:num('Stream / second',30,1,1000),life:num('Life ms',600,1,30000),variation:num('Extra life ms',200,0,30000)
     },true);
+    types.particle_bounce=node('Floor collision',{
+      ticks:num('Steps / second',30,1,240),gravity:num('Gravity px/s²',950,-4000,4000),gravityScale:num('Gravity %',100,0,400),
+      dragX:num('Drag X × 100',80,0,2000),dragY:num('Drag Y × 100',0,0,2000),
+      floorY:num('Floor Y px',0,-2048,2048),inset:num('Contact offset × 100',25,0,1000),
+      threshold:num('Min impact px/s',130,0,4000),chance:num('Bounce chance %',40),bounce:num('Rebound %',25),
+      skid:num('Horizontal retention %',50),scatter:num('Scatter px/s',10,0,500),
+      rest:num('Max rest ms',500,1,30000),offset:num('Random draws skipped',0,0,1000000)
+    });
     types.particle_arc=node('Arc flight',{
       angle:num('Launch °',-90,-360,360),speed:num('Speed px/s',90,0,2000),turn:num('Turn rad/s × 100',200,-4000,4000),
       falloff:num('Turn decay × 100',150,0,4000),drag:num('Drag × 100',180,0,4000),
@@ -210,6 +221,48 @@ const Particle=(()=>{
     }
     q.vx=Math.cos(angle)*speed;q.vy=Math.sin(angle)*speed+p.gravity*elapsed;
   }
+  // A shared stream advances in tick order, then reverse birth order, as
+  // in the PixelFX simulator (MIT). Always reconstruct from initial values.
+  function bounce(items,p,seed,budget){
+    const dt=1/p.ticks,gravity=p.gravity*(p.gravityScale/100);
+    const dragX=p.dragX/100,dragY=p.dragY/100;
+    let steps=0;
+    for(const q of items){
+      q.stepsLeft=q.visible?Math.max(0,Math.floor(q.age*p.ticks+1e-7)):0;
+      steps=Math.max(steps,q.stepsLeft);
+      q.life=q.lifeSeconds??q.life;
+      q.remaining=q.life;
+      q.wait=q.delaySeconds??0;
+    }
+    if((budget.remaining-=steps*items.length)<0)throw Error('Bounce exceeds 240,000 steps. Reduce duration, tick rate or particles.');
+    const random=streamAt(seed,p.offset);
+    for(let i=steps;i>0;i--)for(let j=items.length-1;j>=0;j--){
+      const q=items[j];
+      if(i>q.stepsLeft||q.remaining<=0)continue;
+      if(q.wait>0){q.wait-=dt;continue;}
+      if((q.remaining-=dt)<=0)continue;
+      q.vy+=gravity*dt;
+      q.vx-=q.vx*dragX*dt;
+      q.vy-=q.vy*dragY*dt;
+      const y=q.y+q.vy*dt;
+      q.x+=q.vx*dt;
+      if(q.vy>0&&q.y<=p.floorY&&y>=p.floorY){
+        q.y=p.floorY-p.inset/100;
+        if(q.vy>p.threshold&&(p.chance===100||random()<p.chance/100)){
+          q.vy=-q.vy*(p.bounce/100);
+          q.vx=q.vx*(p.skid/100)+(p.scatter?-p.scatter+random()*2*p.scatter:0);
+        }else{
+          q.vx=q.vy=0;
+          q.remaining=Math.min(q.remaining,p.rest/1000);
+        }
+      }else q.y=y;
+    }
+    for(const q of items){
+      q.visible=q.visible&&q.remaining>0&&q.wait<=0;
+      q.progress=clamp(1-q.remaining/q.life);
+      q.age=q.life-q.remaining;
+    }
+  }
   function calculate(chain,w,h,detail=false){
     const source=chain[0],p=source.p,[frame,frames,fps]=source.fieldClock||[0,24,12];
     const ticks=F.stepTime(frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
@@ -222,6 +275,7 @@ const Particle=(()=>{
         if(items.length*k>1024)throw Error('Over 1024 repeated particles. Reduce copies or count.');
         items=items.flatMap(q=>Array.from({length:k},(_,i)=>({...q,copy:q.copy*k+i,...(detail?{rules:{...q.rules}}:{})})));
       }
+      if(n.type==='particle_bounce')bounce(items,n.p,p.seed,budget);
       if(n.type==='particle_arc')for(const q of items)arc(q,n.p,budget);
       if(n.type==='particle_motion')for(const q of items)motion(q,n.p,p.seed);
       if(n.type!=='particle_rule')continue;
@@ -237,6 +291,8 @@ const Particle=(()=>{
         q.vx=clamp(a.speedX??q.vx,-1e5,1e5);q.vy=clamp(a.speedY??q.vy,-1e5,1e5);
         q.visible=q.visible&&!!(a.visible??1);q.alpha=clamp(q.alpha*(a.alpha??1));
         q.scale=clamp(q.scale*(a.scale??1),0,8);q.glow=clamp(q.glow*(a.glow??1),0,8);
+        if(a.lifeSeconds!==undefined)q.lifeSeconds=clamp(a.lifeSeconds,.000001,3600);
+        if(a.delaySeconds!==undefined)q.delaySeconds=clamp(a.delaySeconds,0,3600);
         if(a.rampMix!==undefined)q.rampMix=clamp(a.rampMix);
         if(a.bearing!==undefined)q.bearing=a.bearing;
         if(a.velocity!==undefined)q.velocity=clamp(a.velocity,-4000,4000);

@@ -98,3 +98,11 @@ Connect an emitter or particle rule to **Parametric plot**. Choose **Edit plot f
 Use `dx` and `dy` to move from the incoming position. `index` selects a color, `alpha` sets dithered coverage and `glow` adds light at the sample. A later sample may repaint the pixel while its light continues to accumulate. The original particle ID, copy, age and velocity components remain available.
 
 In [Ripples](examples/Ripples.pcm.json), select **Near crests**. Change the sine term in `dy` to adjust the near arc separately. The preceding rule sets each radius and the number of points needed to draw it. **Four swells** uses `exp` in a field to calculate the slope before blending the highlights over translucent water. The seeded breakup follows the original accumulated clock even where the wrapped birth time rounds to a full period.
+
+## Floor collision
+
+Connect a **Particle rule** to **Floor collision**. Set initial position with `dx` and `dy`, velocity in pixels per second with `speedX` and `speedY`, and optional `delaySeconds` and `lifeSeconds`. Set the emitter lifetime long enough to include both. A delayed particle waits before it begins losing life. Downstream rules can use the new velocity, age and progress.
+
+At each fixed step gravity acts first, then horizontal and vertical damping, then translation and floor contact. Rebound needs enough downward speed and a successful chance draw. Otherwise the particle stops and the remaining lifetime is capped. Contact offset avoids leaving the particle inside the floor. The simulator reconstructs from launch on every seek, in reverse birth order within each tick. The chain budget is 240,000 steps. **Random draws skipped** starts the collision stream after the launch draws.
+
+In [Hit Spark](examples/Hit-Spark.pcm.json), nine sparks and six chips launch in two bursts. Both use 120 steps per second. The chips start collision draws at index 80. The rays and flash use local arrays. With **World particles** enabled the bursts use their own birth positions as the layer moves. Existing Fixed, Face travel and Bend trail modes are unchanged. Floor coordinates remain local to the graph.

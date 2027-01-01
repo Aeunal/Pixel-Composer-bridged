@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['impacts/hit-spark',15],['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,id==='pickups/key-glint'?17:7,42]){
@@ -72,6 +72,7 @@ for(const id of Object.keys(V.verified)){
   test(id+' resamples a custom palette, preserves white highlights and survives reverse seeks',async()=>{
     const palette=['#122334','#f65501','#926fc2','#21f299','#eb87e5'];
     const opts={seed:93,palette};
+    if(id==='impacts/hit-spark')Object.assign(opts,{height:25,aim:.35});
     if(id==='water/drip')Object.assign(opts,{height:45,source:false});
     if(id==='holy/sunburst')opts.rays=11;
     if(id==='shadow/eclipse')opts.pearl=palette.slice(1,4);
@@ -299,6 +300,21 @@ test('water/drip preserves both source states and both height limits in scramble
   const id='water/drip';
   a.equal(V.recipe(id,{source:1}),null);
   for(const opts of [{height:31,source:true,seed:0},{height:109,source:false,seed:99999}]){
+    const d=V.recipe(id,opts),job=await V.open(E.validate(d));
+    try{
+      a.deepEqual(job.info.options,opts);
+      for(let i=0;i<d.frames;i++){
+        const f=(i*7)%d.frames;
+        for(const [channel,error] of Object.entries(job.read(f).errors))
+          a.equal(error.changed,0,channel+' frame '+f+' '+JSON.stringify(opts)+' '+JSON.stringify(error));
+      }
+    }finally{job.close();}
+  }
+});
+test('impacts/hit-spark replays rebounds at the aim and height limits and retains unsupported precision',async()=>{
+  const id='impacts/hit-spark';
+  a.equal(V.recipe(id,{aim:.12345}),null);
+  for(const opts of [{height:10,aim:.05,seed:0},{height:35,aim:1,seed:99999},{height:10,aim:.75,seed:257}]){
     const d=V.recipe(id,opts),job=await V.open(E.validate(d));
     try{
       a.deepEqual(job.info.options,opts);

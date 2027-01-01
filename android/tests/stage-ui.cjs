@@ -193,6 +193,15 @@ module.exports=async(page,assert)=>{
       await page.locator('.cutClip').filter({hasText:target.name}).tap();
       const beforeGraph=await stored();
       assert.equal(beforeGraph.tracks.at(-1).kind,'graph');
+      if(id==='impacts/hit-spark'){
+        await tap('Graph inputs');
+        assert.equal(await control('Hit aim').getAttribute('step'),'0.01');
+        await field('Hit aim value',.73);await saved();
+        const aimed=await stored();
+        assert.deepEqual(JSON.parse(aimed.tracks.at(-1).graph).variables.hitAim,[.73]);
+        assert.deepEqual(aimed.tracks.slice(0,-1),beforeGraph.tracks.slice(0,-1));
+        await tap('Undo stage change');await saved();assert.deepEqual(await stored(),beforeGraph);
+      }
       if(id==='water/drip'){
         await tap('Graph inputs');
         assert.equal(await control('Drop height').getAttribute('max'),'109');

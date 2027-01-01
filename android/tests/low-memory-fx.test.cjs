@@ -7,6 +7,7 @@ test('low RAM keeps small layers editable without opening oversized combined gra
   await S.ready();
   a.equal(E.limits.nodes,32);
   a.ok(V.canOpen('projectiles/arrow'));
+  a.ok(V.canOpen('impacts/hit-spark'));
   a.ok(!V.canOpen('pickups/crystal-shard'));
   a.ok(!V.canOpen('pickups/loot-beam'));
   a.ok(!V.canOpen('unknown'));

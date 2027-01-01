@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "impacts/hit-spark":{"palette":["#4a1712","#c9281f","#f2561d","#ff8a2a","#ffe26b","#fff3a6","#ffffff"],"height":20,"aim":0.1,"seed":4},
     "water/drip":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"height":62,"source":true,"seed":1},
     "water/ripples":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"seed":2},
     "pickups/loot-beam":{"palette":["#140a24","#2c1250","#4b1d86","#7330c0","#a050f0","#c890ff","#ecd4ff","#ffffff"],"seed":4},
@@ -31,6 +32,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'impacts/hit-spark':(part,palette)=>G.hit(E,part,palette),
     'water/drip':(part,palette)=>G.drip(E,part,palette),
     'water/ripples':(part,palette)=>G.ripples(E,part,palette),
     'pickups/loot-beam':(part,palette)=>G.loot(E,part,palette),
@@ -53,6 +55,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'impacts/hit-spark':{example:'Hit Spark · Cross flare',inputs:{seed:'hitSeed',height:'strikeHeight',aim:'hitAim'},colors:{palette:7},precision:{aim:1000},evidence:'15 frames at 30 fps. Seeded cone, chips, drag, collisions, directional rays and light.'},
     'water/drip':{example:'Drip · Cave pool',inputs:{seed:'dripSeed',height:'dropHeight',source:'showStone'},evidence:'48 frames at 30 fps. Height, optional source, falling bead and two independent splashes.'},
     'water/ripples':{example:'Ripples · Still water',inputs:{seed:'rippleSeed'},evidence:'60 frames at 30 fps. Translucent surface with plotted wave crests, a falling bead and glints.'},
     'pickups/loot-beam':{example:'Loot Beam · Rarity light',inputs:{seed:'lootSeed'},evidence:'72 frames at 30 fps. Beam, floor waves, moving motes and editable sword stamps.'},
@@ -170,6 +173,13 @@ const FxReview=(()=>{
       if(typeof meta.options?.[key]==='boolean'){
         if(v!==0&&v!==1)throw Error('Use 0 or 1 for '+key);
         options[key]=!!v;
+        continue;
+      }
+      const scale=verified[effect_id]?.precision?.[key];
+      if(scale){
+        const [lo,hi]=S.numbers(meta.options)[key];
+        if(!(v>=lo&&v<=hi&&Math.round(v*scale)/scale===v))throw Error('Unsupported reference '+key);
+        options[key]=v;
         continue;
       }
       const max=key==='seed'?999999:key==='speed'?Math.max(512,Math.ceil(meta.options?.speed*1.75)):512;
@@ -296,6 +306,8 @@ const FxReview=(()=>{
     const {inputs,colors={palette:8}}=verified[id],tints={};
     for(const [key,v] of Object.entries(options)){
       if(Object.hasOwn(inputs,key)){
+        const scale=verified[id].precision?.[key];
+        if(scale&&(!Number.isFinite(v)||Math.round(v*scale)/scale!==v))return null;
         if(typeof defaults[id][key]==='boolean'&&typeof v!=='boolean')return null;
         continue;
       }

@@ -144,3 +144,30 @@ test('parametric plots keep ordered light, editable curves, old exp names and bo
   d.nodes[2].field='dx = '+Array(55).fill('progress').join('+');
   a.throws(()=>E.render(E.validate(d)),/Reduce plot samples/);
 });
+test('colliding bursts use their birth transform in world mode, arrays stay local and long replays are bounded',()=>{
+  const V=require('../assets/fx-review'),d=V.example('impacts/hit-spark');
+  const ids=['Two-tone streaks','Cooling grit','Taper and burn away'].map(name=>d.nodes.find(n=>n.label===name).id);
+  const run=new Runner();run.device=null;
+  const draw=(at,offset)=>{
+    const planes=[];
+    run.visit(d,at,ids,E.limits,(id,version,read)=>{planes.push(Buffer.from(read()));},
+      offset?{frame:at,offset:age=>[age*offset,0]}:null);
+    return planes;
+  };
+  const local=draw(1),moved=draw(1,180);
+  a.ok(!local[0].equals(moved[0]));a.ok(!local[1].equals(moved[1]));
+  a.ok(local[2].equals(moved[2]));
+  draw(11,180);draw(0,180);
+  a.deepEqual(draw(1,180),moved);a.deepEqual(draw(1),local);
+  run.clear();
+  const large={...E.blank(8,8),frames:120,fps:1,output:2,nodes:[
+    E.node(1,'particle_emit',[],{count:512,mode:'Array'}),E.node(2,'particle_bounce',[1])]};
+  a.throws(()=>E.render(M.sample(E.validate(large),100)),/240,000/);
+});
+test('fractional aim can be edited by the assistant without rounding the source variable',()=>{
+  const d=require('../assets/fx-review').example('impacts/hit-spark');
+  const aim=value=>T.apply(d,[{op:'variable',key:'hitAim',value}]);
+  a.equal(M.sample(aim(.73),0).nodes.find(n=>n.label==='Launch cone').p.rate,730);
+  a.deepEqual(d.variables.hitAim,[.1]);
+  for(const value of ['.7',Infinity,1e30])a.throws(()=>aim(value));
+});
