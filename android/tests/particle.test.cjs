@@ -194,3 +194,16 @@ test('drift respects delay, rotation and seek order, slide reports contact and s
   const local=P.inspect(E,M.sample(d,37),4,0).particle;
   a.equal(local.x,rest.x+5);a.equal(local.y,rest.y+3);
 });
+test('the 120 Hz emitter clock preserves the final substep below a flash cutoff',()=>{
+  const d=E.blank(32,32);d.frames=30;d.fps=30;
+  const src=E.node(1,'particle_emit',[],{mode:'Array',count:1});
+  d.nodes=[src,E.node(2,'particle_rule',[1])];d.output=2;
+  d.nodes[1].field='visible = stepTime<.1\ndx = stepTime';
+  const read=f=>P.inspect(E,M.sample(d,f),2,0).particle;
+  a.equal(read(3).visible,false);
+  src.p.clock='120 Hz substeps';E.validate(d);
+  a.equal(read(4).visible,false);
+  const q=read(3);a.equal(q.visible,true);
+  let t=0;for(let i=0;i<12;i++)t+=1/120;
+  a.equal(q.x,t);a.equal(q.age,.1);
+});

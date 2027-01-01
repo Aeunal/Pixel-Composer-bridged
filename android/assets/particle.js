@@ -45,6 +45,7 @@ const Particle=(()=>{
     const stream=num('Random stream',0,0,999999);
     types.particle_emit=node('Particle emitter',{
       mode:choice('Schedule',['Beat','Cycle','Stream','Burst','Array']),
+      clock:choice('Step clock',['Timeline','120 Hz substeps']),
       count:num('Particles',24,1,512),seed:num('Seed',17,0,999999),
       origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
       start:num('Start ms',0,0,120000),period:num('Period ms · 0 = timeline',0,0,120000),
@@ -88,7 +89,8 @@ const Particle=(()=>{
     types.particle_ink=node('Indexed particles',{...inks});
     types.particle_lobes=node('Merge lobes',{
       length:num('Length px',8,0,256),radius:num('Radius × 10',10,1,80),power:num('Taper %',80,1,400),
-      rim:num('Outline × 100',85,0,400),noise:num('Edge noise %',50,0,400),...inks
+      rim:num('Outline × 100',85,0,400),noise:num('Edge noise %',50,0,400),...inks,
+      ...Object.fromEntries(F.colors.slice(0,4).map((c,i)=>['c'+(i+8),color('Color '+(i+8),c)]))
     });
     types.particle_volume=node('Particle volume',{
       radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
@@ -328,9 +330,18 @@ const Particle=(()=>{
     }
     q.vx=q.vy=0;q.rotation=Math.round(q.rotation/Math.PI)*Math.PI;
   }
+  // Keep the emitter's birth schedule on the timeline, but expose the
+  // accumulated simulation clock to formulas and contact calculations.
+  function stepClock(p,frame,fps){
+    if(p.clock!=='120 Hz substeps'||frame<0||frame>3600)return F.stepTime(frame,fps);
+    const count=Math.max(1,Math.ceil(120/fps-1e-9)),dt=(1/fps)/count;
+    let time=0;
+    for(let i=0;i<frame*count;i++)time+=dt;
+    return time;
+  }
   function calculate(chain,w,h,detail=false){
     const source=chain[0],p=source.p,[frame,frames,fps]=source.fieldClock||[0,24,12];
-    const ticks=F.stepTime(frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
+    const ticks=stepClock(p,frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
     const ox=p.x+(p.origin==='Canvas center'?Math.floor(w/2):0),oy=p.y+(p.origin==='Canvas center'?Math.floor(h/2):0);
     let items=spawn(p,time,period);
     const budget={remaining:240000};
@@ -342,7 +353,7 @@ const Particle=(()=>{
       }
       if(n.type==='particle_bounce')bounce(items,n.p,p.seed,budget);
       if(n.type==='particle_drift')for(const q of items)drift(q,n.p,budget);
-      if(n.type==='particle_slide')for(const q of items)slide(q,n.p,q.age===time?ticks:q.age);
+      if(n.type==='particle_slide')for(const q of items)slide(q,n.p,q.age===time-p.start/1000?Math.max(0,ticks-p.start/1000):q.age);
       if(n.type==='particle_arc')for(const q of items)arc(q,n.p,budget);
       if(n.type==='particle_motion')for(const q of items)motion(q,n.p,p.seed);
       if(n.type!=='particle_rule')continue;
@@ -371,7 +382,7 @@ const Particle=(()=>{
         if(a.lagTicks!==undefined)q.lagTicks=clamp(Math.floor(a.lagTicks),0,3600);
         if(a.brightness!==undefined)q.brightness=clamp(a.brightness,0,4);
         if(a.index!==undefined){
-          q.ink=clamp(Math.floor(a.index),0,7);q.index=Math.min(3,q.ink);
+          q.lobeIndex=clamp(Math.floor(a.index),0,8);q.ink=Math.min(7,q.lobeIndex);q.index=Math.min(3,q.ink);
         }
         if(detail)(q.rules??={})[n.id]=a;
       }
@@ -408,12 +419,12 @@ const Particle=(()=>{
       const x=ox+q.x,y=oy+q.y;
       x0=Math.min(x0,Math.floor(x-pad));x1=Math.max(x1,Math.ceil(x+pad));
       y0=Math.min(y0,Math.floor(y-pad));y1=Math.max(y1,Math.ceil(y+pad));
-      shapes.push({x,y,r,length,core:q.rampMix??.35,c:Math.cos(q.bearing??0),s:Math.sin(q.bearing??0),ink:q.ink??0,phase:q.swayPhase??0});
+      shapes.push({x,y,r,length,core:q.rampMix??.35,c:Math.cos(q.bearing??0),s:Math.sin(q.bearing??0),ink:q.lobeIndex??0,phase:q.swayPhase??0});
     }
     if(!shapes.length)return out;
     x0=Math.max(x0,0);x1=Math.min(w,x1);y0=Math.max(y0,0);y1=Math.min(h,y1);
     if((x1-x0)*(y1-y0)*shapes.length>2000000)throw Error('Reduce lobe length or particle count.');
-    const colors=F.colors.map((_,i)=>rgb(p['c'+i]));
+    const colors=Array.from({length:12},(_,i)=>rgb(p['c'+i]));
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
       let d=-Infinity,hot=false,warm=false;
       for(const l of shapes){
@@ -432,7 +443,7 @@ const Particle=(()=>{
       d+=(jitter-.5)*p.noise/100;
       if(d< -p.rim/100)continue;
       const i=(y*w+x)*4;
-      out.set(colors[Math.min(4,shapes[0].ink)+(d<0?3:hot?0:warm?1:2)],i);out[i+3]=255;
+      out.set(colors[shapes[0].ink+(d<0?3:hot?0:warm?1:2)],i);out[i+3]=255;
     }
     return out;
   }
@@ -505,7 +516,7 @@ const Particle=(()=>{
     const p=n.p,seed=source.p.seed,[frame,frames,fps]=source.fieldClock||[0,24,12];
     const base=new Uint8ClampedArray(w*h*4),light=new Uint8ClampedArray(base.length);
     const colors=F.colors.map((_,i)=>rgb(p['c'+i])),tint=rgb(p.lightColor);
-    const ticks=F.stepTime(frame,fps);
+    const ticks=stepClock(source.p,frame,fps);
     let work=2000000;
     for(const q of items){
       if(!q.visible)continue;

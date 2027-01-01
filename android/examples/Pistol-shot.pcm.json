@@ -13,6 +13,7 @@
       "inputs": [],
       "p": {
         "mode": "Burst",
+        "clock": "120 Hz substeps",
         "count": 18,
         "seed": 17,
         "origin": "Top left",
@@ -128,6 +129,7 @@
       "inputs": [],
       "p": {
         "mode": "Burst",
+        "clock": "120 Hz substeps",
         "count": 1,
         "seed": 17,
         "origin": "Top left",
@@ -291,6 +293,7 @@
       "inputs": [],
       "p": {
         "mode": "Burst",
+        "clock": "120 Hz substeps",
         "count": 9,
         "seed": 17,
         "origin": "Top left",
@@ -347,7 +350,11 @@
         "c4": "#fff3a6",
         "c5": "#ffe26b",
         "c6": "#ff8a2a",
-        "c7": "#c9281f"
+        "c7": "#c9281f",
+        "c8": "#2a0610",
+        "c9": "#5c0d1c",
+        "c10": "#9a1428",
+        "c11": "#d8243a"
       },
       "label": "Flame profile and rim"
     },
@@ -358,6 +365,7 @@
       "inputs": [],
       "p": {
         "mode": "Burst",
+        "clock": "120 Hz substeps",
         "count": 6,
         "seed": 17,
         "origin": "Top left",
@@ -525,6 +533,7 @@
       "inputs": [],
       "p": {
         "mode": "Burst",
+        "clock": "120 Hz substeps",
         "count": 5,
         "seed": 17,
         "origin": "Top left",
@@ -651,6 +660,7 @@
       "inputs": [],
       "p": {
         "mode": "Burst",
+        "clock": "120 Hz substeps",
         "count": 3,
         "seed": 17,
         "origin": "Top left",

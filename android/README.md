@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.59.0
+## Composer Preview 0.60.0
+
+[Shotgun blast](examples/Shotgun-blast.pcm.json) adds a delayed tumbling shell, ten pellet trails, a three-stage flash and 32 smoke particles. Select a particle emitter to inspect its Step clock.
 
 [Pistol shot](examples/Pistol-shot.pcm.json) exposes Muzzle height, seed and three color ramps. Its smoke, cartridge, flame and lights can be edited independently on devices supporting 41 nodes.
 

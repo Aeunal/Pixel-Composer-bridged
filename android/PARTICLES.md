@@ -117,6 +117,10 @@ In [Hit Spark](examples/Hit-Spark.pcm.json), nine sparks and six chips launch in
 
 ## Merge lobes
 
-Use an Array or Burst and a Particle rule to arrange petals. Set `dx` and `dy` for the base, `bearing` for direction in radians, `velocity` for length in pixels, `scale` for width and `rampMix` for the core fraction. Zero length makes a disc. The first visible particle chooses the starting color with `index` (0–4) and adds `swayPhase` to the edge noise seed. The four consecutive colors mark the core, inner band, body and outline of the combined shape. Work is limited to two million particle and pixel combinations per surface.
+Use an Array or Burst and a Particle rule to arrange petals. Set `dx` and `dy` for the base, `bearing` for direction in radians, `velocity` for length in pixels, `scale` for width and `rampMix` for the core fraction. Zero length makes a disc. The first visible particle chooses the starting color with `index` (0–8) and adds `swayPhase` to the edge noise seed. The four consecutive colors mark the core, inner band, body and outline of the combined shape. Work is limited to two million particle and pixel combinations per surface.
 
 [Pistol shot](examples/Pistol-shot.pcm.json) uses a short burst and two color groups for the first and second flash. Its formula uses `seedHash` to derive a second random stream from a single random draw. Change the spike length or ray probabilities without changing the following smoke or brass.
+
+## Step clock
+
+**Timeline** is the default for existing emitters. **120 Hz substeps** accumulates four increments per frame at 30 fps. This changes the `stepTime` input of rules and plots and the clock used for a one-shot bounce and slide. Birth schedules still use timeline seconds. In [Shotgun blast](examples/Shotgun-blast.pcm.json), twelve simulation steps land just below the 100 ms flash cutoff. The third color ramp is therefore still visible on frame 3 (zero based).

@@ -15,6 +15,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [Shotgun blast](examples/Shotgun-blast.pcm.json) | 49 nodes. Edit the delayed shell, three flare ramps, spread of ten pellets, powder, rolling smoke and independent lights. | [Source](assets/pixelfx/src/fx/projectiles/muzzle-shotgun.js), 96 frames, seeds 5, 7 and 42 |
 | [Pistol shot](examples/Pistol-shot.pcm.json) | 41 nodes. Edit the smoke curl, warm and cool ramps, brass spin and slide, flame lobes, flying grains, spark streaks and light separately. | [Source](assets/pixelfx/src/fx/projectiles/muzzle-pistol.js), 54 frames, seeds 3, 7 and 42 |
 | [Parry](examples/Parry.pcm.json) | 48 nodes. Change the blade angle formulas, widening arcs, launch velocities, friction or rising-star lift. | [Source](assets/pixelfx/src/fx/impacts/parry.js), 30 frames, seeds 11, 7 and 42 |
 | [Hit Spark](examples/Hit-Spark.pcm.json) | 32 nodes. Edit the launch cone, delay, drag, collisions and taper. Fractional aim uses thousandths of a radian. Finer settings retain the source. | [Source](assets/pixelfx/src/fx/impacts/hit-spark.js), 15 frames, seeds 4, 7 and 42 |
@@ -39,7 +40,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-The listed settings match all four passes over 3,768 frames at 30 fps. A further 1,211 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer, 240 for Sunburst, 96 for Drip, 45 for Hit Spark, 60 for Parry and 108 for Pistol shot, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 4,056 frames at 30 fps. A further 1,307 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer, 240 for Sunburst, 96 for Drip, 45 for Hit Spark, 60 for Parry, 108 for Pistol shot and 192 for Shotgun blast, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
@@ -92,7 +93,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 23 |
+| Full native examples verified | 24 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 
