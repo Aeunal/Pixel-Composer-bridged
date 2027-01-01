@@ -190,5 +190,7 @@ test('drift respects delay, rotation and seek order, slide reports contact and s
   const rest=read(37);
   a.ok(rest.hitAge>.9&&rest.x>9);a.equal(rest.y,0);a.equal(rest.rotation,Math.PI);
   a.deepEqual(read(37),rest);
-  a.doesNotThrow(()=>P.compile('rotation = 3\nhitAge = rotation\ndx = hitAge'));
+  d.nodes[3].field='dx = 5\nrotation = 3\nhitAge = rotation\ndy = hitAge';
+  const local=P.inspect(E,M.sample(d,37),4,0).particle;
+  a.equal(local.x,rest.x+5);a.equal(local.y,rest.y+3);
 });

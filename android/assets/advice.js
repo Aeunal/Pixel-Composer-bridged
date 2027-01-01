@@ -40,6 +40,7 @@ const NodeGuide=(()=>{
     particle_bounce:'Replay fixed time steps with drag, gravity and a floor. Use a rule first to set speedX, speedY, lifeSeconds and delaySeconds.',
     particle_drift:'Replay lift, angular drift and turbulence. A preceding rule can set dragRate, turnRate, swayPhase, accelY, lifeSeconds and delaySeconds.',
     particle_slide:'Throw a spinning particle under gravity. A rule can set bearing, turnRate, speedX and speedY. Read rotation and hitAge after landing.',
+    particle_lobes:'Combine tapered lobes into one shaded outline. Use bearing, velocity for length, scale for half width, rampMix for core fraction, and index for the first color.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
     particle_emit:'Spawn particles by ID. Beat spaces births evenly, Cycle randomizes repeat phases, Burst fires once, Stream runs at a fixed rate, Array keeps indexed points. Connect to motion or rule, then paint.',
@@ -231,12 +232,18 @@ const NodeGuide=(()=>{
     }
     else if(E.particles.active(id)&&s.type==='integer'){
       const details={
+        spin:['%','Angular speed retained per bounce.'],slide:['%','Horizontal speed retained when sliding starts.'],
+        brake:['1/s × 100','Higher friction stops sliding sooner.'],
+        lift:['px/s²','Upward acceleration unless a rule supplies accelY.'],wave:['px/s²','Amplitude of vertical wind.'],
+        rateX:['rad/s × 10','Horizontal wind frequency.'],rateY:['rad/s × 10','Vertical wind frequency.'],
+        length:['px','Ray length unless a rule supplies velocity.'],power:['%','Larger exponents narrow the tip sooner.'],
+        rim:['px × 100','Width of the outer band.'],noise:['%','Seeded variation of edge depth.'],
         inner:['px','Starting distance from the shared center.'],taper:['px','Distance to reach full width.'],
         thickness:['px × 10','Ray half width before particle scale.'],minimum:['px × 10','Smallest ray half width.'],stretch:['%','Vertical distance multiplier.'],
         turn:['rad/s × 100','Angular speed unless a rule sets turnRate.'],falloff:['1/s × 100','Rate at which turning falls to zero.'],
         ticks:['steps/s','Physics steps per second. Independent of the project frame rate.'],
         gravityScale:['%','Scales gravity before drag.'],dragX:['1/s × 100','Horizontal damping.'],dragY:['1/s × 100','Vertical damping.'],
-        inset:['px × 100','Separation above the floor after impact.'],threshold:['px/s','Minimum falling speed to rebound.'],
+        inset:['px × 100','Separation above the floor after impact.'],threshold:id==='particle_slide'?['px/s','Minimum speed after rebound to keep bouncing.']:['px/s','Minimum falling speed to rebound.'],
         chance:['%','Chance of rebounding above the minimum speed.'],skid:['%','Horizontal speed retained on rebound.'],
         scatter:['px/s','Maximum random horizontal kick.'],rest:['ms','Remaining life cap after coming to rest.'],
         offset:['draws','Number of random draws already used before collisions.'],
@@ -252,12 +259,12 @@ const NodeGuide=(()=>{
         variation:id==='particle_emit'?['ms','Uniform extra lifetime, added to Life.']:['px/s','Uniform extra launch speed.'],
         angle:['degrees','Zero points right, −90 up.'],spread:['degrees','Full launch cone centered on Direction.'],
         speed:['px/s','Minimum launch speed.'],gravity:['px/s²','Positive accelerates downward.'],
-        drag:['1/s × 100','Larger values slow motion faster. Zero gives free flight.'],wind:['px/s','Constant horizontal drift. Negative moves left.'],
+        drag:['1/s × 100','Larger values slow motion faster. Zero gives free flight.'],wind:id==='particle_drift'?['px/s²','Amplitude of horizontal wind.']:['px/s','Constant horizontal drift. Negative moves left.'],
         sway:['px','Amplitude of sideways oscillation.'],cycles:['cycles','Sideways oscillations per lifetime.'],
         density:['%','How strongly overlapping puffs absorb light.'],opacity:['%','Upper limit on the merged opacity.'],
         steps:['colors','How many palette colors are used, starting at zero.'],blur:['px','Smooth the lighting gradient across nearby puffs.'],
         lit:['%','Strength of the surface shading. Zero gives uniform lighting.'],
-        radius:id==='particle_volume'?['px × 10','Base radius in tenths of a pixel before scale. Capped at 32 px after scaling.']:['px','Disc radius, cross arm or streak length. Lines use rule endX/endY.'],
+        radius:id==='particle_lobes'?['px × 10','Half width or disc radius before scale.']:id==='particle_volume'?['px × 10','Base radius in tenths of a pixel before scale. Capped at 32 px after scaling.']:['px','Disc radius, cross arm or streak length. Lines use rule endX/endY.'],
         shrink:['%','Reduces size over life.'],fade:['%','Dither fades pixels with age.'],
         radiusLight:['px','Reach of radial illumination.'],intensity:['%','Peak emission multiplied by the rule glow value. Zero disables light.']
       };

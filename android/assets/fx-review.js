@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "projectiles/muzzle-pistol":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"brass":["#4a2e10","#8c5c1c","#d9a441","#ffe39a"],"smoke":["#26222e","#3b3644","#544e5e","#6f6979","#8c8596","#aca5b5","#cbc4d2"],"height":26,"seed":3},
     "impacts/parry":{"palette":["#2a1a08","#6a4410","#b07a1a","#e8b030","#ffe066","#fff6c4","#ffffff"],"height":30,"seed":11},
     "impacts/hit-spark":{"palette":["#4a1712","#c9281f","#f2561d","#ff8a2a","#ffe26b","#fff3a6","#ffffff"],"height":20,"aim":0.1,"seed":4},
     "water/drip":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"height":62,"source":true,"seed":1},
@@ -33,6 +34,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'projectiles/muzzle-pistol':(part,palette,tints)=>G.pistol(E,part,palette,tints),
     'impacts/parry':(part,palette)=>G.parry(E,part,palette),
     'impacts/hit-spark':(part,palette)=>G.hit(E,part,palette),
     'water/drip':(part,palette)=>G.drip(E,part,palette),
@@ -57,6 +59,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'projectiles/muzzle-pistol':{example:'Pistol shot · Flash and casing',inputs:{seed:'pistolSeed',height:'muzzleHeight'},colors:{palette:9,brass:4,smoke:7},evidence:'54 frames at 30 fps. Smoke, brass, lobes, sparks, powder and flash lighting.'},
     'impacts/parry':{example:'Parry · Blade clash',inputs:{seed:'parrySeed',height:'clashHeight'},colors:{palette:7},evidence:'30 frames at 30 fps. Crossing blades, a three-pass star, broken arcs and bouncing sparks.'},
     'impacts/hit-spark':{example:'Hit Spark · Cross flare',inputs:{seed:'hitSeed',height:'strikeHeight',aim:'hitAim'},colors:{palette:7},precision:{aim:1000},evidence:'15 frames at 30 fps. Seeded cone, chips, drag, collisions, directional rays and light.'},
     'water/drip':{example:'Drip · Cave pool',inputs:{seed:'dripSeed',height:'dropHeight',source:'showStone'},evidence:'48 frames at 30 fps. Height, optional source, falling bead and two independent splashes.'},

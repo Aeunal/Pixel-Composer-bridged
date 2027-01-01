@@ -4,7 +4,7 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth'.split(' ')
@@ -86,6 +86,10 @@ const Particle=(()=>{
       width:num('Width',12,-4096,4096),amount:num('Amount',6,-4096,4096),stream});
     const inks=Object.fromEntries(F.colors.map((c,i)=>['c'+i,color('Color '+i,c)]));
     types.particle_ink=node('Indexed particles',{...inks});
+    types.particle_lobes=node('Merge lobes',{
+      length:num('Length px',8,0,256),radius:num('Radius × 10',10,1,80),power:num('Taper %',80,1,400),
+      rim:num('Outline × 100',85,0,400),noise:num('Edge noise %',50,0,400),...inks
+    });
     types.particle_volume=node('Particle volume',{
       radius:num('Radius × 10',20,1,320),density:num('Density %',150,1,500),opacity:num('Opacity %',86),
       lit:num('Surface light %',100,0,400),blur:num('Blur px',2,0,8),steps:num('Palette steps',5,2,8),...inks,
@@ -164,7 +168,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule'||n.type==='particle_plot')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -391,6 +395,47 @@ const Particle=(()=>{
   }
   // Sum bounded spherical kernels and shade their combined surface. Adapted
   // from Patch's cloud helper and Sprite Fusion (MIT, pixelfx/NOTICE.md).
+  // Distance union of directed petals or discs. Adapted from the Sprite
+  // Fusion flash profile (MIT). All geometry is supplied by particle rules.
+  function lobes(items,p,w,h,ox,oy,reuse,seed){
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const shapes=[];
+    let x0=w,y0=h,x1=0,y1=0;
+    for(const q of items){
+      if(!q.visible||q.scale<=0)continue;
+      const length=clamp(q.velocity??p.length,0,256),r=q.scale*p.radius/10;
+      const pad=length+r+p.rim/100+3;
+      const x=ox+q.x,y=oy+q.y;
+      x0=Math.min(x0,Math.floor(x-pad));x1=Math.max(x1,Math.ceil(x+pad));
+      y0=Math.min(y0,Math.floor(y-pad));y1=Math.max(y1,Math.ceil(y+pad));
+      shapes.push({x,y,r,length,core:q.rampMix??.35,c:Math.cos(q.bearing??0),s:Math.sin(q.bearing??0),ink:q.ink??0,phase:q.swayPhase??0});
+    }
+    if(!shapes.length)return out;
+    x0=Math.max(x0,0);x1=Math.min(w,x1);y0=Math.max(y0,0);y1=Math.min(h,y1);
+    if((x1-x0)*(y1-y0)*shapes.length>2000000)throw Error('Reduce lobe length or particle count.');
+    const colors=F.colors.map((_,i)=>rgb(p['c'+i]));
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+      let d=-Infinity,hot=false,warm=false;
+      for(const l of shapes){
+        const a=x+.5-l.x,b=y+.5-l.y;
+        if(!l.length){
+          const distance=Math.hypot(a,b);
+          d=Math.max(d,l.r-distance);hot||=distance<l.core*l.r;continue;
+        }
+        const u=a*l.c+b*l.s,v=Math.abs(-a*l.s+b*l.c);
+        if(u< -1.5||u>l.length+1)continue;
+        const t=Math.max(0,u)/l.length;
+        const r=l.r*Math.pow(Math.max(0,1-t),p.power/100)*Math.min(1,.45+t*3);
+        d=Math.max(d,r-v);hot||=t<l.core&&v<=r*.5;warm||=r-v>r*.4;
+      }
+      const jitter=hash((x-ox)*73+(y-oy)*151,seed+shapes[0].phase)/4294967296;
+      d+=(jitter-.5)*p.noise/100;
+      if(d< -p.rim/100)continue;
+      const i=(y*w+x)*4;
+      out.set(colors[Math.min(4,shapes[0].ink)+(d<0?3:hot?0:warm?1:2)],i);out[i+3]=255;
+    }
+    return out;
+  }
   function volume(items,p,w,h,ox,oy,reuse){
     const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
     const radius=p.blur,pad=radius+2;
@@ -605,6 +650,7 @@ const Particle=(()=>{
         q.x+=dx;q.y+=dy;
       }
     }
+    if(n.type==='particle_lobes')return lobes(items,n.p,w,h,ox,oy,reuse,source.p.seed);
     if(n.type==='particle_volume')return volume(items,n.p,w,h,ox,oy,reuse);
     if(n.type==='particle_ink'){
       const paint={...n.p,shape:'Pixel',radius:1,fade:0,shrink:0,intensity:0};

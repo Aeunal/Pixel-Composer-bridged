@@ -211,6 +211,16 @@ module.exports=async(page,assert)=>{
         assert.deepEqual(hidden.tracks.slice(0,-1),beforeGraph.tracks.slice(0,-1));
         await tap('Undo stage change');await saved();assert.deepEqual(await stored(),beforeGraph);
       }
+      if(id==='projectiles/muzzle-pistol'){
+        await tap('Graph inputs');
+        assert.equal(await control('Muzzle height').getAttribute('max'),'46');
+        await field('Muzzle height value',32);await saved();
+        const moved=await stored();
+        assert.deepEqual(JSON.parse(moved.tracks.at(-1).graph).variables.muzzleHeight,[32]);
+        for(const label of ['Palette 1','Brass 1','Smoke 1'])
+          assert.equal(await control(label).getAttribute('type'),'color');
+        await tap('Undo stage change');await saved();assert.deepEqual(await stored(),beforeGraph);
+      }
       if(id==='projectiles/bullet-tracer'){
         await tap('Graph inputs');
         assert.equal(await control('Trace speed').getAttribute('max'),'910');

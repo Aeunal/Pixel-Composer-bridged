@@ -114,3 +114,9 @@ In [Hit Spark](examples/Hit-Spark.pcm.json), nine sparks and six chips launch in
 **Particle drift** applies turning, lift and two independently adjustable wind waves at 120 Hz. Use a rule before it to vary `lifeSeconds`, `delaySeconds`, `speedX`, `speedY`, `dragRate`, `turnRate`, `accelY` and `swayPhase`. A delay holds the particle at its spawn position while wind time advances. A rule after it can fade density using `alpha`, change radius with `scale`, and use `warmth` to blend the volume's normal and warm palettes. A zero warmth leaves the original shading intact.
 
 **Bounce and slide** calculates contact times under constant gravity. Use `bearing` for the initial angle in radians and `turnRate` for spin. Adjust horizontal and angular retention independently. When the rebound speed drops below the threshold the particle settles horizontally and friction slows the slide. Rules can read `rotation` and `hitAge` (seconds since contact, initially −1) for orientation and impact highlights.
+
+## Merge lobes
+
+Use an Array or Burst and a Particle rule to arrange petals. Set `dx` and `dy` for the base, `bearing` for direction in radians, `velocity` for length in pixels, `scale` for width and `rampMix` for the core fraction. Zero length makes a disc. The first visible particle chooses the starting color with `index` (0–4) and adds `swayPhase` to the edge noise seed. The four consecutive colors mark the core, inner band, body and outline of the combined shape. Work is limited to two million particle and pixel combinations per surface.
+
+[Pistol shot](examples/Pistol-shot.pcm.json) uses a short burst and two color groups for the first and second flash. Its formula uses `seedHash` to derive a second random stream from a single random draw. Change the spike length or ray probabilities without changing the following smoke or brass.

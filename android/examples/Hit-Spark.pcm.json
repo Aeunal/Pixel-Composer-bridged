@@ -105,7 +105,7 @@
         "stream": 0
       },
       "label": "Velocity streaks",
-      "field": "k = 1-progress\nv = hypot(vx,vy)\nlen = min(9,1+v*.022)\nd = len*if(copy,.45,1)\ndx = -vx/v*d\ndy = -vy/v*d\nendX = vx/v*len*if(copy,.45,.6)\nendY = vy/v*len*if(copy,.45,.6)\nindex = if(copy==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2)))",
+      "field": "k = 1-progress\nv = hypot(vx,vy)\nlen = min(9,1+v*.022)\nd = if(copy,.45,1)\nu0 = vx/v*len\nu1 = vy/v*len\nsx = floor(x-u0*d)\nsy = floor(y-u1*d)\ndx = sx+.5-x\ndy = sy+.5-y\nendX = floor(x-if(copy,0,u0*.4))-sx\nendY = floor(y-if(copy,0,u1*.4))-sy\nindex = if(copy==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2)))",
       "expressions": {
         "size": "strikeHeight",
         "rate": "hitAim*1000"
