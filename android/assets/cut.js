@@ -447,7 +447,7 @@ const Cut=(()=>{
           const to=find('Bullseye')??ids.find(i=>i!==from)??from;
           c.flight={from,to,launch:c.socket??pick(from,['Gem','Near hand','Origin']),hit:pick(to,['Bullseye','Chest','Origin']),arc:0,bend:0,gravity:0,track:false};
           delete c.parent;delete c.socket;c.x=c.y=0;
-          if(c.cue!==undefined)c.pivot='Cue';
+          if(Stage.pointNames(c).includes('Cue'))c.pivot='Cue';
           else if(!c.pivot&&Stage.pointNames(c).includes('Origin'))c.pivot='Origin';
           Stage.setFlow(c);frame=c.start;
         }),'tile primary');

@@ -57,7 +57,7 @@ class Execution {
     for(const id of this.versions.keys())if(!present.has(id)){drop(id);this.versions.delete(id);}
     for(const n of order){
       if(n.cacheOutput===false)drop(n.id);
-      const key=JSON.stringify([w,h,n.type,n.p,n.field,n.fieldClock,n.stageMirror,n.birthFrame,n.colorRamp,n.renderParams,n.keys,n.expressions,E.temporal(n)?doc.variables:null,!!n.bypass]);
+      const key=JSON.stringify([w,h,n.type,n.p,n.field,n.fieldClock,n.lampOffset,n.stageMirror,n.birthFrame,n.colorRamp,n.renderParams,n.keys,n.expressions,E.temporal(n)?doc.variables:null,!!n.bypass]);
       const deps=n.inputs.map(id=>this.versions.get(id).version);
       const old=this.versions.get(n.id);
       if(!old||old.key!==key||old.image!==n.rgba||deps.length!==old.deps.length||deps.some((v,i)=>v!==old.deps[i])){

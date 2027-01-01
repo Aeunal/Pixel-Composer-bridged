@@ -623,7 +623,7 @@ start = if(r1<.6,-3,6-size)-age*(rate+80*r2)
 end = start-(8+8*r3)*(.5+progress)
 span = floor(start)-floor(end)
 along = copy/max(1,span)
-visible = end>=2-ox && copy<=span
+visible = end>=-90 && copy<=span
 dx = floor(start)-copy
 dy = floor(.5+side*(3+2*r4+progress*(1+1.5*r5)))
 shine = along<.25 && progress<.4
@@ -638,7 +638,7 @@ cx = -size-2-age*(rate+50*r0)
 cy = .5+if(r1<.5,-1,1)*(2+2*r2)
 a = age*30+r3*tau+copy*.5
 r = 1.2+progress*1.5
-visible = cx>=6-ox
+visible = cx>=-86
 dx = floor(cx+cos(a)*r)
 dy = floor(cy+sin(a)*r)
 index = 0
@@ -796,8 +796,8 @@ index = id`,bind,{shape:'Light',radiusLight:16,c0:C[3],c1:C[5],c2:C[6]});
 dx = -size*(.45+.35*r0)-age*90
 dy = .5+sin(age*6+r1*tau)*age*3-age*age*8
 scale = 1.2+age*4
-visible = dx>=8-ox
-alpha = .55*(1-progress)*min(1,age*8)*smooth(2-ox,32-ox,dx)
+visible = dx>=-176
+alpha = .55*(1-progress)*min(1,age*8)*smooth(-182,-152,dx)
 brightness = .95-progress*.4`,bind);
     const vapor=add('particle_volume','Merge smoke and light crowns',[puffs],{...inks(smoke),density:120,opacity:60,radius:10,steps:5});
     const heat=`
@@ -819,7 +819,7 @@ alpha = hot>=0 && hot<=1 && v0<=1`,{...bind,seed:'tracerSeed'});
     const cooled=add('particle_rule','Cooling and sputter',[points],knobs,`d = size*.32+id*.5${heat}
 dx = -d
 dy = level
-visible = d<=size && (u0<=.55 || hash3(floor(d/3),frame,seed)>=(u0-.55)*1.6)
+visible = d<=size && (u0<=.55 || hash3(floor(d/3),floor(stepTime*30+.000001),seed)>=(u0-.55)*1.6)
 index = if(temp>.55,5,if(temp>.42,4,if(temp>.3,3,if(temp>.18,2,if(temp>.08,1,0)))))
 alpha = if(u0<.85,1,(1-u0)/.15)`,bind);
     const dashes=add('particle_ink','Burning dashes',[cooled],inks(C.slice(1,7)));
@@ -843,7 +843,7 @@ dx = -(4+(size*.5-4)*r0)+sx*travel-air*age
 dy = .5+(-.5+1.5*r1)+fall*age+(sy-fall)*travel
 speedX = sx*decay-air
 speedY = fall+(sy-fall)*decay
-visible = dx>10-ox
+visible = dx>-174
 index = if(progress<.4,0,if(progress<.7,1,2))
 glow = .45*(1-progress)`,{...bind,amount:'traceSpeed'});
     const tones={c0:C[7],c1:C[6],c2:C[4],c3:C[3]};

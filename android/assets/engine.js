@@ -633,7 +633,7 @@ const Engine = (() => {
     const results = new Map(),versions=new Map();
     for (const n of plan(doc,targets)) {
       const inputs=n.inputs.map(id=>results.get(id));
-      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.field,n.fieldClock,n.stageMirror,n.colorRamp,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
+      const key=JSON.stringify([doc.width,doc.height,n.type,n.p,n.field,n.fieldClock,n.lampOffset,n.stageMirror,n.colorRamp,n.renderParams,n.keys,n.expressions,temporal(n)?doc.variables:null,!!n.bypass]);
       // Keep dependency identities, never retain old upstream pixel arrays
       // via a downstream cache entry that is currently out of view.
       const deps=n.inputs.map(id=>versions.get(id));

@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.56.0
+## Composer Preview 0.57.0
+
+The flying arrow and three bullet tracers in these moves now have their own editable graphs. Change the travel curve in the graph or draw a new path in the slideshow.
 
 Open [Arrow Shot or Pistol Shots](STAGE-TEMPLATES.md#impact-timing) in Templates. Each Hit Spark has an independent graph with its original impact pauses and camera shake.
 

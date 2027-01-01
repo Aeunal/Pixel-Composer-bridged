@@ -543,9 +543,9 @@ const Particle=(()=>{
     if(n.type==='particle_polar')return polar(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_taper')return taper(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_fan')return fan(items,n.p,w,h,ox,oy,reuse);
-    return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse,n.stageMirror);
+    return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse,n.stageMirror,source.lampOffset);
   }
-  function paintItems(w,h,paint,items,ox=0,oy=0,reuse,mirror=false){
+  function paintItems(w,h,paint,items,ox=0,oy=0,reuse,mirror=false,lampOffset=0){
     const lit=paint?.intensity>0,light=lit?new Uint8ClampedArray(w*h*4):null;
     const base=lit||!reuse?new Uint8ClampedArray(w*h*4):reuse.fill(0);
     const tint=lit?rgb(paint.lightColor):null;
@@ -563,12 +563,12 @@ const Particle=(()=>{
       };
       let u=Math.floor(x),v=Math.floor(y);
       if(shape==='Light segment'){
-        if(lit&&power>0)L.emit(light,w,h,'segment_light',x,y,paint.radiusLight*q.scale,c,power,ox+(q.x+q.endX),oy+(q.y+q.endY));
+        if(lit&&power>0)L.emit(light,w,h,'segment_light',x+lampOffset,y,paint.radiusLight*q.scale,c,power,ox+(q.x+q.endX)+lampOffset,oy+(q.y+q.endY));
         continue;
       }
       if(shape==='Light'){
         const reach=paint.radiusLight*q.scale;
-        if(lit&&power>0&&reach>=1)L.emit(light,w,h,'radial_light',x,y,reach,c,power);
+        if(lit&&power>0&&reach>=1)L.emit(light,w,h,'radial_light',x+lampOffset,y,reach,c,power);
         continue;
       }
       if(shape==='Star'){
@@ -582,7 +582,7 @@ const Particle=(()=>{
         }
         for(let d=1;d<=2&&arm>=3*d;d++)for(const sx of [-d,d])for(const sy of [-d,d])put(u+sx,v+sy,d===1?c:tip);
         put(u,v,[255,255,255]);
-        if(lit&&power>0)L.emit(light,w,h,'radial_light',x,y,4+arm*2,c,power);
+        if(lit&&power>0)L.emit(light,w,h,'radial_light',x+lampOffset,y,4+arm*2,c,power);
         continue;
       }
       if(shape==='Spark'||shape==='Glint'){

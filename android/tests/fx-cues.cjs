@@ -28,7 +28,7 @@ async function encode(scene,doc,kind){
       }
       const raw=S.template(id,src),native=V.template(id,src);
       const inserts=native.tracks.filter(c=>c.kind==='graph'&&c.fxParent===id);
-      a.equal(inserts.length,id==='moves/arrow-shot'?1:3);
+      a.equal(inserts.length,id==='moves/arrow-shot'?2:6);
       const isolated=mode==='transparent';
       if(isolated){
         const indices=native.tracks.flatMap((c,i)=>inserts.includes(c)?[i]:[]);

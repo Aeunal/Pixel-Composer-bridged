@@ -44,7 +44,7 @@
         "stream": 0
       },
       "label": "Rising puffs",
-      "field": "dx = -size*(.45+.35*r0)-age*90\ndy = .5+sin(age*6+r1*tau)*age*3-age*age*8\nscale = 1.2+age*4\nvisible = dx>=8-ox\nalpha = .55*(1-progress)*min(1,age*8)*smooth(2-ox,32-ox,dx)\nbrightness = .95-progress*.4",
+      "field": "dx = -size*(.45+.35*r0)-age*90\ndy = .5+sin(age*6+r1*tau)*age*3-age*age*8\nscale = 1.2+age*4\nvisible = dx>=-176\nalpha = .55*(1-progress)*min(1,age*8)*smooth(-182,-152,dx)\nbrightness = .95-progress*.4",
       "expressions": {
         "size": "traceLength"
       }
@@ -141,7 +141,7 @@
         "stream": 0
       },
       "label": "Cooling and sputter",
-      "field": "d = size*.32+id*.5\nph = tau*stepTime/(frames/fps)\nu0 = d/size\npos = d*.12-stepTime*40\ni = floor(pos)\nf = fract(pos)\nh0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1\ntemp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)\nlevel = .5+sin(d*.09+ph*2)*u0*.8\ndx = -d\ndy = level\nvisible = d<=size && (u0<=.55 || hash3(floor(d/3),frame,seed)>=(u0-.55)*1.6)\nindex = if(temp>.55,5,if(temp>.42,4,if(temp>.3,3,if(temp>.18,2,if(temp>.08,1,0)))))\nalpha = if(u0<.85,1,(1-u0)/.15)",
+      "field": "d = size*.32+id*.5\nph = tau*stepTime/(frames/fps)\nu0 = d/size\npos = d*.12-stepTime*40\ni = floor(pos)\nf = fract(pos)\nh0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1\ntemp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)\nlevel = .5+sin(d*.09+ph*2)*u0*.8\ndx = -d\ndy = level\nvisible = d<=size && (u0<=.55 || hash3(floor(d/3),floor(stepTime*30+.000001),seed)>=(u0-.55)*1.6)\nindex = if(temp>.55,5,if(temp>.42,4,if(temp>.3,3,if(temp>.18,2,if(temp>.08,1,0)))))\nalpha = if(u0<.85,1,(1-u0)/.15)",
       "expressions": {
         "size": "traceLength"
       }
@@ -270,7 +270,7 @@
         "stream": 0
       },
       "label": "Drag, fall and drift",
-      "field": "air = amount*.35\ndecay = pow(2.718281828459045,-3*age)\ntravel = (1-decay)/3\nsx = -(10+70*r2)\nsy = -60+110*r3\nfall = 260/3\ndx = -(4+(size*.5-4)*r0)+sx*travel-air*age\ndy = .5+(-.5+1.5*r1)+fall*age+(sy-fall)*travel\nspeedX = sx*decay-air\nspeedY = fall+(sy-fall)*decay\nvisible = dx>10-ox\nindex = if(progress<.4,0,if(progress<.7,1,2))\nglow = .45*(1-progress)",
+      "field": "air = amount*.35\ndecay = pow(2.718281828459045,-3*age)\ntravel = (1-decay)/3\nsx = -(10+70*r2)\nsy = -60+110*r3\nfall = 260/3\ndx = -(4+(size*.5-4)*r0)+sx*travel-air*age\ndy = .5+(-.5+1.5*r1)+fall*age+(sy-fall)*travel\nspeedX = sx*decay-air\nspeedY = fall+(sy-fall)*decay\nvisible = dx>-174\nindex = if(progress<.4,0,if(progress<.7,1,2))\nglow = .45*(1-progress)",
       "expressions": {
         "size": "traceLength",
         "amount": "traceSpeed"

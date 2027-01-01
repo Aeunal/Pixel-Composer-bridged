@@ -205,7 +205,7 @@ const Fields=(()=>{
     const start=probe?probe.y*w+probe.x:0,end=probe?start+1:w*h;
     for(let pixel=start;pixel<end;pixel++){
       const x=pixel%w,y=Math.floor(pixel/w),i=pixel*4;
-      v[0]=x+.5-p.originX;v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;v[25]=n.stageMirror?w-v[2]:v[2];
+      v[0]=x+.5-p.originX-(n.lampOffset||0);v[1]=y+.5-p.originY;v[2]=x+.5;v[3]=y+.5;v[4]=v[2]/w;v[5]=v[3]/h;v[25]=n.stageMirror?w-v[2]:v[2];
       if(src){v[6]=src[i]/255;v[7]=src[i+1]/255;v[8]=src[i+2]/255;v[9]=src[i+3]/255;}
       evaluate(steps,v,p,src,w,h);
       const alpha=pr.alpha===undefined?1:v[pr.alpha];

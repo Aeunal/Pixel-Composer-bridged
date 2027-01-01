@@ -56,7 +56,7 @@
         "stream": 0
       },
       "label": "Wind profile",
-      "field": "side = if(r0<.5,-1,1)\nstart = if(r1<.6,-3,6-size)-age*(rate+80*r2)\nend = start-(8+8*r3)*(.5+progress)\nspan = floor(start)-floor(end)\nalong = copy/max(1,span)\nvisible = end>=2-ox && copy<=span\ndx = floor(start)-copy\ndy = floor(.5+side*(3+2*r4+progress*(1+1.5*r5)))\nshine = along<.25 && progress<.4\nindex = if(shine,2,0)\nrampMix = if(shine,.5,max(0,(progress-.4)*1.2))\nalpha = if(along<.65,1,(1-along)/.35)",
+      "field": "side = if(r0<.5,-1,1)\nstart = if(r1<.6,-3,6-size)-age*(rate+80*r2)\nend = start-(8+8*r3)*(.5+progress)\nspan = floor(start)-floor(end)\nalong = copy/max(1,span)\nvisible = end>=-90 && copy<=span\ndx = floor(start)-copy\ndy = floor(.5+side*(3+2*r4+progress*(1+1.5*r5)))\nshine = along<.25 && progress<.4\nindex = if(shine,2,0)\nrampMix = if(shine,.5,max(0,(progress-.4)*1.2))\nalpha = if(along<.65,1,(1-along)/.35)",
       "expressions": {
         "size": "shaftPx",
         "rate": "windSpeed"
@@ -135,7 +135,7 @@
         "stream": 0
       },
       "label": "Swirl",
-      "field": "cx = -size-2-age*(rate+50*r0)\ncy = .5+if(r1<.5,-1,1)*(2+2*r2)\na = age*30+r3*tau+copy*.5\nr = 1.2+progress*1.5\nvisible = cx>=6-ox\ndx = floor(cx+cos(a)*r)\ndy = floor(cy+sin(a)*r)\nindex = 0\nalpha = (1-progress)*(1-copy*.2)",
+      "field": "cx = -size-2-age*(rate+50*r0)\ncy = .5+if(r1<.5,-1,1)*(2+2*r2)\na = age*30+r3*tau+copy*.5\nr = 1.2+progress*1.5\nvisible = cx>=-86\ndx = floor(cx+cos(a)*r)\ndy = floor(cy+sin(a)*r)\nindex = 0\nalpha = (1-progress)*(1-copy*.2)",
       "expressions": {
         "size": "shaftPx",
         "rate": "eddySpeed"

@@ -90,7 +90,25 @@ test('impact cues retain their subframes, camera shake, child options and Cue pi
     a.equal(impacts.length,move==='moves/arrow-shot'?1:3);
     for(const [i,clip] of doc.tracks.entries()){
       const src=raw.tracks[i];
-      if(!impacts.includes(clip)){a.deepEqual(clip,src);continue;}
+      if(!impacts.includes(clip)){
+        if(!clip.fxSource?.startsWith('projectiles/')){a.deepEqual(clip,src);continue;}
+        const g=E.validate(JSON.parse(clip.graph));
+        a.ok(g.variables.cueX.length===g.frames);
+        const auto=structuredClone(clip);
+        S.setFlow(auto);
+        a.equal(auto.pivot,'Cue');
+        a.equal(auto.flow.mode,move==='moves/arrow-shot'?'Face travel':'Bend trail');
+        S.setFlow(auto,'Fixed');S.setFlow(auto);
+        a.equal(auto.flow.mode,'Fixed');
+        a.ok(g.variables.cueX[clip.start+1]>g.variables.cueX[clip.start]);
+        const left=S.history(raw),right=S.history(doc);
+        for(let f=clip.start;f<clip.start+clip.length;f++)
+          a.deepEqual(S.world(right.where(clip,f),'Cue'),S.world(left.where(src,f),'Cue'));
+        a.equal(V.nativeLayer(raw,{...src,light:25}).kind,'fx');
+        g.variables.cueX[clip.start]=Infinity;
+        a.throws(()=>E.validate(g));
+        continue;
+      }
       a.equal(clip.fxParent,move);
       a.equal(clip.fxOptions.seed,S.spec(src).options.seed);
       a.equal(src.kind,'fx');

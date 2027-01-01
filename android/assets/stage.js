@@ -242,7 +242,8 @@ const Stage=(()=>{
     if(name==='Custom')return [c.flip?w-c.pivotX:c.pivotX,c.pivotY];
     if(c.kind==='graph'){
       const p=state.doc.points.find(p=>p.name===name);
-      return [c.flip?w-p.x:p.x,p.y];
+      const dx=name==='Cue'?state.travelX||0:0;
+      return [c.flip?w-p.x-dx:p.x+dx,p.y];
     }
     const {ox,oy,pose,aim,base,cue}=state.image;
     if(name==='Bullseye')return aim;
@@ -263,6 +264,7 @@ const Stage=(()=>{
   function setFlow(c,mode){
     if(!canFlow(c))return;
     const m=c.kind==='fx'?spec(c):null,tags=m?.tags||[];
+    if(!mode&&!c.flow&&c.kind==='graph'&&c.fxParent)mode=c.travelMode;
     if(!mode){
       if(c.flow||!tags.includes('directional')||!tags.includes('projectile')||m.origin[0]<.6*m.size[0])return;
       mode=tags.includes('arrow')||tags.includes('lance')?'Face travel':'Bend trail';
@@ -318,6 +320,11 @@ const Stage=(()=>{
             if(c.cameraMoves&&!c.flight){
               const tick=sourceFrame(c,time,30,c.cameraMoves.length);
               state={...state,shift:c.cameraMoves[tick]};
+            }
+            if(c.kind==='graph'&&state.doc?.effectClock?.travel){
+              const doc=state.doc,values=doc.variables[doc.effectClock.travel];
+              const tick=sourceFrame(c,time,doc.fps,doc.frames);
+              state={...state,travelX:values[tick%values.length]};
             }
             const [px,py]=point(c,c.pivot,state);
             pos={c,state,time,px,py,x,y,route};
@@ -438,21 +445,25 @@ const Stage=(()=>{
     const cue=cueOf(c),mod=fx[c.id];
     if(!cue||!mod.act||cue.flip||cue.light!==undefined||c.reaction||c.light!==100)return null;
     const id=Object.keys(fx).find(k=>fx[k].meta===cue.fx.meta);
-    if(id!=='impacts/hit-spark'||c.role!=='front'||![cue.x??0,cue.y??0].every(Number.isInteger))return null;
+    const moving=id==='projectiles/arrow'&&c.id==='moves/arrow-shot'||
+      id==='projectiles/bullet-tracer'&&c.id==='moves/pistol-shots';
+    if((!moving&&id!=='impacts/hit-spark')||c.role!=='front'||!Number.isInteger(cue.y??0))return null;
+    if(!moving&&!Number.isInteger(cue.x??0))return null;
     const g=layout(c.id);
     if(g.ticks>120)return null;
     let ticks=0,clock;
     const inert={meta:cue.fx.meta,create:()=>({update(){ticks++;}})};
     const make=core.chain([{...cue,fx:inert}]);
     const parent=core.createAct({...mod,create:o=>clock=make(o)},{flip:c.flip,seed:c.options.seed});
-    const track=[],moves=[],duration=Math.round(cue.fx.meta.duration*120);
+    const track=[],moves=[],travel=moving?[]:null,duration=Math.round(cue.fx.meta.duration*120);
     for(let frame=0;frame<g.ticks;frame++){
       if(frame)parent.update(1/30);
       track.push(clock.active(0)?Math.min(ticks,duration):duration);
       moves.push(parent.shake);
+      if(travel)travel.push(clock.position(0)[0]);
     }
     const options={...spec(c).options,...c.options};
-    return {id,options,g,x:cue.x??0,y:cue.y??0,track,moves,duration};
+    return {id,options,g,x:moving?0:cue.x??0,y:cue.y??0,track,moves,duration,travel};
   }
   function fxPlayer(c){
     const raw=fx[c.id],g=layout(c.id),{w,h,ox,oy}=g;
@@ -551,8 +562,8 @@ const Stage=(()=>{
           const g=layout(c.id);
           info={ctx:{canvas:{width:g.w,height:g.h}},poses:new Map(),g};
         }else if(c.kind==='graph'){
-          const {width,height,points}=JSON.parse(c.graph);
-          info={ctx:{canvas:{width,height}},doc:{points}};
+          const {width,height,points,effectClock,variables,fps,frames}=JSON.parse(c.graph);
+          info={ctx:{canvas:{width,height}},doc:{points,effectClock,variables,fps,frames}};
         }else info={ctx:{canvas:{width:0,height:0}}};
         layers.set(c,info);
       }

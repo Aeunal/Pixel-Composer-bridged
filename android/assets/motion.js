@@ -53,6 +53,8 @@ const Motion=(()=>{
       !Number.isInteger(clock.ticks)||clock.ticks<1||clock.ticks>3600||
       !vars[clock.track].every(t=>Number.isInteger(t)&&t>=0&&t<=clock.ticks)))
       throw Error('Invalid effect clock. Choose whole ticks within the source duration.');
+    if(clock?.travel!==undefined&&(typeof clock.travel!=='string'||!Object.hasOwn(vars,clock.travel)||
+      !vars[clock.travel].every(x=>Math.abs(x)<=4096)))throw Error('Invalid effect travel');
     for(const n of d.nodes) for(const [key,expr] of Object.entries(n.expressions||{})) {
       if(typeof types[n.type].params[key]?.value!=='number')throw Error('Expected numeric parameter');
       evaluate(expr,0,n.p[key],vars);
@@ -124,8 +126,21 @@ const Motion=(()=>{
     // keyframes and variables continue to use the outer timeline.
     const clock=d.effectClock,track=clock&&d.variables[clock.track];
     const fieldClock=clock?[track[f%track.length],clock.ticks,clock.fps]:[f,d.frames||24,d.fps||12];
+    let positionVars=d.variables||{},fraction=0;
+    if(clock?.travel){
+      // Round once around the same pivot for every part. Independent
+      // rounding of the shaft and fletching disagrees at half-pixel ties.
+      const xs=positionVars[clock.travel],x=xs[f%xs.length];
+      const pivot=d.points?.find(p=>p.name==='Origin')?.x??0;
+      const anchor=d.cueMirror?d.width-pivot-x:pivot+x;
+      const cell=d.cueMirror?d.width-1-Math.floor(anchor-.5):Math.floor(anchor+.5);
+      const offset=cell-pivot;
+      positionVars={...positionVars,[clock.travel]:[fieldClock[0]===clock.ticks?-2048:offset]};
+      fraction=x-offset;
+    }
     return {...d,nodes:d.nodes.map(n=>{
       if(n.type==='pixel_stamp'||n.type==='cut_hull'||n.type==='path_light'||n.type==='facet_map'||n.type==='particle_emit'||n.type==='math_field'||n.type==='field_filter'||(['radial_light','segment_light','ring_light'].includes(n.type)&&n.p.pulse))n={...n,fieldClock};
+      if(clock?.travel&&n.type==='pixel_stamp')n.fieldClock=[Math.floor(fieldClock[0]*30/clock.fps+1e-6),d.frames,d.fps];
       if(n.renderParams?.tracks)n={...n,renderParams:sampleSettings(n.renderParams,f)};
       if(!n.keys?.length&&!n.expressions)return n;
       const p={...n.p};
@@ -152,7 +167,10 @@ const Motion=(()=>{
       for(const [key,expr] of Object.entries(n.expressions||{})) {
         const spec=(typeof module==='undefined'?Engine:require('./engine.js')).types[n.type].params[key];
         try {
-          p[key]=Math.max(spec.min,Math.min(spec.max,Math.round(evaluate(expr,f,p[key],d.variables||{}))));
+          const spatial=clock?.travel&&(key==='x'||key==='originX');
+          const value=evaluate(expr,f,p[key],spatial?positionVars:d.variables||{});
+          p[key]=Math.max(spec.min,Math.min(spec.max,Math.round(value)));
+          if(spatial&&(n.type==='particle_emit'||n.continuousX)&&expr.includes(clock.travel))n.lampOffset=fraction;
         } catch { /* Keep sampled value for arithmetic singularities. */ }
       }
       return {...n,p};

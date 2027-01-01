@@ -90,7 +90,9 @@ The low-RAM test loads all available templates with a 32-node budget and checks 
 
 [Impact timing](STAGE-TEMPLATES.md#impact-timing) preserves four Hit Spark cues in Arrow Shot and Pistol Shots. All 680 frames and 64 seeks matched, including isolated transparent cue GIFs and sprite sheets. These moves still need additional layers before the entire performance is native.
 
-**Next work continues milestone 7.** Verify moving projectile placement at fractional cue offsets. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+The arrow and three tracers now travel on editable subframe tracks. With both the impacts and projectiles converted, the same 680 frames, 64 seeks and transparent cue exports matched again. This extends two existing recipes to nested layers.
+
+**Next work continues milestone 7.** Build the Pistol shot graph and check the three flashes in Pistol Shots. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 

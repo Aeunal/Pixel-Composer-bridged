@@ -1584,7 +1584,7 @@ function variables() {
   panel('Project variables');
   el(sheet,'p','','Use one number or comma-separated values. Arrays repeat once per frame. Tap a variable to edit it.');
   const name=field('Name','text','speed');
-  const values=field('Values','text','1, 2, 3');values.maxLength=1000;
+  const values=field('Values','text','1, 2, 3');values.maxLength=4096;
   const row=el(sheet,'div','grid');
   button(row,'Set variable',()=>edit(()=>{
     const data=values.value.split(',').map(v=>v.trim()?Number(v):NaN);

@@ -348,7 +348,7 @@ const FxReview=(()=>{
   function nativeCue(d,c){
     const plan=S.cuePlan(c);
     if(!plan)return c;
-    const {id,options,g,x,y,track,moves,duration}=plan;
+    const {id,options,g,x,y,track,moves,duration,travel}=plan;
     const doc=recipe(id,options,c.role);
     if(!doc)return c;
     // Render on the parent canvas so sparks leaving the child's original
@@ -356,15 +356,31 @@ const FxReview=(()=>{
     const anchor=doc.points.find(p=>p.name==='Origin');
     const dx=g.ox+x-anchor.x,dy=g.oy+y-anchor.y;
     for(const n of doc.nodes){
-      if(n.type==='particle_emit'){n.p.x+=dx;n.p.y+=dy;}
+      if(n.type==='particle_emit'||n.type==='pixel_stamp'){
+        n.p.x+=dx;n.p.y+=dy;
+        if(travel){
+          const pos=n.expressions?.x;
+          n.expressions={...n.expressions,x:pos?'('+pos+')+'+dx+'+cueX':'base+cueX'};
+        }
+      }
+      if(travel&&n.type==='math_field'){
+        n.expressions={...n.expressions,originX:'base+cueX'};
+        if(id==='projectiles/bullet-tracer')n.continuousX=true;
+      }
       if(n.type==='math_field'){n.p.originX+=dx;n.p.originY+=dy;}
     }
     Object.assign(doc,{width:g.w,height:g.h,frames:g.ticks,effectClock:{track:'cueTicks',fps:120,ticks:duration},
       points:[{name:'Origin',x:g.ox,y:g.oy},{name:'Cue',x:g.ox+x,y:g.oy+y}]});
     doc.variables.cueTicks=track;
+    if(travel){
+      doc.variables.cueX=travel;
+      doc.effectClock.travel='cueX';
+      doc.loop=false;
+    }
     if(!fits(doc))return c;
     const {id:parent,cue,role,options:old,edits,actor,target,shake,light,backdrop,...clip}=c;
     return {...clip,kind:'graph',graph:S.graph(d,doc,c.start).graph,fxSource:id,fxParent:parent,
+      ...(travel?{travelMode:id==='projectiles/arrow'?'Face travel':'Bend trail'}:{}),
       fxOptions:structuredClone(options),fxRole:role,...(shake?{cameraMoves:moves}:{})};
   }
   function nativeLayer(d,c){
