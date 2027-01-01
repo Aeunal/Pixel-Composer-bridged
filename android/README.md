@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.62.0
+## Composer Preview 0.63.0
+
+[Plasma shot](examples/Plasma-shot.pcm.json) has a merging droplet field and independent light passes. Enable World particles in a slideshow to leave droplets behind as the head moves.
 
 Open Rocket Launcher in Templates and select **1 · Shotgun blast** to edit the flash, shell and smoke independently from the rocket and explosion.
 

@@ -4,12 +4,12 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge'.split(' '),
-    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth rimScale'.split(' ')
+    outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth rimScale coreStrength worldAge'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone and warmth for a second palette. Drift accepts dragRate, turnRate, swayPhase, accelY and delaySeconds. Sliding exposes rotation and hitAge (seconds, negative before landing). Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. For Timed array, worldAge sets seconds since detachment in World particles. Negative or omitted stays attached. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone and warmth for a second palette. Drift accepts dragRate, turnRate, swayPhase, accelY and delaySeconds. Sliding exposes rotation and hitAge (seconds, negative before landing). Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
@@ -44,7 +44,7 @@ const Particle=(()=>{
     function node(title,params,source=false){return {title,params,inputs:source?[]:['Particles']};}
     const stream=num('Random stream',0,0,999999);
     types.particle_emit=node('Particle emitter',{
-      mode:choice('Schedule',['Beat','Cycle','Stream','Burst','Array']),
+      mode:choice('Schedule',['Beat','Cycle','Stream','Burst','Array','Timed array']),
       clock:choice('Step clock',['Timeline','120 Hz substeps']),
       count:num('Particles',24,1,512),seed:num('Seed',17,0,999999),
       origin:choice('Origin',['Canvas center','Top left']),x:num('X px',0,-2048,2048),y:num('Y px',0,-2048,2048),
@@ -87,6 +87,12 @@ const Particle=(()=>{
       width:num('Width',12,-4096,4096),amount:num('Amount',6,-4096,4096),stream});
     const inks=Object.fromEntries(F.colors.map((c,i)=>['c'+i,color('Color '+i,c)]));
     types.particle_ink=node('Indexed particles',{...inks});
+    types.particle_metaballs=node('Particle metaballs',{
+      radius:num('Radius × 10',20,1,320),edge:num('Edge density × 100',100,1,1000),
+      body:num('Body density × 100',140,1,1000),inner:num('Inner × 100',220,0,4000),
+      pale:num('Pale × 100',460,0,4000),hot:num('Hot × 100',1000,0,4000),
+      boost:num('Rim boost X × 10',20480,-20480,20480),left:num('Clip from X',-2048,-2048,2048),...inks
+    });
     types.particle_lobes=node('Merge lobes',{
       length:num('Length px',8,0,256),radius:num('Radius × 10',10,1,80),power:num('Taper %',80,1,400),
       rim:num('Outline × 100',85,0,400),noise:num('Edge noise %',50,0,400),...inks,
@@ -170,7 +176,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule'||n.type==='particle_plot')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -196,7 +202,7 @@ const Particle=(()=>{
       const r=rng(p.seed,i,911);
       const born=p.mode==='Cycle'?r()*period:p.mode==='Beat'?i*period/p.count:p.mode==='Stream'?i/p.rate:0;
       const life=p.life/1000+p.variation/1000*r();
-      if(p.mode==='Array'){push(i,0,t,period,0);continue;}
+      if(p.mode==='Array'||p.mode==='Timed array'){push(i,0,t,period,0);continue;}
       if(!loop){if(t>=born&&t-born<life)push(i,0,t-born,life,0);continue;}
       const elapsed=t-born+(p.mode==='Beat'?1e-7:0);
       let age=((elapsed%period)+period)%period;
@@ -369,6 +375,8 @@ const Particle=(()=>{
         q.vx=clamp(a.speedX??q.vx,-1e5,1e5);q.vy=clamp(a.speedY??q.vy,-1e5,1e5);
         q.visible=q.visible&&!!(a.visible??1);q.alpha=clamp(q.alpha*(a.alpha??1));
         q.scale=clamp(q.scale*(a.scale??1),0,8);q.glow=clamp(q.glow*(a.glow??1),0,8);
+        if(a.worldAge!==undefined)q.worldAge=clamp(a.worldAge,-1,3600);
+        if(a.coreStrength!==undefined)q.coreStrength=clamp(a.coreStrength,0,100);
         if(a.rimScale!==undefined)q.rimScale=clamp(a.rimScale);
         if(a.swayPhase!==undefined)q.swayPhase=a.swayPhase;
         if(a.dragRate!==undefined)q.dragRate=clamp(a.dragRate,0,100);
@@ -407,6 +415,43 @@ const Particle=(()=>{
   }
   // Sum bounded spherical kernels and shade their combined surface. Adapted
   // from Patch's cloud helper and Sprite Fusion (MIT, pixelfx/NOTICE.md).
+  // Compact density and a longer-range inverse-square core. Adapted
+  // from the Sprite Fusion energy materials via Patch PixelFX (MIT).
+  function metaballs(items,p,w,h,ox,oy,reuse,mirror){
+    const out=reuse?reuse.fill(0):new Uint8ClampedArray(w*h*4);
+    const balls=[];
+    let x0=w,y0=h,x1=0,y1=0;
+    for(const q of items){
+      if(!q.visible||!q.scale)continue;
+      const radius=q.scale*(p.radius/10),r=2*radius,c=q.coreStrength??.8;
+      x0=Math.min(x0,Math.floor(ox+q.x-r));x1=Math.max(x1,Math.ceil(ox+q.x+r));
+      y0=Math.min(y0,Math.floor(oy+q.y-r));y1=Math.max(y1,Math.ceil(oy+q.y+r));
+      balls.push({x:q.x,y:q.y,r2:r*r,heat:q.brightness??1,core:c*c*radius*radius});
+    }
+    x0=Math.max(x0,0,ox+p.left-(mirror?1:0));x1=Math.min(x1,w);
+    y0=Math.max(y0,0);y1=Math.min(y1,h);
+    if(x1<=x0||y1<=y0)return out;
+    if((x1-x0)*(y1-y0)*balls.length>4000000)throw Error('Reduce metaball span or particle count.');
+    const palette=F.colors.map((_,i)=>rgb(p['c'+i]));
+    for(let v=y0;v<y1;v++)for(let u=x0;u<x1;u++){
+      const x=u+.5-ox,y=v+.5-oy;
+      let density=0,heat=0,core=0;
+      for(const b of balls){
+        const dx=x-b.x,dy=y-b.y,d=dx*dx+dy*dy,t=d/b.r2;
+        if(t<1){
+          const k=(1-t)*(1-t)/.5625;
+          density+=k;heat+=k*b.heat;
+        }
+        core+=b.core/(d+.3);
+      }
+      if(density<p.edge/100)continue;
+      let band=core>p.hot/100?7:core>p.pale/100?6:core>p.inner/100?5:density>p.body/100?4:3;
+      if(x>p.boost/10&&band<5)band++;
+      const cap=Math.round(2+heat/density*5.4),i=(v*w+u)*4;
+      out.set(palette[clamp(Math.min(band,cap),2,7)],i);out[i+3]=255;
+    }
+    return out;
+  }
   // Distance union of directed petals or discs. Adapted from the Sprite
   // Fusion flash profile (MIT). All geometry is supplied by particle rules.
   function lobes(items,p,w,h,ox,oy,reuse,seed){
@@ -659,10 +704,13 @@ const Particle=(()=>{
     // the source transform at birth. Indexed arrays have no birth event.
     if(typeof source.atBirth==='function'&&source.p.mode!=='Array'){
       for(const q of items){
-        const [dx,dy]=source.atBirth(q.age,ox,oy);
+        const age=source.p.mode==='Timed array'?(q.worldAge??-1):q.age;
+        if(age<0||!q.visible)continue;
+        const [dx,dy]=source.atBirth(age,ox,oy);
         q.x+=dx;q.y+=dy;
       }
     }
+    if(n.type==='particle_metaballs')return metaballs(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_lobes')return lobes(items,n.p,w,h,ox,oy,reuse,source.p.seed);
     if(n.type==='particle_volume')return volume(items,n.p,w,h,ox,oy,reuse);
     if(n.type==='particle_ink'){

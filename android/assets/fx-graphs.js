@@ -2687,6 +2687,131 @@ index = copy`);
     doc.output=stack('Stream passes',smoke,brass,shine,flash,lines,halos,lamps);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg};
+  // Plasma shot, Patch PixelFX and Sprite Fusion (MIT). Reconstruct the
+  // same eleven births for the density field, bright tips and point lights.
+  function plasma(E,part,palette){
+    const C=palette||['#061a1c','#0b3b34','#0f6a4a','#18a05a','#3fd46a','#8cf57e','#d6ffc4','#ffffff'];
+    const {doc,add,stack,particles}=build(E,'Plasma shot · Churning core',144,60,108,30,24,C,
+      {plasmaSeed:[3],plasmaRadius:[6],plasmaSpeed:[200]});
+    const seed='plasmaSeed',knobs={size:6,amount:200},bind={size:'plasmaRadius',amount:'plasmaSpeed'};
+    const emit=(name,count,mode='Array')=>add('particle_emit',name,[],{mode,count,origin:'Top left',x:108,y:30},null,{seed});
+    const rule=(name,src,code)=>add('particle_rule',name,[src],knobs,code,bind);
+    const phase='w0 = tau*stepTime/.8';
+    const trail=particles('Cooling wave',{count:88},seed,knobs,phase+`
+j = floor(id/2)
+u0 = j/44
+dx = -size*3.2-j
+dy = sin(dx*.2+w0*2)*(.3+u0*1.8)+id%2
+visible = id%2==0 || u0<.3
+alpha = if(u0<.55,1,(1-u0)/.45)
+index = if(id%2,if(u0<.15,1,2),if(u0<.2,0,if(u0<.45,1,2)))`,bind,
+      {shape:'Pixel',intensity:0,c0:C[6],c1:C[5],c2:C[4]});
+    const drops=`
+s = mixSeed(seedHash(seed),j)
+cycleSeed = mixSeed(s,911)
+t = ((stepTime-rngAt(cycleSeed,0)*.8)%.8+.8)%.8
+k = t/(.34+(.5-.34)*rngAt(cycleSeed,1))
+pull = 450+350*rngAt(s,0)
+tx = -size*2.9-.5*pull*t*t-16*rngAt(s,1)*t
+ty = sin(w0*2-5.4+t*12)*2+(-30+60*rngAt(s,2))*t*(.4+t)
+rad = size*(.3+.18*rngAt(s,3))*(1-k*.6)`;
+    const cloud=rule('Body, knots, neck and falling beads',emit('Plasma centers',21,'Timed array'),phase+`
+j = id-10`+drops+`
+knot = id-1
+a = w0*if(knot==0,2,if(knot==1,-3,5))+knot*tau/3
+d = size*(.5+.1*sin(w0*3+knot*2))
+i = id-3
+r = size*(.62-i*.08)
+visible = id<10 || k<1
+worldAge = if(id<10,-1,t)
+dx = if(id==0,0,if(id<4,cos(a)*d-.4,if(id<10,-size*(.5+i*.42),tx)))
+dy = if(id==0,0,if(id<4,sin(a)*d*.8,if(id<10,sin(w0*2-i*.9)*(.3+i*.28),ty)))
+scale = if(id==0,size,if(id<4,size*.32,if(id<10,r,rad)))/2
+brightness = if(id<4,1,if(id<10,.96-i*.05,.97*(1-k*.75)))
+coreStrength = if(id==0,.8,if(id<4,1,if(id<10,sqrt(max(0,(5.2-i*.65)*.3))/r,sqrt(max(0,1-k*1.3)*7*.3)/rad)))`);
+    const skin=add('particle_metaballs','Skin, inner heat and white core',[cloud],{
+      ...Object.fromEntries(C.map((c,i)=>['c'+i,c]))},null,{left:'floor(-plasmaRadius*2.6-60)',boost:'plasmaRadius*3'});
+    doc.nodes[skin-1].screenDither=true;
+    const loops=emit('Crackling arcs',3);
+    const segments=add('particle_repeat','Six edges and a tip',[loops],{repeats:7});
+    const arcs=`
+s = mixSeed(mixSeed(seedHash(floor(stepTime*30+.000001)),id),seed)
+a = -2.3+4.6*rngAt(s,0)
+span = (.45+.45*rngAt(s,1))*if(rngAt(s,2)<.5,-1,1)
+peak = 1.5+2*rngAt(s,3)
+angle(u0) = a+span*u0/6
+rad(u0) = size+.6+peak*sin(pi*u0/6)+if(u0%6,rngAt(s,u0+3)-.5,0)
+ax(u0) = cos(angle(u0))*rad(u0)-.4
+ay(u0) = sin(angle(u0))*rad(u0)*.92`;
+    const arc=rule('Jitter along each arc',segments,arcs+`
+i = if(copy==6,3,copy)
+j = if(copy==6,3,copy+1)
+dx = floor(ax(i))+.5
+dy = floor(ay(i))+.5
+endX = floor(ax(j))-floor(dx)
+endY = floor(ay(j))-floor(dy)
+index = if(copy==6,0,if(id,2,1))`);
+    const corona=add('particle_paint','Corona',[arc],{shape:'Line',c0:'#ffffff',c1:C[6],c2:C[5]});
+    const points=rule('Arc centers',loops,arcs+`
+dx = ax(3)
+dy = ay(3)
+glow = .4
+index = 0`);
+    const glint=add('particle_paint','Arc light',[points],{shape:'Light',c0:C[5],radiusLight:6,intensity:100});
+    const rays=particles('Rim rays',{count:4},seed,knobs,`
+s = mixSeed(mixSeed(seedHash(floor(stepTime*30+.000001)),id+9),seed)
+a = -2.2+4.4*rngAt(s,0)
+len = 1.5+2.5*rngAt(s,1)
+dx = cos(a)*(size+1)-.4
+dy = sin(a)*(size+1)*.92
+endX = cos(a)*len
+endY = sin(a)*len
+index = id%2`,bind,{shape:'Line',intensity:0,c0:C[5],c1:C[4]});
+    const births=add('particle_emit','Eject sparks',[],{origin:'Top left',x:108,y:30,mode:'Beat',count:14,life:120,variation:180},null,{seed:'plasmaSeed+5'});
+    const flight=rule('Drag through air',births,`
+a = -2.4+4.8*r0
+v = 60+70*r1
+air = amount*.7
+e = exp(-4*age)
+d = (1-e)/4
+dx = cos(a)*(size+1)+cos(a)*v*d-air*age
+dy = sin(a)*(size+1)+sin(a)*v*d
+speedX = cos(a)*v*e-air
+speedY = sin(a)*v*e
+visible = dx> -102 && abs(dy)<26
+index = if(progress<.4,0,if(progress<.7,1,2))
+glow = .4*(1-progress)`);
+    const inks={c0:'#ffffff',c1:C[6],c2:C[5],c3:C[3]};
+    const halos=add('particle_paint','Spark light',[flight],{...inks,shape:'Light',radiusLight:3,intensity:100});
+    const taps=add('particle_repeat','Head and tail',[flight],{repeats:2});
+    const lines=add('particle_rule','Velocity streaks',[taps],{size:6,rate:15},sparkSegments);
+    const sparks=add('particle_paint','Motes',[lines],{...inks,shape:'Line'});
+    const pool=particles('Pulsing heart',{count:3},seed,knobs,phase+`
+dx = if(id==0,-2,if(id==1,0,1))
+scale = if(id==0,34,if(id==1,16,7))/8
+glow = (.85+.15*sin(w0*4))*if(id==0,.8,if(id==1,.35,.3))
+index = id`,bind,{shape:'Light',radiusLight:8,c0:C[3],c1:C[4],c2:C[6]});
+    const shaft=particles('Luminous tail',{},seed,knobs,`
+dx = -size
+endX = -size*3.6
+index = 0
+glow = .3`,bind,{shape:'Light segment',radiusLight:7,c0:C[3]});
+    const beads=rule('Tearing droplets',emit('Drop highlights',11,'Timed array'),phase+'\nj = id'+drops+`
+visible = k<1 && tx>=-102
+worldAge = t
+dx = tx
+dy = ty
+scale = (3+rad*2)/4
+glow = .6*(1-k)
+index = 0`);
+    const highlights=rule('Glitter as drops break free',beads,phase+'\nj = id'+drops+`
+visible = k<.6 && tx< -size*3.5
+index = if(k<.3,0,1)`);
+    const tips=add('particle_paint','Bright tips',[highlights],{shape:'Pixel',c0:C[7],c1:C[6]});
+    const lights=add('particle_paint','Drop lights',[beads],{shape:'Light',radiusLight:4,intensity:100,c0:C[2]});
+    doc.output=stack('Plasma passes',trail,skin,corona,glint,rays,sparks,halos,pool,shaft,tips,lights);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

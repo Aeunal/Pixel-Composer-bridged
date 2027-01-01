@@ -1,0 +1,880 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Plasma shot · Churning core",
+  "width": 144,
+  "height": 60,
+  "output": 42,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 88,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Cooling wave · spawn",
+      "expressions": {
+        "seed": "plasmaSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Cooling wave · path",
+      "field": "w0 = tau*stepTime/.8\nj = floor(id/2)\nu0 = j/44\ndx = -size*3.2-j\ndy = sin(dx*.2+w0*2)*(.3+u0*1.8)+id%2\nvisible = id%2==0 || u0<.3\nalpha = if(u0<.55,1,(1-u0)/.45)\nindex = if(id%2,if(u0<.15,1,2),if(u0<.2,0,if(u0<.45,1,2)))",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#d6ffc4",
+        "c1": "#8cf57e",
+        "c2": "#3fd46a",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Cooling wave",
+      "screenDither": true
+    },
+    {
+      "id": 4,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Timed array",
+        "clock": "Timeline",
+        "count": 21,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Plasma centers",
+      "expressions": {
+        "seed": "plasmaSeed"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Body, knots, neck and falling beads",
+      "field": "w0 = tau*stepTime/.8\nj = id-10\ns = mixSeed(seedHash(seed),j)\ncycleSeed = mixSeed(s,911)\nt = ((stepTime-rngAt(cycleSeed,0)*.8)%.8+.8)%.8\nk = t/(.34+(.5-.34)*rngAt(cycleSeed,1))\npull = 450+350*rngAt(s,0)\ntx = -size*2.9-.5*pull*t*t-16*rngAt(s,1)*t\nty = sin(w0*2-5.4+t*12)*2+(-30+60*rngAt(s,2))*t*(.4+t)\nrad = size*(.3+.18*rngAt(s,3))*(1-k*.6)\nknot = id-1\na = w0*if(knot==0,2,if(knot==1,-3,5))+knot*tau/3\nd = size*(.5+.1*sin(w0*3+knot*2))\ni = id-3\nr = size*(.62-i*.08)\nvisible = id<10 || k<1\nworldAge = if(id<10,-1,t)\ndx = if(id==0,0,if(id<4,cos(a)*d-.4,if(id<10,-size*(.5+i*.42),tx)))\ndy = if(id==0,0,if(id<4,sin(a)*d*.8,if(id<10,sin(w0*2-i*.9)*(.3+i*.28),ty)))\nscale = if(id==0,size,if(id<4,size*.32,if(id<10,r,rad)))/2\nbrightness = if(id<4,1,if(id<10,.96-i*.05,.97*(1-k*.75)))\ncoreStrength = if(id==0,.8,if(id<4,1,if(id<10,sqrt(max(0,(5.2-i*.65)*.3))/r,sqrt(max(0,1-k*1.3)*7*.3)/rad)))",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_metaballs",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "radius": 20,
+        "edge": 100,
+        "body": 140,
+        "inner": 220,
+        "pale": 460,
+        "hot": 1000,
+        "boost": 20480,
+        "left": -2048,
+        "c0": "#061a1c",
+        "c1": "#0b3b34",
+        "c2": "#0f6a4a",
+        "c3": "#18a05a",
+        "c4": "#3fd46a",
+        "c5": "#8cf57e",
+        "c6": "#d6ffc4",
+        "c7": "#ffffff"
+      },
+      "label": "Skin, inner heat and white core",
+      "expressions": {
+        "left": "floor(-plasmaRadius*2.6-60)",
+        "boost": "plasmaRadius*3"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 7,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Crackling arcs",
+      "expressions": {
+        "seed": "plasmaSeed"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "repeats": 7
+      },
+      "label": "Six edges and a tip"
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Jitter along each arc",
+      "field": "s = mixSeed(mixSeed(seedHash(floor(stepTime*30+.000001)),id),seed)\na = -2.3+4.6*rngAt(s,0)\nspan = (.45+.45*rngAt(s,1))*if(rngAt(s,2)<.5,-1,1)\npeak = 1.5+2*rngAt(s,3)\nangle(u0) = a+span*u0/6\nrad(u0) = size+.6+peak*sin(pi*u0/6)+if(u0%6,rngAt(s,u0+3)-.5,0)\nax(u0) = cos(angle(u0))*rad(u0)-.4\nay(u0) = sin(angle(u0))*rad(u0)*.92\ni = if(copy==6,3,copy)\nj = if(copy==6,3,copy+1)\ndx = floor(ax(i))+.5\ndy = floor(ay(i))+.5\nendX = floor(ax(j))-floor(dx)\nendY = floor(ay(j))-floor(dy)\nindex = if(copy==6,0,if(id,2,1))",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#d6ffc4",
+        "c2": "#8cf57e",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Corona"
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Arc centers",
+      "field": "s = mixSeed(mixSeed(seedHash(floor(stepTime*30+.000001)),id),seed)\na = -2.3+4.6*rngAt(s,0)\nspan = (.45+.45*rngAt(s,1))*if(rngAt(s,2)<.5,-1,1)\npeak = 1.5+2*rngAt(s,3)\nangle(u0) = a+span*u0/6\nrad(u0) = size+.6+peak*sin(pi*u0/6)+if(u0%6,rngAt(s,u0+3)-.5,0)\nax(u0) = cos(angle(u0))*rad(u0)-.4\nay(u0) = sin(angle(u0))*rad(u0)*.92\ndx = ax(3)\ndy = ay(3)\nglow = .4\nindex = 0",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#8cf57e",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 6,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Arc light"
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Rim rays · spawn",
+      "expressions": {
+        "seed": "plasmaSeed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Rim rays · path",
+      "field": "s = mixSeed(mixSeed(seedHash(floor(stepTime*30+.000001)),id+9),seed)\na = -2.2+4.4*rngAt(s,0)\nlen = 1.5+2.5*rngAt(s,1)\ndx = cos(a)*(size+1)-.4\ndy = sin(a)*(size+1)*.92\nendX = cos(a)*len\nendY = sin(a)*len\nindex = id%2",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#8cf57e",
+        "c1": "#3fd46a",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Rim rays",
+      "screenDither": true
+    },
+    {
+      "id": 16,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Beat",
+        "clock": "Timeline",
+        "count": 14,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 120,
+        "variation": 180
+      },
+      "label": "Eject sparks",
+      "expressions": {
+        "seed": "plasmaSeed+5"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Drag through air",
+      "field": "a = -2.4+4.8*r0\nv = 60+70*r1\nair = amount*.7\ne = exp(-4*age)\nd = (1-e)/4\ndx = cos(a)*(size+1)+cos(a)*v*d-air*age\ndy = sin(a)*(size+1)+sin(a)*v*d\nspeedX = cos(a)*v*e-air\nspeedY = sin(a)*v*e\nvisible = dx> -102 && abs(dy)<26\nindex = if(progress<.4,0,if(progress<.7,1,2))\nglow = .4*(1-progress)",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#d6ffc4",
+        "c2": "#8cf57e",
+        "c3": "#18a05a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Spark light"
+    },
+    {
+      "id": 19,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Head and tail"
+    },
+    {
+      "id": 20,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 6,
+        "rate": 15,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Velocity streaks",
+      "field": "v = hypot(vx,vy)\nspan = min(size,1+v*rate/1000)\na = if(copy,.45,1)\nb = if(copy,0,.4)\ndx = floor(x-vx/v*span*a)-x\ndy = floor(y-vy/v*span*a)-y\nendX = floor(x-vx/v*span*b)-floor(x-vx/v*span*a)\nendY = floor(y-vy/v*span*b)-floor(y-vy/v*span*a)\nindex = if(copy==0 && progress>=.5,3,if(progress<.4,0,if(progress<.7,1,2)))"
+    },
+    {
+      "id": 21,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#d6ffc4",
+        "c2": "#8cf57e",
+        "c3": "#18a05a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Motes"
+    },
+    {
+      "id": 22,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Pulsing heart · spawn",
+      "expressions": {
+        "seed": "plasmaSeed"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Pulsing heart · path",
+      "field": "w0 = tau*stepTime/.8\ndx = if(id==0,-2,if(id==1,0,1))\nscale = if(id==0,34,if(id==1,16,7))/8\nglow = (.85+.15*sin(w0*4))*if(id==0,.8,if(id==1,.35,.3))\nindex = id",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 24,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#18a05a",
+        "c1": "#3fd46a",
+        "c2": "#d6ffc4",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Pulsing heart",
+      "screenDither": true
+    },
+    {
+      "id": 25,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Luminous tail · spawn",
+      "expressions": {
+        "seed": "plasmaSeed"
+      }
+    },
+    {
+      "id": 26,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Luminous tail · path",
+      "field": "dx = -size\nendX = -size*3.6\nindex = 0\nglow = .3",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 27,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#18a05a",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 7,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Luminous tail",
+      "screenDither": true
+    },
+    {
+      "id": 28,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Timed array",
+        "clock": "Timeline",
+        "count": 11,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 30,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Drop highlights",
+      "expressions": {
+        "seed": "plasmaSeed"
+      }
+    },
+    {
+      "id": 29,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        28
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Tearing droplets",
+      "field": "w0 = tau*stepTime/.8\nj = id\ns = mixSeed(seedHash(seed),j)\ncycleSeed = mixSeed(s,911)\nt = ((stepTime-rngAt(cycleSeed,0)*.8)%.8+.8)%.8\nk = t/(.34+(.5-.34)*rngAt(cycleSeed,1))\npull = 450+350*rngAt(s,0)\ntx = -size*2.9-.5*pull*t*t-16*rngAt(s,1)*t\nty = sin(w0*2-5.4+t*12)*2+(-30+60*rngAt(s,2))*t*(.4+t)\nrad = size*(.3+.18*rngAt(s,3))*(1-k*.6)\nvisible = k<1 && tx>=-102\nworldAge = t\ndx = tx\ndy = ty\nscale = (3+rad*2)/4\nglow = .6*(1-k)\nindex = 0",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 30,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "size": 6,
+        "rate": 1,
+        "width": 12,
+        "amount": 200,
+        "stream": 0
+      },
+      "label": "Glitter as drops break free",
+      "field": "w0 = tau*stepTime/.8\nj = id\ns = mixSeed(seedHash(seed),j)\ncycleSeed = mixSeed(s,911)\nt = ((stepTime-rngAt(cycleSeed,0)*.8)%.8+.8)%.8\nk = t/(.34+(.5-.34)*rngAt(cycleSeed,1))\npull = 450+350*rngAt(s,0)\ntx = -size*2.9-.5*pull*t*t-16*rngAt(s,1)*t\nty = sin(w0*2-5.4+t*12)*2+(-30+60*rngAt(s,2))*t*(.4+t)\nrad = size*(.3+.18*rngAt(s,3))*(1-k*.6)\nvisible = k<.6 && tx< -size*3.5\nindex = if(k<.3,0,1)",
+      "expressions": {
+        "size": "plasmaRadius",
+        "amount": "plasmaSpeed"
+      }
+    },
+    {
+      "id": 31,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        30
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#d6ffc4",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Bright tips"
+    },
+    {
+      "id": 32,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#0f6a4a",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Drop lights"
+    },
+    {
+      "id": 33,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 34,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        33,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 35,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        34,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 36,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        35,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 37,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        36,
+        21
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 38,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        37,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 39,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        38,
+        24
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 40,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        39,
+        27
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 41,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        40,
+        31
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    },
+    {
+      "id": 42,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        41,
+        32
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Plasma passes"
+    }
+  ],
+  "frames": 24,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "plasmaSeed": [
+      3
+    ],
+    "plasmaRadius": [
+      6
+    ],
+    "plasmaSpeed": [
+      200
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 108,
+      "y": 30
+    }
+  ]
+}

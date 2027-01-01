@@ -207,3 +207,18 @@ test('the 120 Hz emitter clock preserves the final substep below a flash cutoff'
   let t=0;for(let i=0;i<12;i++)t+=1/120;
   a.equal(q.x,t);a.equal(q.age,.1);
 });
+test('timed plasma drops and lights keep independent birth transforms while the head stays attached',()=>{
+  const d=E.validate(require('../assets/fx-review').example('projectiles/plasma-shot'));
+  const ids=['Skin, inner heat and white core','Drop lights','Arc light'].map(name=>d.nodes.find(n=>n.label===name).id);
+  const run=new Runner();run.device=null;
+  const render=(frame,speed)=>{
+    const planes=[];
+    run.visit(d,frame,ids,E.limits,(id,version,read)=>planes.push(Buffer.from(read())),
+      speed?{frame,offset:age=>[-age*speed,age*speed*.2]}:null);
+    return planes;
+  };
+  const local=render(12,0),world=render(12,70);
+  a.ok(!local[0].equals(world[0]));a.ok(!local[1].equals(world[1]));a.deepEqual(local[2],world[2]);
+  render(23,70);render(0,70);a.deepEqual(render(12,70),world);a.deepEqual(render(12,0),local);
+  run.clear();
+});

@@ -40,6 +40,7 @@ const NodeGuide=(()=>{
     particle_bounce:'Replay fixed time steps with drag, gravity and a floor. Use a rule first to set speedX, speedY, lifeSeconds and delaySeconds.',
     particle_drift:'Replay lift, angular drift and turbulence. A preceding rule can set dragRate, turnRate, swayPhase, accelY, lifeSeconds and delaySeconds.',
     particle_slide:'Throw a spinning particle under gravity. A rule can set bearing, turnRate, speedX and speedY. Read rotation and hitAge after landing.',
+    particle_metaballs:'Merge particle radii into a continuous field. Change scale, brightness and coreStrength in an upstream rule to shape the skin and its inner bands.',
     particle_lobes:'Combine tapered lobes into one shaded outline. Use bearing, velocity for length, scale for half width, rampMix for core fraction, and index for the first color.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',
@@ -222,6 +223,14 @@ const NodeGuide=(()=>{
       hint=({inner:'Radius at zero distance.',span:'Length unless overridden by velocity.',start:'Skip the start of the curve.',
         stop:'Stop when entering this radius around the emitter.',near:'End of the first color.',far:'Start of the last color.',
         fadeAt:'Start of the dithered fade.',tip:'Multiplier for the remaining fraction during fading.'})[key];
+    }
+    else if(id==='particle_metaballs'&&s.type==='integer'){
+      const tips={radius:'Radius before multiplying by particle scale.',edge:'Density needed to draw a pixel.',
+        body:'Density at which the rim gives way to the body.',inner:'Core energy at the inner band.',
+        pale:'Core energy at the second highlight.',hot:'Core energy at the brightest highlight.',
+        boost:'Increase the rim color one step to the right of this local X.',left:'Local X coordinate of the left clipping edge.'};
+      unit=['radius','boost'].includes(key)?'px × 10':key==='left'?'px':'× 100';
+      hint=tips[key];
     }
     else if(id==='particle_taper'&&s.type==='integer'){
       const tips={inner:'Gap before the start of the stroke.',span:'Length when velocity is unset.',thickness:'Full root width before scaling.',
