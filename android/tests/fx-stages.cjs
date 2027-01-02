@@ -46,10 +46,19 @@ async function encode(scene,doc,kind){
       }
       const left=C.create(raw,core),right=C.create(native,undefined);
       const pixels=(scene,n)=>scene.draw(n).getContext('2d').getImageData(0,0,raw.width,raw.height).data;
-      for(let n=0;n<frames;n++)a.ok(Buffer.from(pixels(left,n)).equals(Buffer.from(pixels(right,n))),id+' '+mode+' frame '+n);
+      // Save independent forward renders so a shared seek bug cannot pass.
+      const seeks=[frames-1,2,frames>>1,0,7,1,frames-1,0].filter(n=>n<frames);
+      const expected=new Map();
+      for(let n=0;n<frames;n++){
+        const frame=Buffer.from(pixels(left,n));
+        if(seeks.includes(n))expected.set(n,frame);
+        a.ok(frame.equals(Buffer.from(pixels(right,n))),id+' '+mode+' frame '+n);
+      }
+      for(const n of seeks){
+        a.ok(expected.get(n).equals(Buffer.from(pixels(right,n))),id+' '+mode+' seek '+n);
+      }
       if(mode==='transparent'){
         for(const kind of ['gif','sheet']){
-          for(const i of [frames-1,2,frames>>1,0,7,1])right.draw(i);
           const baseline=await encode(left,raw,kind);
           a.ok(baseline.length&&baseline.equals(await encode(right,native,kind)),id+' '+kind);
         }

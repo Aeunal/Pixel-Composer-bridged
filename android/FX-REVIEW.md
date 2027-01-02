@@ -118,3 +118,7 @@ node android/tests/fx-stages.cjs android/assets projectiles/arrow impacts/hit-sp
 ```
 
 Use the extracted APK assets directory in place of `android/assets` to verify a package. Omit the IDs for a full run. Unknown IDs fail the run. Run the migration tests separately for the four pixel channels, source inputs and seed variations.
+
+### Parallel migration checks
+
+Run `node android/tests/fx-stages.cjs android/assets water/bubbles impacts/ricochet water/water-jet holy/halo` with `@napi-rs/canvas` installed. Omit the IDs to check every verified example. Each mode saves reference pixels during forward playback and checks eight shuffled seeks against them, including repeated first and last frames. This catches state errors that can disappear during a later export. The four examples passed 972 staged frames, 128 seeks and eight byte-for-byte export comparisons. The posed Halo test separately checks 60 frames with the original actor renderer enabled.
