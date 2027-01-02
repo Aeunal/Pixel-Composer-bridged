@@ -1,0 +1,46 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Stand highlight",
+  "width": 124,
+  "height": 120,
+  "output": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 62,
+        "originY": 108,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#5f6a82",
+        "c1": "#5c0d1c",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "field": "p0 = (-18)\np1 = (-3)\np2 = 17\np3 = (-3)\nxx = floor(x)-floor(p0)\nyy = floor(y)-floor(p1)\nvx = floor(p2)-floor(p0)\nvy = floor(p3)-floor(p1)\nmajor = abs(vx)>=abs(vy)\nsteps = max(abs(vx),abs(vy))\nj = if(major,xx*sign(vx),yy*sign(vy))\nfu = j/max(1,steps)\ncovered = if(steps==0,xx==0 && yy==0,j>=0 && j<=steps && xx==sign(vx)*floor(abs(vx)*fu+.5) && yy==sign(vy)*floor(abs(vy)*fu+.5))\nindex = 0\nalpha = covered && (1) && index>=0 && (1)>bayer(screenX,py)"
+    }
+  ],
+  "fps": 30,
+  "frames": 60,
+  "loop": true,
+  "points": [
+    {
+      "name": "Origin",
+      "x": 62,
+      "y": 108
+    }
+  ]
+}

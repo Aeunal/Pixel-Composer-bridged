@@ -1,0 +1,153 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Laser bolt · Translated beat",
+  "width": 128,
+  "height": 32,
+  "output": 6,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 14,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 108,
+        "y": 16,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Beat birth phases",
+      "expressions": {
+        "seed": "beatSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 40,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Dash kinematics",
+      "field": "period = frames/fps\nt = stepTime%period\nbeatAge = ((t-id*period/count+.0000001)%period+period)%period\nstrand = mixSeed(mixSeed(seedHash(seed),id),911)\nbeatLife = 0.18+0.12*rngAt(strand,0)\nouter_L = size\nouter_D = period\nouter_ph = (t/outer_D)\nouter_fr = floor(((t*30)+0.000001))\nouter_left = ((-108)+2)\nlocal_k = (beatAge/beatLife)\nlocal_x0 = (((-outer_L)*0.8)-(beatAge*(150+(230-150)*r0)))\nlocal_len = ((3+(7-3)*r1)*(1-(local_k*0.5)))\nlocal_y = ((0.5+(sin(((local_x0*0.25)+((outer_ph*tau)*2)))*(0.5+(local_k*1.5))))+(((-0.6)+(0.6-(-0.6))*r2)*local_k))\nvisible = beatAge<beatLife && ((((local_x0-local_len)<outer_left)||(rand(outer_fr,floor((0+(999+1-0)*r3)))<(local_k*0.5)))==0)\ndx = local_x0\ndy = local_y\nindex = if((local_k<0.3),0,if((local_k<0.6),1,2))\nendX = (local_x0-local_len)-dx\nendY = local_y-dy",
+      "expressions": {
+        "size": "beamLength"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a94",
+        "c1": "#ff4d5e",
+        "c2": "#d8243a",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Draw moving dashes",
+      "screenDither": true
+    },
+    {
+      "id": 4,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 40,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Glow timing and positions",
+      "field": "period = frames/fps\nt = stepTime%period\nbeatAge = ((t-id*period/count+.0000001)%period+period)%period\nstrand = mixSeed(mixSeed(seedHash(seed),id),911)\nbeatLife = 0.18+0.12*rngAt(strand,0)\nouter_L = size\nouter_D = period\nouter_ph = (t/outer_D)\nouter_fr = floor(((t*30)+0.000001))\nouter_left = ((-108)+2)\nlocal_k = (beatAge/beatLife)\nlocal_x0 = (((-outer_L)*0.8)-(beatAge*(150+(230-150)*r0)))\nlocal_len = ((3+(7-3)*r1)*(1-(local_k*0.5)))\nlocal_y = ((0.5+(sin(((local_x0*0.25)+((outer_ph*tau)*2)))*(0.5+(local_k*1.5))))+(((-0.6)+(0.6-(-0.6))*r2)*local_k))\nvisible = beatAge<beatLife && ((((local_x0-local_len)<outer_left)||(rand(outer_fr,floor((0+(999+1-0)*r3)))<(local_k*0.5)))==0) && (local_k<0.4)\ndx = (local_x0-(local_len/2))\ndy = local_y\nindex = 0\nscale = 4/8\nglow = (0.3*(1-local_k))",
+      "expressions": {
+        "size": "beamLength"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff4d5e",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Draw moving glows",
+      "screenDither": true
+    },
+    {
+      "id": 6,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Combine dash ink and light"
+    }
+  ],
+  "frames": 15,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "beatSeed": [
+      2
+    ],
+    "beamLength": [
+      40
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 108,
+      "y": 16
+    }
+  ]
+}

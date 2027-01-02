@@ -1,0 +1,46 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Scorched floor",
+  "width": 104,
+  "height": 112,
+  "output": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 102,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#06040b",
+        "c1": "#150c26",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "field": "p0 = 0\np1 = 0.5\np2 = 22\np3 = 3.2\ndx = (x-p0)/p2\ndy = (y-p1)/p3\nfu = sqrt(dx*dx+dy*dy)\nang = atan2(dy,dx)\ncovered = p2>0 && p3>0 && dx*dx+dy*dy<=1\nindex = if((fu<0.6),0,1)\nalpha = covered && (1) && index>=0 && (if((fu<0.85),1,((1-fu)*6)))>bayer(screenX,py)"
+    }
+  ],
+  "fps": 30,
+  "frames": 72,
+  "loop": true,
+  "points": [
+    {
+      "name": "Origin",
+      "x": 52,
+      "y": 102
+    }
+  ]
+}
