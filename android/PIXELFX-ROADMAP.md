@@ -1,5 +1,7 @@
 # Editable PixelFX curriculum
 
+Read [Lessons learned](migration/LESSONS-LEARNED.md) before starting or integrating a conversion.
+
 Goal: users and the in-app assistant can build, inspect and change the mechanisms behind an effect. Keep the bundled [PixelFX reference](https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826) and its notices intact. Existing stage files and graphs must keep rendering the same way. Use this document for handoffs. Update the checkboxes and evidence with each release.
 
 ## Milestones in dependency order
