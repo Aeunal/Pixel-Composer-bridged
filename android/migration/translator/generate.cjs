@@ -9,7 +9,7 @@ const source=fs.readFileSync(output,'utf8');
 const start=source.indexOf(begin),stop=source.indexOf(end);
 if(start<0||stop<start)throw Error('Missing generated section');
 const fields=catalog.map(([slug,,inputs,,config])=>{
-  const field=translate(read('projectiles/'+slug),{inputs,...config});
+  const field=translate(read((config?.category||'projectiles')+'/'+slug),{inputs,...config});
   return "    '"+slug+"':"+JSON.stringify(field.split('\n'),null,2).replaceAll('\n','\n    ')+".join('\\n')";
 });
 const generated=source.slice(0,start)+begin+'\n  const compiled={\n'+fields.join(',\n')+'\n  };\n'+source.slice(stop);

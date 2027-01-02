@@ -5,6 +5,16 @@
 const FxGraphs=(()=>{
   // BEGIN compiled PixelFX fields
   const compiled={
+    'sunburst':[
+      "src_RING = size/10",
+      "src_d = hypot(x,y)",
+      "branch0 = -1",
+      "src_T = (frames/fps)",
+      "src_flick = (0.5+(0.5*sin(((atan2(y,x)*5)+(((stepTime/src_T)*tau)*3)))))",
+      "src_CORE = width/10",
+      "index = if((src_d>src_RING),branch0,if((src_d<src_CORE),7,if((src_d<(src_CORE+1.5)),if((src_flick>0.6),7,6),if((src_flick>0.5),5,4))))",
+      "alpha = index>=0 && floor(x)>=floor(((-src_RING)-2)) && floor(x)<=ceil((src_RING+2)) && floor(y)>=floor(((-src_RING)-2)) && floor(y)<=ceil((src_RING+2))"
+    ].join('\n'),
     'bullet-tracer':[
       "src_L = size",
       "src_HOT = (src_L*0.32)",
@@ -979,11 +989,7 @@ visible = id%2==0 && g>=.9
 scale = 1+3*sin((g-.9)/.1*pi)
 index = 0`);
     const tips=add('particle_paint','Tip stars',[ends],{shape:'Star',radius:1,c0:'#ffffff',c1:C[6],intensity:50});
-    const core=surface('Five-fold corona',{size:75,width:45},`
-r = hypot(x,y)
-flick = .5+.5*sin(atan2(y,x)*5+stepTime/(frames/fps)*tau*3)
-index = if(r<width/10,7,if(r<width/10+1.5,if(flick>.6,7,6),if(flick>.5,5,4)))
-alpha = r<=size/10`);
+    const core=surface('Five-fold corona',{size:75,width:45},compiled.sunburst);
     const halo=add('radial_light','White core',[],{...origin,align:'Corner',radius:16,color:'#ffffff',intensity:28});
     const stars=particles('Orbit twinkles',{mode:'Cycle',count:10,life:350,variation:350},'sunSeed',{},`
 a = r0*tau

@@ -41,5 +41,11 @@
     "edge = if(tooth,if(u0>.86,7,if(u0>.6,6,if(u0>.35,5,4))),2)",
     "index = if(r<=size,body,edge)",
     "alpha = r<size+1.6 || tooth"
+  ],
+  "sunburst": [
+    "r = hypot(x,y)",
+    "flick = .5+.5*sin(atan2(y,x)*5+stepTime/(frames/fps)*tau*3)",
+    "index = if(r<width/10,7,if(r<width/10+1.5,if(flick>.6,7,6),if(flick>.5,5,4)))",
+    "alpha = r<=size/10"
   ]
 }

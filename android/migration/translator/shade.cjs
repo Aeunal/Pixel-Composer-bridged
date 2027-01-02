@@ -4,7 +4,7 @@ const acorn=(()=>{
   try{return require('acorn');}catch{return require('internal/deps/acorn/acorn/dist/acorn');}
 })();
 const Fields=require('../../assets/fields');
-function translate(source,{inputs={},palette='C',offset=0,white=7,entry='draw',controls={}}={}){
+function translate(source,{inputs={},palette='C',offset=0,white=7,entry='draw',controls={},constants={}}={}){
   const ast=acorn.parse(source,{ecmaVersion:2022,sourceType:'module',locations:true});
   const draw=ast.body.map(n=>n.declaration||n).find(n=>n.type==='FunctionDeclaration'&&n.id.name===entry);
   if(!draw?.body?.body)throw Error('Expected an exported draw function');
@@ -49,6 +49,10 @@ function translate(source,{inputs={},palette='C',offset=0,white=7,entry='draw',c
       if(scope.has(n.name))return scope.get(n.name);
       if(n.name==='WHITE')return String(white);
       if(!outer.has(n.name)||resolving.has(n.name))fail(n,'Unknown identifier '+n.name);
+      if(Object.hasOwn(constants,n.name)){
+        if(outer.get(n.name).type!=='Literal')fail(n,'Expected a literal parameter');
+        return bind(n.name,constants[n.name]);
+      }
       resolving.add(n.name);
       const value=expr(outer.get(n.name));
       resolving.delete(n.name);

@@ -1,0 +1,47 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Hologram · Metal layers",
+  "width": 112,
+  "height": 104,
+  "output": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 56,
+        "originY": 92,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0e0d14",
+        "c1": "#1e1c27",
+        "c2": "#312e3e",
+        "c3": "#4b4759",
+        "c4": "#6f6a82",
+        "c5": "#9d98b0",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "label": "Projector housing",
+      "field": "src_top = ((pow((x/15),2)+pow(((y+5)/3),2))<=1)\nsrc_side = (((abs(x)<=15)&&(y>(-5)))&&(y<=0))\nbranch0 = -1\nindex = if(((src_top==0)&&(src_side==0)),branch0,if(src_top,if(((pow((x/15),2)+pow(((y+5)/3),2))>0.8),0,if((y<(-6)),5,3)),if(((abs(x)>14)||(y==0)),0,if((y==(-4)),4,if((x<(-6)),3,if((x>6),1,2))))))\nalpha = index>=0 && floor(x)>=floor((-16)) && floor(x)<=ceil(16) && floor(y)>=floor((-8)) && floor(y)<=ceil(2)"
+    }
+  ],
+  "points": [
+    {
+      "name": "Origin",
+      "x": 56,
+      "y": 92
+    }
+  ],
+  "fps": 30,
+  "frames": 120,
+  "loop": true
+}

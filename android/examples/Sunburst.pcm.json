@@ -13,6 +13,7 @@
       "inputs": [],
       "p": {
         "mode": "Array",
+        "clock": "Timeline",
         "count": 16,
         "seed": 17,
         "origin": "Top left",
@@ -37,6 +38,7 @@
       "inputs": [],
       "p": {
         "mode": "Array",
+        "clock": "Timeline",
         "count": 1,
         "seed": 17,
         "origin": "Top left",
@@ -133,6 +135,7 @@
         6
       ],
       "p": {
+        "shape": "Pixel",
         "c0": "#fffbe0",
         "c1": "#fff0a0",
         "c2": "#9a1428",
@@ -387,10 +390,12 @@
         "c4": "#ffd25e",
         "c5": "#fff0a0",
         "c6": "#fffbe0",
-        "c7": "#ffffff"
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
       },
       "label": "Five-fold corona",
-      "field": "r = hypot(x,y)\nflick = .5+.5*sin(atan2(y,x)*5+stepTime/(frames/fps)*tau*3)\nindex = if(r<width/10,7,if(r<width/10+1.5,if(flick>.6,7,6),if(flick>.5,5,4)))\nalpha = r<=size/10"
+      "field": "src_RING = size/10\nsrc_d = hypot(x,y)\nbranch0 = -1\nsrc_T = (frames/fps)\nsrc_flick = (0.5+(0.5*sin(((atan2(y,x)*5)+(((stepTime/src_T)*tau)*3)))))\nsrc_CORE = width/10\nindex = if((src_d>src_RING),branch0,if((src_d<src_CORE),7,if((src_d<(src_CORE+1.5)),if((src_flick>0.6),7,6),if((src_flick>0.5),5,4))))\nalpha = index>=0 && floor(x)>=floor(((-src_RING)-2)) && floor(x)<=ceil((src_RING+2)) && floor(y)>=floor(((-src_RING)-2)) && floor(y)<=ceil((src_RING+2))"
     },
     {
       "id": 19,
@@ -418,6 +423,7 @@
       "inputs": [],
       "p": {
         "mode": "Cycle",
+        "clock": "Timeline",
         "count": 10,
         "seed": 17,
         "origin": "Top left",

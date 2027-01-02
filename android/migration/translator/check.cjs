@@ -6,7 +6,7 @@ const examples=require('./catalog.cjs'),manual=require('./manual.json');
 (async()=>{
  const {core,fx}=await S.ready();
  for(const [slug,nodeId,inputs,variants,config] of examples){
-   const id='projectiles/'+slug,mod=fx[id];
+   const id=(config?.category||'projectiles')+'/'+slug,mod=fx[id];
    const source=fs.readFileSync(path.join(__dirname,'../../assets/pixelfx/src/fx',id+'.js'),'utf8');
    const field=translate(source,{inputs,...config});
    console.log(slug,field.length);
@@ -20,12 +20,22 @@ const examples=require('./catalog.cjs'),manual=require('./manual.json');
      try{
        const f=core.createFrame(doc.width,doc.height);
        const painter=new core.Painter(f).place(...mod.meta.origin);
-       const isolated=new Proxy({shade:painter.shade.bind(painter)},{get:(o,k)=>o[k]||(()=>{})});
+       let calls=0;
+       const isolated=new Proxy({shade(...args){
+         if(config?.box&&!config.box.every((v,j)=>args[j]===v))return;
+         calls++;painter.shade(...args);
+       }},{get:(o,k)=>o[k]||(()=>{})});
        let t=0;
        for(let i=0;i<doc.frames;i++,t+=1/30){
          core.clearFrame(f);
          mod.draw(isolated,t,{...mod.meta.options,...opts});
-         const pixels=d=>Buffer.from(E.render(M.sample(d,i)).get(nodeId));
+         assert.equal(calls,i+1,'Expected the selected shade once per frame');
+         const pixels=d=>{
+           const sampled=M.sample(d,i);
+           sampled.nodes=sampled.nodes.filter(n=>n.id===nodeId);
+           sampled.output=nodeId;
+           return Buffer.from(E.render(sampled).get(nodeId));
+         };
          const actual=pixels(doc);
          assert(actual.equals(Buffer.from(f.color.buffer)),slug+' source layer '+i);
          assert(actual.equals(pixels(original)),slug+' manual layer '+i);

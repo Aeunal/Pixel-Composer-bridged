@@ -1,0 +1,89 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Energy core · Metal layers",
+  "width": 112,
+  "height": 100,
+  "output": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 56,
+        "originY": 88,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0e0d14",
+        "c1": "#1e1c27",
+        "c2": "#312e3e",
+        "c3": "#4b4759",
+        "c4": "#6f6a82",
+        "c5": "#9d98b0",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "label": "Metal plinth",
+      "field": "src_top = ((pow((x/29),2)+pow(((y+7)/4),2))<=1)\nsrc_side = (((abs(x)<=29)&&(y>(-7)))&&(y<=0))\nbranch0 = -1\nindex = if(((src_top==0)&&(src_side==0)),branch0,if(src_top,if(((pow((x/29),2)+pow(((y+7)/4),2))>0.82),0,if((y<(-8)),5,if((x<0),4,3))),if(((abs(x)>28)||(y==0)),0,if((y==(-6)),4,if((x<(-14)),3,if((x>14),1,2))))))\nalpha = index>=0 && floor(x)>=floor((-30)) && floor(x)<=ceil(30) && floor(y)>=floor((-10)) && floor(y)<=ceil(2)"
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 56,
+        "originY": 88,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0e0d14",
+        "c1": "#1e1c27",
+        "c2": "#312e3e",
+        "c3": "#4b4759",
+        "c4": "#6f6a82",
+        "c5": "#9d98b0",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "label": "Emitter cap",
+      "field": "src_TOPY = (-64)\nsrc_d = (pow((x/14.5),2)+pow(((y-src_TOPY)/6.5),2))\nbranch0 = -1\nsrc_l = (((-x)*0.05)-((y-src_TOPY)*0.12))\nindex = if((src_d>1),branch0,if((src_d>0.8),0,if((src_l>0.55),5,if((src_l>0.3),4,3))))\nalpha = index>=0 && floor(x)>=floor((-15)) && floor(x)<=ceil(15) && floor(y)>=floor((src_TOPY-7)) && floor(y)<=ceil(src_TOPY)"
+    },
+    {
+      "id": 3,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Housing layers"
+    }
+  ],
+  "points": [
+    {
+      "name": "Origin",
+      "x": 56,
+      "y": 88
+    }
+  ],
+  "fps": 30,
+  "frames": 72,
+  "loop": true
+}

@@ -4,7 +4,7 @@ The Android editor runs offline with a bundled WebView interface and RGBA render
 
 ## Composer Preview 0.68.0
 
-New Laser Bolt, Energy Disc and Bullet Tracer graphs use editable [fields compiled from PixelFX shaders](migration/translator/README.md). Existing saved graphs retain their formulas.
+New Laser Bolt, Energy Disc, Bullet Tracer and Sunburst graphs use editable [fields compiled from PixelFX shaders](migration/translator/README.md). Existing saved graphs retain their formulas.
 
 Open [Halo](examples/Halo.pcm.json) in PixelFX and choose Effect → Open effect only to edit the ring, glint and dust in a slideshow. The player template retains its live pose reaction.
 
