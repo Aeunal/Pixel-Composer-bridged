@@ -38,3 +38,7 @@ Read the original update, draw and helper code together. List the clock, random 
 ### Adding field outputs
 
 Existing formulas can already use new signal names as local variables. In Hit Flash, reading outRed, outGreen and outBlue unconditionally would change older indexed formulas. Use an unambiguous opt-in and exercise both paths in `node --test android/tests/fields.test.cjs`.
+
+### Keep experimental graphs reproducible
+
+When a worker needs a new operator, keep the last stock-compatible graph available. Save the variant separately with a minimal engine patch. Rebase the patch after other renderer changes, check that applying and reversing it leaves a clean tree, and rerun the variant against that combined engine. Magic Missile's cursor test passed 450 offsets while the rendered frames still differed. Always check both.
