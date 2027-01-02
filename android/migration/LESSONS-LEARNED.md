@@ -33,3 +33,7 @@ Read the original update, draw and helper code together. List the clock, random 
    ```
 
 4. Verify custom options, reverse playback, lighting, transparency, transforms, GIF and sheet bytes. Test Open original, Open graph, Apply, Cancel and Undo with unrelated layers present. Check phone layouts and the packaged assets. Record skipped checks explicitly. Leave unverified drafts outside the production registry.
+
+### Adding field outputs
+
+Existing formulas can already use new signal names as local variables. In Hit Flash, reading outRed, outGreen and outBlue unconditionally would change older indexed formulas. Use an unambiguous opt-in and exercise both paths in `node --test android/tests/fields.test.cjs`.

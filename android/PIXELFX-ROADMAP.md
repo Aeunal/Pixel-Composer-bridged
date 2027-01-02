@@ -142,6 +142,6 @@ Preview 0.31.0 includes 244 authored origins, 228 away from the canvas center, 7
 | --- | --- |
 | [Magic Missile](migration/Magic-Missile.pcm.json) | [Conditional random draws and tail ordering](migration/magic.md) |
 | [Rain Splash](migration/Rain-Splash.pcm.json) | [Interference, beads and rebound](migration/rain.md) |
-| [Hit Flash](migration/Hit-Flash-mask.pcm.json) | [Experimental RGB outputs and live actor requirements](migration/hit.md) |
+| [Hit Flash](migration/Hit-Flash-mask.pcm.json) | [Direct RGB outputs and live actor requirements](migration/hit.md) |
 
 These files stay outside the APK and verified totals. Keep each handoff with its editable project, supported settings, comparison command, first differing frame and next implementation step. The draft comparison command exits 1 for differences or timeline warnings and 2 for execution errors. A clean standalone comparison still requires transformed stage, export, navigation and device checks before promotion.

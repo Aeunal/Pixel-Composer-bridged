@@ -40,13 +40,13 @@ k = 1-(t-.158)/(.36-.158)`;
  const body=add('field_filter','White, red and recovery mask',[actorSurface],colors,timeline+`
 s = .299*red+.587*green+.114*blue
 alpha = opacity*(whiteFlash || redFlash || cooling)
-index = if(whiteFlash,7,clamp(round(2+s*5),2,6))
+shade = if(whiteFlash,7,clamp(round(2+s*5),2,6))
 recover(a,b) = floor(a+(floor(a+(b-a)*.55)-a)*k)
 `+[1,3,5].map((i,j)=>{
    const name=['Red','Green','Blue'][j],slot=name.toLowerCase();
    const channel=palette.map(c=>parseInt(c.slice(i,i+2),16));
    let tint='255';
-   for(let k=6;k>=2;k--)tint=`if(index==${k},${channel[k]},${tint})`;
+   for(let k=6;k>=2;k--)tint=`if(shade==${k},${channel[k]},${tint})`;
    return `out${name} = if(cooling,recover(round(${slot}*255),${channel[4]}),${tint})`;
  }).join('\n'));
  const edge=add('field_filter','Four-neighbor dithered outline',[actorSurface],colors,timeline+`

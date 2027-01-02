@@ -96,7 +96,7 @@
         "c7": "#ffffff"
       },
       "label": "White, red and recovery mask",
-      "field": "t = stepTime\nwhiteFlash = t<.058\nredFlash = t>=.058 && t<.125\nrimFlash = t>=.125 && t<.158\ncooling = t>=.158 && t<.36\nk = 1-(t-.158)/(.36-.158)\ns = .299*red+.587*green+.114*blue\nalpha = opacity*(whiteFlash || redFlash || cooling)\nindex = if(whiteFlash,7,clamp(round(2+s*5),2,6))\nrecover(a,b) = floor(a+(floor(a+(b-a)*.55)-a)*k)\noutRed = if(cooling,recover(round(red*255),212),if(index==2,106,if(index==3,160,if(index==4,212,if(index==5,255,if(index==6,255,255))))))\noutGreen = if(cooling,recover(round(green*255),42),if(index==2,16,if(index==3,24,if(index==4,42,if(index==5,90,if(index==6,154,255))))))\noutBlue = if(cooling,recover(round(blue*255),48),if(index==2,28,if(index==3,36,if(index==4,48,if(index==5,80,if(index==6,138,255))))))"
+      "field": "t = stepTime\nwhiteFlash = t<.058\nredFlash = t>=.058 && t<.125\nrimFlash = t>=.125 && t<.158\ncooling = t>=.158 && t<.36\nk = 1-(t-.158)/(.36-.158)\ns = .299*red+.587*green+.114*blue\nalpha = opacity*(whiteFlash || redFlash || cooling)\nshade = if(whiteFlash,7,clamp(round(2+s*5),2,6))\nrecover(a,b) = floor(a+(floor(a+(b-a)*.55)-a)*k)\noutRed = if(cooling,recover(round(red*255),212),if(shade==2,106,if(shade==3,160,if(shade==4,212,if(shade==5,255,if(shade==6,255,255))))))\noutGreen = if(cooling,recover(round(green*255),42),if(shade==2,16,if(shade==3,24,if(shade==4,42,if(shade==5,90,if(shade==6,154,255))))))\noutBlue = if(cooling,recover(round(blue*255),48),if(shade==2,28,if(shade==3,36,if(shade==4,48,if(shade==5,80,if(shade==6,138,255))))))"
     },
     {
       "id": 5,

@@ -110,3 +110,12 @@ test('local math fields clip around the origin and charge the full budget for an
   n.expressions={extentX:'frame',extentY:'frame'};
   a.throws(()=>F.validate(d,0),/budget/);
 });
+
+test('direct RGB fields clamp bytes and keep legacy palette locals',()=>{
+  const rgb='outRed = -1\noutGreen = 99\noutBlue = 270\nalpha = .5';
+  const pixel=source=>Array.from(E.render(field(source)).get(1).slice(0,4));
+  a.deepEqual(pixel(rgb),[0,99,255,128]);
+  a.deepEqual(pixel(rgb+'\nindex = 3'),pixel('index = 3\nalpha = .5'));
+  a.throws(()=>field('outRed = 1\noutBlue = 2'),/index/);
+  a.throws(()=>field(rgb+'\ncoatIndex = 2\ncoatAlpha = 1'),/undercoat/);
+});

@@ -31,7 +31,7 @@ const Fields=(()=>{
   const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
   const cache=new Map();
-  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. rngAt(seed,index), seedHash(seed), mixSeed(hash,salt), heartSdf(x,y), tileNoiseX(x,y,period,seed), exp, log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
+  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Omit index and set outRed, outGreen and outBlue (0..255) for direct RGB. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. rngAt(seed,index), seedHash(seed), mixSeed(hash,salt), heartSdf(x,y), tileNoiseX(x,y,period,seed), exp, log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
   function compile(source,domain){
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
     const key=domain?'particle:'+source:'field:'+source;
@@ -123,7 +123,13 @@ const Fields=(()=>{
       }catch(e){throw Error('Field line '+(lineNo+1)+' · '+e.message);}
     }
     if(domain&&!domain.outputs.some(k=>names.has(k)))throw Error('Set a particle output such as dx, dy or visible');
-    if(!domain&&!names.has('index'))throw Error('Field needs an output line for index = 0..7');
+    // Older scripts may use these names as intermediates. An explicit
+    // palette index always wins, even when all three names occur.
+    if(!domain&&!names.has('index')){
+      if(!['outRed','outGreen','outBlue'].every(k=>names.has(k)))
+        throw Error('Field needs an output line for index = 0..7 or all three RGB outputs');
+      if(names.has('coatIndex')&&names.has('coatAlpha'))throw Error('An undercoat requires a palette index');
+    }
     const program={initial:Float64Array.from(values),steps,index:names.get('index'),alpha:names.get('alpha'),
       signals:[...names].slice(inputCount),work:work+4,groups:[...groups].map(([name,g])=>({name,inputs:g.ports,output:'number'}))};
     if(cache.size>=32)cache.delete(cache.keys().next().value);
@@ -257,6 +263,10 @@ const Fields=(()=>{
         continue;
       }
       if(alpha<=0)continue;
+      if(pr.index===undefined){
+        out[i]=v[ports.outRed];out[i+1]=v[ports.outGreen];out[i+2]=v[ports.outBlue];out[i+3]=alpha*255;
+        continue;
+      }
       const t=Math.max(0,Math.min(7,v[pr.index])),k=Math.floor(t),a=pal[k],b=pal[Math.min(7,k+1)];
       for(let ch=0;ch<3;ch++)out[i+ch]=a[ch]+(b[ch]-a[ch])*(t-k);
       out[i+3]=alpha*255;
