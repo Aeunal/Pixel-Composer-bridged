@@ -1,0 +1,171 @@
+{
+  "total": 244,
+  "direct": 89,
+  "candidates": [
+    {
+      "id": "scifi/energy-core",
+      "layers": [
+        {
+          "entry": "draw",
+          "palette": "H"
+        },
+        {
+          "entry": "plinth",
+          "palette": "H"
+        }
+      ]
+    },
+    {
+      "id": "scifi/hologram",
+      "layers": [
+        {
+          "entry": "draw",
+          "palette": "H"
+        }
+      ]
+    },
+    {
+      "id": "projectiles/bullet-tracer",
+      "layers": [
+        {
+          "entry": "draw",
+          "palette": "F"
+        }
+      ]
+    },
+    {
+      "id": "projectiles/energy-disc",
+      "layers": [
+        {
+          "entry": "draw",
+          "palette": "C"
+        }
+      ]
+    },
+    {
+      "id": "projectiles/laser-bolt",
+      "layers": [
+        {
+          "entry": "draw",
+          "palette": "C"
+        }
+      ]
+    },
+    {
+      "id": "holy/sunburst",
+      "layers": [
+        {
+          "entry": "draw",
+          "palette": "C"
+        }
+      ]
+    },
+    {
+      "id": "weather/clouds",
+      "layers": [
+        {
+          "entry": "moon",
+          "palette": "C"
+        }
+      ]
+    }
+  ],
+  "blocked": {
+    "Expected one top-level shade call": [
+      "fire/brazier",
+      "fire/campfire",
+      "fire/fireball",
+      "fire/torch",
+      "water/bubbles",
+      "water/drip",
+      "water/fountain",
+      "water/waterfall",
+      "ice/ice-lance",
+      "lightning/tesla-coil",
+      "scifi/jetpack",
+      "scifi/teleporter-pad",
+      "scifi/tractor-beam",
+      "projectiles/rocket",
+      "arcane/portal",
+      "shadow/black-hole",
+      "shadow/eclipse",
+      "shadow/necro-skulls",
+      "shadow/soul-drain",
+      "shadow/void-orb",
+      "status/burning",
+      "status/cursed",
+      "status/frozen",
+      "status/poisoned",
+      "status/rage",
+      "weather/cherry-blossoms",
+      "weather/falling-leaves",
+      "pickups/loot-beam",
+      "pickups/power-star",
+      "critters/bird",
+      "critters/butterfly",
+      "critters/eyeball",
+      "critters/fish-school",
+      "critters/flying-skull",
+      "critters/frog",
+      "critters/ghost",
+      "critters/jellyfish",
+      "critters/slime",
+      "critters/snake"
+    ],
+    "Expected an exported draw function": [
+      "fire/flame-pillar",
+      "fire/meteor",
+      "explosions/barrel-explosion",
+      "explosions/cartoon-pow",
+      "explosions/grenade",
+      "explosions/nuke",
+      "explosions/plasma-explosion",
+      "explosions/small-explosion",
+      "explosions/smoke-bomb",
+      "water/geyser",
+      "water/splash",
+      "ice/icicle-fall",
+      "melee/hammer-smash",
+      "melee/sword-slash",
+      "impacts/blunt-hit",
+      "impacts/impact-frame",
+      "projectiles/homing-missile",
+      "spawn/egg-hatch",
+      "spawn/spawn-portal",
+      "spawn/summon-rise",
+      "holy/heal-aoe",
+      "holy/smite",
+      "shadow/curse",
+      "shadow/dark-explosion",
+      "shadow/grasping-hands",
+      "nature/acid-splash",
+      "nature/earth-spike",
+      "nature/spore-burst",
+      "ui/achievement",
+      "ui/coin-collect",
+      "ui/confetti",
+      "ui/crit-number",
+      "ui/exclamation",
+      "ui/health-bar-hit",
+      "ui/heart-lost",
+      "ui/level-up",
+      "ui/quest-complete",
+      "pickups/chest-open"
+    ],
+    "Unknown identifier cx": [
+      "water/water-orb"
+    ],
+    "Unsupported IfStatement": [
+      "water/whirlpool"
+    ],
+    "Unsupported ExpressionStatement": [
+      "lightning/plasma-ball"
+    ],
+    "Unsupported VariableDeclaration": [
+      "projectiles/plasma-shot"
+    ],
+    "Unsupported MemberExpression": [
+      "critters/wisp"
+    ]
+  }
+}

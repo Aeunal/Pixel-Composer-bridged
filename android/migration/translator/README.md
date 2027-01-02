@@ -1,34 +1,43 @@
-# Offline PixelFX shade translation
+# Offline PixelFX shade conversion
 
-This prototype parses JavaScript with Acorn 8 and emits editable Math Field assignments. It reads the original callback, not the hand-authored formula. No JavaScript or reference runtime is embedded in the field. The source effects and the generated examples retain the bundled PixelFX license and source notices, including Sprite Fusion credits in the original files.
+The compiler reads the original PixelFX JavaScript with Acorn 8 and emits editable Math Field assignments. The Android editor uses the generated formulas in four existing graph recipes. It needs neither Acorn nor the PixelFX player to render these fields. Previously saved documents retain their formulas.
 
-The harness supplies a target node, parameter bindings, palette layout, geometry, timing and all other graph layers from an existing recipe. Bullet Tracer uses stops 1–8 of its nine-color palette. This is a layer compiler. Running it on a completed recipe does not discover wiring, emit particle simulations or prove a new effect has migrated. Keep the generated projects separate from production. In particular Laser Bolt's optional hand-authored taper and pulse controls are constants in the original shader and are not recovered by translation.
+## Reproduce
 
-## Replay
-
-Run from the repository root with Node 24 and Acorn 8 installed. If Acorn is unavailable, the experimental fallback uses Node 24's bundled copy with the flag below. The stage test also uses @napi-rs/canvas.
+Run from the repository root with Node 24. Install Acorn 8 in the development environment, or use Node 24's bundled parser with the flag below. The optional stage checks require `@napi-rs/canvas`.
 
 ```sh
-set -e
-out=$(mktemp -d)
 node --expose-internals android/migration/translator/survey.cjs
-node --expose-internals android/migration/translator/check.cjs "$out"
-for effect in laser-bolt energy-disc bullet-tracer
-do
-  node android/tests/fx-stages.cjs android/assets --draft "projectiles/$effect" "$out/$effect.pcm.json"
-done
+node --expose-internals android/migration/translator/convert.cjs --stage
 ```
 
-The harness checks the generated node against the original isolated shader and the manual node at every frame. It also compares the assembled result with PixelFX on base, light, alpha and final, including six shuffled reads per configuration. Stage runs use the default settings in four modes with eight seeks each and compare GIF and sheet bytes.
+The default conversion run verifies the checked-in files. Append `--write` on a clean branch to regenerate the application formulas, subgraphs and examples. Review the resulting diff before committing. Generation writes files before all checks complete. The survey lists syntactic candidates and first rejection reasons in [survey.json](survey.json). Reviewing the palette, inputs and drawing order remains necessary. A candidate alone never enables a new app recipe.
 
-| Effect | Standalone frames across three configurations | Staged frames | Exports |
-| --- | ---: | ---: | --- |
-| Laser Bolt | 45/45 | 60/60 | Both exact |
-| Energy Disc | 45/45 | 60/60 | Both exact |
-| Bullet Tracer | 54/54 | 72/72 | Both exact |
+## Full graphs with a translated layer
 
-## Limits and next steps
+[Catalog bindings](catalog.cjs) map source options, palette indices and node IDs onto existing wiring. The remaining layers are hand-authored. The test compares each translated layer to the isolated original painter and to the [pre-conversion formulas](manual.json). It then compares all four output passes of the complete graph to PixelFX, including six shuffled reads per configuration. Stage runs cover normal, mirrored, rotated and transparent layers, including 125% scale, 32 shuffled reads per effect and byte comparisons of both exports.
 
-The survey finds direct textual shade calls in 89 of 244 effect files. Three pass the current compiler. The first rejection was a missing exported draw function for 38 files, a different number or placement of top-level calls for 40, a different callback shape for six, and an unsupported binding or declaration for two. Indirect helper calls are outside this count.
+| Graph | Translated field | Standalone frames, three settings | Staged frames | GIF and sheet |
+| --- | --- | ---: | ---: | --- |
+| [Laser Bolt](../../examples/Laser-Bolt.pcm.json) | Tapered plasma | 45/45 | 60/60 | Exact |
+| [Energy Disc](../../examples/Energy-Disc.pcm.json) | Hooked teeth and hub | 45/45 | 60/60 | Exact |
+| [Bullet Tracer](../../examples/Bullet-Tracer.pcm.json) | Banded heat | 54/54 | 72/72 | Exact |
+| [Sunburst](../../examples/Sunburst.pcm.json) | Five-fold corona | 360/360 | 480/480 | Exact |
 
-Only use this on reviewed source. It assumes pure numeric expressions, a single palette, a local axis-aligned box and the PixelFX conventions for time, random functions, white and noise. JavaScript branch expressions become eager field operations. Numeric exceptional values, mutable state, shadowing, side effects and arbitrary JavaScript semantics are not supported. Compilation alone is insufficient. The next useful targets are helper extraction, output records for color and lighting, and shared particle birth rules. Keep unsupported layers on their existing path.
+Bullet Tracer uses stops 1–8 of its nine-color palette. Laser Bolt's taper width, pulse rate and wave amplitude and Sunburst's ring and core controls remain editable. [Guard tests](guards.cjs) compare non-default edits to the previous formulas.
+
+## Partial projects
+
+These are reusable static parts. They do not replace their animated source effects. The test renders each static graph once per configuration and compares it against the selected original shade calls on every source frame. It checks the source bounds and invocation order.
+
+| Project | Included | Missing | Isolated comparisons |
+| --- | --- | --- | ---: |
+| [Clouds](clouds-moon.pcm.json) | Moon and lunar seas | Moving clouds, silver edges and halos | 1,080 |
+| [Hologram](hologram-metal.pcm.json) | Projector housing | Lens, projection, glitches and lights | 360 |
+| [Energy Core](energy-core-metal.pcm.json) | Plinth and emitter cap | Plasma, cage, rings, arcs and lighting | 216 |
+
+## Coverage and limits
+
+Of 244 files, 89 contain direct shade calls. The scan identified eight supported layers in seven effects. The other 82 direct users need more work. Files that invoke shaders only through imported helpers are outside this count.
+
+The compiler targets reviewed numeric expressions and simple returns or terminal color writes in a single top-level shade call per named function. It assumes PixelFX clock, palette and noise conventions. It does not implement arbitrary JavaScript semantics. Eager numeric evaluation, exceptional values, mutable captures, conditional spawns, overlapping writes and lighting need independent review. Never register a partial effect. Source credit and license details are in the bundled [PixelFX notices](../../assets/pixelfx/NOTICE.md) and original effect source headers.

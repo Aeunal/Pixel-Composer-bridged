@@ -50,3 +50,7 @@ Run `node android/tests/fx-draft.cjs --audit holy/halo android/examples/Halo.pcm
 ### Mirrored layers
 
 Damage Number shadows and Sleep motes matched standalone and failed mirrored frame 0. For dithering applied by the source painter, use `bayer(screenX,py)` in fields and `screenDither: true` for particle plots and paint. Leave object-local patterns in local coordinates. Run the isolated stage command in [Sleep](sleep.md) before registering a front layer. It excludes the actor and background and tests the draft's own palette.
+
+### Compiler regression fixtures
+
+Do not use the live recipe as its own expected value after replacing a formula. Freeze the earlier field, isolate the original painter call and compare both with the generated output. Filter by bounds when a helper draws extra shapes, as in Sunburst. Check source constants exposed as mobile controls separately. The [converter](translator/README.md) includes these checks.

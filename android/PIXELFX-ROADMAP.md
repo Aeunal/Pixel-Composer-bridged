@@ -150,6 +150,6 @@ These files stay outside the APK and verified totals. Keep each handoff with its
 
 Round 1 produced three editable drafts. [Damage Number](migration/damage-number.md) and [Sleep](migration/sleep.md) passed isolated transformed playback. [Blinds](migration/blinds.md) still needs accurate slat boundaries and dust. All remain outside the verified library.
 
-### Automatic translation experiment
+### Offline shade conversion
 
-The [offline shade compiler](migration/translator/README.md) reproduced three previously hand-built layers across 144 standalone frames and 192 staged frames. Other nodes and wiring came from the existing recipes. No verified totals changed. Run the survey before expanding syntax support, and retain isolated layer comparisons so opaque foreground pixels cannot hide errors.
+The [compiler and validation guide](migration/translator/README.md) covers eight converted layers in seven effects. Four existing recipes now use generated fields and matched 504 standalone and 672 staged frames. Clouds, Hologram and Energy Core have partial projects only. Keep the verified total unchanged until complete new recipes pass the integration checks.

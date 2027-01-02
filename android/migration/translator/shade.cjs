@@ -152,3 +152,7 @@ function translate(source,{inputs={},palette='C',offset=0,white=7,entry='draw',c
   return field;
 }
 module.exports=translate;
+module.exports.entries=source=>acorn.parse(source,{ecmaVersion:2022,sourceType:'module'}).body
+  .map(n=>n.declaration||n)
+  .filter(n=>n.type==='FunctionDeclaration'&&n.body.body.some(s=>s.expression?.callee?.property?.name==='shade'))
+  .map(n=>n.id.name);
