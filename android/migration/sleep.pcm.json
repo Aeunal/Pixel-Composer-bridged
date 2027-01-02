@@ -1,0 +1,1196 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Sleep · Dream letters",
+  "width": 60,
+  "height": 82,
+  "output": 52,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 26,
+        "originY": 74,
+        "size": 40,
+        "width": 34,
+        "rate": -38,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#26171f",
+        "c1": "#2a2b33",
+        "c2": "#0e0c14",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 7,
+        "extentY": 40
+      },
+      "label": "Closed stock-actor eyelids",
+      "field": "xx = floor(x)\nyy = floor(y)-rate\nalpha = (yy==2 && xx>=0 && xx<=4 && xx%2==0) || ((yy==3 || yy==4) && (xx==1 || xx==3))\nindex = if(yy<=3,0,if(xx==1,1,2))",
+      "expressions": {
+        "rate": "headY"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 26,
+        "y": 74,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Breathing glow · spawn",
+      "expressions": {
+        "seed": "sleepSeed"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Breathing glow · path",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\ndy = size+10\nglow = .1+.1*(.5+.5*sin(ph*tau*2))\nindex = 0",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#a9b8f0",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 24,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Breathing glow",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 5,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 26,
+        "y": 74,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Dream light · spawn",
+      "expressions": {
+        "seed": "sleepSeed+6"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Dream light · path",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nschedule = mixSeed(mixSeed(seedHash(seed),id),911)\nage0 = ((t-rngAt(schedule,0)*period)%period+period)%period\nu0 = age0/period\ndx = -12+24*(.3+(1.1-.3)*r0)+sin(u0*tau+r1*tau)*3\ndy = size+(-6+14*r2)-u0*10\nscale = (3+2*r3)*(.8+.4*u0)*2.4/8\nglow = .1*sin(pi*u0)\nindex = 0",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#a9b8f0",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Dream light",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 14,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 26,
+        "y": 74,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Dream mote births",
+      "expressions": {
+        "seed": "sleepSeed+4"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Upward drift and sparkle timing",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nschedule = mixSeed(mixSeed(seedHash(seed),id),911)\nage0 = ((t-rngAt(schedule,0)*period)%period+period)%period\nlife0 = 1.2+.8*rngAt(schedule,1)\nu0 = age0/life0\nxx = -12+24*(.4+(1.1-.4)*r0)+sin(age0*2+r1*tau)*2\nyy = size+10*r2-age0*(10+8*r3)\ntw = sin(pi*u0)*(.6+.4*sin(age0*9+r4*tau))\nstar = tw>.7 && r5<.4\nalive = age0<life0 && tw>=.15\nvisible = alive\ndx = xx\ndy = yy\nspeedX = tw\nspeedY = star\nvelocity = if(star,6,1)",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#a9b8f0",
+        "c1": "#dfe6ff",
+        "c2": "#ffffff",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Dream mote pixels",
+      "field": "i = round(progress*count)\nspoke = i>0 && i<5\ndx = if(spoke,(i==1)-(i==2),0)\ndy = if(spoke,(i==3)-(i==4),0)\nalpha = if(spoke || i==5,1,vx*1.3)\nindex = if(spoke,0,if(vx>.6 || i==5,2,1))",
+      "screenDither": true
+    },
+    {
+      "id": 11,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 14,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 26,
+        "y": 74,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Dream mote sparkle light · spawn",
+      "expressions": {
+        "seed": "sleepSeed+4"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Dream mote sparkle light · path",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nschedule = mixSeed(mixSeed(seedHash(seed),id),911)\nage0 = ((t-rngAt(schedule,0)*period)%period+period)%period\nlife0 = 1.2+.8*rngAt(schedule,1)\nu0 = age0/life0\nxx = -12+24*(.4+(1.1-.4)*r0)+sin(age0*2+r1*tau)*2\nyy = size+10*r2-age0*(10+8*r3)\ntw = sin(pi*u0)*(.6+.4*sin(age0*9+r4*tau))\nstar = tw>.7 && r5<.4\nalive = age0<life0 && tw>=.15\nvisible = alive && star\ndx = xx\ndy = yy\nglow = .3*tw\nindex = 0",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#dfe6ff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 6,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Dream mote sparkle light",
+      "screenDither": true
+    },
+    {
+      "id": 14,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 26,
+        "y": 74,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Oldest Z first",
+      "expressions": {
+        "seed": "sleepSeed"
+      }
+    },
+    {
+      "id": 15,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Eyes and dream motes"
+    },
+    {
+      "id": 16,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        15,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Eyes and dream motes"
+    },
+    {
+      "id": 17,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        16,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Eyes and dream motes"
+    },
+    {
+      "id": 18,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        17,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Eyes and dream motes"
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z flight 1",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nageOf(i0) = ((t-i0*period/3)%period+period)%period/period\na0 = ageOf(0)\na1 = ageOf(1)\na2 = ageOf(2)\nfirst = if(a0>=a1 && a0>=a2,0,if(a1>=a2,1,2))\nj0 = (first+id)%3\nu0 = ageOf(j0)\nxAt(u) = -12+24*.78+13*if(j0%2,1,.6)*u+2.5*sin(tau*1.1*u+j0*2.1)\nyAt(u) = size+7-32*(1-pow(1-u,1.35))\nsz(u) = (u>=.18)+(u>=.42)+(u>=.68)\nvisible = id==0\ndx = xAt(u0)\ndy = yAt(u0)\nspeedX = u0\nspeedY = j0\nendX = size\nvelocity = if(u0>.9,7,173)",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        19,
+        18
+      ],
+      "p": {
+        "samples": 173,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Trail and popping motes 1",
+      "field": "i = round(progress*count)\npop = vx>.9\nj = 2*i+1\nu0 = vx-j*.025\na = i/7*tau+vy\nk = (vx-.9)/.1\nd = 3+6*sqrt(max(0,k))\nxx = -12+24*.78+13*if(vy%2,1,.6)*u0+2.5*sin(tau*1.1*u0+vy*2.1)\nyy = endDx+7-32*(1-pow(1-u0,1.35))\nzsize = (u0>=.18)+(u0>=.42)+(u0>=.68)\nvisible = pop || i<3 && u0>=.05\ndx = if(pop,cos(a)*d,xx-1-x)\ndy = if(pop,sin(a)*d*.8,yy+4+zsize-y)\nalpha = if(pop,1.2-k,(1-j/7)*.9)\nindex = if(pop,5-i%2,3)",
+      "screenDither": true
+    },
+    {
+      "id": 21,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 1 · flight 1",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==0\nvelocity = 170"
+    },
+    {
+      "id": 22,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        21,
+        20
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 1 · size 1",
+      "field": "inkRow(iy) = if(iy==0,31,if(iy==1,8,if(iy==2,4,if(iy==3,2,if(iy==4,31,0)))))\nink(ix,iy) = ix>=-2 && ix<3 && floor(inkRow(iy+2)/pow(2,ix+2))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-0,round(x)+gx+.5-x)\ndy = if(extra,-2-0*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 23,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 2 · flight 1",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==1\nvelocity = 170"
+    },
+    {
+      "id": 24,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        23,
+        22
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 1 · size 2",
+      "field": "inkRow(iy) = if(iy==0,127,if(iy==1,32,if(iy==2,16,if(iy==3,8,if(iy==4,4,if(iy==5,2,if(iy==6,127,0)))))))\nink(ix,iy) = ix>=-3 && ix<4 && floor(inkRow(iy+3)/pow(2,ix+3))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-1,round(x)+gx+.5-x)\ndy = if(extra,-2-1*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 25,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 3 · flight 1",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==2\nvelocity = 170"
+    },
+    {
+      "id": 26,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        25,
+        24
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 1 · size 3",
+      "field": "inkRow(iy) = if(iy==0,254,if(iy==1,511,if(iy==2,192,if(iy==3,96,if(iy==4,48,if(iy==5,24,if(iy==6,12,if(iy==7,511,if(iy==8,254,0)))))))))\nink(ix,iy) = ix>=-4 && ix<5 && floor(inkRow(iy+4)/pow(2,ix+4))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-2,round(x)+gx+.5-x)\ndy = if(extra,-2-2*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 27,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 4 · flight 1",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==3\nvelocity = 170"
+    },
+    {
+      "id": 28,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        27,
+        26
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 1 · size 4",
+      "field": "inkRow(iy) = if(iy==0,1022,if(iy==1,2047,if(iy==2,896,if(iy==3,448,if(iy==4,224,if(iy==5,112,if(iy==6,56,if(iy==7,28,if(iy==8,14,if(iy==9,2047,if(iy==10,1022,0)))))))))))\nink(ix,iy) = ix>=-5 && ix<6 && floor(inkRow(iy+5)/pow(2,ix+5))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-3,round(x)+gx+.5-x)\ndy = if(extra,-2-3*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 29,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z flight 2",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nageOf(i0) = ((t-i0*period/3)%period+period)%period/period\na0 = ageOf(0)\na1 = ageOf(1)\na2 = ageOf(2)\nfirst = if(a0>=a1 && a0>=a2,0,if(a1>=a2,1,2))\nj0 = (first+id)%3\nu0 = ageOf(j0)\nxAt(u) = -12+24*.78+13*if(j0%2,1,.6)*u+2.5*sin(tau*1.1*u+j0*2.1)\nyAt(u) = size+7-32*(1-pow(1-u,1.35))\nsz(u) = (u>=.18)+(u>=.42)+(u>=.68)\nvisible = id==1\ndx = xAt(u0)\ndy = yAt(u0)\nspeedX = u0\nspeedY = j0\nendX = size\nvelocity = if(u0>.9,7,173)",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 30,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        29,
+        28
+      ],
+      "p": {
+        "samples": 173,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Trail and popping motes 2",
+      "field": "i = round(progress*count)\npop = vx>.9\nj = 2*i+1\nu0 = vx-j*.025\na = i/7*tau+vy\nk = (vx-.9)/.1\nd = 3+6*sqrt(max(0,k))\nxx = -12+24*.78+13*if(vy%2,1,.6)*u0+2.5*sin(tau*1.1*u0+vy*2.1)\nyy = endDx+7-32*(1-pow(1-u0,1.35))\nzsize = (u0>=.18)+(u0>=.42)+(u0>=.68)\nvisible = pop || i<3 && u0>=.05\ndx = if(pop,cos(a)*d,xx-1-x)\ndy = if(pop,sin(a)*d*.8,yy+4+zsize-y)\nalpha = if(pop,1.2-k,(1-j/7)*.9)\nindex = if(pop,5-i%2,3)",
+      "screenDither": true
+    },
+    {
+      "id": 31,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 1 · flight 2",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==0\nvelocity = 170"
+    },
+    {
+      "id": 32,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        31,
+        30
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 2 · size 1",
+      "field": "inkRow(iy) = if(iy==0,31,if(iy==1,8,if(iy==2,4,if(iy==3,2,if(iy==4,31,0)))))\nink(ix,iy) = ix>=-2 && ix<3 && floor(inkRow(iy+2)/pow(2,ix+2))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-0,round(x)+gx+.5-x)\ndy = if(extra,-2-0*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 33,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 2 · flight 2",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==1\nvelocity = 170"
+    },
+    {
+      "id": 34,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        33,
+        32
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 2 · size 2",
+      "field": "inkRow(iy) = if(iy==0,127,if(iy==1,32,if(iy==2,16,if(iy==3,8,if(iy==4,4,if(iy==5,2,if(iy==6,127,0)))))))\nink(ix,iy) = ix>=-3 && ix<4 && floor(inkRow(iy+3)/pow(2,ix+3))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-1,round(x)+gx+.5-x)\ndy = if(extra,-2-1*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 35,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 3 · flight 2",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==2\nvelocity = 170"
+    },
+    {
+      "id": 36,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        35,
+        34
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 2 · size 3",
+      "field": "inkRow(iy) = if(iy==0,254,if(iy==1,511,if(iy==2,192,if(iy==3,96,if(iy==4,48,if(iy==5,24,if(iy==6,12,if(iy==7,511,if(iy==8,254,0)))))))))\nink(ix,iy) = ix>=-4 && ix<5 && floor(inkRow(iy+4)/pow(2,ix+4))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-2,round(x)+gx+.5-x)\ndy = if(extra,-2-2*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 37,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 4 · flight 2",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==3\nvelocity = 170"
+    },
+    {
+      "id": 38,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        37,
+        36
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 2 · size 4",
+      "field": "inkRow(iy) = if(iy==0,1022,if(iy==1,2047,if(iy==2,896,if(iy==3,448,if(iy==4,224,if(iy==5,112,if(iy==6,56,if(iy==7,28,if(iy==8,14,if(iy==9,2047,if(iy==10,1022,0)))))))))))\nink(ix,iy) = ix>=-5 && ix<6 && floor(inkRow(iy+5)/pow(2,ix+5))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-3,round(x)+gx+.5-x)\ndy = if(extra,-2-3*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 39,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z flight 3",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nageOf(i0) = ((t-i0*period/3)%period+period)%period/period\na0 = ageOf(0)\na1 = ageOf(1)\na2 = ageOf(2)\nfirst = if(a0>=a1 && a0>=a2,0,if(a1>=a2,1,2))\nj0 = (first+id)%3\nu0 = ageOf(j0)\nxAt(u) = -12+24*.78+13*if(j0%2,1,.6)*u+2.5*sin(tau*1.1*u+j0*2.1)\nyAt(u) = size+7-32*(1-pow(1-u,1.35))\nsz(u) = (u>=.18)+(u>=.42)+(u>=.68)\nvisible = id==2\ndx = xAt(u0)\ndy = yAt(u0)\nspeedX = u0\nspeedY = j0\nendX = size\nvelocity = if(u0>.9,7,173)",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 40,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        39,
+        38
+      ],
+      "p": {
+        "samples": 173,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Trail and popping motes 3",
+      "field": "i = round(progress*count)\npop = vx>.9\nj = 2*i+1\nu0 = vx-j*.025\na = i/7*tau+vy\nk = (vx-.9)/.1\nd = 3+6*sqrt(max(0,k))\nxx = -12+24*.78+13*if(vy%2,1,.6)*u0+2.5*sin(tau*1.1*u0+vy*2.1)\nyy = endDx+7-32*(1-pow(1-u0,1.35))\nzsize = (u0>=.18)+(u0>=.42)+(u0>=.68)\nvisible = pop || i<3 && u0>=.05\ndx = if(pop,cos(a)*d,xx-1-x)\ndy = if(pop,sin(a)*d*.8,yy+4+zsize-y)\nalpha = if(pop,1.2-k,(1-j/7)*.9)\nindex = if(pop,5-i%2,3)",
+      "screenDither": true
+    },
+    {
+      "id": 41,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 1 · flight 3",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==0\nvelocity = 170"
+    },
+    {
+      "id": 42,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        41,
+        40
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 3 · size 1",
+      "field": "inkRow(iy) = if(iy==0,31,if(iy==1,8,if(iy==2,4,if(iy==3,2,if(iy==4,31,0)))))\nink(ix,iy) = ix>=-2 && ix<3 && floor(inkRow(iy+2)/pow(2,ix+2))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-0,round(x)+gx+.5-x)\ndy = if(extra,-2-0*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 43,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 2 · flight 3",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==1\nvelocity = 170"
+    },
+    {
+      "id": 44,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        43,
+        42
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 3 · size 2",
+      "field": "inkRow(iy) = if(iy==0,127,if(iy==1,32,if(iy==2,16,if(iy==3,8,if(iy==4,4,if(iy==5,2,if(iy==6,127,0)))))))\nink(ix,iy) = ix>=-3 && ix<4 && floor(inkRow(iy+3)/pow(2,ix+3))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-1,round(x)+gx+.5-x)\ndy = if(extra,-2-1*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 45,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 3 · flight 3",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==2\nvelocity = 170"
+    },
+    {
+      "id": 46,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        45,
+        44
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 3 · size 3",
+      "field": "inkRow(iy) = if(iy==0,254,if(iy==1,511,if(iy==2,192,if(iy==3,96,if(iy==4,48,if(iy==5,24,if(iy==6,12,if(iy==7,511,if(iy==8,254,0)))))))))\nink(ix,iy) = ix>=-4 && ix<5 && floor(inkRow(iy+4)/pow(2,ix+4))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-2,round(x)+gx+.5-x)\ndy = if(extra,-2-2*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 47,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Z size 4 · flight 3",
+      "field": "zsize = (vx>=.18)+(vx>=.42)+(vx>=.68)\nvisible = vx<=.9 && zsize==3\nvelocity = 170"
+    },
+    {
+      "id": 48,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        47,
+        46
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#1a1636",
+        "c1": "#3c3a7a",
+        "c2": "#6f78c8",
+        "c3": "#a9b8f0",
+        "c4": "#dfe6ff",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Shaded Z 3 · size 4",
+      "field": "inkRow(iy) = if(iy==0,1022,if(iy==1,2047,if(iy==2,896,if(iy==3,448,if(iy==4,224,if(iy==5,112,if(iy==6,56,if(iy==7,28,if(iy==8,14,if(iy==9,2047,if(iy==10,1022,0)))))))))))\nink(ix,iy) = ix>=-5 && ix<6 && floor(inkRow(iy+5)/pow(2,ix+5))%2==1\ni = round(progress*count)\ngx = i%13-6\ngy = floor(i/13)-6\n\ninside = ink(gx,gy)\ntop = ink(gx,gy-1)\nleft = ink(gx-1,gy)\nbottom = ink(gx,gy+1)\nright = ink(gx+1,gy)\ncovered = inside || top || left || bottom || right\ntone = if(inside,if(top==0 || left==0,3,if(bottom==0 || right==0,1,2)),0)\nextra = i==169\nold = vx>.78\nvisible = if(extra,old==0,covered)\ndx = if(extra,-2-3,round(x)+gx+.5-x)\ndy = if(extra,-2-3*.8,round(y)+gy+.5-y)\nalpha = if(extra,1,min(1,vx/.06))\nindex = if(extra,5,tone+1-old)",
+      "screenDither": true
+    },
+    {
+      "id": 49,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 26,
+        "y": 74,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Letter halos and pop light · spawn",
+      "expressions": {
+        "seed": "sleepSeed"
+      }
+    },
+    {
+      "id": 50,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        49
+      ],
+      "p": {
+        "size": -38,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Letter halos and pop light · path",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nageOf(i0) = ((t-i0*period/3)%period+period)%period/period\na0 = ageOf(0)\na1 = ageOf(1)\na2 = ageOf(2)\nfirst = if(a0>=a1 && a0>=a2,0,if(a1>=a2,1,2))\nj0 = (first+id)%3\nu0 = ageOf(j0)\nxAt(u) = -12+24*.78+13*if(j0%2,1,.6)*u+2.5*sin(tau*1.1*u+j0*2.1)\nyAt(u) = size+7-32*(1-pow(1-u,1.35))\nsz(u) = (u>=.18)+(u>=.42)+(u>=.68)\nk = (u0-.9)/.1\nzsize = sz(u0)\ndx = xAt(u0)\ndy = yAt(u0)\nscale = if(u0>.9,10,7+zsize*3)/8\nglow = if(u0>.9,.25*(1-k),if(u0>.78,.12,.26)*min(1,u0/.06))\nindex = 0",
+      "expressions": {
+        "size": "headY"
+      }
+    },
+    {
+      "id": 51,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        50
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#a9b8f0",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Letter halos and pop light",
+      "screenDither": true
+    },
+    {
+      "id": 52,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        48,
+        51
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Eyes, dream motes and rising Zs"
+    }
+  ],
+  "frames": 72,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "sleepSeed": [
+      3
+    ],
+    "headY": [
+      -38
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 26,
+      "y": 74
+    }
+  ]
+}

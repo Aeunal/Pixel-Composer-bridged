@@ -1,0 +1,550 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Blinds · Tilting slats",
+  "width": 320,
+  "height": 180,
+  "output": 26,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 180,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 0,
+        "y": 0,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Slat rows",
+      "expressions": {
+        "seed": "seed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Slat bevels and tilt geometry",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nj = id\ni0 = min(11,floor(j/15))\nth = angle(i0)\nh0 = max(1,16*abs(sin(th)))\nlo = max(0,ceil((i0+.5)*15-h0/2-.5))\nhi = min(179,floor((i0+.5)*15+h0/2-.5))\nlit = if(th>pi/2,0,cos(th))\nr = j-lo\nf = lit*(1-r/max(1,hi-lo)*.8)\nk = min(clamp(t/.08,0,1),1-clamp((t-1.72)/.22,0,1))\nedge = round((i0+.5)*15-.5)\nalpha = if(h0<2.5,k>0 && (j==edge || h0>=1.5 && j==edge+1),j>=lo && j<=hi)\nindex = if(h0<2.5,if(j==edge,if(k>.66,6,if(k>.33,4,2)),if(k>.5,3,1)),if(r==0,if(lit>.55,7,if(lit>.3,6,if(lit>.12,4,0))),if(r==1,if(lit>.45,5,if(lit>.2,3,0)),if(j==hi,0,if(f>.55,3,if(f>.35,2,if(f>.15,1,0)))))))\ndy = id"
+    },
+    {
+      "id": 3,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "samples": 320,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#0b0a10",
+        "c1": "#33241a",
+        "c2": "#5a4030",
+        "c3": "#8a6848",
+        "c4": "#c09a6a",
+        "c5": "#e8cc98",
+        "c6": "#fff0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Slat bevels and tilt",
+      "field": "dx = round(progress*count)*1",
+      "screenDither": true
+    },
+    {
+      "id": 4,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Light on alternating rim pixels geometry",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nj = id\ni0 = min(11,floor(j/15))\nth = angle(i0)\nh0 = max(1,16*abs(sin(th)))\nlit = if(th>pi/2,0,cos(th))\nk = min(clamp(t/.08,0,1),1-clamp((t-1.72)/.22,0,1))\nedge = round((i0+.5)*15-.5)\nalpha = 0\nindex = 0\n\nglow = if(1,if(h0<2.5,if(j==edge,.18*k,0),if(j==max(0,ceil((i0+.5)*15-h0/2-.5)) && lit>.12,.35*lit,0)),0)\ndy = id"
+    },
+    {
+      "id": 5,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "samples": 160,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#e8cc98",
+        "c0": "#0b0a10",
+        "c1": "#33241a",
+        "c2": "#5a4030",
+        "c3": "#8a6848",
+        "c4": "#c09a6a",
+        "c5": "#e8cc98",
+        "c6": "#fff0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Light on alternating rim pixels",
+      "field": "dx = round(progress*count)*2\nglow = 1",
+      "screenDither": true
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Warm gap light geometry",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nj = id\ncandidate = min(11,floor(y/15))\ni = if(j>y1(candidate),candidate,max(0,candidate-1))\nth = angle(i)\nh0 = max(1,16*abs(sin(th)))\ngap = 15-h0\ngy = floor((i+.5)*15+h0/2-.5)+1\nk = (.2+.45*pow(1-gap/15,1.5))*min(1,th/.4)\nkk = k*(1-abs((j-gy+.5)/gap-.5)*1.2)\non = h0>=2.5 && gap>.5 && th>.12 && th<=pi/2 && j>=gy && j<gy+ceil(gap) && kk>.01\nindex = 0\nalpha = 0\n\nglow = if(on,kk,0)\ndy = id"
+    },
+    {
+      "id": 7,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "samples": 320,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fff0cc",
+        "c0": "#0b0a10",
+        "c1": "#33241a",
+        "c2": "#5a4030",
+        "c3": "#8a6848",
+        "c4": "#c09a6a",
+        "c5": "#e8cc98",
+        "c6": "#fff0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Warm gap light",
+      "field": "dx = round(progress*count)*1\nglow = 1",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Amber gap light geometry",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nj = id\ncandidate = min(11,floor(y/15))\ni = if(j>y1(candidate),candidate,max(0,candidate-1))\nth = angle(i)\nh0 = max(1,16*abs(sin(th)))\ngap = 15-h0\ngy = floor((i+.5)*15+h0/2-.5)+1\nk = (.2+.45*pow(1-gap/15,1.5))*min(1,th/.4)\nkk = k*(1-abs((j-gy+.5)/gap-.5)*1.2)\non = h0>=2.5 && gap>.5 && th>.12 && th<=pi/2 && j>=gy && j<gy+ceil(gap) && kk>.01\nindex = 0\nalpha = 0\n\nglow = if(on,kk*.5,0)\ndy = id"
+    },
+    {
+      "id": 9,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "samples": 320,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#c09a6a",
+        "c0": "#0b0a10",
+        "c1": "#33241a",
+        "c2": "#5a4030",
+        "c3": "#8a6848",
+        "c4": "#c09a6a",
+        "c5": "#e8cc98",
+        "c6": "#fff0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Amber gap light",
+      "field": "dx = round(progress*count)*1\nglow = 1",
+      "screenDither": true
+    },
+    {
+      "id": 10,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 206,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 0,
+        "y": 0,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Dust simulation ticks",
+      "expressions": {
+        "seed": "seed"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Aperture dust births",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nbirth = (id+1)/120\nturnAt = if(birth<1.02,back(clamp((birth-.08-floor(r1*12)*.038)/.42,0,1)),1-cb(clamp((birth-1.02-floor(r1*12)*.03)/.4,0,1)))*pi/2\nage0 = t-birth+1/120\nk = 1-age0/min(.5+.5*r6,1.95-birth)\ndx = 320*r2+(-8+16*r4)*age0\ndy = (floor(r1*12)+1)*15-2+4*r3-(2+6*r5)*age0\nvisible = r0<.8 && turnAt>.2 && turnAt<1.45 && age0>0 && k>0\nglow = k\nindex = k>.5\n"
+    },
+    {
+      "id": 12,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "samples": 1,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fff0cc",
+        "c0": "#e8cc98",
+        "c1": "#ffffff",
+        "c2": "#5a4030",
+        "c3": "#8a6848",
+        "c4": "#c09a6a",
+        "c5": "#e8cc98",
+        "c6": "#fff0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Dust clipped to the slat gaps",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nj = floor(y)\ni0 = min(11,floor(j/15))\nth = angle(i0)\nh0 = max(1,16*abs(sin(th)))\nlo = ceil((i0+.5)*15-h0/2-.5)\nhi = floor((i0+.5)*15+h0/2-.5)\nvisible = j<lo || j>hi\ndx = 0\ndy = 0\nglow = .4\n",
+      "screenDither": true
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 12,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 0,
+        "y": 0,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Turning glints",
+      "expressions": {
+        "seed": "seed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Glint positions and reach",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nth = angle(id)\nu0 = if(t<1.02,close(id),open(id))\ngx = 320*if(t<1.02,u0,1-u0)\ngy = max(0,y0(id))\nl = 6*sin(pi*u0)\nturn = u0*3\nopacity0 = 1\nshow = th<=pi/2 && cos(th)>.3 && u0>.05 && u0<.95 && ht(id)>=2.5\ndx = gx\ndy = gy\nvisible = show && l>=.8\nvelocity = 8*(3*(floor(2*l)+1))+1"
+    },
+    {
+      "id": 15,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#ffffff",
+        "c1": "#fff0cc",
+        "c2": "#e8cc98",
+        "c3": "#8a6848",
+        "c4": "#c09a6a",
+        "c5": "#e8cc98",
+        "c6": "#fff0cc",
+        "c7": "#ffffff"
+      },
+      "label": "Eight tapered glint rays",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nth = angle(id)\nu0 = if(t<1.02,close(id),open(id))\ngx = 320*if(t<1.02,u0,1-u0)\ngy = max(0,y0(id))\nl = 6*sin(pi*u0)\nturn = u0*3\nopacity0 = 1\nshow = th<=pi/2 && cos(th)>.3 && u0>.05 && u0<.95 && ht(id)>=2.5\nj = round(progress*count)\nspan = (count-1)/8\ni = floor(j/span)\nd = floor((j%span)/3)*.5\nside = j%3\na = turn+(i*tau)/8\ndiag = i%2\nlen = if(diag,l*.42,l)\nrayU = d/len\nvisible = i==8 || d<=len && (side==0 || diag==0 && rayU<.22 && l>4)\ndx = if(i==8,0,cos(a)*d+if(side==0,0,sin(a)*if(side==1,-1,1)))\ndy = if(i==8,0,sin(a)*d+if(side==0,0,cos(a)*if(side==1,1,-1)))\nindex = if(i==8,0,if(side,1,if(diag,if(rayU<.5,1,2),if(rayU<.3,0,if(rayU<.65,1,2)))))\nalpha = opacity0*if(i==8 || side || rayU<.7,1,1-(rayU-.7)/.35)",
+      "screenDither": true
+    },
+    {
+      "id": 16,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Glint glow profile 0",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nth = angle(id)\nu0 = if(t<1.02,close(id),open(id))\ngx = 320*if(t<1.02,u0,1-u0)\ngy = max(0,y0(id))\nl = 6*sin(pi*u0)\nturn = u0*3\nopacity0 = 1\nshow = th<=pi/2 && cos(th)>.3 && u0>.05 && u0<.95 && ht(id)>=2.5\ndx = gx\ndy = gy\nvisible = show && l>=.8\nscale = (4+l*1.4)/32\nglow = opacity0*0.5\nindex = 0"
+    },
+    {
+      "id": 17,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#fff0cc",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 32,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Glint glow 0"
+    },
+    {
+      "id": 18,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Glint glow profile 1",
+      "field": "t = stepTime\ncb(u0) = if(u0<.5,4*u0*u0*u0,1-pow(-2*u0+2,3)/2)\nclose(i) = clamp((t-.08-i*.038)/.42,0,1)\nopen(i) = clamp((t-1.02-i*.03)/.4,0,1)\nback(u0) = if(u0<=0,0,if(u0>=1,1,1+2.6*pow(u0-1,3)+1.6*pow(u0-1,2)))\nangle(i) = pi/2*if(t<1.02,back(close(i)),1-cb(open(i)))\nht(i) = max(1,16*abs(sin(angle(i))))\ny0(i) = ceil((i+.5)*15-ht(i)/2-.5)\ny1(i) = floor((i+.5)*15+ht(i)/2-.5)\n\nth = angle(id)\nu0 = if(t<1.02,close(id),open(id))\ngx = 320*if(t<1.02,u0,1-u0)\ngy = max(0,y0(id))\nl = 6*sin(pi*u0)\nturn = u0*3\nopacity0 = 1\nshow = th<=pi/2 && cos(th)>.3 && u0>.05 && u0<.95 && ht(id)>=2.5\ndx = gx\ndy = gy\nvisible = show && l>=.8\nscale = (2+l*.5)/32\nglow = opacity0*0.4\nindex = 0"
+    },
+    {
+      "id": 19,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 32,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Glint glow 1"
+    },
+    {
+      "id": 20,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        12,
+        3
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Composite"
+    },
+    {
+      "id": 21,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        20,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Composite"
+    },
+    {
+      "id": 22,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        21,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Composite"
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        22,
+        9
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Composite"
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        23,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Composite"
+    },
+    {
+      "id": 25,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        17
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Composite"
+    },
+    {
+      "id": 26,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        25,
+        19
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Composite"
+    }
+  ],
+  "frames": 60,
+  "fps": 30,
+  "loop": false,
+  "variables": {
+    "seed": [
+      1
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 0,
+      "y": 0
+    }
+  ]
+}

@@ -19,7 +19,15 @@ async function encode(scene,doc,kind){
 (async()=>{
   const {core}=await S.ready();
   const selection=process.argv.slice(3);
-  for(const id of selection)a.ok(Object.hasOwn(V.verified,id),'Unknown native graph '+id);
+  // --draft ID file compares an isolated front layer without registering it.
+  const draft=selection[0]==='--draft';
+  let graph;
+  if(draft){
+    a.equal(selection.length,3,'Expected --draft ID file');
+    graph=E.validate(JSON.parse(fs.readFileSync(selection.pop(),'utf8')));
+    selection.shift();
+  }
+  if(!draft)for(const id of selection)a.ok(Object.hasOwn(V.verified,id),'Unknown native graph '+id);
   for(const id of selection.length?new Set(selection):Object.keys(V.verified)){
     if(id==='holy/halo'){
       const posed=S.rig('holy/halo');
@@ -29,12 +37,22 @@ async function encode(scene,doc,kind){
       for(let n=0;n<60;n++)a.ok(Buffer.from(posedPixels(posedLeft,n)).equals(Buffer.from(posedPixels(posedRight,n))),'posed halo frame '+n);
       posedLeft.clear();posedRight.clear();
     }
-    const frames=V.example(id).frames;
+    const frames=graph?.frames??V.example(id).frames;
     for(const mode of ['default','mirror','rotate','transparent']){
       const src=S.rig(id);
-      if(id==='holy/halo')src.tracks[0].actor=false;
-      if(mode==='transparent')src.tracks[0].options={seed:19,palette:['#215489','#8eb8f3','#fbbeaf','#c1f258']};
-      const raw=S.template(id,src),native=V.template(id,src);
+      if(draft||id==='holy/halo')src.tracks[0].actor=false;
+      if(!draft&&mode==='transparent')src.tracks[0].options={seed:19,palette:['#215489','#8eb8f3','#fbbeaf','#c1f258']};
+      const raw=S.template(id,src);
+      let native;
+      if(draft){
+        raw.tracks=raw.tracks.filter(c=>!['ground','backdrop'].includes(c.role));
+        a.deepEqual(raw.tracks.map(c=>c.role),['front']);
+        const {id:source,role,options,edits,actor,target,shake,light,backdrop,...clip}=raw.tracks[0];
+        native=structuredClone(raw);
+        native.tracks=[{...clip,kind:'graph',fxSource:id,fxRole:role,fxOptions:options,
+          graph:S.graph(native,graph,clip.start).graph}];
+        S.validate(native);
+      }else native=V.template(id,src);
       a.ok(native.tracks.some(c=>c.kind==='graph'&&c.fxSource===id),id+' should be editable');
       a.ok(native.tracks.every(c=>c.kind==='graph'));
       for(const s of [raw,native]){

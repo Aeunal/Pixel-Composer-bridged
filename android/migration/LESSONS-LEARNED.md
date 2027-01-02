@@ -46,3 +46,7 @@ When a worker needs a new operator, keep the last stock-compatible graph availab
 ### Checking standalone exports before registration
 
 Run `node android/tests/fx-draft.cjs --audit holy/halo android/examples/Halo.pcm.json haloSeed 5` as a control. The audit compares repeated out-of-order draft reads against saved forward pixels and independently encodes the graph and reference as GIF and sprite sheet. An empty seek failure list indicates repeatability only. Check matching frames, warnings and export equality separately. A canvas or alignment mismatch skips export comparison. Stage transforms and live actors still require separate tests.
+
+### Mirrored layers
+
+Damage Number shadows and Sleep motes matched standalone and failed mirrored frame 0. For dithering applied by the source painter, use `bayer(screenX,py)` in fields and `screenDither: true` for particle plots and paint. Leave object-local patterns in local coordinates. Run the isolated stage command in [Sleep](sleep.md) before registering a front layer. It excludes the actor and background and tests the draft's own palette.
