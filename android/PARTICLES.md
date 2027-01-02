@@ -140,3 +140,7 @@ Select the source ID in a burst and give it an initial velocity. Distance emissi
 [Cannonball](examples/Cannonball.pcm.json) combines 34 initial puffs with smoke emitted every two pixels by ID 34. Each wisp inherits velocity before the rule scales it back. The simulation replays from launch on every seek with limits of 1,024 live points and 240,000 steps and emission opportunities.
 
 Bubbles uses the optional second surface input on Parametric plot to blend individual samples over earlier layers in order. Use `blendAlpha` for translucent coverage. Particle expressions allow 256 expanded operations and plots retain the two million work limit.
+
+### Particle Disc
+
+Connect a surface and a particle stream. Each disc uses scale as radius, alpha as coverage and rampMix to interpolate the two colors. Discs composite in birth order, retaining the separate lighting buffer. See [Ricochet](examples/Ricochet.pcm.json).

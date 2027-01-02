@@ -42,6 +42,7 @@ const NodeGuide=(()=>{
     particle_drift:'Replay lift, angular drift and turbulence. A preceding rule can set dragRate, turnRate, swayPhase, accelY, lifeSeconds and delaySeconds.',
     particle_slide:'Throw a spinning particle under gravity. A rule can set bearing, turnRate, speedX and speedY. Read rotation and hitAge after landing.',
     particle_metaballs:'Merge particle radii into a continuous field. Change scale, brightness and coreStrength in an upstream rule to shape the skin and its inner bands.',
+    particle_disc:'Blend tinted discs onto a surface in particle order. Use scale for radius, alpha for coverage and rampMix for tint.',
     particle_lobes:'Combine tapered lobes into one shaded outline. Use bearing, velocity for length, scale for half width, rampMix for core fraction, and index for the first color.',
     particle_arc:'Integrate decaying angular motion, drag, gravity and floor response at 120 Hz. Set bearing, velocity, turnRate or lagTicks on an upstream particle rule.',
     particle_repeat:'Duplicate each live point before a rule. With N repeats use copy % N to position the parts of a stamp. Parent age, seed and motion are shared.',

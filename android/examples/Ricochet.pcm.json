@@ -1,0 +1,1016 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Ricochet · Glancing tracer",
+  "width": 232,
+  "height": 84,
+  "output": 49,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 16,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Gouge pixels",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Expanding surface gouge",
+      "field": "elapsed = stepTime-.05\nlen = 12*min(1,elapsed/.03)\nheat = pow(clamp(1-elapsed/.85,0,1),1.2)\nvisible = elapsed>=0\nvelocity = 2"
+    },
+    {
+      "id": 3,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#0d0a12",
+        "c1": "#f2561d",
+        "c2": "#ff8a2a",
+        "c3": "#ffe26b",
+        "c4": "#fff3a6",
+        "c5": "#ffffff",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Cooling skid",
+      "field": "elapsed = stepTime-.05\nlen = 12*min(1,elapsed/.03)\nheat = pow(clamp(1-elapsed/.85,0,1),1.2)\nj = round(progress*count)\ni = id-3\ntemp = heat*(1.15-(id/15)*.6)\ndx = i\ndy = j\nvisible = i<=len && (j==0 || (i>-2 && i<len-2 && i%2==0))\nalpha = (1-smooth(1.1-.4,1.1-.05,stepTime))*if(j,.7,1)\nindex = if(j,if(temp>.4,2,0),if(temp>.8,5,if(temp>.55,4,if(temp>.35,3,if(temp>.18,2,if(temp>.08,1,0))))))",
+      "screenDither": true
+    },
+    {
+      "id": 4,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Skid light",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Gouge afterlight",
+      "field": "elapsed = stepTime-.05\nlen = 12*min(1,elapsed/.03)\nheat = pow(clamp(1-elapsed/.85,0,1),1.2)\nvisible = elapsed>=0 && heat>0\ndx = -3\nendX = len+3\nindex = 0\nglow = .45*heat"
+    },
+    {
+      "id": 6,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Warm skid"
+    },
+    {
+      "id": 7,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 42,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Rear grit cloud",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Dust launches",
+      "field": "j = 171+7*id\ndx = 8*rngAt(seed,j)\ndy = -1\nspeedX = 20+50*rngAt(seed,j+1)\nspeedY = -(4+12*rngAt(seed,j+2))\nlifeSeconds = .25+(.45-.25)*rngAt(seed,j+3)\naccelY = -5"
+    },
+    {
+      "id": 9,
+      "type": "particle_bounce",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "ticks": 120,
+        "gravity": 0,
+        "gravityScale": 100,
+        "dragX": 400,
+        "dragY": 400,
+        "floorY": 2048,
+        "inset": 25,
+        "threshold": 130,
+        "chance": 40,
+        "bounce": 25,
+        "skid": 50,
+        "scatter": 10,
+        "rest": 500,
+        "offset": 0
+      },
+      "label": "Dust drag and lift"
+    },
+    {
+      "id": 10,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Thinning dust",
+      "field": "j = 171+7*id\nk = 1-progress\nscale = (1.2+(2-1.2)*rngAt(seed,j+5))*(.6+(1-k)*.9)\nalpha = pow(k,1.3)*.7\nrampMix = .1+(.3-.1)*rngAt(seed,j+4)\nindex = 0"
+    },
+    {
+      "id": 11,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Gouge and afterlight"
+    },
+    {
+      "id": 12,
+      "type": "particle_disc",
+      "version": 1,
+      "inputs": [
+        10,
+        11
+      ],
+      "p": {
+        "c0": "#796d92",
+        "c1": "#ffffff"
+      },
+      "label": "Dust puffs"
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 18,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 42,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Spark births",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Low and high spark launches",
+      "field": "low = id<12\nj = 27+6*id-max(0,id-12)\na = -.21+if(low,-.22+(.12-(-.22))*rngAt(seed,j),-.7+(.25-(-.7))*rngAt(seed,j))\nv = (260+260*rngAt(seed,j+1))*if(low,1,.7)\ndx = -1+3*rngAt(seed,j+2)\ndy = -1\nspeedX = cos(a)*v\nspeedY = sin(a)*v\nlifeSeconds = (.15+(.42-.15)*rngAt(seed,j+3))*if(low,1.3,1)\ndelaySeconds = if(low,.05*rngAt(seed,j+4),0)"
+    },
+    {
+      "id": 15,
+      "type": "particle_bounce",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "ticks": 120,
+        "gravity": 950,
+        "gravityScale": 45,
+        "dragX": 220,
+        "dragY": 220,
+        "floorY": 0,
+        "inset": 25,
+        "threshold": 0,
+        "chance": 100,
+        "bounce": 45,
+        "skid": 70,
+        "scatter": 0,
+        "rest": 500,
+        "offset": 0
+      },
+      "label": "Spark drag and rebound",
+      "expressions": {
+        "floorY": "floorPx"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Head and tail"
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        16
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Velocity streaks",
+      "field": "k = 1-progress\nv = hypot(vx,vy)\nlen = min(9,1+v*.022)\nd = if(copy,.45,1)\nu0 = vx/v*len\nu1 = vy/v*len\nsx = floor(x-u0*d)\nsy = floor(y-u1*d)\ndx = sx+.5-x\ndy = sy+.5-y\nendX = floor(x-if(copy,0,u0*.4))-sx\nendY = floor(y-if(copy,0,u1*.4))-sy\nindex = if(copy==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2)))"
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#fff3a6",
+        "c2": "#ffe26b",
+        "c3": "#f2561d",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Two-tone streaks"
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Cooling sparks",
+      "field": "k = 1-progress\nindex = if(k>.6,0,if(k>.3,1,2))\nglow = .45*k"
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#fff3a6",
+        "c2": "#ffe26b",
+        "c3": "#f2561d",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Spark light"
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 7,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 42,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Seven fragments",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Grit launches",
+      "field": "j = 129+6*id\na = -pi/2+(-.2+(.9-(-.2))*rngAt(seed,j))\nv = 60+110*rngAt(seed,j+1)\ndx = 4*rngAt(seed,j+2)\ndy = -1\nspeedX = cos(a)*v\nspeedY = sin(a)*v\nlifeSeconds = .6+(.95-.6)*rngAt(seed,j+3)"
+    },
+    {
+      "id": 23,
+      "type": "particle_bounce",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "ticks": 120,
+        "gravity": 950,
+        "gravityScale": 100,
+        "dragX": 80,
+        "dragY": 0,
+        "floorY": 0,
+        "inset": 25,
+        "threshold": 130,
+        "chance": 40,
+        "bounce": 25,
+        "skid": 50,
+        "scatter": 10,
+        "rest": 500,
+        "offset": 199
+      },
+      "label": "Tumbling grit",
+      "expressions": {
+        "floorY": "floorPx"
+      }
+    },
+    {
+      "id": 24,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Fragment colors and lifetime",
+      "field": "visible = 1-progress>.125\nvelocity = if(id<2,4,1)"
+    },
+    {
+      "id": 25,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#8477aa",
+        "c1": "#5b5079",
+        "c2": "#9a8bc3",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Grit facets",
+      "field": "j = round(progress*count)\ndx = j%2\ndy = floor(j/2)\nindex = floor(rngAt(seed,133+6*id)*3)\nbrightness = if(j<2,1,if(j==2,.8,.7))",
+      "screenDither": true
+    },
+    {
+      "id": 26,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Tracer head",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 27,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Approach and rebound",
+      "field": "elapsed = stepTime-.05\nincoming = elapsed<0\nangle = if(incoming,.32,-.21)\nhead = if(incoming,-(.05-stepTime)*760,4+elapsed*760)\nlength = if(incoming,22,min(head-2,18+elapsed*200))\nk = if(incoming,1,1-elapsed/.2)\nvisible = elapsed<.2\ndx = cos(angle)*head\ndy = sin(angle)*head-if(incoming,0,1)\nvelocity = floor(length*2)+1"
+    },
+    {
+      "id": 28,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 27,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Directional spokes",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 29,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        28
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Three star facet passes",
+      "field": "elapsed = stepTime-.05\nfirst = elapsed<.03\nsc = if(first,1,1.25)\nth = if(first,1,.55)\nj = id%9\na = -.21+(j/9)*tau+(-.18+.36*rngAt(seed,j*3))\ncb = cos(a-(-.21))\nl0 = (6+3*rngAt(seed,j*3+1))*(1+2.6*pow(max(0,cb),3)+.6*pow(max(0,-cb),3))\nlen = l0*if(sin(a)>.2,.3,1)*if(abs(sin(a-(-.21)))>.6,.65,1)*sc\nvisible = elapsed>=0 && elapsed<.06\nspeedX = len\nspeedY = a\ndy = -1\nvelocity = (floor(len*2)+1)*13"
+    },
+    {
+      "id": 30,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        29
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#f2561d",
+        "c1": "#fff3a6",
+        "c2": "#ffe26b",
+        "c3": "#ffffff",
+        "c4": "#c9281f",
+        "c5": "#ffe26b",
+        "c6": "#ff8a2a",
+        "c7": "#fff3a6"
+      },
+      "label": "Glancing star",
+      "field": "elapsed = stepTime-.05\nfirst = elapsed<.03\nsc = if(first,1,1.25)\nth = if(first,1,.55)\nj = round(progress*count)\nd = floor(j/13)*.5\npass = floor(id/9)\nhw0 = (1.4+(1.9-1.4)*rngAt(seed,(id%9)*3+2))*th*(1-d/vx)*min(1,.5+d/3)\nhw = if(pass==0,hw0+.8,if(pass==1,hw0,hw0*.45))\noff = -hw+(j%13)*.5\nvisible = off<=hw && (pass<2 || d<=vx*.55)\ndx = cos(vy)*d-sin(vy)*off\ndy = sin(vy)*d+cos(vy)*off\nindex = if(pass==0,0,if(pass==1,if(d<vx*.35,2,1),3))+if(first,0,4)",
+      "screenDither": true
+    },
+    {
+      "id": 31,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 64,
+        "originY": 60,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#ffe26b",
+        "c1": "#ffffff",
+        "c2": "#ff8a2a",
+        "c3": "#fff3a6",
+        "c4": "#ffe26b",
+        "c5": "#fff3a6",
+        "c6": "#ffffff",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "label": "Star heart",
+      "field": "elapsed = stepTime-.05\nfirst = elapsed<.03\nsc = if(first,1,1.25)\nth = if(first,1,.55)\nr = 2*sc*sqrt(th)\nd = x*x+(y+1)*(y+1)\nalpha = elapsed>=0 && elapsed<.06 && d<=(r+.8)*(r+.8)\nindex = if(first,0,2)+(d<=r*r)"
+    },
+    {
+      "id": 32,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#ffffff",
+        "c1": "#fff3a6",
+        "c2": "#ffe26b",
+        "c3": "#f2561d",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Hot tracer tail",
+      "field": "elapsed = stepTime-.05\nincoming = elapsed<0\nangle = if(incoming,.32,-.21)\nhead = if(incoming,-(.05-stepTime)*760,4+elapsed*760)\nlength = if(incoming,22,min(head-2,18+elapsed*200))\nk = if(incoming,1,1-elapsed/.2)\nd = round(progress*count)*.5\nq = d/length\ndx = -cos(angle)*d\ndy = -sin(angle)*d\nindex = if(q<.12,0,if(q<.45,1,if(q<.75,2,3)))\nalpha = if(q<.45,1,k*(1.25-q))",
+      "screenDither": true
+    },
+    {
+      "id": 33,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Tracer head decay",
+      "field": "elapsed = stepTime-.05\nincoming = elapsed<0\nangle = if(incoming,.32,-.21)\nhead = if(incoming,-(.05-stepTime)*760,4+elapsed*760)\nlength = if(incoming,22,min(head-2,18+elapsed*200))\nk = if(incoming,1,1-elapsed/.2)\nindex = 0\nglow = .6*k"
+    },
+    {
+      "id": 34,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        33
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffe26b",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 9,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Tracer light"
+    },
+    {
+      "id": 35,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Shock front",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 36,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        35
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Floor shock radius",
+      "field": "elapsed = stepTime-.05\ng = (elapsed-.02)/.2\nr = 5+12*(1-pow(1-g,3))\nn = ceil(r*pi*1.3)\nvisible = g>=0 && g<1\nvelocity = n+1"
+    },
+    {
+      "id": 37,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        36
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#fff3a6",
+        "c1": "#ffe26b",
+        "c2": "#ff8a2a",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Half ring",
+      "field": "elapsed = stepTime-.05\ng = (elapsed-.02)/.2\nr = 5+12*(1-pow(1-g,3))\nn = ceil(r*pi*1.3)\na = -pi+(round(progress*count)/n)*pi\ndx = cos(a)*r\ndy = -1+sin(a)*r\nalpha = 1.15-g\nindex = if(g<.3,0,if(g<.6,1,2))",
+      "screenDither": true
+    },
+    {
+      "id": 38,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 64,
+        "y": 60,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Contact lamps",
+      "expressions": {
+        "seed": "ricochetSeed"
+      }
+    },
+    {
+      "id": 39,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        38
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Impact and fading contact light",
+      "field": "elapsed = stepTime-.05\nage0 = (floor(stepTime*120+.001)-6)/120\npop = exp(-elapsed/.045)\nk = 1-age0/if(id==2,.25,.06)\nvisible = elapsed>=0 && if(id<2,pop>.02,k>0)\ndy = if(id%2,-1,-2)\nindex = id\nscale = if(id==0,22,if(id==1,8,if(id==2,44,14)*(.55+.45*k)))/8\nglow = if(id<2,if(id,.5,.75)*pop,if(id==2,.65,.6)*k*k)"
+    },
+    {
+      "id": 40,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff8a2a",
+        "c1": "#ffffff",
+        "c2": "#ffe26b",
+        "c3": "#ffffff",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Contact glow"
+    },
+    {
+      "id": 41,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        12,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 42,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        41,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 43,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        42,
+        25
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 44,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        43,
+        30
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 45,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        44,
+        31
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 46,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        45,
+        32
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 47,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        46,
+        34
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 48,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        47,
+        37
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    },
+    {
+      "id": 49,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        48,
+        40
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Ricochet passes"
+    }
+  ],
+  "frames": 33,
+  "fps": 30,
+  "loop": false,
+  "variables": {
+    "ricochetSeed": [
+      8
+    ],
+    "floorPx": [
+      0
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 64,
+      "y": 60
+    }
+  ]
+}

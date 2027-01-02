@@ -3270,6 +3270,190 @@ index = 0`,null,{shape:'Light',radiusLight:7,c0:C[5]});
     doc.output=stack('Water and vent bubbles',body,refraction,meniscus,band,edgeLight);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket,bubbles};
+  // Ricochet, adapted from Patch PixelFX and Sprite Fusion (MIT).
+  function ricochet(E,part,palette,tints={}){
+    const C=palette||['#4a1712','#c9281f','#f2561d','#ff8a2a','#ffe26b','#fff3a6','#ffffff'];
+    const W='#ffffff',soot='#0d0a12',seed='ricochetSeed';
+    const {doc,add,stack,surface}=build(E,'Ricochet · Glancing tracer',232,84,64,60,33,C,{ricochetSeed:[8],floorPx:[0]});
+    doc.loop=false;
+    const emitter=(label,count,start=0)=>add('particle_emit',label,[],{origin:'Top left',x:64,y:60,mode:'Array',clock:'120 Hz substeps',count,start},null,{seed});
+    const rule=(label,input,field)=>add('particle_rule',label,[input],{},field);
+    const paint=(label,input,params)=>add('particle_paint',label,[input],{radius:1,intensity:0,...params});
+    function plot(label,input,params,field){
+      const id=add('particle_plot',label,[input],params,field);
+      doc.nodes[id-1].screenDither=true;
+      return id;
+    }
+    const time='elapsed = stepTime-.05';
+    const skid=`${time}
+len = 12*min(1,elapsed/.03)
+heat = pow(clamp(1-elapsed/.85,0,1),1.2)`;
+    const back=part!=='front',front=part!=='back';
+    const layers=[];
+    const css=rgb=>'#'+rgb.map(x=>Math.floor(x).toString(16).padStart(2,'0')).join('');
+    const stone=[1,3,5].map(i=>parseInt((tints.stone||'#5b5079').slice(i,i+2),16));
+    const scale=(c,k)=>c.map(x=>Math.floor(Math.min(255,x*k)));
+    const mix=(a,b,k)=>a.map((x,i)=>Math.floor(x+(b[i]-x)*k));
+    const white=[255,255,255];
+    // The .05-second threshold crosses on substep seven because the
+    // accumulated clock is still below .05 at substep six. Births already
+    // receive one physics update there, so the replay starts at substep six.
+    if(back){
+      const ground=rule('Expanding surface gouge',emitter('Gouge pixels',16),skid+`
+visible = elapsed>=0
+velocity = 2`);
+      layers.push(plot('Cooling skid',ground,{c0:soot,c1:C[2],c2:C[3],c3:C[4],c4:C[5],c5:W},skid+`
+j = round(progress*count)
+i = id-3
+temp = heat*(1.15-(id/15)*.6)
+dx = i
+dy = j
+visible = i<=len && (j==0 || (i>-2 && i<len-2 && i%2==0))
+alpha = (1-smooth(1.1-.4,1.1-.05,stepTime))*if(j,.7,1)
+index = if(j,if(temp>.4,2,0),if(temp>.8,5,if(temp>.55,4,if(temp>.35,3,if(temp>.18,2,if(temp>.08,1,0))))))`));
+      const heat=rule('Gouge afterlight',emitter('Skid light',1),skid+`
+visible = elapsed>=0 && heat>0
+dx = -3
+endX = len+3
+index = 0
+glow = .45*heat`);
+      layers.push(paint('Warm skid',heat,{shape:'Light segment',radiusLight:5,intensity:100,c0:C[3]}));
+      const dust=rule('Dust launches',emitter('Rear grit cloud',4,42),`
+j = 171+7*id
+dx = 8*rngAt(seed,j)
+dy = -1
+speedX = 20+50*rngAt(seed,j+1)
+speedY = -(4+12*rngAt(seed,j+2))
+lifeSeconds = .25+(.45-.25)*rngAt(seed,j+3)
+accelY = -5`);
+      const drift=add('particle_bounce','Dust drag and lift',[dust],{ticks:120,gravity:0,dragX:400,dragY:400,floorY:2048});
+      const puff=rule('Thinning dust',drift,`
+j = 171+7*id
+k = 1-progress
+scale = (1.2+(2-1.2)*rngAt(seed,j+5))*(.6+(1-k)*.9)
+alpha = pow(k,1.3)*.7
+rampMix = .1+(.3-.1)*rngAt(seed,j+4)
+index = 0`);
+      const groundPass=stack('Gouge and afterlight',...layers);
+      layers.splice(0,layers.length,add('particle_disc','Dust puffs',[puff,groundPass],{
+        c0:css(mix(scale(stone,1.2),[150,140,150],.3)),c1:W
+      }));
+    }
+    if(front){
+      const spark=rule('Low and high spark launches',emitter('Spark births',18,42),`
+low = id<12
+j = 27+6*id-max(0,id-12)
+a = -.21+if(low,-.22+(.12-(-.22))*rngAt(seed,j),-.7+(.25-(-.7))*rngAt(seed,j))
+v = (260+260*rngAt(seed,j+1))*if(low,1,.7)
+dx = -1+3*rngAt(seed,j+2)
+dy = -1
+speedX = cos(a)*v
+speedY = sin(a)*v
+lifeSeconds = (.15+(.42-.15)*rngAt(seed,j+3))*if(low,1.3,1)
+delaySeconds = if(low,.05*rngAt(seed,j+4),0)`);
+      const {lines,halos}=sparkStreaks(add,rule,spark,{c0:C[6],c1:C[5],c2:C[4],c3:C[2]});
+      layers.push(lines,halos);
+      const gravel=rule('Grit launches',emitter('Seven fragments',7,42),`
+j = 129+6*id
+a = -pi/2+(-.2+(.9-(-.2))*rngAt(seed,j))
+v = 60+110*rngAt(seed,j+1)
+dx = 4*rngAt(seed,j+2)
+dy = -1
+speedX = cos(a)*v
+speedY = sin(a)*v
+lifeSeconds = .6+(.95-.6)*rngAt(seed,j+3)`);
+      const settle=add('particle_bounce','Tumbling grit',[gravel],{ticks:120,offset:199},null,{floorY:'floorPx'});
+      const chips=rule('Fragment colors and lifetime',settle,`
+visible = 1-progress>.125
+velocity = if(id<2,4,1)`);
+      const gritColors=[mix(scale(stone,1.35),white,.08),stone,mix(scale(stone,1.55),white,.12)];
+      layers.push(plot('Grit facets',chips,Object.fromEntries(gritColors.map(css).map((v,i)=>['c'+i,v])),`
+j = round(progress*count)
+dx = j%2
+dy = floor(j/2)
+index = floor(rngAt(seed,133+6*id)*3)
+brightness = if(j<2,1,if(j==2,.8,.7))`));
+      const flight=`${time}
+incoming = elapsed<0
+angle = if(incoming,.32,-.21)
+head = if(incoming,-(.05-stepTime)*760,4+elapsed*760)
+length = if(incoming,22,min(head-2,18+elapsed*200))
+k = if(incoming,1,1-elapsed/.2)`;
+      const tail=rule('Approach and rebound',emitter('Tracer head',1),flight+`
+visible = elapsed<.2
+dx = cos(angle)*head
+dy = sin(angle)*head-if(incoming,0,1)
+velocity = floor(length*2)+1`);
+      const starTime=`${time}
+first = elapsed<.03
+sc = if(first,1,1.25)
+th = if(first,1,.55)`;
+      const spokes=rule('Three star facet passes',emitter('Directional spokes',27),starTime+`
+j = id%9
+a = -.21+(j/9)*tau+(-.18+.36*rngAt(seed,j*3))
+cb = cos(a-(-.21))
+l0 = (6+3*rngAt(seed,j*3+1))*(1+2.6*pow(max(0,cb),3)+.6*pow(max(0,-cb),3))
+len = l0*if(sin(a)>.2,.3,1)*if(abs(sin(a-(-.21)))>.6,.65,1)*sc
+visible = elapsed>=0 && elapsed<.06
+speedX = len
+speedY = a
+dy = -1
+velocity = (floor(len*2)+1)*13`);
+      layers.push(plot('Glancing star',spokes,{c0:C[2],c1:C[5],c2:C[4],c3:W,c4:C[1],c5:C[4],c6:C[3],c7:C[5]},starTime+`
+j = round(progress*count)
+d = floor(j/13)*.5
+pass = floor(id/9)
+hw0 = (1.4+(1.9-1.4)*rngAt(seed,(id%9)*3+2))*th*(1-d/vx)*min(1,.5+d/3)
+hw = if(pass==0,hw0+.8,if(pass==1,hw0,hw0*.45))
+off = -hw+(j%13)*.5
+visible = off<=hw && (pass<2 || d<=vx*.55)
+dx = cos(vy)*d-sin(vy)*off
+dy = sin(vy)*d+cos(vy)*off
+index = if(pass==0,0,if(pass==1,if(d<vx*.35,2,1),3))+if(first,0,4)`));
+      const heartLight=surface('Star heart',{c0:C[4],c1:W,c2:C[3],c3:C[5]},starTime+`
+r = 2*sc*sqrt(th)
+d = x*x+(y+1)*(y+1)
+alpha = elapsed>=0 && elapsed<.06 && d<=(r+.8)*(r+.8)
+index = if(first,0,2)+(d<=r*r)`);
+      layers.push(heartLight,plot('Hot tracer tail',tail,{c0:W,c1:C[5],c2:C[4],c3:C[2]},flight+`
+d = round(progress*count)*.5
+q = d/length
+dx = -cos(angle)*d
+dy = -sin(angle)*d
+index = if(q<.12,0,if(q<.45,1,if(q<.75,2,3)))
+alpha = if(q<.45,1,k*(1.25-q))`));
+      const traceLight=rule('Tracer head decay',tail,flight+`
+index = 0
+glow = .6*k`);
+      layers.push(paint('Tracer light',traceLight,{shape:'Light',radiusLight:9,intensity:100,c0:C[4]}));
+      const ringTime=`${time}
+g = (elapsed-.02)/.2
+r = 5+12*(1-pow(1-g,3))
+n = ceil(r*pi*1.3)`;
+      const ring=rule('Floor shock radius',emitter('Shock front',1),ringTime+`
+visible = g>=0 && g<1
+velocity = n+1`);
+      layers.push(plot('Half ring',ring,{c0:C[5],c1:C[4],c2:C[3]},ringTime+`
+a = -pi+(round(progress*count)/n)*pi
+dx = cos(a)*r
+dy = -1+sin(a)*r
+alpha = 1.15-g
+index = if(g<.3,0,if(g<.6,1,2))`));
+      const lamps=rule('Impact and fading contact light',emitter('Contact lamps',4),time+`
+age0 = (floor(stepTime*120+.001)-6)/120
+pop = exp(-elapsed/.045)
+k = 1-age0/if(id==2,.25,.06)
+visible = elapsed>=0 && if(id<2,pop>.02,k>0)
+dy = if(id%2,-1,-2)
+index = id
+scale = if(id==0,22,if(id==1,8,if(id==2,44,14)*(.55+.45*k)))/8
+glow = if(id<2,if(id,.5,.75)*pop,if(id==2,.65,.6)*k*k)`);
+      layers.push(paint('Contact glow',lamps,{shape:'Light',radiusLight:8,intensity:100,c0:C[3],c1:W,c2:C[4],c3:W}));
+    }
+    doc.output=stack('Ricochet passes',...layers);
+    return doc;
+  }
+
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket,bubbles,ricochet};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

@@ -4,7 +4,7 @@
 const Particle=(()=>{
   const F=typeof module==='undefined'?Fields:require('./fields');
   const L=typeof module==='undefined'?Lighting:require('./lighting');
-  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_distance','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_ink','particle_volume','particle_paint'].includes(t);
+  const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_distance','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_ink','particle_volume','particle_paint','particle_disc'].includes(t);
   const domain={
     expandedLimit:256,
     slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge bornTime randStart endDx endDy energy'.split(' '),
@@ -137,6 +137,9 @@ const Particle=(()=>{
       thickness:num('Half width × 10',10,1,320),minimum:num('Minimum × 10',5,0,320),
       c0:color('First','#ffffff'),c1:color('Second','#ffe467'),c2:color('Third','#ed6652'),c3:color('Fourth','#ef34c2')
     });
+    types.particle_disc={title:'Translucent particle discs',inputs:['Particles','Surface'],params:{
+      c0:color('Base','#74727c'),c1:color('Tint','#ffffff')
+    }};
     types.particle_paint=node('Particle paint',{
       shape:choice('Shape',['Pixel','Line','Streak','Disc','Cross','Spark','Glint','Light','Pixel center','Glint or dot','Ramp pixel','Star','Light segment']),
       radius:num('Size px',2,1,32),shrink:num('Shrink %',0),fade:num('Fade %',0),
@@ -183,7 +186,7 @@ const Particle=(()=>{
       if(n.type==='particle_rule'||n.type==='particle_plot')compile(code(n));
       if(n.type==='particle_emit')continue;
       const parent=byId.get(n.inputs[0]);
-      if(!active(parent?.type)||parent.type==='particle_paint'||['particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
+      if(!active(parent?.type)||['particle_paint','particle_disc'].includes(parent.type)||['particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_volume','particle_ink'].includes(parent.type))throw Error('Connect an emitter, motion or particle rule before '+n.type);
     }
   }
   // Compile the small upstream chain as data. No particle list or mutable
@@ -628,7 +631,9 @@ const Particle=(()=>{
           for(let j=0;j<3;j++)base[at+j]=Math.floor(ink[j]*t+base[at+j]*(1-t));
           base[at+3]=Math.floor(coverage*255);
         }else if(a>(bayer[(y&3)*4+((mirror?w-1-x:x)&3)]+.5)/16){
-          base.set(colors[clamp(Math.floor(v[ports.index]??q.ink??0),0,7)],at);
+          const ink=colors[clamp(Math.floor(v[ports.index]??q.ink??0),0,7)];
+          const brightness=v[ports.brightness]??1;
+          for(let ch=0;ch<3;ch++)base[at+ch]=Math.floor(clamp(ink[ch]*brightness,0,255));
           base[at+3]=255;
         }
         const k=q.glow*(v[ports.glow]??0)*(p.intensity/100);
@@ -758,6 +763,7 @@ const Particle=(()=>{
         q.x+=dx;q.y+=dy;
       }
     }
+    if(n.type==='particle_disc')return discs(items,n.p,w,h,ox,oy,underlay,reuse);
     if(n.type==='particle_metaballs')return metaballs(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_lobes')return lobes(items,n.p,w,h,ox,oy,reuse,source.p.seed);
     if(n.type==='particle_volume')return volume(items,n.p,w,h,ox,oy,reuse);
@@ -772,6 +778,30 @@ const Particle=(()=>{
     if(n.type==='particle_taper')return taper(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_fan')return fan(items,n.p,w,h,ox,oy,reuse);
     return paintItems(w,h,n.type==='particle_paint'?n.p:null,items,ox,oy,reuse,n.stageMirror,source.lampOffset);
+  }
+  // Blend in birth order and round each write like the PixelFX painter (MIT).
+  function discs(items,p,w,h,ox,oy,surface,reuse){
+    const pair=L.split(surface),src=pair?.base||surface;
+    const base=src?src.slice():new Uint8ClampedArray(w*h*4);
+    const ink=rgb(p.c0),tint=rgb(p.c1);
+    for(const q of items){
+      if(!q.visible||q.alpha<=.004)continue;
+      const x=ox+q.x,y=oy+q.y,r=q.scale,alpha=q.alpha,t=q.rampMix??0;
+      const c=ink.map((value,i)=>Math.floor(value+(tint[i]-value)*t));
+      function put(i,j){
+        if(i<0||j<0||i>=w||j>=h)return;
+        const at=4*(j*w+i),old=base[at+3]/255;
+        const out=alpha+old*(1-alpha),k=alpha/out;
+        for(let ch=0;ch<3;ch++)base[at+ch]=Math.floor(c[ch]*k+base[at+ch]*(1-k));
+        base[at+3]=Math.floor(out*255);
+      }
+      if(r<.5){put(Math.floor(x),Math.floor(y));continue;}
+      for(let j=Math.max(0,Math.floor(y-r));j<Math.min(h,y+r);j++)for(let i=Math.max(0,Math.floor(x-r));i<Math.min(w,x+r);i++){
+        const dx=i+.5-x,dy=j+.5-y;
+        if(dx*dx+dy*dy<=r*r)put(i,j);
+      }
+    }
+    return pair?L.pack(base,pair.light.slice(),reuse):base;
   }
   function paintItems(w,h,paint,items,ox=0,oy=0,reuse,mirror=false,lampOffset=0){
     const lit=paint?.intensity>0,light=lit?new Uint8ClampedArray(w*h*4):null;

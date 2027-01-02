@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['water/bubbles',120],['projectiles/rocket',36],['projectiles/cannonball',114],['projectiles/plasma-shot',24],['projectiles/muzzle-smg',30],['projectiles/muzzle-shotgun',96],['projectiles/muzzle-pistol',54],['impacts/parry',30],['impacts/hit-spark',15],['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['impacts/ricochet',33],['water/bubbles',120],['projectiles/rocket',36],['projectiles/cannonball',114],['projectiles/plasma-shot',24],['projectiles/muzzle-smg',30],['projectiles/muzzle-shotgun',96],['projectiles/muzzle-pistol',54],['impacts/parry',30],['impacts/hit-spark',15],['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,id==='pickups/key-glint'?17:7,42]){
@@ -72,6 +72,7 @@ for(const id of Object.keys(V.verified)){
   test(id+' resamples a custom palette, preserves white highlights and survives reverse seeks',async()=>{
     const palette=['#122334','#f65501','#926fc2','#21f299','#eb87e5'];
     const opts={seed:93,palette};
+    if(id==='impacts/ricochet')opts.stone='#dae1a3';
     if(id==='projectiles/muzzle-shotgun')Object.assign(opts,{height:32,shell:palette.slice(0,2),smoke:palette.slice(1)});
     if(id==='projectiles/muzzle-smg')Object.assign(opts,{height:32,brass:palette.slice(0,2),smoke:palette.slice(1)});
     if(id==='projectiles/muzzle-pistol')Object.assign(opts,{height:32,brass:palette.slice(0,2),smoke:palette.slice(1)});
