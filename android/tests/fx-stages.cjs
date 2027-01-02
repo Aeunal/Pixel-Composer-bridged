@@ -21,9 +21,18 @@ async function encode(scene,doc,kind){
   const selection=process.argv.slice(3);
   for(const id of selection)a.ok(Object.hasOwn(V.verified,id),'Unknown native graph '+id);
   for(const id of selection.length?new Set(selection):Object.keys(V.verified)){
+    if(id==='holy/halo'){
+      const posed=S.rig('holy/halo');
+      const posedRaw=S.template('holy/halo',posed),posedNative=V.template('holy/halo',posed);
+      const posedLeft=C.create(posedRaw,core),posedRight=C.create(posedNative,core);
+      const posedPixels=(scene,n)=>scene.draw(n).getContext('2d').getImageData(0,0,posedRaw.width,posedRaw.height).data;
+      for(let n=0;n<60;n++)a.ok(Buffer.from(posedPixels(posedLeft,n)).equals(Buffer.from(posedPixels(posedRight,n))),'posed halo frame '+n);
+      posedLeft.clear();posedRight.clear();
+    }
     const frames=V.example(id).frames;
     for(const mode of ['default','mirror','rotate','transparent']){
       const src=S.rig(id);
+      if(id==='holy/halo')src.tracks[0].actor=false;
       if(mode==='transparent')src.tracks[0].options={seed:19,palette:['#215489','#8eb8f3','#fbbeaf','#c1f258']};
       const raw=S.template(id,src),native=V.template(id,src);
       a.ok(native.tracks.some(c=>c.kind==='graph'&&c.fxSource===id),id+' should be editable');

@@ -684,6 +684,14 @@ const Cut=(()=>{
       const mod={meta:Stage.spec(c)},opts=mod.meta.options||{},limits=Stage.numbers(opts);
       links(c);
       if(rig&&!parent)button(panelBody,'Open as slideshow',()=>open(FxReview.template(c.id,d)),'tile','graph');
+      if(rig&&!parent&&c.id==='holy/halo'&&c.actor){
+        el(panelBody,'p','cutHint','The graph uses a fixed head profile. Keep the player to follow live poses.');
+        button(panelBody,'Open effect only',()=>{
+          const isolated=structuredClone(d);
+          isolated.tracks[0].actor=false;
+          open(FxReview.template(c.id,isolated));
+        },'tile','graph');
+      }
       if(c.role==='backdrop'){field(c,'backdrop','Backdrop',lib.core.BACKDROPS.filter(x=>x!=='ground'));return;}
       if(c.role==='ground'){el(panelBody,'p','cutHint','Move or scale the floor independently in Transform.');return;}
       if(c.role)field(c,'shake','Camera shake','checkbox');

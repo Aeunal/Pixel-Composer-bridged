@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.66.0
+## Composer Preview 0.67.0
+
+Open [Halo](examples/Halo.pcm.json) in PixelFX and choose Effect → Open effect only to edit the ring, glint and dust in a slideshow. The player template retains its live pose reaction.
 
 [Water Jet](examples/Water-Jet.pcm.json), [Bubbles](examples/Bubbles.pcm.json) and [Ricochet](examples/Ricochet.pcm.json) now open as editable graphs. Adjust the jet length, bubble shafts or impact dust independently.
 

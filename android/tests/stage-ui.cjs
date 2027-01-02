@@ -186,9 +186,13 @@ module.exports=async(page,assert)=>{
     assert.equal((await stored()).tracks.length,8);
     for(const id of await page.evaluate(()=>Object.keys(FxReview.verified))){
       const key=await page.evaluate(id=>FxReview.verified[id].inputs.seed,id);
-      await tap('Return to assets');await page.tap('#openFXTemplates');
+      await tap('Return to assets');await page.tap(id==='holy/halo'?'#openFX':'#openFXTemplates');
       await page.getByLabel('Search PixelFX').fill(id.split('/')[1].replace('-',' '));
       await page.locator('[data-id="'+id+'"]').tap();await saved();
+      if(id==='holy/halo'){
+        assert.equal((await stored()).tracks[0].actor,true);
+        await tap('Effect');await tap('Open effect only');await saved();
+      }
       const target=(await stored()).tracks.at(-1);
       await page.locator('.cutClip').filter({hasText:target.name}).tap();
       const beforeGraph=await stored();

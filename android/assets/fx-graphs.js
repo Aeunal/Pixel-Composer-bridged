@@ -3611,6 +3611,96 @@ index = id==51`,bind,{shape:'Light',radiusLight:16,c0:C[4],c1:C[5]});
     return doc;
   }
 
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket,bubbles,ricochet,waterJet};
+  // Halo, Patch PixelFX (MIT). Isolated halo over the stock head profile.
+  function halo(E,part,palette){
+    const C=palette||['#3b1d2a','#7a3a2c','#c4652e','#f0a040','#ffd25e','#fff0a0','#fffbe0','#ffffff'];
+    const white='#ffffff',seed='haloSeed';
+    const {doc,add,stack,particles}=build(E,'Halo · Orbiting glint',56,80,28,70,60,C,{haloSeed:[5]});
+    const period=`
+t = stepTime%2
+ph = t/2*tau
+y0 = -46-(sin(ph)>.55)
+gl = pi/2+ph`;
+    const source=(name,count,offset=0)=>add('particle_emit',name,[],{origin:'Top left',x:28,y:70,mode:'Array',count},null,
+      {seed:offset?seed+'+'+offset:seed});
+    const rule=(name,src,formula)=>add('particle_rule',name,[src],{},formula);
+    // The static stock actor supplies the unposed head profile in isolated playback.
+    const fringe=['#e4e6ec','#b6b9c3','#2a2b33','#5c5e6a'];
+    const profile=[[-5,-30,0,0],[-4,-30,0,1],[-3,-30,1,1],[-2,-36,0,0],[-1,-37,0,0],
+      [0,-37,0,0],[1,-37,1,1],[2,-36,2,2],[3,-34,3,3],[5,-30,3,-1]];
+    const profileField=column=>profile.reduceRight((expr,entry,i)=>'if(id=='+i+','+entry[column]+','+expr+')','0');
+    const hair=add('particle_plot','Stock hair highlights',[source('Hair profile',profile.length)],{
+      samples:5,lightColor:C[4],
+      ...Object.fromEntries(fringe.flatMap((c,i)=>[['c'+i,mixInk(c,C[6],.45)],['c'+(i+4),mixInk(c,C[5],.18)]]))},`
+j = round(progress*count)
+dx = ${profileField(0)}
+dy = ${profileField(1)}+j
+second = ${profileField(3)}
+index = if(j==0,${profileField(2)},second+4)
+alpha = j==0 || j==1 && second>=0
+glow = .3*(1-j/5)`);
+    const rim=add('particle_plot','Near and far rim',[source('Halo ellipse',1)],{samples:184,c0:C[4],c1:C[5],c2:C[6],c3:white},period+`
+j = round(progress*count)
+a = floor(j/2)/92*tau
+near = sin(a)>=0
+edge = j%2
+hot = abs(((a-gl+pi)%tau+tau)%tau-pi)<.3
+shimmer = sin(a*3-ph*2)>.7
+dx = cos(a)*9.5
+dy = y0+sin(a)*2.6+edge
+visible = near || edge==0
+alpha = if(near,1,.9)
+index = if(near,if(edge,if(hot,2,0),if(hot || shimmer,3,2)),if(hot,3,if(shimmer,2,1)))`);
+    const annulus=particles('Halo and hidden glint lights',{count:3},seed,{},period+`
+dx = if(id==2,cos(gl)*9.5,0)
+dy = y0+if(id==2,sin(gl)*2.6,id)
+scale = if(id==0,20,if(id==1,9,5))/5
+visible = id<2 || sin(gl)<=-.2
+glow = if(id==0,.4,if(id==1,.16,.3))
+index = id`,{}, {shape:'Light',radiusLight:5,c0:C[4],c1:white,c2:C[6]});
+    const glint=particles('Traveling glint',{count:1},seed,{},period+`
+dx = cos(gl)*9.5
+dy = y0+sin(gl)*2.6+.5
+scale = 1.5+2.5*max(0,sin(gl))
+visible = sin(gl)>-.2
+index = 0
+glow = .45`,{}, {shape:'Star',radius:1,c0:white,c1:C[6]});
+    const beam=particles('Falling light',{count:1},seed,{},period+`
+dy = y0+2
+endY = 7
+glow = .16
+index = 0`,{}, {shape:'Light segment',radiusLight:9,c0:C[4]});
+    const cycle=period+`
+s = mixSeed(seedHash(seed),id)
+cs = mixSeed(s,911)
+age0 = ((t-rngAt(cs,0)*2)%2+2)%2
+a = rngAt(s,0)*tau`;
+    const stars=rule('Stars and lifetimes',source('Star births',6,3),cycle+`
+life0 = .3+(.5-.3)*rngAt(cs,1)
+k = sin(age0/life0*pi)
+d = 1.1+(1.5-1.1)*rngAt(s,1)
+dx = cos(a)*9.5*d
+dy = y0+sin(a)*2.6*d-(1+3*rngAt(s,2))
+visible = age0<life0
+scale = 1+2*k
+glow = .4*k
+index = 0`);
+    const twinkles=add('particle_paint','Little stars',[stars],{shape:'Star',radius:1,c0:white,c1:C[6],intensity:100});
+    const dust=add('particle_plot','Sifting dust and light',[source('Dust births',16)],{samples:1,c0:C[6],c1:white,lightColor:C[5]},cycle+`
+life0 = .8+(1.5-.8)*rngAt(cs,1)
+u0 = age0/life0
+tw = .6+.4*sin(age0*18+a*7)
+k = sin(u0*pi)*tw
+dx = cos(a)*9.5*(.8+(1-.8)*rngAt(s,1))+sin(u0*5+a)*1.2
+dy = y0+sin(a)*2.6+1+u0*(7+7*rngAt(s,2))
+visible = age0<life0
+alpha = min(1,k*1.5)
+index = tw>.85
+glow = .5*k`);
+    for(const id of [rim,dust])doc.nodes[id-1].screenDither=true;
+    doc.output=stack('Halo, glints and dust',hair,rim,annulus,glint,beam,twinkles,dust);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket,bubbles,ricochet,waterJet,halo};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

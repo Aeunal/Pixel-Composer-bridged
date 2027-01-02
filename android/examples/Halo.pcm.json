@@ -1,0 +1,528 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Halo · Orbiting glint",
+  "width": 56,
+  "height": 80,
+  "output": 24,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 10,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 70,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Hair profile",
+      "expressions": {
+        "seed": "haloSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "samples": 5,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#ffd25e",
+        "c0": "#f0efe6",
+        "c1": "#d6d6d0",
+        "c2": "#898880",
+        "c3": "#a5a49f",
+        "c4": "#e8e7de",
+        "c5": "#c3c2bc",
+        "c6": "#504e46",
+        "c7": "#797873"
+      },
+      "label": "Stock hair highlights",
+      "field": "j = round(progress*count)\ndx = if(id==0,-5,if(id==1,-4,if(id==2,-3,if(id==3,-2,if(id==4,-1,if(id==5,0,if(id==6,1,if(id==7,2,if(id==8,3,if(id==9,5,0))))))))))\ndy = if(id==0,-30,if(id==1,-30,if(id==2,-30,if(id==3,-36,if(id==4,-37,if(id==5,-37,if(id==6,-37,if(id==7,-36,if(id==8,-34,if(id==9,-30,0))))))))))+j\nsecond = if(id==0,0,if(id==1,1,if(id==2,1,if(id==3,0,if(id==4,0,if(id==5,0,if(id==6,1,if(id==7,2,if(id==8,3,if(id==9,-1,0))))))))))\nindex = if(j==0,if(id==0,0,if(id==1,0,if(id==2,1,if(id==3,0,if(id==4,0,if(id==5,0,if(id==6,1,if(id==7,2,if(id==8,3,if(id==9,3,0)))))))))),second+4)\nalpha = j==0 || j==1 && second>=0\nglow = .3*(1-j/5)"
+    },
+    {
+      "id": 3,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 70,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Halo ellipse",
+      "expressions": {
+        "seed": "haloSeed"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "samples": 184,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#ffd25e",
+        "c1": "#fff0a0",
+        "c2": "#fffbe0",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Near and far rim",
+      "field": "t = stepTime%2\nph = t/2*tau\ny0 = -46-(sin(ph)>.55)\ngl = pi/2+ph\nj = round(progress*count)\na = floor(j/2)/92*tau\nnear = sin(a)>=0\nedge = j%2\nhot = abs(((a-gl+pi)%tau+tau)%tau-pi)<.3\nshimmer = sin(a*3-ph*2)>.7\ndx = cos(a)*9.5\ndy = y0+sin(a)*2.6+edge\nvisible = near || edge==0\nalpha = if(near,1,.9)\nindex = if(near,if(edge,if(hot,2,0),if(hot || shimmer,3,2)),if(hot,3,if(shimmer,2,1)))",
+      "screenDither": true
+    },
+    {
+      "id": 5,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 70,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Halo and hidden glint lights · spawn",
+      "expressions": {
+        "seed": "haloSeed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Halo and hidden glint lights · path",
+      "field": "t = stepTime%2\nph = t/2*tau\ny0 = -46-(sin(ph)>.55)\ngl = pi/2+ph\ndx = if(id==2,cos(gl)*9.5,0)\ndy = y0+if(id==2,sin(gl)*2.6,id)\nscale = if(id==0,20,if(id==1,9,5))/5\nvisible = id<2 || sin(gl)<=-.2\nglow = if(id==0,.4,if(id==1,.16,.3))\nindex = id",
+      "expressions": {}
+    },
+    {
+      "id": 7,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffd25e",
+        "c1": "#ffffff",
+        "c2": "#fffbe0",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Halo and hidden glint lights",
+      "screenDither": true
+    },
+    {
+      "id": 8,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 70,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Traveling glint · spawn",
+      "expressions": {
+        "seed": "haloSeed"
+      }
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        8
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Traveling glint · path",
+      "field": "t = stepTime%2\nph = t/2*tau\ny0 = -46-(sin(ph)>.55)\ngl = pi/2+ph\ndx = cos(gl)*9.5\ndy = y0+sin(gl)*2.6+.5\nscale = 1.5+2.5*max(0,sin(gl))\nvisible = sin(gl)>-.2\nindex = 0\nglow = .45",
+      "expressions": {}
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Star",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#fffbe0",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Traveling glint",
+      "screenDither": true
+    },
+    {
+      "id": 11,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 70,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Falling light · spawn",
+      "expressions": {
+        "seed": "haloSeed"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Falling light · path",
+      "field": "t = stepTime%2\nph = t/2*tau\ny0 = -46-(sin(ph)>.55)\ngl = pi/2+ph\ndy = y0+2\nendY = 7\nglow = .16\nindex = 0",
+      "expressions": {}
+    },
+    {
+      "id": 13,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "shape": "Light segment",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffd25e",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 9,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Falling light",
+      "screenDither": true
+    },
+    {
+      "id": 14,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 6,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 70,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Star births",
+      "expressions": {
+        "seed": "haloSeed+3"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Stars and lifetimes",
+      "field": "t = stepTime%2\nph = t/2*tau\ny0 = -46-(sin(ph)>.55)\ngl = pi/2+ph\ns = mixSeed(seedHash(seed),id)\ncs = mixSeed(s,911)\nage0 = ((t-rngAt(cs,0)*2)%2+2)%2\na = rngAt(s,0)*tau\nlife0 = .3+(.5-.3)*rngAt(cs,1)\nk = sin(age0/life0*pi)\nd = 1.1+(1.5-1.1)*rngAt(s,1)\ndx = cos(a)*9.5*d\ndy = y0+sin(a)*2.6*d-(1+3*rngAt(s,2))\nvisible = age0<life0\nscale = 1+2*k\nglow = .4*k\nindex = 0"
+    },
+    {
+      "id": 16,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "shape": "Star",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#fffbe0",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Little stars"
+    },
+    {
+      "id": 17,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 16,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 28,
+        "y": 70,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Dust births",
+      "expressions": {
+        "seed": "haloSeed"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "samples": 1,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fff0a0",
+        "c0": "#fffbe0",
+        "c1": "#ffffff",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Sifting dust and light",
+      "field": "t = stepTime%2\nph = t/2*tau\ny0 = -46-(sin(ph)>.55)\ngl = pi/2+ph\ns = mixSeed(seedHash(seed),id)\ncs = mixSeed(s,911)\nage0 = ((t-rngAt(cs,0)*2)%2+2)%2\na = rngAt(s,0)*tau\nlife0 = .8+(1.5-.8)*rngAt(cs,1)\nu0 = age0/life0\ntw = .6+.4*sin(age0*18+a*7)\nk = sin(u0*pi)*tw\ndx = cos(a)*9.5*(.8+(1-.8)*rngAt(s,1))+sin(u0*5+a)*1.2\ndy = y0+sin(a)*2.6+1+u0*(7+7*rngAt(s,2))\nvisible = age0<life0\nalpha = min(1,k*1.5)\nindex = tw>.85\nglow = .5*k",
+      "screenDither": true
+    },
+    {
+      "id": 19,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        2,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Halo, glints and dust"
+    },
+    {
+      "id": 20,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        19,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Halo, glints and dust"
+    },
+    {
+      "id": 21,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        20,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Halo, glints and dust"
+    },
+    {
+      "id": 22,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        21,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Halo, glints and dust"
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        22,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Halo, glints and dust"
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        23,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Halo, glints and dust"
+    }
+  ],
+  "frames": 60,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "haloSeed": [
+      5
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 28,
+      "y": 70
+    }
+  ]
+}

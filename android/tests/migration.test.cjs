@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const V=require('../assets/fx-review'),E=require('../assets/engine'),S=require('../assets/stage');
-for(const [id,count] of [['water/water-jet',30],['impacts/ricochet',33],['water/bubbles',120],['projectiles/rocket',36],['projectiles/cannonball',114],['projectiles/plasma-shot',24],['projectiles/muzzle-smg',30],['projectiles/muzzle-shotgun',96],['projectiles/muzzle-pistol',54],['impacts/parry',30],['impacts/hit-spark',15],['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
+for(const [id,count] of [['holy/halo',60],['water/water-jet',30],['impacts/ricochet',33],['water/bubbles',120],['projectiles/rocket',36],['projectiles/cannonball',114],['projectiles/plasma-shot',24],['projectiles/muzzle-smg',30],['projectiles/muzzle-shotgun',96],['projectiles/muzzle-pistol',54],['impacts/parry',30],['impacts/hit-spark',15],['water/drip',48],['water/ripples',60],['pickups/loot-beam',72],['pickups/crystal-shard',96],['pickups/potion',72],['pickups/power-star',48],['shadow/eclipse',120],['pickups/key-glint',60],['holy/sunburst',120],['projectiles/bullet-tracer',18],['projectiles/energy-disc',15],['projectiles/arrow',18],['impacts/impact-frame',9],['pickups/collect-burst',41],['pickups/heart-pickup',36],['pickups/gem-spin',72],['pickups/xp-orb',54],['water/whirlpool',90],['pickups/coin-spin',48]]){
   test(id+' matches every reference frame on four passes for three seeds',async()=>{
     const name=V.verified[id].inputs.seed;
     for(const seed of [undefined,id==='pickups/key-glint'?17:7,42]){
@@ -21,6 +21,7 @@ test('new graph layers preserve timing, transforms, separate passes and independ
   const {fx,core}=await S.ready();
   for(const id of Object.keys(V.verified)){
     const src=S.rig(id);
+    if(id==='holy/halo')src.tracks[0].actor=false;
     Object.assign(src.tracks[0],{flip:true,offset:2,rotation:30,scale:120,options:{seed:7}});
     const d=V.template(id,src),ref=S.template(id,src);
     a.equal(d.tracks.length,ref.tracks.length);
@@ -143,6 +144,7 @@ test('every native template has editable scenery and reopens without loading the
   for(const id of Object.keys(V.verified)){
     for(const kind of ['dark','sky','light','ground','black']){
       const source=S.rig(id);
+      if(id==='holy/halo')source.tracks[0].actor=false;
       source.tracks[0].backdrop=kind;
       const raw=S.template(id,source);
       const saved=JSON.parse(JSON.stringify(V.template(id,source)));
@@ -418,4 +420,20 @@ test('projectiles/rocket replays both speed limits in shuffled order',async()=>{
       }
     }finally{job.close();}
   }
+});
+test('halo matches the stock hair, moving glint and dust across the full loop',async()=>{
+  const id='holy/halo';
+  for(const options of [{},{seed:29},{seed:0,palette:['#2b1420','#a75448','#f7b660','#fff6da']}]){
+    const doc=V.recipe(id,options);
+    a.ok(V.fits(doc));
+    const result=await V.scan(doc,{effect_id:id});
+    a.equal(result.tested,60);
+    a.equal(result.matching,60,JSON.stringify(result.first_difference));
+    a.equal(result.exact,true);
+    a.deepEqual(result.options,{seed:5,...options});
+    for(const channel of V.channels)a.equal(result.passes[channel].changed_pixels,0);
+  }
+  const scene=V.template(id);
+  a.ok(scene.tracks.some(t=>t.role==='actor'&&t.reaction));
+  a.ok(scene.tracks.some(t=>t.role==='front'&&t.kind==='fx'&&t.reaction));
 });

@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "holy/halo":{"palette":["#3b1d2a","#7a3a2c","#c4652e","#f0a040","#ffd25e","#fff0a0","#fffbe0","#ffffff"],"seed":5},
     "water/water-jet":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"length":118,"seed":3},
     "impacts/ricochet":{"palette":["#4a1712","#c9281f","#f2561d","#ff8a2a","#ffe26b","#fff3a6","#ffffff"],"stone":"#5b5079","seed":8},
     "water/bubbles":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"seed":4},
@@ -42,6 +43,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'holy/halo':(part,palette)=>G.halo(E,part,palette),
     'water/water-jet':(part,palette)=>G.waterJet(E,part,palette),
     'impacts/ricochet':(part,palette,tints)=>G.ricochet(E,part,palette,tints),
     'water/bubbles':(part,palette)=>G.bubbles(E,part,palette),
@@ -75,6 +77,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'holy/halo':{example:'Halo · Orbiting glint',inputs:{seed:'haloSeed'},evidence:'60 frames at 30 fps. Orbiting ring, stars, falling dust and light on the stock head profile. Posed actors retain the original reaction.'},
     'water/water-jet':{example:'Water jet · Spray and mist',inputs:{seed:'jetSeed',length:'jetLength'},evidence:'30 frames at 30 fps. Banded flow with timed surges, ballistic spray, translucent mist and stream lighting.'},
     'impacts/ricochet':{example:'Ricochet · Glancing tracer',inputs:{seed:'ricochetSeed'},colors:{palette:7,stone:1},evidence:'33 frames at 30 fps. A glancing star and tracer, seeded sparks, floor skid, grit, dust and additive light.'},
     'water/bubbles':{example:'Bubbles · Vent and shafts',inputs:{seed:'bubbleSeed'},evidence:'120 frames at 30 fps. Separate water, shaft lighting, pebbles, particles, bubble rims and pops.'},
@@ -415,6 +418,7 @@ const FxReview=(()=>{
     if(c.cue!==undefined)return nativeCue(d,c);
     if(!Object.hasOwn(factories,c.id))return c;
     const scene=['ground','backdrop'].includes(c.role);
+    if(c.id==='holy/halo'&&c.reaction&&!scene)return c;
     if(!scene&&(!['front','back'].includes(c.role)||c.light!==100))return c;
     const kind=c.role==='ground'?'ground':c.backdrop;
     if(scene&&!['ground','sky','dark','black','light'].includes(kind))return c;
