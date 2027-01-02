@@ -281,9 +281,9 @@
         "extentY": 0
       },
       "label": "Five-pixel strike centre",
-      "field": "alpha = stepTime<.035 && abs(floor(x)-(2*size-3)*12)+abs(floor(y)+5)<=1\nindex = 0",
+      "field": "alpha = stepTime<.035 && abs(floor(x)-rate*12)+abs(floor(y)+5)<=1\nindex = 0",
       "expressions": {
-        "size": "(hitSide+3)/2"
+        "rate": "hitSide"
       }
     },
     {

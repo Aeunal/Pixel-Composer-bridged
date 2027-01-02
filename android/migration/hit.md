@@ -4,6 +4,12 @@
 
 The Field Filter emits outRed, outGreen and outBlue directly when index is omitted. This preserves both color truncations without changing existing palette scripts.
 
-Run `node android/migration/hit-flash.cjs`. All 15 default frames matched on base, light, alpha and final in FxReview.open. Direct byte checks also passed all 15 frames on base, light and final with seed 0, three lines, left strike and a three-swatch palette, and with seed 91 and 13 lines.
+## Reproduce and verify
 
-The prototype has no FxReview registration or stage integration. The stock actor stamps are replaceable surfaces. The stage path still needs to feed the live posed actor pixels and transformed chest anchor, and to preserve on-body effect behavior, timing, and camera shake. Palette edits should regenerate the three color literals alongside the graph swatches. The current parametric wedge raster has an execution budget, so the supported line count needs a stage-range test or a polygon raster implementation before production registration. Transformed compositor rendering and exports have not been tested.
+Run `node android/migration/hit-flash.cjs` from the repository root.
+
+All 15 default frames match on base, light, alpha and final through `FxReview.open`. The standalone range sweep matches 360 forward frames and 360 shuffled seeks against saved upstream images on the same passes. It covers every stage line count from 3 to 13 with both stage sides (1 and 2), seed endpoints 0 and 99999, varied middle seeds, the original palette and a three-swatch override. It also checks side -1 directly with the original effect factory. The runtime guide derives the bounds from `Stage.numbers`. No differences were found in these cases. Before the fix, the range sweep first failed on the base pass of frame 0 with side 2, seed 99999, three lines and the custom palette. The former positive size encoding rounded side 2 to a different position. The five-pixel center now uses the field's signed rate parameter so its origin agrees with the ray and light nodes.
+
+## Integration gaps
+
+The prototype stays outside FxReview registration and stage integration. The stock actor stamps are replaceable surfaces. The stage path still needs the live posed actor pixels and transformed chest anchor, with on-body timing and camera shake. Palette edits should regenerate the three recovery color literals alongside the graph swatches. The wedge raster passed the full stage line-count range in the isolated renderer. Out-of-range line counts are outside the sweep. Transformed stage rendering, exports, navigation and phone checks remain open.

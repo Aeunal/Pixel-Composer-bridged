@@ -88,8 +88,8 @@ dx = sign(vx)*floor(abs(vx)*u0+.5)
 dy = sign(vy)*floor(abs(vy)*u0+.5)
 index = if(u0<.45 && stepTime<.035,0,if(u0<.75,1,2))`);
  const center=add('math_field','Five-pixel strike centre',[],{originX:pos.x,originY:pos.y,c0:'#ffffff'},`
-alpha = stepTime<.035 && abs(floor(x)-(2*size-3)*12)+abs(floor(y)+5)<=1
-index = 0`,{size:'(hitSide+3)/2'});
+alpha = stepTime<.035 && abs(floor(x)-rate*12)+abs(floor(y)+5)<=1
+index = 0`,{rate:'hitSide'});
  const wedges=add('particle_emit','Seeded comic wedges',[],{...pos,count:7},null,{count:'hitLines',seed:'hitSeed'});
  const geometry=`
 j = 4*id
@@ -129,6 +129,7 @@ index = if(hi,if(u0<.5,1,2),0)`);
 (async()=>{
  const {fx,core}=await S.ready(),id='impacts/hit-flash';
  const actor=core.stockActor(2),doc=graph(actor);
+ if(process.argv.includes('--write-draft'))require('node:fs').writeFileSync(require('node:path').join(__dirname,'Hit-Flash-mask.pcm.json'),JSON.stringify(doc,null,2)+'\n');
  assert.deepEqual(doc,require('./Hit-Flash-mask.pcm.json'));
  // Compare the complete draft through FxReview, and match the mask passes
  // independently against the source painter's documented body/outline beats.
@@ -139,22 +140,46 @@ index = if(hi,if(u0<.5,1,2),0)`);
  }
  job.close();
  console.log('All 15 FxReview frames match on all four passes');
- for(const opts of [{seed:0,lines:3,side:-1,palette:['#173125','#b71ba9','#ffde73']},{seed:91,lines:13,side:1}]){
-   const draft=graph(actor,opts),run=new Execution();run.device=null;
+ const {lines:[minLines,maxLines],side:[minSide,maxSide],seed:[minSeed,maxSeed]}=S.numbers(fx[id].meta.options);
+ const custom=['#173125','#b71ba9','#ffde73'];
+ const tests=[
+   {seed:0,lines:minLines,side:-1,palette:custom},
+   {seed:91,lines:maxLines,side:minSide}
+ ];
+ for(let lines=minLines;lines<=maxLines;lines++){
+   for(const side of [minSide,maxSide]){
+     const edge=lines===minLines||lines===maxLines;
+     tests.push({seed:edge?side===minSide?minSeed:maxSeed:lines*17,lines,side,
+       palette:lines%2?custom:C.slice(0,7)});
+   }
+ }
+ const seekOrder=[14,2,8,1,7,0,11,5,13,4,9,3,12,6,10];
+ for(const opts of tests){
+   const draft=E.validate(JSON.parse(JSON.stringify(graph(actor,opts))));
+   const run=new Execution();run.device=null;
    const ref=core.createFx(fx[id],{...opts,x:40,y:54});
-   for(let i=0;i<15;i++){
-     const f=core.createFrame(80,64);ref.draw(f);
-     const expected=core.composite(f,new Uint8ClampedArray(80*64*4));
+   const expected=[];
+   const assertFrame=(i,expected)=>{
      run.visit(draft,i,[draft.output],E.limits,(_,version,get)=>{
        const rgba=get(),pair=E.lighting.split(rgba);
-       assert.deepEqual(pair.base,new Uint8ClampedArray(f.color.buffer),`base frame ${i}`);
-       assert.deepEqual(pair.light,new Uint8ClampedArray(f.light.buffer),`light frame ${i}`);
-       assert.deepEqual(rgba,expected,`final frame ${i}`);
+       const context=JSON.stringify(opts)+' frame '+i;
+       assert.deepEqual(pair.base,expected.base,context+' base');
+       assert.deepEqual(pair.light,expected.light,context+' light');
+       assert.deepEqual(rgba,expected.final,context+' final and alpha');
      });
+   };
+   for(let i=0;i<15;i++){
+     const f=core.createFrame(80,64);ref.draw(f);
+     expected.push({
+       base:new Uint8ClampedArray(f.color.buffer),
+       light:new Uint8ClampedArray(f.light.buffer),
+       final:core.composite(f,new Uint8ClampedArray(80*64*4))
+     });
+     assertFrame(i,expected[i]);
      ref.update(1/30);
    }
+   for(const i of seekOrder)assertFrame(i,expected[i]);
    run.clear();
-   console.log('All 15 frames match for',opts);
  }
-
+ console.log(`${tests.length*15} exact forward frames and ${tests.length*seekOrder.length} shuffled seeks`);
 })().catch(e=>{console.error(e);process.exitCode=1;});
