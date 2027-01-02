@@ -13,3 +13,5 @@ All 15 default frames match on base, light, alpha and final through `FxReview.op
 ## Integration gaps
 
 The prototype stays outside FxReview registration and stage integration. The stock actor stamps are replaceable surfaces. The stage path still needs the live posed actor pixels and transformed chest anchor, with on-body timing and camera shake. Palette edits should regenerate the three recovery color literals alongside the graph swatches. The wedge raster passed the full stage line-count range in the isolated renderer. Out-of-range line counts are outside the sweep. Transformed stage rendering, exports, navigation and phone checks remain open.
+
+Standalone exports passed for the default stock actor with seed 17. Run `node android/tests/fx-draft.cjs --audit impacts/hit-flash android/migration/Hit-Flash-mask.pcm.json hitSeed 17` to reproduce 15 matching frames, eight deterministic seeks and byte-identical GIF and sheet.

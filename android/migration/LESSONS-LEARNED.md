@@ -42,3 +42,7 @@ Existing formulas can already use new signal names as local variables. In Hit Fl
 ### Keep experimental graphs reproducible
 
 When a worker needs a new operator, keep the last stock-compatible graph available. Save the variant separately with a minimal engine patch. Rebase the patch after other renderer changes, check that applying and reversing it leaves a clean tree, and rerun the variant against that combined engine. Magic Missile's cursor test passed 450 offsets while the rendered frames still differed. Always check both.
+
+### Checking standalone exports before registration
+
+Run `node android/tests/fx-draft.cjs --audit holy/halo android/examples/Halo.pcm.json haloSeed 5` as a control. The audit compares repeated out-of-order draft reads against saved forward pixels and independently encodes the graph and reference as GIF and sprite sheet. An empty seek failure list indicates repeatability only. Check matching frames, warnings and export equality separately. A canvas or alignment mismatch skips export comparison. Stage transforms and live actors still require separate tests.
