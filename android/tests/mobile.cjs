@@ -68,7 +68,7 @@ const path=require('node:path');
     await page.waitForFunction(()=>document.querySelectorAll('#nodes button').length===1);
     assert.equal(await page.locator("#nodes button").count(),1);
     await page.tap('#project');
-    await page.locator('.example').filter({hasText:'Orbit'}).tap();
+    await page.getByRole('button',{name:'Orbit Open a fresh copy',exact:true}).tap();
     await page.waitForFunction(()=>document.querySelectorAll('#nodes button').length===5);
     assert.equal(await page.locator("#nodes button").count(),5);
     await page.tap("#time");
