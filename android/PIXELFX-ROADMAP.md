@@ -153,3 +153,5 @@ Round 1 produced three editable drafts. [Damage Number](migration/damage-number.
 ### Offline shade conversion
 
 The [compiler and validation guide](migration/translator/README.md) covers eight converted layers in seven effects. Four existing recipes now use generated fields and matched 504 standalone and 672 staged frames. Clouds, Hologram and Energy Core have partial projects only. Keep the verified total unchanged until complete new recipes pass the integration checks.
+
+[Preview 0.68.0 build 124](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/53312823375) passed 309 editor tests, phone checks and Android 15 launch. The four generated fields in the signed package passed 672 staged frames and eight exports. See [signed APK checksums](SHA256SUMS).
