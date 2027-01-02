@@ -14,15 +14,13 @@ Seed 6 matches frames 0–6. Frame 7 first differs in light at (22, 74), blue 89
 
 ## Batch 3 draft, based on 60112eb9
 
-The draft continues the same conditional Mulberry32 cursor through all 74 flight substeps. Each substep tries a mote first (60% with five additional draws), then a star (25% with seven additional draws). Impact motes, stars and sparks use their positions in the resulting shared stream. The graph stays at 56 nodes. It requires the experimental [field patch](magic-rng-fields.patch), which adds the bounded generic `rngTrials` function. The function clamps the rewind to 128 rounds and supports an optional second trial per round.
+The draft continues the same conditional Mulberry32 cursor through all 74 flight substeps. Each substep tries a mote first (60% with five additional draws), then a star (25% with seven additional draws). Impact motes, stars and sparks use their positions in the resulting shared stream. The graph stays at 56 nodes. Preview 0.69.0 includes the bounded `rngTrials` operation. The earlier patch remains archived for older checkouts. Do not apply it on this branch.
 
-Keep the original project above for stock builds. The [conditional stream variant](Magic-Missile-Trials.pcm.json) needs an experimental field operation. From a clean checkout run the following commands. The comparison exits 1 for known differences. Remove the patch after testing.
+The [conditional stream variant](Magic-Missile-Trials.pcm.json) remains a draft. The second command exits 1 on known visual differences.
 
 ```sh
-git apply android/migration/magic-rng-fields.patch
-node --test android/migration/magic-rng.test.cjs
+node --test android/tests/magic-rng.test.cjs
 node android/tests/fx-draft.cjs projectiles/magic-missile android/migration/Magic-Missile-Trials.pcm.json magicSeed 6 19
-git apply -R android/migration/magic-rng-fields.patch
 ```
 
 Batch 3 compared every frame in all four planes. The experimental [cursor test](magic-rng.test.cjs) independently checked 450 offsets against the original generator.

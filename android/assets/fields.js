@@ -27,11 +27,11 @@ const Fields=(()=>{
   const active=t=>t==='math_field'||t==='field_filter';
   const code=n=>n.field===undefined?presets[n.type==='field_filter'?'Surface bands':'Ripple']:n.field;
   const slots=['x','y','px','py','u','v','red','green','blue','opacity','frame','frames','fps','time','phase','w','h','size','width','rate','amount','seed','pi','tau','stepTime','screenX'];
-  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer','heartSdf','rngAt','exp','seedHash','mixSeed','tileNoiseX'];
+  const ops=['+','-','*','/','%','<','<=','>','>=','==','!=','&&','||','neg','sin','cos','abs','floor','ceil','round','sqrt','fract','min','max','pow','hypot','atan2','rand','noise','if','mix','clamp','sample','log','asin','sign','smooth','hash3','bayer','heartSdf','rngAt','exp','seedHash','mixSeed','tileNoiseX','rngTrials'];
   const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   const precedence={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
   const cache=new Map();
-  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Omit index and set outRed, outGreen and outBlue (0..255) for direct RGB. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. rngAt(seed,index), seedHash(seed), mixSeed(hash,salt), heartSdf(x,y), tileNoiseX(x,y,period,seed), exp, log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
+  const help='One assignment per line. Output index = 0..7 (fractional palette positions interpolate), optional alpha = 0..1. Omit index and set outRed, outGreen and outBlue (0..255) for direct RGB. Use coatIndex + coatAlpha for a translucent undercoat, emitIndex + emitPower for additive light. rngAt(seed,index), rngTrials(seed,start,rounds,chance,skip,chance2,skip2), seedHash(seed), mixSeed(hash,salt), heartSdf(x,y), tileNoiseX(x,y,period,seed), exp, log, asin, sign, smooth(low,high,value), bayer(px,py) and hash3(a,b,c) are available. Define scalar groups like ring(a,b) = hypot(a,b), then call ring(x,y). Use earlier names only. x,y are local pixel centers, px,py absolute centers, screenX the mirrored pixel center on a flipped layer, u,v normalized. time in seconds, stepTime accumulates 1/fps ticks, phase = frame/frames. Comparisons yield 0 or 1. Surface channels and sample(px,py,channel 0..3) are normalized. noise uses seed, rand uses its two integer arguments. Max 4096 characters, 48 lines, 192 expanded operations, four nested group calls.';
   function compile(source,domain){
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
     const key=domain?'particle:'+source:'field:'+source;
@@ -61,8 +61,8 @@ const Fields=(()=>{
       }
       if(steps.length>=limit)throw Error('Use at most '+limit+' expanded operations');
       const dest=values.push(0)-1;
-      steps.push([ops.indexOf(op),dest,ids[0],ids[1]??0,ids[2]??0,ids[3]??0]);
-      work+=op==='rngAt'?8:op==='heartSdf'?30:op==='tileNoiseX'?35:op==='noise'?10:op==='sample'?4:1;
+      steps.push([ops.indexOf(op),dest,ids[0],ids[1]??0,ids[2]??0,ids[3]??0,...ids.slice(4)]);
+      work+=op==='rngTrials'?2048:op==='rngAt'?8:op==='heartSdf'?30:op==='tileNoiseX'?35:op==='noise'?10:op==='sample'?4:1;
       return dest;
     }
     for(const [lineNo,raw] of lines.entries()){
@@ -74,7 +74,7 @@ const Fields=(()=>{
         const take=t=>{if(parts[pos]!==t)throw Error('Expected '+t);pos++;};
         function identifier(){
           const id=parts[pos++];
-          if(!id||!/^[a-zA-Z_]\w{0,30}$/.test(id)||(ops.includes(id)&&id!=='exp'&&id!=='seedHash'&&id!=='mixSeed'&&id!=='tileNoiseX')||groups.has(id)||Object.hasOwn(Object.prototype,id))
+          if(!id||!/^[a-zA-Z_]\w{0,30}$/.test(id)||(ops.includes(id)&&id!=='exp'&&id!=='seedHash'&&id!=='mixSeed'&&id!=='tileNoiseX'&&id!=='rngTrials')||groups.has(id)||Object.hasOwn(Object.prototype,id))
             throw Error('Invalid or reserved name '+id);
           return id;
         }
@@ -104,7 +104,7 @@ const Fields=(()=>{
           else if(parts[pos]==='('){
             if(domain&&t==='sample')throw Error('A particle rule has no image input');
             const k=ops.indexOf(t);
-            const count=groups.get(t)?.ports.length??(k===44?4:k<14?0:k<22?1:k<29?2:k<33?3:k<36||k===41||k===42?1:k>=38?2:3);
+            const count=groups.get(t)?.ports.length??(k===45?7:k===44?4:k<14?0:k<22?1:k<29?2:k<33?3:k<36||k===41||k===42?1:k>=38?2:3);
             if(!count)throw Error('Unknown group or function '+t);
             pos++;a=[t];
             for(let i=0;i<count;i++){if(i)take(',');a.push(expr(1,depth+1));}
@@ -130,7 +130,7 @@ const Fields=(()=>{
         throw Error('Field needs an output line for index = 0..7 or all three RGB outputs');
       if(names.has('coatIndex')&&names.has('coatAlpha'))throw Error('An undercoat requires a palette index');
     }
-    const program={initial:Float64Array.from(values),steps,index:names.get('index'),alpha:names.get('alpha'),
+    const program={trialWork:steps.filter(row=>row[0]===45).length*256,initial:Float64Array.from(values),steps,index:names.get('index'),alpha:names.get('alpha'),
       signals:[...names].slice(inputCount),work:work+4,groups:[...groups].map(([name,g])=>({name,inputs:g.ports,output:'number'}))};
     if(cache.size>=32)cache.delete(cache.keys().next().value);
     cache.set(key,program);return program;
@@ -161,6 +161,24 @@ const Fields=(()=>{
     const i=Math.floor(x),j=Math.floor(y),s=hash(0x9e3779b9,seed);
     let a=x-i,b=y-j;a*=a*(3-2*a);b*=b*(3-2*b);
     return (1-b)*((1-a)*rand(i,j,s)+a*rand(i+1,j,s))+b*((1-a)*rand(i,j+1,s)+a*rand(i+1,j+1,s));
+  }
+  function rngAt(seed,index){
+    let t=((seed>>>0)||1)+Math.imul((index|0)+1,0x6d2b79f5);
+    t=Math.imul(t^(t>>>15),t|1);
+    t^=t+Math.imul(t^(t>>>7),t|61);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  }
+  function rngTrials(seed,start,rounds,chance,skip,chance2,skip2){
+    let cursor=Math.max(0,Math.floor(start));
+    const count=Math.max(0,Math.min(128,Math.floor(rounds)));
+    const extra=Math.max(0,Math.min(64,Math.floor(skip)));
+    const extra2=Math.max(0,Math.min(64,Math.floor(skip2)));
+    for(let i=0;i<count;i++){
+      cursor+=1+(rngAt(seed,cursor)<chance?extra:0);
+      // A negative chance disables the second trial.
+      if(chance2>=0)cursor+=1+(rngAt(seed,cursor)<chance2?extra2:0);
+    }
+    return cursor;
   }
   // Smooth lattice noise with a repeating horizontal period.
   function tileNoiseX(x,y,period,seed){
@@ -201,12 +219,8 @@ const Fields=(()=>{
           }
           // Random access to a zero-based Mulberry32 stream. The same
           // sample is available without consuming preceding draws.
-          case 40:{
-            let t=((a>>>0)||1)+Math.imul((b|0)+1,0x6d2b79f5);
-            t=Math.imul(t^(t>>>15),t|1);
-            t^=t+Math.imul(t^(t>>>7),t|61);
-            r=((t^(t>>>14))>>>0)/4294967296;break;
-          }
+          case 40:r=rngAt(a,b);break;
+          case 45:r=rngTrials(a,b,c,v[row[5]],v[row[6]],v[row[7]],v[row[8]]);break;
           case 32:r=src&&a>=0&&b>=0&&a<w&&b<h&&c>=0&&c<4?src[(Math.floor(b)*w+Math.floor(a))*4+Math.floor(c)]/255:0;break;
         }
         v[row[1]]=Number.isFinite(r)?r:0;

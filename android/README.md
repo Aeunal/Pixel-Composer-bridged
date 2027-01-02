@@ -2,7 +2,9 @@
 
 The Android editor runs offline with a bundled WebView interface and RGBA renderer. It uses Android's document picker without broad storage permissions. The INTERNET permission supports the optional [project assistant](ASSISTANT.md). Editing, saving, exporting and browsing the guide work offline. Use Android 8 or newer with a current Android System WebView.
 
-## Composer Preview 0.68.0
+## Composer Preview 0.69.0
+
+Particle formulas can use rngTrials to reproduce conditional random draws, including a second trial per simulation step. An unsuccessful trial consumes one draw and a successful trial skips the specified additional draws. Use a negative second probability to disable that trial.
 
 New Laser Bolt, Energy Disc, Bullet Tracer and Sunburst graphs use editable [fields compiled from PixelFX shaders](migration/translator/README.md). Existing saved graphs retain their formulas.
 

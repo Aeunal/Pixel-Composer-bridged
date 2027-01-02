@@ -27,3 +27,18 @@ test('bounded conditional trials preserve a shared Mulberry32 cursor',async()=>{
     }
   }
 });
+
+test('trial bounds, empty streams and legacy identifiers',()=>{
+  for(const [formula,expected] of [
+    ['rngTrials(3,9,0,1,4,1,5)',9],
+    ['rngTrials(3,9,999,1,100,-1,0)',9+128*65],
+    ['rngTrials(3,9,3,0,9,0,7)',15],
+    ['rngTrials(3,9,3,1,2,1,5)',36]
+  ]){
+    const p=F.compile('index = '+formula),v=p.initial.slice();
+    F.evaluate(p.steps,v,{},null,1,1);
+    a.equal(v[p.index],expected);
+  }
+  a.doesNotThrow(()=>F.compile('rngTrials = 3\nindex = rngTrials'));
+  a.throws(()=>F.compile('index = rngTrials(1,2,3)'));
+});

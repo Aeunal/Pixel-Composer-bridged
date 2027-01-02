@@ -392,7 +392,7 @@ const Particle=(()=>{
     const ticks=stepClock(p,frame,fps),time=frame/fps,period=p.period/1000||frames/fps;
     const ox=p.x+(p.origin==='Canvas center'?Math.floor(w/2):0),oy=p.y+(p.origin==='Canvas center'?Math.floor(h/2):0);
     let items=spawn(p,time,period);
-    const budget={remaining:240000};
+    const budget={remaining:240000,trials:240000};
     for(const n of chain){
       if(n.type==='particle_repeat'){
         const k=n.p.repeats;
@@ -407,6 +407,7 @@ const Particle=(()=>{
       if(n.type==='particle_motion')for(const q of items)motion(q,n.p,p.seed);
       if(n.type!=='particle_rule')continue;
       const pr=compile(code(n)),v=pr.initial.slice(),params=n.p;
+      if((budget.trials-=pr.trialWork*items.length)<0)throw Error('Reduce conditional trials or particle count.');
       for(const q of items){
         const r=params.stream?rng(p.seed,q.id,2317,params.stream):rng(p.seed,q.id);
         v.set([q.id,q.copy,p.count,p.seed,q.x,q.y,q.vx,q.vy,q.age,q.life,q.progress,frame,frames,fps,time,frame/frames,w,h,ox,oy,
