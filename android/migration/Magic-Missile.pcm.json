@@ -1,0 +1,1197 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Magic Missile · Arcane ribbon",
+  "width": 208,
+  "height": 112,
+  "output": 54,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 74,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Flight substeps",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "History of the flight",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\nta = (25+id)/120\ntb = ta+1/120\nax = px(ta)\nay = py(ta)\nbx = px(tb)\nby = py(tb)\nl = max(.000001,hypot(bx-ax,by-ay))\n\nvisible = tb<.82 && tb<=stepTime+.0000001 && stepTime-ta<.32\nvelocity = ceil(2*l)*15",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        2
+      ],
+      "p": {
+        "samples": 96,
+        "size": 26,
+        "rate": 1,
+        "width": 1,
+        "amount": 112,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#140a26",
+        "c1": "#2b1252",
+        "c2": "#481c88",
+        "c3": "#6b2cc0",
+        "c4": "#9a48ec",
+        "c5": "#c684ff",
+        "c6": "#ecc8ff",
+        "c7": "#ffffff"
+      },
+      "label": "Twisted ribbon faces",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\nta = (25+id)/120\ntb = ta+1/120\nax = px(ta)\nay = py(ta)\nbx = px(tb)\nby = py(tb)\nl = max(.000001,hypot(bx-ax,by-ay))\n\nj = round(progress*count)\nf = floor(j/15)*.5/l\ntt = ta+(tb-ta)*f\nk = 1-(stepTime-tt)/.32\ntw = sin(tt*26)\nw0 = .4+3.2*k*abs(tw)\ns = -w0+(j%15)*.5\nedge = abs(s)>w0-.8\nvisible = f<1 && s<=w0\ndx = ax+(bx-ax)*f-(by-ay)/l*s\ndy = ay+(by-ay)*f+(bx-ax)/l*s\nindex = if(tw>0,if(edge,6,if(k>.6,5,4)),if(edge,4,2))\nalpha = min(1,k/.35)",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 4,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        1
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Backlit folds",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\nta = (25+id)/120\ntb = ta+1/120\nax = px(ta)\nay = py(ta)\nbx = px(tb)\nby = py(tb)\nl = max(.000001,hypot(bx-ax,by-ay))\n\nfirst = max(0,floor((stepTime-.32)*120)-24)\nvisible = tb<.82 && tb<=stepTime+.0000001 && stepTime-ta<.32 && (id-first+1)%3==0\ndx = bx\ndy = by\nscale = .75\nglow = .25*(1-(stepTime-tb)/.32)\nindex = 0",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 5,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#9a48ec",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Ribbon light"
+    },
+    {
+      "id": 6,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 3,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Orb parts",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Charging core",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\nt = stepTime\ncx = if(t<.2,0,px(t))\ncy = if(t<.2,-size,py(t))\nk = min(1,t/.2)\nr = 1+3*(1+2.70158*pow(k-1,3)+1.70158*pow(k-1,2))\nvisible = t<.82\n\ndx = cx-if(id==2,.4,0)\ndy = cy-if(id==2,.4,0)\nscale = if(id==0,r+1.4,if(id==1,r+.4,r*.55))\nindex = id",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "shape": "Disc",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#6b2cc0",
+        "c1": "#c684ff",
+        "c2": "#ffffff",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Orb shells"
+    },
+    {
+      "id": 9,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Three satellites",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\nt = stepTime\ncx = if(t<.2,0,px(t))\ncy = if(t<.2,-size,py(t))\nk = min(1,t/.2)\nr = 1+3*(1+2.70158*pow(k-1,3)+1.70158*pow(k-1,2))\nvisible = t<.82\n\na = t*14+id*tau/3\ndx = cx+cos(a)*(r+3)\ndy = cy+sin(a)*(r+3)*.6\nindex = id>0",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ecc8ff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Orbiting points"
+    },
+    {
+      "id": 11,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Orb lights",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        11
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Two light radii",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\nt = stepTime\ncx = if(t<.2,0,px(t))\ncy = if(t<.2,-size,py(t))\nk = min(1,t/.2)\nr = 1+3*(1+2.70158*pow(k-1,3)+1.70158*pow(k-1,2))\nvisible = t<.82\n\ndx = cx\ndy = cy\nscale = if(id,.875,2.5)\nglow = k*if(id,.5,.65)\nindex = id",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#9a48ec",
+        "c1": "#ecc8ff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Core light"
+    },
+    {
+      "id": 14,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 124,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Charging, flying and burst motes",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 55,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Charge RNG · skip four draws per birth",
+      "field": "s0 = 0\ns1 = s0+if(id>0,1+4*(rngAt(seed,s0)<.8),0)\ns2 = s1+if(id>1,1+4*(rngAt(seed,s1)<.8),0)\ns3 = s2+if(id>2,1+4*(rngAt(seed,s2)<.8),0)\ns4 = s3+if(id>3,1+4*(rngAt(seed,s3)<.8),0)\ns5 = s4+if(id>4,1+4*(rngAt(seed,s4)<.8),0)\ns6 = s5+if(id>5,1+4*(rngAt(seed,s5)<.8),0)\ns7 = s6+if(id>6,1+4*(rngAt(seed,s6)<.8),0)\ns8 = s7+if(id>7,1+4*(rngAt(seed,s7)<.8),0)\ns9 = s8+if(id>8,1+4*(rngAt(seed,s8)<.8),0)\ns10 = s9+if(id>9,1+4*(rngAt(seed,s9)<.8),0)\ns11 = s10+if(id>10,1+4*(rngAt(seed,s10)<.8),0)\ns12 = s11+if(id>11,1+4*(rngAt(seed,s11)<.8),0)\ns13 = s12+if(id>12,1+4*(rngAt(seed,s12)<.8),0)\ns14 = s13+if(id>13,1+4*(rngAt(seed,s13)<.8),0)\ns15 = s14+if(id>14,1+4*(rngAt(seed,s14)<.8),0)\ns16 = s15+if(id>15,1+4*(rngAt(seed,s15)<.8),0)\ns17 = s16+if(id>16,1+4*(rngAt(seed,s16)<.8),0)\ns18 = s17+if(id>17,1+4*(rngAt(seed,s17)<.8),0)\ns19 = s18+if(id>18,1+4*(rngAt(seed,s18)<.8),0)\ns20 = s19+if(id>19,1+4*(rngAt(seed,s19)<.8),0)\ns21 = s20+if(id>20,1+4*(rngAt(seed,s20)<.8),0)\ns22 = s21+if(id>21,1+4*(rngAt(seed,s21)<.8),0)\ns23 = s22+if(id>22,1+4*(rngAt(seed,s22)<.8),0)\nspeedX = s23",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        55
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Mote births and drag",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\ncharging = id<24\nflying = id>=24 && id<98\nbirth = if(charging || flying,(id+1)/120,99/120)\na = if(charging,rngAt(seed,vx+1),r1)*tau\nd = 12+rngAt(seed,vx+2)*14\nspeed = (60+90*r2)*(1-.65*max(0,sin(a)))\nspan = if(charging,.14,if(flying,.2+.2*r5,.25+.2*r5))\nk = 1-(stepTime-birth+1/120)/span\nage0 = stepTime-birth+1/120\ndecay = pow(.995,round(age0*120))\ndrift = .995*(1-decay)/.6\nsx = if(charging,-(cos(a)+sin(a)*.5)*d/.14,if(flying,-50+100*r3,cos(a)*speed))\nsy = if(charging,(-sin(a)+cos(a)*.5)*d/.14,if(flying,-50+100*r4,sin(a)*speed))\ndx = if(charging,cos(a)*d,if(flying,px(birth),amount))+sx*drift\ndy = if(charging,-size+sin(a)*d,if(flying,py(birth),-size))+sy*drift\nspeedX = sx*decay\nspeedY = sy*decay\nvisible = age0>=1/120-.00000001 && k>0 && if(charging,rngAt(seed,vx)<.8,if(flying,r0<.6,(id-98)%3!=0))\nalpha = min(1,k/.35)\nglow = .4*k\nindex = min(3,floor(if(charging,rngAt(seed,vx+3),r7)*3)+if(flying,0,1))\nscale = (2.5+if(id<24,.8,if(id<98,.7,.8+r6)))/8",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Velocity-aligned tips",
+      "field": "s = max(.000001,hypot(vx,vy))\nlen = min(16,.5+s*.026)*if(id<24,.8,if(id<98,.7,.8+r6))\ntail = if(1,.4,1)\nhead = if(1,0,.35)\ndx = -vx/s*len*tail\ndy = -vy/s*len*tail\nendX = vx/s*len*(tail-head)\nendY = vy/s*len*(tail-head)",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#9a48ec",
+        "c1": "#c684ff",
+        "c2": "#ecc8ff",
+        "c3": "#ffffff",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Mote trails",
+      "screenDither": true
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#9a48ec",
+        "c1": "#c684ff",
+        "c2": "#ecc8ff",
+        "c3": "#ffffff",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Mote glow"
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 114,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Flight and impact stars",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Drifting stars",
+      "field": "u(t) = (t-.2)/.62\npx(t) = amount*(.5-.5*cos(pi*u(t)))+6*sin(pi*u(t))\npy(t) = -size+sin(u(t)*tau*1.5)*9*sin(pi*u(t))\n\nflying = id<74\nburst = id>=74 && id<100\ni = id-74\nbirth = if(flying,(25+id)/120,99/120+if(burst,0,.05+.4*r0))\na = r1*tau\nd = 4+18*r2\nage0 = stepTime-birth+1/120\nlife0 = if(flying,.25+.25*r5,if(burst,.25+.2*r5,.5+.6*r5))\nk = 1-age0/life0\ndecay = pow(1-1.6/120,round(age0*120))\ndrift = (1-1.6/120)*(1-decay)/1.6\nsp = (60+90*r2)*(1-.65*max(0,sin(a)))\ndx = if(flying,px(birth)-3+6*r1+(-10+20*r3)*drift,if(burst,amount+cos(a)*sp*drift,amount+cos(a)*d))\ndy = if(flying,py(birth)-3+6*r2+(-10+20*r4)*drift,if(burst,-size+sin(a)*sp*drift,-size+sin(a)*d*.8-(2+6*r3)*drift))-3.125*max(0,age0-drift)\nvisible = age0>=1/120-.00000001 && k>0 && if(flying,r0<.25,if(burst,i%3==0,1))\nscale = (.7+.9*r6)*sin(pi*clamp(k,0,1))\nglow = .45*k\nindex = if(flying,0,floor(r7*3))",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "shape": "Glint",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ecc8ff",
+        "c1": "#ffffff",
+        "c2": "#c684ff",
+        "c3": "#d8243a",
+        "radiusLight": 5,
+        "intensity": 75,
+        "lightColor": "#ecc8ff"
+      },
+      "label": "Winking stars"
+    },
+    {
+      "id": 24,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 18,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Impact sparks",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 25,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Spark speed and scatter",
+      "field": "a = r0*tau\nsp = (110+130*r1)*(1-.5*max(0,sin(a)))\ndx = amount\ndy = -size\nspeedX = cos(a)*sp\nspeedY = sin(a)*sp-30\nlifeSeconds = .12+.18*r2\ndelaySeconds = .825",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 26,
+      "type": "particle_bounce",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "ticks": 120,
+        "gravity": 950,
+        "gravityScale": 45,
+        "dragX": 220,
+        "dragY": 220,
+        "floorY": 0,
+        "inset": 25,
+        "threshold": 0,
+        "chance": 100,
+        "bounce": 45,
+        "skid": 70,
+        "scatter": 0,
+        "rest": 500,
+        "offset": 0
+      },
+      "label": "Spark drag and rebound",
+      "expressions": {
+        "floorY": "floorPx"
+      }
+    },
+    {
+      "id": 27,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "repeats": 2
+      },
+      "label": "Head and tail"
+    },
+    {
+      "id": 28,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Velocity streaks",
+      "field": "k = 1-progress\nv = hypot(vx,vy)\nlen = min(9,1+v*.022)\nd = if(copy,.45,1)\nu0 = vx/v*len\nu1 = vy/v*len\nsx = floor(x-u0*d)\nsy = floor(y-u1*d)\ndx = sx+.5-x\ndy = sy+.5-y\nendX = floor(x-if(copy,0,u0*.4))-sx\nendY = floor(y-if(copy,0,u1*.4))-sy\nindex = if(copy==0 && k<=.5,3,if(k>.6,0,if(k>.3,1,2)))",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 29,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        28
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ecc8ff",
+        "c2": "#c684ff",
+        "c3": "#9a48ec",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Two-tone streaks"
+    },
+    {
+      "id": 30,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Cooling sparks",
+      "field": "k = 1-progress\nindex = if(k>.6,0,if(k>.3,1,2))\nglow = .45*k",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 31,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        30
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ecc8ff",
+        "c2": "#c684ff",
+        "c3": "#9a48ec",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Spark light"
+    },
+    {
+      "id": 32,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Eight radiant axes",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 33,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        32
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Impact flare rays",
+      "field": "q = stepTime-.2-.62\ne = q/.5\n\na = id*pi/4\nlen = (26*pow(max(0,1-e*2),1.2)+2)*if(id%4==0,1,if(id%2==0,.6,.3))\nvisible = q>=0 && e<.5\nvelocity = floor(len*2)+1",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 34,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        33
+      ],
+      "p": {
+        "samples": 96,
+        "size": 26,
+        "rate": 1,
+        "width": 1,
+        "amount": 112,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#ffffff",
+        "c1": "#ecc8ff",
+        "c2": "#c684ff",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Radiant star flare",
+      "field": "q = stepTime-.2-.62\ne = q/.5\n\na = id*pi/4\nlen = (26*pow(max(0,1-e*2),1.2)+2)*if(id%4==0,1,if(id%2==0,.6,.3))\nd = round(progress*count)*.5\nf = d/len\ndx = amount+cos(a)*d\ndy = -size+sin(a)*d\nindex = if(f<.35,0,if(f<.7,1,2))\nalpha = if(f<.6,1,(1-e*2)*1.5*(1-f)+.2)",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      },
+      "screenDither": true
+    },
+    {
+      "id": 35,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 24,
+        "originY": 104,
+        "size": 26,
+        "width": 34,
+        "rate": 3,
+        "amount": 112,
+        "seed": 2,
+        "c0": "#ecc8ff",
+        "c1": "#c684ff",
+        "c2": "#ffffff",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "label": "White heart and expanding impact ring",
+      "field": "q = time-.2-.62\ne = q/.5\nrr = 4+20*(1-pow(1-e,3))\nth = max(1,2.5*(1-e))\nd = pow(x-amount,2)+pow(y+size,2)\nring = q>=0 && e<1 && d<=rr*rr && d>=pow(max(0,rr-th),2)\nflash = q>=0 && e<.12 && d<=pow(6*(1-e/.12)+1,2)\nindex = if(ring,e>=.3,2)\nalpha = if(ring,min(1,(1-e)*1.5),flash)",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 36,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Impact glint",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 37,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        36
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Fading cross arms",
+      "field": "q = stepTime-.2-.62\ne = q/.5\n\ndx = amount\ndy = -size\nscale = 7*(1-e/.4)\nglow = .6*(1-e/.4)\nvisible = q>=0 && e<.4\nindex = 0",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 38,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        37
+      ],
+      "p": {
+        "shape": "Star",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ecc8ff",
+        "c1": "#9a48ec",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Impact sparkle"
+    },
+    {
+      "id": 39,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 24,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 1900,
+        "variation": 200
+      },
+      "label": "Impact lights",
+      "expressions": {
+        "seed": "magicSeed"
+      }
+    },
+    {
+      "id": 40,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        39
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Slow and fast falloff",
+      "field": "age0 = stepTime-.825+1/120\nk = 1-age0/if(id,.12,.55)\ndx = amount\ndy = -size\nvisible = stepTime>=.825-.0000001 && k>0\nscale = if(id,22,52)*(.55+.45*k)/8\nglow = if(id,.8,.95)*k*k\nindex = id",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 41,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        40
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#9a48ec",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Impact light"
+    },
+    {
+      "id": 42,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        3,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 56,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "size": 26,
+        "rate": 1,
+        "width": 12,
+        "amount": 112,
+        "stream": 0
+      },
+      "label": "Tail segments",
+      "field": "s = max(.000001,hypot(vx,vy))\nlen = min(16,.5+s*.026)*if(id<24,.8,if(id<98,.7,.8+r6))\ntail = if(0,.4,1)\nhead = if(0,0,.35)\ndx = -vx/s*len*tail\ndy = -vy/s*len*tail\nendX = vx/s*len*(tail-head)\nendY = vy/s*len*(tail-head)",
+      "expressions": {
+        "size": "castHeight",
+        "amount": "missileReach"
+      }
+    },
+    {
+      "id": 57,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        56
+      ],
+      "p": {
+        "shape": "Line",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#542781",
+        "c1": "#6c488c",
+        "c2": "#816e8c",
+        "c3": "#8c8c8c",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Dim tails",
+      "screenDither": true
+    },
+    {
+      "id": 58,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        57,
+        18
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Mote tips over tails"
+    },
+    {
+      "id": 43,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        42,
+        58
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 44,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        43,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 45,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        44,
+        23
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 46,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        45,
+        29
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 47,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        46,
+        31
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 48,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        47,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 49,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        48,
+        10
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 50,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        49,
+        13
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 51,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        50,
+        34
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 52,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        51,
+        35
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 53,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        52,
+        38
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    },
+    {
+      "id": 54,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        53,
+        41
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Charge, flight and impact"
+    }
+  ],
+  "frames": 57,
+  "fps": 30,
+  "loop": false,
+  "variables": {
+    "magicSeed": [
+      6
+    ],
+    "castHeight": [
+      26
+    ],
+    "missileReach": [
+      112
+    ],
+    "floorPx": [
+      0
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 24,
+      "y": 104
+    }
+  ]
+}

@@ -1,0 +1,794 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Rain Splash · Puddle and crowns",
+  "width": 176,
+  "height": 80,
+  "output": 36,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 88,
+        "originY": 50,
+        "size": 92,
+        "width": 30,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 28
+      },
+      "label": "Translucent puddle and distant sky",
+      "field": "ry = size*(width/100)\nd = pow(x/size,2)+pow(y/ry,2)\nfar = (y+ry)/(2*ry)\nedge = clamp((1-d)*6,0,1)\ncoatIndex = 0\ncoatAlpha = (.62+.2*far)*edge\nindex = 2\nalpha = if(far<.45,.3*(1-far/.45)*edge,0)",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 88,
+        "originY": 50,
+        "size": 92,
+        "width": 30,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 30
+      },
+      "label": "Lamp reflection and far rim",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nry = size*(width/100)\nd = pow(x/size,2)+pow(y/ry,2)\nfar = (y+ry)/(2*ry)\nedge = clamp((1-d)*6,0,1)\nrow = floor(y)\ndash = (1.5+far*4)*(.35+.65*(.5+.5*sin(row*1.73+ph*tau*3+sin(row*.61)*3)))\nlx = abs(x-34-sin(y*.8+ph*tau*2)*1.4)\nlamp = d<=1 && lx<dash\nk = (1-lx/dash)*edge\nrim = abs(x)<82 && row==floor(-sqrt(max(0,1-pow(x/size,2)))*ry+.5)\nalpha = lamp || rim\nindex = if(rim,if(abs(x-34)<10,6,3),if(k>.72,7,if(k>.35,6,5)))\nemitIndex = 5\nemitPower = if(lamp,.2*k,0)",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 3,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 88,
+        "y": 50,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Back crown fingers · impacts",
+      "expressions": {
+        "seed": "rainSeed"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "repeats": 10
+      },
+      "label": "Back crown fingers · fingers"
+    },
+    {
+      "id": 5,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Back crown fingers · tip positions",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nat = ((id+.25*rand(id,seed+2))/8)*period\na = ((t-at)%period+period)%period\ncx = (rand(id,seed)-.5)*120\ncy = (rand(id,seed+1)-.5)*50*(width/100)\nheight = 10+4*rand(id,seed+3)\ncrest = height*pow(sin(pi*clamp(a/.3,0,1)),.8)*(a<.3)\nangle = rand(id,seed+5)*tau+copy/10*tau\ns = sin(angle)\nc = cos(angle)\nradius = 1.5+4.5*sqrt(clamp(a/.3,0,1))\ntip = crest*(.75+.25*hash3(id,copy,7))\nsx = floor(cx+c*radius)\nsy = floor(cy+s*radius*(width/100))\nex = floor(cx+c*(radius+.35*tip))\ney = floor(cy+s*(radius+.35*tip)*(width/100)-tip)\nvisible = crest>=1 && (s<0)==1\ndx = sx\ndy = sy\nendX = ex-sx\nendY = ey-sy\nspeedX = max(abs(endX),abs(endY))\nspeedY = a>.08 && a<.17\nvelocity = speedX+1+speedY",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 6,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        5
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 0,
+        "lightColor": "#fdaf54",
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Back crown fingers · graded streaks",
+      "field": "j = round(progress*count)\nu = j/max(1,vx)\nextra = j>vx\ndx = if(extra,endDx,sign(endDx)*floor(u*abs(endDx)+.5))+.5\ndy = if(extra,endDy-1,sign(endDy)*floor(u*abs(endDy)+.5))+.5\nindex = if(u>.7,5,3)"
+    },
+    {
+      "id": 7,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Puddle and rear crown wall"
+    },
+    {
+      "id": 8,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        7,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Puddle and rear crown wall"
+    },
+    {
+      "id": 9,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 88,
+        "y": 50,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Main drop impact positions",
+      "expressions": {
+        "seed": "rainSeed"
+      }
+    },
+    {
+      "id": 10,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Ripple expansion and fade",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nat = ((id+.25*rand(id,seed+2))/8)*period\na = ((t-at)%period+period)%period\ncx = (rand(id,seed)-.5)*120\ncy = (rand(id,seed+1)-.5)*50*(width/100)\nheight = 10+4*rand(id,seed+3)\ncrest = height*pow(sin(pi*clamp(a/.3,0,1)),.8)*(a<.3)\nr = 3+34*pow(a/1.8,.7)\nk = .75*1.3*pow(1-a/1.8,1.3)*min(1,a/.06)\nvisible = a<1.8 && k>.02\ndx = cx\ndy = cy\nspeedX = r\nspeedY = a\nvelocity = max(6,ceil(r*tau*1.3))",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "samples": 96,
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 1,
+        "intensity": 100,
+        "lightColor": "#45a9e3",
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#cdf1ff",
+        "c3": "#ffffff",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Near ripple edges",
+      "field": "noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1\na = vy\nk = .75*1.3*pow(1-a/1.8,1.3)*min(1,a/.06)*(1-copy*.42)\nneed = 1.15-2.3*min(1,k*1.25)\nb = id\ng = if(copy==2,2.05,progress*tau)\ns = sin(g)\nc = cos(g)\nnear = s>0\nbroken = noise1(g*4.7+b*13.1+copy*5.3,b)*.65+noise1(g*11.3+b*7.7,b+3)*.35\nvisible = copy==2 || (near==(amount>0) && broken>=need)\nlit = k*if(near,1,.7)*(.88-.12*c)\nra = vx+if(copy==2,0,(.5+a)*noise1(g*2.6+b*1.9+copy,b+11))\ndx = c*ra\ndy = s*ra*(width/100)\nindex = if(copy==2 || (near && copy==0 && a<.1),3,if(lit>.7,2,lit>.38))\nglow = if(copy==0,.3*lit,0)",
+      "expressions": {
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 12,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Falling drops before the hit",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nat = ((id+.25*rand(id,seed+2))/8)*period\na = ((t-at)%period+period)%period\ncx = (rand(id,seed)-.5)*120\ncy = (rand(id,seed+1)-.5)*50*(width/100)\nheight = 10+4*rand(id,seed+3)\ncrest = height*pow(sin(pi*clamp(a/.3,0,1)),.8)*(a<.3)\npre = period-a\nyy = cy-pre*520\nvisible = pre<.14 && yy-10> -48\ndx = cx\ndy = floor(yy-10)\nvelocity = floor(yy)-floor(yy-10)+1\nendX = floor(yy-4)-floor(yy-10)",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 0,
+        "lightColor": "#fdaf54",
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Bright drop heads",
+      "field": "i = round(progress*count)\ndy = i\nindex = if(i<endDx,4,6)"
+    },
+    {
+      "id": 14,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 88,
+        "y": 50,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Impact flash · spawn",
+      "expressions": {
+        "seed": "rainSeed"
+      }
+    },
+    {
+      "id": 15,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Impact flash · path",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nat = ((id+.25*rand(id,seed+2))/8)*period\na = ((t-at)%period+period)%period\ncx = (rand(id,seed)-.5)*120\ncy = (rand(id,seed+1)-.5)*50*(width/100)\nheight = 10+4*rand(id,seed+3)\ncrest = height*pow(sin(pi*clamp(a/.3,0,1)),.8)*(a<.3)\nvisible = a<.05\ndx = cx\ndy = cy\nindex = 0\nglow = 0",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Impact flash",
+      "screenDither": true
+    },
+    {
+      "id": 17,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 16,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 88,
+        "y": 50,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Impact and crown light · spawn",
+      "expressions": {
+        "seed": "rainSeed"
+      }
+    },
+    {
+      "id": 18,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        17
+      ],
+      "p": {
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Impact and crown light · path",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nat = ((id%8+.25*rand(id%8,seed+2))/8)*period\na = ((t-at)%period+period)%period\ncx = (rand(id%8,seed)-.5)*120\ncy = (rand(id%8,seed+1)-.5)*50*(width/100)\nheight = 10+4*rand(id%8,seed+3)\ncrest = height*pow(sin(pi*clamp(a/.3,0,1)),.8)*(a<.3)\nhit = id<8\nvisible = if(hit,a<.05,crest>=1)\ndx = cx\ndy = cy-if(hit,2,crest*.6)\nscale = if(hit,12,6+crest*.6)/8\nglow = if(hit,.5*(1-a/.05),.3*crest/height)\nindex = 0",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#86d3f5",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Impact and crown light",
+      "screenDither": true
+    },
+    {
+      "id": 20,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 16,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 88,
+        "y": 50,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Fine rain · births",
+      "expressions": {
+        "seed": "rainSeed+20"
+      }
+    },
+    {
+      "id": 21,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        20
+      ],
+      "p": {
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Fine rain · fall and dimple",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nbirth = rngAt(mixSeed(mixSeed(seedHash(seed),id),911),0)*period\na = ((t-birth)%period+period)%period\ns = a-.1\ncx = -80+160*r0\ncy = (-26+52*r1)*(width/100)\nyy = cy-(.1-a)*600\nwet = pow(cx/size,2)+pow(cy/(size*(width/100)),2)<.9\nr = 1+s*9\nk = .8*(1-s/.4)\nvisible = if(s<0,yy-6>=-48,s<.4 && wet && k>.02)\ndx = cx\ndy = if(s<0,floor(yy-6),cy)\nspeedX = r\nspeedY = s\nvelocity = if(s<0,floor(yy)-floor(yy-6)+1,max(6,ceil(r*tau*1.3))+(s<.04))\nendX = s>=0 && s<.04",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "samples": 96,
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#45a9e3",
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Fine rain streaks and dimples",
+      "field": "noise1(z,b) = mix(rand(floor(z),b),rand(floor(z)+1,b),smooth(0,1,fract(z)))*2-1\ni = round(progress*count)\nsmall = vy>=0\nflash = endDx && i==0\ng = (i-endDx)/max(1,count-endDx)*tau\nk = .8*(1-vy/.4)\ns = sin(g)\nc = cos(g)\nbroken = noise1(g*4.7+40*13.1,40)*.65+noise1(g*11.3+40*7.7,43)*.35\nlit = k*(.88-.12*c)\nvisible = small==0 || flash || (s>0 && broken>=1.15-2.3*min(1,k*1.25))\ndx = if(small && flash==0,c*vx,0)\ndy = if(small,if(flash,0,s*vx*(width/100)),i)\nindex = if(small,if(flash,6,if(lit>.7,6,if(lit>.38,5,4))),if(i/max(1,count-1)>.6,5,3))\nglow = if(small && flash==0,.3*lit,0)",
+      "expressions": {
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 1,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 88,
+        "y": 50,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Lamp glow · spawn",
+      "expressions": {
+        "seed": "rainSeed"
+      }
+    },
+    {
+      "id": 24,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        23
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Lamp glow · path",
+      "field": "dx = 34\ndy = -6\nglow = .16\nindex = 0"
+    },
+    {
+      "id": 25,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        24
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#45a9e3",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 30,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Lamp glow",
+      "screenDither": true
+    },
+    {
+      "id": 26,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 88,
+        "y": 50,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Front crown fingers · impacts",
+      "expressions": {
+        "seed": "rainSeed"
+      }
+    },
+    {
+      "id": 27,
+      "type": "particle_repeat",
+      "version": 1,
+      "inputs": [
+        26
+      ],
+      "p": {
+        "repeats": 10
+      },
+      "label": "Front crown fingers · fingers"
+    },
+    {
+      "id": 28,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "size": 92,
+        "rate": 1,
+        "width": 30,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Front crown fingers · tip positions",
+      "field": "period = frames/fps\nt = stepTime%period\nph = t/period\nat = ((id+.25*rand(id,seed+2))/8)*period\na = ((t-at)%period+period)%period\ncx = (rand(id,seed)-.5)*120\ncy = (rand(id,seed+1)-.5)*50*(width/100)\nheight = 10+4*rand(id,seed+3)\ncrest = height*pow(sin(pi*clamp(a/.3,0,1)),.8)*(a<.3)\nangle = rand(id,seed+5)*tau+copy/10*tau\ns = sin(angle)\nc = cos(angle)\nradius = 1.5+4.5*sqrt(clamp(a/.3,0,1))\ntip = crest*(.75+.25*hash3(id,copy,7))\nsx = floor(cx+c*radius)\nsy = floor(cy+s*radius*(width/100))\nex = floor(cx+c*(radius+.35*tip))\ney = floor(cy+s*(radius+.35*tip)*(width/100)-tip)\nvisible = crest>=1 && (s<0)==0\ndx = sx\ndy = sy\nendX = ex-sx\nendY = ey-sy\nspeedX = max(abs(endX),abs(endY))\nspeedY = a>.08 && a<.17\nvelocity = speedX+1+speedY",
+      "expressions": {
+        "size": "puddleRadius",
+        "width": "puddleSquash"
+      }
+    },
+    {
+      "id": 29,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        28
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 0,
+        "lightColor": "#fdaf54",
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Front crown fingers · graded streaks",
+      "field": "j = round(progress*count)\nu = j/max(1,vx)\nextra = j>vx\ndx = if(extra,endDx,sign(endDx)*floor(u*abs(endDx)+.5))+.5\ndy = if(extra,endDy-1,sign(endDy)*floor(u*abs(endDy)+.5))+.5\nindex = if(u>.75,7,if(u>.35,6,5))"
+    },
+    {
+      "id": 30,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        13,
+        16
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rain crowns and ripple edges"
+    },
+    {
+      "id": 31,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        30,
+        29
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rain crowns and ripple edges"
+    },
+    {
+      "id": 32,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        31,
+        19
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rain crowns and ripple edges"
+    },
+    {
+      "id": 33,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        32,
+        11
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rain crowns and ripple edges"
+    },
+    {
+      "id": 34,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        33,
+        22
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rain crowns and ripple edges"
+    },
+    {
+      "id": 35,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        34,
+        25
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rain crowns and ripple edges"
+    },
+    {
+      "id": 36,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        8,
+        35
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Rain on a puddle"
+    }
+  ],
+  "frames": 72,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "rainSeed": [
+      9
+    ],
+    "puddleRadius": [
+      92
+    ],
+    "puddleSquash": [
+      30
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 88,
+      "y": 50
+    }
+  ]
+}

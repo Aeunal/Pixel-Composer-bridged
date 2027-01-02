@@ -1,0 +1,456 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Hit Flash · Editable actor mask",
+  "width": 80,
+  "height": 64,
+  "output": 20,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 28,
+        "y": 16,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#0e0c14",
+        "c1": "#e4e6ec",
+        "c2": "#b6b9c3",
+        "c3": "#2a2b33",
+        "c4": "#868995",
+        "c5": "#5c5e6a",
+        "c6": "#f53cd1",
+        "c7": "#34353f"
+      },
+      "label": "Editable actor swatches 1",
+      "field": "...........000..........\n..........01120.........\n.........0111230........\n.........0122330........\n.........02223450.......\n.........02435550.......\n.........0033350........\n.......00001223400......\n......0112432444050.....\n......01224344465050....\n......02245534555050....\n......0124535555500.....\n.....0112505555300......\n.....0124505533700......\n.....0124033377700......\n....033450...7770.......\n....0133503337770.......\n....0343301223770.......\n.....0344022453330......\n.....0444322453350......\n.....04445344503550.....\n......0455324505550.....\n.......0533345055500....\n.......0324345055500....\n.......0253245045500....\n........03324504550.....\n........022245044550....\n........022245044550....\n.........02245035550....\n........023333043330....\n........022445044550....\n........02245504550.....\n........02245044550.....\n........02445044550.....\n........02455045550.....\n.......03243000530000...\n.......013311110444440..\n........0000000000000..."
+    },
+    {
+      "id": 2,
+      "type": "pixel_stamp",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "origin": "Top left",
+        "x": 28,
+        "y": 16,
+        "mode": "Fixed",
+        "pose": 0,
+        "hold": 1,
+        "seed": 17,
+        "c0": "#4b4d58",
+        "c1": "#5c0d1c",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Editable actor swatches 2",
+      "field": "........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n..........000...........\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................\n........................"
+    },
+    {
+      "id": 3,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Actor swatch layers"
+    },
+    {
+      "id": 4,
+      "type": "field_filter",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "originX": 0,
+        "originY": 0,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#14040a",
+        "c1": "#3a0a14",
+        "c2": "#6a101c",
+        "c3": "#a01824",
+        "c4": "#d42a30",
+        "c5": "#ff5a50",
+        "c6": "#ff9a8a",
+        "c7": "#ffffff"
+      },
+      "label": "White, red and recovery mask",
+      "field": "t = stepTime\nwhiteFlash = t<.058\nredFlash = t>=.058 && t<.125\nrimFlash = t>=.125 && t<.158\ncooling = t>=.158 && t<.36\nk = 1-(t-.158)/(.36-.158)\ns = .299*red+.587*green+.114*blue\nalpha = opacity*(whiteFlash || redFlash || cooling)\nindex = if(whiteFlash,7,clamp(round(2+s*5),2,6))\nrecover(a,b) = floor(a+(floor(a+(b-a)*.55)-a)*k)\noutRed = if(cooling,recover(round(red*255),212),if(index==2,106,if(index==3,160,if(index==4,212,if(index==5,255,if(index==6,255,255))))))\noutGreen = if(cooling,recover(round(green*255),42),if(index==2,16,if(index==3,24,if(index==4,42,if(index==5,90,if(index==6,154,255))))))\noutBlue = if(cooling,recover(round(blue*255),48),if(index==2,28,if(index==3,36,if(index==4,48,if(index==5,80,if(index==6,138,255))))))"
+    },
+    {
+      "id": 5,
+      "type": "field_filter",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "originX": 0,
+        "originY": 0,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#14040a",
+        "c1": "#3a0a14",
+        "c2": "#6a101c",
+        "c3": "#a01824",
+        "c4": "#d42a30",
+        "c5": "#ff5a50",
+        "c6": "#ff9a8a",
+        "c7": "#ffffff"
+      },
+      "label": "Four-neighbor dithered outline",
+      "field": "t = stepTime\nwhiteFlash = t<.058\nredFlash = t>=.058 && t<.125\nrimFlash = t>=.125 && t<.158\ncooling = t>=.158 && t<.36\nk = 1-(t-.158)/(.36-.158)\nnear = max(max(sample(px-1,py,3),sample(px+1,py,3)),max(sample(px,py-1,3),sample(px,py+1,3)))\na = if(cooling,max(0,(k-.5)*2),whiteFlash || redFlash || rimFlash)\nalpha = opacity==0 && near>0 && a>bayer(screenX,py)\nindex = if(t<.025,6,if(rimFlash,7,if(cooling,4,5)))"
+    },
+    {
+      "id": 6,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 4,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 40,
+        "y": 28,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Impact and chest positions"
+    },
+    {
+      "id": 7,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 1,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Flash and fading pools",
+      "field": "t = stepTime\npop = exp(-t/.08)\nk = 1-t/if(id==2,.1,.35)\ndx = if(id%2,0,size*12)\ndy = if(id%2,0,-5)\nvisible = if(id==0,t<.07,if(id==1,pop>.02,k>0))\nscale = if(id==0,14,if(id==1,26,if(id==2,34,30)*(.55+.45*k)))/8\nglow = if(id==0,.5*(1-t/.07),if(id==1,.35*pop,if(id==2,.6,.5)*k*k))\nindex = if(id==1 && t<.058,2,id)",
+      "expressions": {
+        "size": "hitSide"
+      }
+    },
+    {
+      "id": 8,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ff9a8a",
+        "c1": "#ff5a50",
+        "c2": "#ffffff",
+        "c3": "#d42a30",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Additive impact light"
+    },
+    {
+      "id": 9,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 8,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 40,
+        "y": 28,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Eight burst strokes"
+    },
+    {
+      "id": 10,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        9
+      ],
+      "p": {
+        "size": 1,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Strike burst endpoints",
+      "field": "k = stepTime>=.035\na = id/8*tau+.2\nlen = if(id%2,4,9)*if(k,1.3,1)\nsx = cos(a)*len\nsy = sin(a)*len\ndx = floor(size*12+sx*.45*k)\ndy = floor(-5+sy*.45*k)\nspeedX = floor(size*12+sx)-dx\nspeedY = floor(-5+sy)-dy\nvelocity = max(abs(speedX),abs(speedY))+1\nvisible = stepTime<.07",
+      "expressions": {
+        "size": "hitSide"
+      }
+    },
+    {
+      "id": 11,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        10
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#ffffff",
+        "c1": "#ff9a8a",
+        "c2": "#d42a30",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Strike burst raster",
+      "field": "n = max(1,count-1)\nj = round(progress*count)\nu0 = j/n\ndx = sign(vx)*floor(abs(vx)*u0+.5)\ndy = sign(vy)*floor(abs(vy)*u0+.5)\nindex = if(u0<.45 && stepTime<.035,0,if(u0<.75,1,2))"
+    },
+    {
+      "id": 12,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 40,
+        "originY": 28,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#ffffff",
+        "c1": "#5c0d1c",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
+      },
+      "label": "Five-pixel strike centre",
+      "field": "alpha = stepTime<.035 && abs(floor(x)-(2*size-3)*12)+abs(floor(y)+5)<=1\nindex = 0",
+      "expressions": {
+        "size": "(hitSide+3)/2"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "120 Hz substeps",
+        "count": 7,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 40,
+        "y": 28,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Seeded comic wedges",
+      "expressions": {
+        "count": "hitLines",
+        "seed": "hitSeed"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        13
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Wedge timing and placement",
+      "field": "j = 4*id\na0 = -pi-.3+((id+(.25+.5*rngAt(seed,j)))/count)*(pi+.6)\nu0 = (stepTime-.04*rngAt(seed,j+3))/.16\nd = 15+4*rngAt(seed,j+1)-6*(1-pow(1-u0,3))\nlen = (6+3*rngAt(seed,j+2))*(1-u0)\nca = cos(a0)\nsa = sin(a0)*1.15\nvisible = u0>=0 && u0<1 && len>=1\ndx = floor(ca*d)-13\ndy = floor(sa*d)-13\nspeedX = count\nvelocity = 729"
+    },
+    {
+      "id": 15,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        14
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#a01824",
+        "c1": "#ffffff",
+        "c2": "#ff9a8a",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Ink and highlight wedges",
+      "field": "j = 4*id\na0 = -pi-.3+((id+(.25+.5*rngAt(seed,j)))/vx)*(pi+.6)\nu0 = (stepTime-.04*rngAt(seed,j+3))/.16\nd = 15+4*rngAt(seed,j+1)-6*(1-pow(1-u0,3))\nlen = (6+3*rngAt(seed,j+2))*(1-u0)\nca = cos(a0)\nsa = sin(a0)*1.15\ns = round(progress*count)\ndx = s%27\ndy = floor(s/27)\nwx = x+dx+.5\nwy = y+dy+.5\ninside(ax,ay,bx,by) = (ay>wy)!=(by>wy) && wx<(bx-ax)*(wy-ay)/(by-ay)+ax\npx0 = ca*d\npy0 = sa*d\nex = ca*(d+len)\ney = sa*(d+len)\nnx = -sa*(2.8-1.6*u0)/2\nny = ca*(2.8-1.6*u0)/2\nink = (inside(px0-ca,py0-sa,ex+nx*1.5+ca,ey+ny*1.5+sa)+inside(ex+nx*1.5+ca,ey+ny*1.5+sa,ex-nx*1.5+ca,ey-ny*1.5+sa)+inside(ex-nx*1.5+ca,ey-ny*1.5+sa,px0-ca,py0-sa))%2\nhi = (inside(px0,py0,ex+nx,ey+ny)+inside(ex+nx,ey+ny,ex-nx,ey-ny)+inside(ex-nx,ey-ny,px0,py0))%2\nvisible = ink || hi\nindex = if(hi,if(u0<.5,1,2),0)",
+      "screenDither": true
+    },
+    {
+      "id": 16,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        4,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Hit Flash passes"
+    },
+    {
+      "id": 17,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        16,
+        11
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Hit Flash passes"
+    },
+    {
+      "id": 18,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        17,
+        12
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Hit Flash passes"
+    },
+    {
+      "id": 19,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        18,
+        15
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Hit Flash passes"
+    },
+    {
+      "id": 20,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        19,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Hit Flash passes"
+    }
+  ],
+  "fps": 30,
+  "frames": 15,
+  "loop": false,
+  "points": [
+    {
+      "name": "Origin",
+      "x": 40,
+      "y": 54
+    }
+  ],
+  "variables": {
+    "hitSide": [
+      1
+    ],
+    "hitSeed": [
+      17
+    ],
+    "hitLines": [
+      7
+    ]
+  }
+}

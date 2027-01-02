@@ -1,0 +1,15 @@
+diff --git a/android/assets/fields.js b/android/assets/fields.js
+index 15a05ec0..8a908dcb 100644
+--- a/android/assets/fields.js
++++ b/android/assets/fields.js
+@@ -257,6 +257,10 @@ const Fields=(()=>{
+         continue;
+       }
+       if(alpha<=0)continue;
++      if(ports.outRed!==undefined&&ports.outGreen!==undefined&&ports.outBlue!==undefined){
++        out[i]=v[ports.outRed];out[i+1]=v[ports.outGreen];out[i+2]=v[ports.outBlue];out[i+3]=alpha*255;
++        continue;
++      }
+       const t=Math.max(0,Math.min(7,v[pr.index])),k=Math.floor(t),a=pal[k],b=pal[Math.min(7,k+1)];
+       for(let ch=0;ch<3;ch++)out[i+ch]=a[ch]+(b[ch]-a[ch])*(t-k);
+       out[i+3]=alpha*255;
