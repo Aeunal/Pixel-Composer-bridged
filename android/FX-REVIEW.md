@@ -15,6 +15,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 
 | Example | Graph technique | Measured reference |
 | --- | --- | --- |
+| [Water Jet](examples/Water-Jet.pcm.json) | 24 nodes. Edit jet length, flow, spray, mist and lighting. | [Source](assets/pixelfx/src/fx/water/water-jet.js), 30 frames, seeds 3, 7 and 42 |
 | [Ricochet](examples/Ricochet.pcm.json) | 49 nodes. Edit dust, sparks, surface tint, skid and tracer. | [Source](assets/pixelfx/src/fx/impacts/ricochet.js), 33 frames, seeds 8, 7 and 42 |
 | [Bubbles](examples/Bubbles.pcm.json) | 39 nodes. Edit the vent, shafts, translucent bubble rims, drift and pops separately. | [Source](assets/pixelfx/src/fx/water/bubbles.js), 120 frames, seeds 4, 7 and 42 |
 | [Rocket](examples/Rocket.pcm.json) | 48 nodes. Edit hull and paint stamps, exhaust diamonds, drifting gas, sparks and nozzle lighting separately. | [Source](assets/pixelfx/src/fx/projectiles/rocket.js), 36 frames, seeds 5, 7 and 42 |
@@ -46,7 +47,7 @@ A verified example badge applies to the shipped recipe and tested parameters. Ea
 | [Coin Spin](examples/Coin-Spin.pcm.json) | 16 nodes. The embossed face, reeded edge, four-neighbor outline, flash, light, twinkles and dithered shadow are editable. | [Pickup source](assets/pixelfx/src/fx/pickups/coin-spin.js) and [shared helpers](assets/pixelfx/src/fx/pickups/_lib.js), 48 frames, seeds 3, 7 and 42 |
 | [Laser Bolt](examples/Laser-Bolt.pcm.json) | 20 nodes. Tapered body, cooling dashes, spiral sparks and segmented light. | [Projectile source](assets/pixelfx/src/fx/projectiles/laser-bolt.js), 15 frames, four lengths and three seeds |
 
-The listed settings match all four passes over 5,127 frames at 30 fps. A further 1,664 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer, 240 for Sunburst, 96 for Drip, 45 for Hit Spark, 60 for Parry, 108 for Pistol shot, 192 for Shotgun blast, 60 for SMG burst, 48 for Plasma shot, 228 for Cannonball and 72 for Rocket, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
+The listed settings match all four passes over 5,217 frames at 30 fps. A further 1,694 frames use custom colors, seed 93 and reverse playback. Scrambled playback adds 30 frames for Energy Disc, 54 for Bullet Tracer, 240 for Sunburst, 96 for Drip, 45 for Hit Spark, 60 for Parry, 108 for Pistol shot, 192 for Shotgun blast, 60 for SMG burst, 48 for Plasma shot, 228 for Cannonball and 72 for Rocket, including both control extremes. The bundled [MIT license](assets/pixelfx/LICENSE) and [notices](assets/pixelfx/NOTICE.md) cover Patch and Hugo Duprez's Sprite Fusion contributions. Keep these credits with redistributed recipes.
 
 - **Shape a vortex.** Begin at `waterRadius` 60 px. Reduce it to 46 and inspect how the foam and lights move together. Change `squashPct` for vertical scale, `twistTenths` for winding, and `eyePct` for the opening. Higher winding wraps the arms more tightly. Probe the field's `rho`, `wall` and `strength` values before changing a threshold.
 - **Light a rotating pickup.** Increase `hoverPx` to raise the coin above the floor. `bobPx` controls oscillation amplitude. `coinRadius` and `thickness` affect the visible face and edge. The brightest column is estimated by evaluating the adjacent pixel centers around the ideal reflection direction. The graph can inspect and scale this flash independently. The separate shadow and front in a slideshow have independent controls. Open the complete example for a whole-effect comparison.
@@ -99,7 +100,7 @@ Run the audit without `--check` to regenerate [the index](assets/fx-index.js) af
 | Character performances | 73 |
 | Effects with a child effect import | 12 |
 | Effects with an unmapped painter operation | 26 |
-| Full native examples verified | 30 |
+| Full native examples verified | 31 |
 
 A candidate suggests a starting point for a graph. It is not a proven substitution. Operations with no mapped route are sprite, measure, text, mask and outline. Effects sharing multiple gaps count once in the total of 26. The other references may still need simulation, custom math, exact dither, draw order or other work. Runtime dependencies such as particle pools and action chains require separate investigation.
 

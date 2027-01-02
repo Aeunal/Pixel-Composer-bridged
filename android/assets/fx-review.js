@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "water/water-jet":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"length":118,"seed":3},
     "impacts/ricochet":{"palette":["#4a1712","#c9281f","#f2561d","#ff8a2a","#ffe26b","#fff3a6","#ffffff"],"stone":"#5b5079","seed":8},
     "water/bubbles":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"seed":4},
     "projectiles/rocket":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"metal":["#0f0d16","#25243a","#3e4058","#61667f","#8e97b0","#c4cce0","#f2f6ff"],"paint":["#3a0d14","#7c1a22","#bd2f2c","#ec5a45","#ff9b7e"],"smoke":["#26222e","#3d3846","#5a5463","#7e7887","#a7a1ad","#d0cad2","#f1ecee"],"speed":120,"seed":5},
@@ -41,6 +42,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'water/water-jet':(part,palette)=>G.waterJet(E,part,palette),
     'impacts/ricochet':(part,palette,tints)=>G.ricochet(E,part,palette,tints),
     'water/bubbles':(part,palette)=>G.bubbles(E,part,palette),
     'projectiles/rocket':(part,palette,tints)=>G.rocket(E,part,palette,tints),
@@ -73,6 +75,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'water/water-jet':{example:'Water jet · Spray and mist',inputs:{seed:'jetSeed',length:'jetLength'},evidence:'30 frames at 30 fps. Banded flow with timed surges, ballistic spray, translucent mist and stream lighting.'},
     'impacts/ricochet':{example:'Ricochet · Glancing tracer',inputs:{seed:'ricochetSeed'},colors:{palette:7,stone:1},evidence:'33 frames at 30 fps. A glancing star and tracer, seeded sparks, floor skid, grit, dust and additive light.'},
     'water/bubbles':{example:'Bubbles · Vent and shafts',inputs:{seed:'bubbleSeed'},evidence:'120 frames at 30 fps. Separate water, shaft lighting, pebbles, particles, bubble rims and pops.'},
     'projectiles/rocket':{example:'Rocket · Jet and wake',inputs:{seed:'rocketSeed',speed:'airSpeed'},colors:{palette:9,metal:7,paint:5,smoke:7},evidence:'36 frames at 30 fps. Layered ship stamps, shock diamonds, burning gases, smoke and light.'},

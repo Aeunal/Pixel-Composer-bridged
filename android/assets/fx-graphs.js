@@ -3454,6 +3454,163 @@ glow = if(id<2,if(id,.5,.75)*pop,if(id==2,.65,.6)*k*k)`);
     return doc;
   }
 
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket,bubbles,ricochet};
+  // The pressurized stream follows Patch PixelFX and the Sprite Fusion beam
+  // (MIT, pixelfx/NOTICE.md). Separate the jet, spray, mist and light.
+  function waterJet(E,part,palette){
+    const C=palette||['#0a1630','#123063','#1b5596','#2a7fc4','#45a9e3','#86d3f5','#cdf1ff','#ffffff'];
+    const white='#ffffff',inks={...Object.fromEntries(C.map((c,i)=>['c'+i,c])),c7:white};
+    const {doc,surface,particles,stack,add}=build(E,'Water jet · Spray and mist',188,80,14,32,30,C,{jetSeed:[3],jetLength:[118]});
+    const origin={origin:'Top left',x:14,y:32},knobs={size:118},bind={size:'jetLength'};
+    const clock=`period = frames/fps
+ph = stepTime%period/period
+drop(u) = pow(u/size,2)*9
+thick(u) = 2.6+5.4*pow(u/size,1.1)`;
+    const stream=surface('Banded stream and travelling surges',{...knobs,...inks,extentY:24},`${clock}
+u0 = x/size
+cy = drop(x)
+rough = smooth(.25,1,u0)
+sd = ((x-ph*260*2)%130+130)%130-65
+w0 = thick(x)+exp(-(sd*sd)/90)*1.4*(1-u0*.5)
+wave = tileNoiseX(x*.18-ph*30,if(y<cy,9,3),30,seed+1)
+q = (y-cy)/max(.8,w0+wave*2.2*rough)
+a = abs(q)
+tear = tileNoiseX(x*.12-ph*25,(y-cy)*.25,25,seed+2)<-.9+1.6*smooth(.55,1,u0)
+streak = tileNoiseX(x*.06-ph*40,floor(y-cy+20)*1.7,40,seed)
+lvl = if(a<.2,0,if(a<.48,1,if(a<.78,2,3)))
+shade = clamp(lvl-(streak>.35),0,3)
+index = 7-min(3,shade+(q>.4))
+alpha = x>=0 && u0<=1 && a<=1 && (u0<=.55 || tear==0)
+emitIndex = 5
+emitPower = if(alpha && index==7,.12,0)`,{...bind,seed:'jetSeed'});
+    const flare=surface('Nozzle flare',{...inks,extentX:6,extentY:6},`${clock}
+f = .85+.15*sin(ph*tau*6)
+d = x*x+y*y
+alpha = d<=pow(4.4*f,2)
+index = if(d<=pow(2.2*f,2),7,if(d<=pow(3.4*f,2),6,5))`);
+    const nozzle=particles('Nozzle spray',{count:18},'jetSeed',{},`${clock}
+f = .85+.15*sin(ph*tau*6)
+a = id*.35+ph*tau*2
+dx = cos(a)*5.2*f
+dy = sin(a)*5.2*f
+alpha = .6
+index = 0`,null,{shape:'Pixel',intensity:0,c0:C[5]});
+    const lamp=particles('Nozzle light',{count:2},'jetSeed',{},`${clock}
+scale = if(id==0,3,1)
+glow = if(id==0,.6,.4)*(.85+.15*sin(ph*tau*6))
+index = id`,null,{shape:'Light',radiusLight:8,c0:C[5],c1:white});
+    const beadRule=`
+sp = hypot(bvx,bvy)
+tail = min(5,sp*.011)
+ax = floor(bx-bvx/sp*(tail+1))
+ay = floor(by-bvy/sp*(tail+1))
+ex = floor(bx-bvx/sp*1.2)
+ey = floor(by-bvy/sp*1.2)
+length = if(tail>=1,max(abs(ex-ax),abs(ey-ay))+1,0)
+visible = shown
+dx = bx
+dy = by
+speedX = bvx
+speedY = bvy
+endX = length
+endY = form
+velocity = length+if(form==3,26,if(form==2,4,1))`;
+    const beadPlot=`
+i = round(progress*count)
+n = endDx
+form = endDy
+sp = hypot(vx,vy)
+tail = min(5,sp*.011)
+ax = floor(x-vx/sp*(tail+1))
+ay = floor(y-vy/sp*(tail+1))
+ex = floor(x-vx/sp*1.2)
+ey = floor(y-vy/sp*1.2)
+sx = ex-ax
+sy = ey-ay
+step = max(1,n-1)
+lineX = ax+sign(sx)*floor(i*abs(sx)/step+.5)
+lineY = ay+sign(sy)*floor(i*abs(sy)/step+.5)
+j = i-n
+cx = floor(x)+j%5-2+.5
+cy = floor(y)+floor(j/5)-2+.5
+big = if(j==25,floor(x-.7)+.5,cx)
+high = if(j==25,floor(y-.7)+.5,cy)
+shape = if(form==3,j==25 || pow(cx-x,2)+pow(cy-y,2)<=pow(1.75,2),1)
+dx = if(i<n,lineX+.5,if(form==3,big,if(form==2,floor(x)+j%2+.5,x)))-x
+dy = if(i<n,lineY+.5,if(form==3,high,if(form==2,floor(y)+floor(j/2)+.5,y)))-y
+visible = i<n || shape
+shell = if(j==25,7,if(pow(cx-x+.25,2)+pow(cy-y+.25,2)<=pow(1.15,2),6,4))
+tone = if(form==3,shell,if(form==2,7-j,if(form<0,8+form,if(sp>160,6,5))))
+index = if(i<n,if(i/step<.45,3,if(form>1,5,4)),tone)`;
+    function beads(label,count,seed,rule,underlay){
+      const emit=add('particle_emit',label+' · Births',[],{...origin,mode:'Array',count},null,{seed});
+      const path=add('particle_rule',label+' · Ballistics',[emit],knobs,clock+'\n'+rule+beadRule,bind);
+      const plot=add('particle_plot',label+' · Beads and trails',[path,underlay],{...inks,intensity:0},beadPlot);
+      doc.nodes[plot-1].screenDither=true;
+      return plot;
+    }
+    const ends=beads('Stream break-up',6,'jetSeed',`
+bx = size*.82+((id*13+ph*260)%78)
+by = drop(min(bx,size))+if(bx>size,pow((bx-size)/60,2)*10,0)+sin(id*2.1)*1.5
+bvx = 260
+bvy = 40
+form = if(id%3==0,3,2)
+shown = bx<size+34`,stack('Jet and nozzle',stream,flare,nozzle,lamp));
+    const shower=beads('Airborne spray',70,'jetSeed+3',`
+schedule = mixSeed(mixSeed(seedHash(seed),id),911)
+born = rngAt(schedule,0)*period
+a = ((stepTime%period-born)%period+period)%period
+seconds = .2+(.42-.2)*rngAt(schedule,1)
+k = a/seconds
+f = sqrt(r0)
+x0 = size*(.3+.7*f)
+y0 = drop(x0)+(-1+2*r1)*thick(x0)
+vx0 = (150+120*r2)*(.55+.45*f)
+vy0 = (-1+2*r3)*110*f+(-10+30*r4)
+bx = x0+vx0*a
+by = y0+vy0*a+.5*520*a*a
+thin = k>.75
+coin = if(thin,r6,r5)
+form = if(coin<.45,if(k<.5,-1,-2),if(if(thin,r7,r6)<.2,2,1))
+bvx = if(form<0,0,vx0)
+bvy = if(form<0,0,vy0+520*a)
+shown = a<seconds && bx<=size+50 && by<=40 && by>=-28 && (thin==0 || r5>=(k-.75)*4)`,ends);
+    const mistBirths=add('particle_emit','Mist births',[],{...origin,mode:'Array',count:12},null,{seed:'jetSeed+4'});
+    const puffs=add('particle_rule','Drifting translucent mist',[mistBirths],knobs,`${clock}
+schedule = mixSeed(mixSeed(seedHash(seed),id),911)
+born = rngAt(schedule,0)*period
+a = ((stepTime%period-born)%period+period)%period
+seconds = .7+(1-.7)*rngAt(schedule,1)
+k = a/seconds
+dx = size*(.7+(1-.7)*r0)+a*(20+25*r1)
+dy = drop(min(dx,size))+(-5+10*r2)+a*(4+10*r3)
+radius = (3+2*r4)+k*(5+4*r5)
+speedX = radius
+speedY = (.1+(.18-.1)*r6)*min(1,k/.15)*pow(1-k,1.5)
+endX = 2*ceil(radius)+1
+velocity = endX*endX
+visible = a<seconds`,bind);
+    const mist=add('particle_plot','Layered mist',[puffs,shower],{c0:C[6],intensity:0},`
+i = round(progress*count)
+spread = ceil(vx)
+dx = floor(x)+i%endDx-spread+.5-x
+dy = floor(y)+floor(i/endDx)-spread+.5-y
+d2 = dx*dx+dy*dy
+d = sqrt(d2)/vx
+visible = d2<=vx*vx
+blendAlpha = vy*(1-d*d)
+alpha = 0
+index = 0`);
+    const lights=particles('Light along the stream',{count:52},'jetSeed',knobs,`${clock}
+dx = if(id==51,size*.9,id*10)
+dy = drop(dx)
+visible = id==51 || dx<size
+scale = if(id==51,26,14+dx*.1)/16
+glow = if(id==51,.22,.26*(1-dx/size*.5))
+index = id==51`,bind,{shape:'Light',radiusLight:16,c0:C[4],c1:C[5]});
+    doc.output=stack('Pressurized water jet',mist,lights);
+    return doc;
+  }
+
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket,bubbles,ricochet,waterJet};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

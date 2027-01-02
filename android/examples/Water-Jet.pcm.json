@@ -1,0 +1,559 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Water jet · Spray and mist",
+  "width": 188,
+  "height": 80,
+  "output": 24,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 14,
+        "originY": 32,
+        "size": 118,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 24
+      },
+      "label": "Banded stream and travelling surges",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\nu0 = x/size\ncy = drop(x)\nrough = smooth(.25,1,u0)\nsd = ((x-ph*260*2)%130+130)%130-65\nw0 = thick(x)+exp(-(sd*sd)/90)*1.4*(1-u0*.5)\nwave = tileNoiseX(x*.18-ph*30,if(y<cy,9,3),30,seed+1)\nq = (y-cy)/max(.8,w0+wave*2.2*rough)\na = abs(q)\ntear = tileNoiseX(x*.12-ph*25,(y-cy)*.25,25,seed+2)<-.9+1.6*smooth(.55,1,u0)\nstreak = tileNoiseX(x*.06-ph*40,floor(y-cy+20)*1.7,40,seed)\nlvl = if(a<.2,0,if(a<.48,1,if(a<.78,2,3)))\nshade = clamp(lvl-(streak>.35),0,3)\nindex = 7-min(3,shade+(q>.4))\nalpha = x>=0 && u0<=1 && a<=1 && (u0<=.55 || tear==0)\nemitIndex = 5\nemitPower = if(alpha && index==7,.12,0)",
+      "expressions": {
+        "size": "jetLength",
+        "seed": "jetSeed"
+      }
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 14,
+        "originY": 32,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 6,
+        "extentY": 6
+      },
+      "label": "Nozzle flare",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\nf = .85+.15*sin(ph*tau*6)\nd = x*x+y*y\nalpha = d<=pow(4.4*f,2)\nindex = if(d<=pow(2.2*f,2),7,if(d<=pow(3.4*f,2),6,5))"
+    },
+    {
+      "id": 3,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 18,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 14,
+        "y": 32,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Nozzle spray · spawn",
+      "expressions": {
+        "seed": "jetSeed"
+      }
+    },
+    {
+      "id": 4,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        3
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Nozzle spray · path",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\nf = .85+.15*sin(ph*tau*6)\na = id*.35+ph*tau*2\ndx = cos(a)*5.2*f\ndy = sin(a)*5.2*f\nalpha = .6\nindex = 0"
+    },
+    {
+      "id": 5,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        4
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#86d3f5",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Nozzle spray",
+      "screenDither": true
+    },
+    {
+      "id": 6,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 2,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 14,
+        "y": 32,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Nozzle light · spawn",
+      "expressions": {
+        "seed": "jetSeed"
+      }
+    },
+    {
+      "id": 7,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        6
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Nozzle light · path",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\nscale = if(id==0,3,1)\nglow = if(id==0,.6,.4)*(.85+.15*sin(ph*tau*6))\nindex = id"
+    },
+    {
+      "id": 8,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        7
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#86d3f5",
+        "c1": "#ffffff",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 8,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Nozzle light",
+      "screenDither": true
+    },
+    {
+      "id": 9,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Jet and nozzle"
+    },
+    {
+      "id": 10,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        9,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Jet and nozzle"
+    },
+    {
+      "id": 11,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        10,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Jet and nozzle"
+    },
+    {
+      "id": 12,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 6,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 14,
+        "y": 32,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Stream break-up · Births",
+      "expressions": {
+        "seed": "jetSeed"
+      }
+    },
+    {
+      "id": 13,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        12
+      ],
+      "p": {
+        "size": 118,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Stream break-up · Ballistics",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\n\nbx = size*.82+((id*13+ph*260)%78)\nby = drop(min(bx,size))+if(bx>size,pow((bx-size)/60,2)*10,0)+sin(id*2.1)*1.5\nbvx = 260\nbvy = 40\nform = if(id%3==0,3,2)\nshown = bx<size+34\nsp = hypot(bvx,bvy)\ntail = min(5,sp*.011)\nax = floor(bx-bvx/sp*(tail+1))\nay = floor(by-bvy/sp*(tail+1))\nex = floor(bx-bvx/sp*1.2)\ney = floor(by-bvy/sp*1.2)\nlength = if(tail>=1,max(abs(ex-ax),abs(ey-ay))+1,0)\nvisible = shown\ndx = bx\ndy = by\nspeedX = bvx\nspeedY = bvy\nendX = length\nendY = form\nvelocity = length+if(form==3,26,if(form==2,4,1))",
+      "expressions": {
+        "size": "jetLength"
+      }
+    },
+    {
+      "id": 14,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        13,
+        11
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 0,
+        "lightColor": "#fdaf54",
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Stream break-up · Beads and trails",
+      "field": "i = round(progress*count)\nn = endDx\nform = endDy\nsp = hypot(vx,vy)\ntail = min(5,sp*.011)\nax = floor(x-vx/sp*(tail+1))\nay = floor(y-vy/sp*(tail+1))\nex = floor(x-vx/sp*1.2)\ney = floor(y-vy/sp*1.2)\nsx = ex-ax\nsy = ey-ay\nstep = max(1,n-1)\nlineX = ax+sign(sx)*floor(i*abs(sx)/step+.5)\nlineY = ay+sign(sy)*floor(i*abs(sy)/step+.5)\nj = i-n\ncx = floor(x)+j%5-2+.5\ncy = floor(y)+floor(j/5)-2+.5\nbig = if(j==25,floor(x-.7)+.5,cx)\nhigh = if(j==25,floor(y-.7)+.5,cy)\nshape = if(form==3,j==25 || pow(cx-x,2)+pow(cy-y,2)<=pow(1.75,2),1)\ndx = if(i<n,lineX+.5,if(form==3,big,if(form==2,floor(x)+j%2+.5,x)))-x\ndy = if(i<n,lineY+.5,if(form==3,high,if(form==2,floor(y)+floor(j/2)+.5,y)))-y\nvisible = i<n || shape\nshell = if(j==25,7,if(pow(cx-x+.25,2)+pow(cy-y+.25,2)<=pow(1.15,2),6,4))\ntone = if(form==3,shell,if(form==2,7-j,if(form<0,8+form,if(sp>160,6,5))))\nindex = if(i<n,if(i/step<.45,3,if(form>1,5,4)),tone)",
+      "screenDither": true
+    },
+    {
+      "id": 15,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 70,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 14,
+        "y": 32,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Airborne spray · Births",
+      "expressions": {
+        "seed": "jetSeed+3"
+      }
+    },
+    {
+      "id": 16,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        15
+      ],
+      "p": {
+        "size": 118,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Airborne spray · Ballistics",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\n\nschedule = mixSeed(mixSeed(seedHash(seed),id),911)\nborn = rngAt(schedule,0)*period\na = ((stepTime%period-born)%period+period)%period\nseconds = .2+(.42-.2)*rngAt(schedule,1)\nk = a/seconds\nf = sqrt(r0)\nx0 = size*(.3+.7*f)\ny0 = drop(x0)+(-1+2*r1)*thick(x0)\nvx0 = (150+120*r2)*(.55+.45*f)\nvy0 = (-1+2*r3)*110*f+(-10+30*r4)\nbx = x0+vx0*a\nby = y0+vy0*a+.5*520*a*a\nthin = k>.75\ncoin = if(thin,r6,r5)\nform = if(coin<.45,if(k<.5,-1,-2),if(if(thin,r7,r6)<.2,2,1))\nbvx = if(form<0,0,vx0)\nbvy = if(form<0,0,vy0+520*a)\nshown = a<seconds && bx<=size+50 && by<=40 && by>=-28 && (thin==0 || r5>=(k-.75)*4)\nsp = hypot(bvx,bvy)\ntail = min(5,sp*.011)\nax = floor(bx-bvx/sp*(tail+1))\nay = floor(by-bvy/sp*(tail+1))\nex = floor(bx-bvx/sp*1.2)\ney = floor(by-bvy/sp*1.2)\nlength = if(tail>=1,max(abs(ex-ax),abs(ey-ay))+1,0)\nvisible = shown\ndx = bx\ndy = by\nspeedX = bvx\nspeedY = bvy\nendX = length\nendY = form\nvelocity = length+if(form==3,26,if(form==2,4,1))",
+      "expressions": {
+        "size": "jetLength"
+      }
+    },
+    {
+      "id": 17,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        16,
+        14
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 0,
+        "lightColor": "#fdaf54",
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Airborne spray · Beads and trails",
+      "field": "i = round(progress*count)\nn = endDx\nform = endDy\nsp = hypot(vx,vy)\ntail = min(5,sp*.011)\nax = floor(x-vx/sp*(tail+1))\nay = floor(y-vy/sp*(tail+1))\nex = floor(x-vx/sp*1.2)\ney = floor(y-vy/sp*1.2)\nsx = ex-ax\nsy = ey-ay\nstep = max(1,n-1)\nlineX = ax+sign(sx)*floor(i*abs(sx)/step+.5)\nlineY = ay+sign(sy)*floor(i*abs(sy)/step+.5)\nj = i-n\ncx = floor(x)+j%5-2+.5\ncy = floor(y)+floor(j/5)-2+.5\nbig = if(j==25,floor(x-.7)+.5,cx)\nhigh = if(j==25,floor(y-.7)+.5,cy)\nshape = if(form==3,j==25 || pow(cx-x,2)+pow(cy-y,2)<=pow(1.75,2),1)\ndx = if(i<n,lineX+.5,if(form==3,big,if(form==2,floor(x)+j%2+.5,x)))-x\ndy = if(i<n,lineY+.5,if(form==3,high,if(form==2,floor(y)+floor(j/2)+.5,y)))-y\nvisible = i<n || shape\nshell = if(j==25,7,if(pow(cx-x+.25,2)+pow(cy-y+.25,2)<=pow(1.15,2),6,4))\ntone = if(form==3,shell,if(form==2,7-j,if(form<0,8+form,if(sp>160,6,5))))\nindex = if(i<n,if(i/step<.45,3,if(form>1,5,4)),tone)",
+      "screenDither": true
+    },
+    {
+      "id": 18,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 12,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 14,
+        "y": 32,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Mist births",
+      "expressions": {
+        "seed": "jetSeed+4"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "size": 118,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Drifting translucent mist",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\nschedule = mixSeed(mixSeed(seedHash(seed),id),911)\nborn = rngAt(schedule,0)*period\na = ((stepTime%period-born)%period+period)%period\nseconds = .7+(1-.7)*rngAt(schedule,1)\nk = a/seconds\ndx = size*(.7+(1-.7)*r0)+a*(20+25*r1)\ndy = drop(min(dx,size))+(-5+10*r2)+a*(4+10*r3)\nradius = (3+2*r4)+k*(5+4*r5)\nspeedX = radius\nspeedY = (.1+(.18-.1)*r6)*min(1,k/.15)*pow(1-k,1.5)\nendX = 2*ceil(radius)+1\nvelocity = endX*endX\nvisible = a<seconds",
+      "expressions": {
+        "size": "jetLength"
+      }
+    },
+    {
+      "id": 20,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        19,
+        17
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 0,
+        "lightColor": "#fdaf54",
+        "c0": "#cdf1ff",
+        "c1": "#5c0d1c",
+        "c2": "#9a1428",
+        "c3": "#d8243a",
+        "c4": "#ff4d5e",
+        "c5": "#ff8a94",
+        "c6": "#ffd0d4",
+        "c7": "#ffffff"
+      },
+      "label": "Layered mist",
+      "field": "i = round(progress*count)\nspread = ceil(vx)\ndx = floor(x)+i%endDx-spread+.5-x\ndy = floor(y)+floor(i/endDx)-spread+.5-y\nd2 = dx*dx+dy*dy\nd = sqrt(d2)/vx\nvisible = d2<=vx*vx\nblendAlpha = vy*(1-d*d)\nalpha = 0\nindex = 0"
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 52,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 14,
+        "y": 32,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Light along the stream · spawn",
+      "expressions": {
+        "seed": "jetSeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 118,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Light along the stream · path",
+      "field": "period = frames/fps\nph = stepTime%period/period\ndrop(u) = pow(u/size,2)*9\nthick(u) = 2.6+5.4*pow(u/size,1.1)\ndx = if(id==51,size*.9,id*10)\ndy = drop(dx)\nvisible = id==51 || dx<size\nscale = if(id==51,26,14+dx*.1)/16\nglow = if(id==51,.22,.26*(1-dx/size*.5))\nindex = id==51",
+      "expressions": {
+        "size": "jetLength"
+      }
+    },
+    {
+      "id": 23,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        22
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#45a9e3",
+        "c1": "#86d3f5",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Light along the stream",
+      "screenDither": true
+    },
+    {
+      "id": 24,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        20,
+        23
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Pressurized water jet"
+    }
+  ],
+  "frames": 30,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "jetSeed": [
+      3
+    ],
+    "jetLength": [
+      118
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 14,
+      "y": 32
+    }
+  ]
+}
