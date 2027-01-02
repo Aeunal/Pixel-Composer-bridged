@@ -9,6 +9,7 @@ const FxReview=(()=>{
   const G=typeof module==='undefined'?FxGraphs:require('./fx-graphs');
   // Native editing must work before the optional reference player loads.
   const defaults={
+    "water/bubbles":{"palette":["#0a1630","#123063","#1b5596","#2a7fc4","#45a9e3","#86d3f5","#cdf1ff","#ffffff"],"seed":4},
     "projectiles/rocket":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"metal":["#0f0d16","#25243a","#3e4058","#61667f","#8e97b0","#c4cce0","#f2f6ff"],"paint":["#3a0d14","#7c1a22","#bd2f2c","#ec5a45","#ff9b7e"],"smoke":["#26222e","#3d3846","#5a5463","#7e7887","#a7a1ad","#d0cad2","#f1ecee"],"speed":120,"seed":5},
     "projectiles/cannonball":{"palette":["#4a1712","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6","#ffffff"],"smoke":["#3a3542","#55505e","#736d7c","#938d9b","#b3adba","#d2cdd6","#ece8ee"],"iron":["#141218","#2c2a34","#4c4a58","#8a8898"],"height":12,"seed":4},
     "projectiles/plasma-shot":{"palette":["#061a1c","#0b3b34","#0f6a4a","#18a05a","#3fd46a","#8cf57e","#d6ffc4","#ffffff"],"size":6,"speed":200,"seed":3},
@@ -39,6 +40,7 @@ const FxReview=(()=>{
     "projectiles/laser-bolt":{"palette":["#2a0610","#5c0d1c","#9a1428","#d8243a","#ff4d5e","#ff8a94","#ffd0d4","#ffffff"],"length":40,"seed":2}
   };
   const factories={
+    'water/bubbles':(part,palette)=>G.bubbles(E,part,palette),
     'projectiles/rocket':(part,palette,tints)=>G.rocket(E,part,palette,tints),
     'projectiles/cannonball':(part,palette,tints)=>G.cannon(E,part,palette,tints),
     'projectiles/plasma-shot':(part,palette)=>G.plasma(E,part,palette),
@@ -69,6 +71,7 @@ const FxReview=(()=>{
     'projectiles/laser-bolt':(_,palette)=>G.bolt(E,palette)
   };
   const verified={
+    'water/bubbles':{example:'Bubbles · Vent and shafts',inputs:{seed:'bubbleSeed'},evidence:'120 frames at 30 fps. Separate water, shaft lighting, pebbles, particles, bubble rims and pops.'},
     'projectiles/rocket':{example:'Rocket · Jet and wake',inputs:{seed:'rocketSeed',speed:'airSpeed'},colors:{palette:9,metal:7,paint:5,smoke:7},evidence:'36 frames at 30 fps. Layered ship stamps, shock diamonds, burning gases, smoke and light.'},
     'projectiles/cannonball':{example:'Cannonball · Iron and smoke',inputs:{seed:'cannonSeed',height:'boreHeight'},colors:{palette:9,iron:4,smoke:7},evidence:'114 frames at 30 fps. Bore flash, sparks, wadding, iron, volumetric smoke and distance-based wisps.'},
     'projectiles/plasma-shot':{example:'Plasma shot · Churning core',inputs:{seed:'plasmaSeed',size:'plasmaRadius',speed:'plasmaSpeed'},evidence:'24 frames at 30 fps. Droplet field, pulsing heat, electric arcs and wakes.'},

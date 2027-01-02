@@ -6,10 +6,11 @@ const Particle=(()=>{
   const L=typeof module==='undefined'?Lighting:require('./lighting');
   const active=t=>['particle_emit','particle_motion','particle_bounce','particle_drift','particle_distance','particle_slide','particle_arc','particle_repeat','particle_rule','particle_fan','particle_band','particle_plot','particle_polar','particle_taper','particle_lobes','particle_metaballs','particle_ink','particle_volume','particle_paint'].includes(t);
   const domain={
-    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge bornTime randStart'.split(' '),
+    expandedLimit:256,
+    slots:'id copy count seed x y vx vy age life progress frame frames fps time phase w h ox oy size rate width amount pi tau r0 r1 r2 r3 r4 r5 r6 r7 stepTime rotation hitAge bornTime randStart endDx endDy energy'.split(' '),
     outputs:'dx dy speedX speedY endX endY visible alpha index scale glow bearing velocity turnRate lagTicks rampMix brightness lifeSeconds delaySeconds accelY dragRate swayPhase warmth rimScale coreStrength worldAge'.split(' ')
   };
-  const help='One assignment per line. Positions are local to the emitter. For Timed array, worldAge sets seconds since detachment in World particles. Negative or omitted stays attached. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone and warmth for a second palette. Drift accepts dragRate, turnRate, swayPhase, accelY and delaySeconds. Sliding exposes rotation and hitAge (seconds, negative before landing). Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. glow adds light to that pixel. No image sampling.';
+  const help='One assignment per line. Positions are local to the emitter. For Timed array, worldAge sets seconds since detachment in World particles. Negative or omitted stays attached. age and life in seconds. progress = age/life. r0..r7 are stable per seed, particle and stream. Outputs dx,dy add displacement. speedX,speedY replace velocity. endX,endY are offsets from the new point for Line. visible, alpha, scale and glow multiply. index selects paint colors 0..3 or indexed ink 0..7. Volume uses scale for radius, alpha for density and brightness for tone and warmth for a second palette. Drift accepts dragRate, turnRate, swayPhase, accelY and delaySeconds. Sliding exposes rotation and hitAge (seconds, negative before landing). Integer knobs size, rate, width, amount are formula inputs. Light draws only a halo with radiusLight × scale in the selected palette color. Glint has a white core, dim tips and a centered halo. Spark uses the light controls independently. Pixel center moves the halo by half a pixel on both axes. Floor collision uses lifeSeconds and delaySeconds from the preceding rule, then updates progress from remaining life. accelY adds acceleration alongside drag, after gravity. Arc flight accepts bearing in radians, velocity in px/s, turnRate in rad/s and lagTicks in 120 Hz steps. Parametric plot uses count samples per particle (velocity overrides Samples), progress = sample/count. Its dx, dy locate each pixel. endDx, endDy and energy read the preceding endX, endY and brightness. Particle formulas allow 256 expanded operations. glow adds light to that pixel. A positive blendAlpha writes translucent ink instead of a dithered dot. No image sampling.';
   const presets={
     'Sway':'dy = sin(phase*tau*rate + id)*amount*progress\nscale = 1-progress*0.6',
     'Orbit':'angle = tau*(id/count+phase*rate)\ndx = cos(angle)*size\ndy = sin(angle)*width\nglow = 0.5+0.5*r0',
@@ -406,7 +407,7 @@ const Particle=(()=>{
       for(const q of items){
         const r=params.stream?rng(p.seed,q.id,2317,params.stream):rng(p.seed,q.id);
         v.set([q.id,q.copy,p.count,p.seed,q.x,q.y,q.vx,q.vy,q.age,q.life,q.progress,frame,frames,fps,time,frame/frames,w,h,ox,oy,
-          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1,q.bornTime??0,q.randStart??0]);
+          params.size,params.rate,params.width,params.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1,q.bornTime??0,q.randStart??0,q.endX,q.endY,q.brightness??1]);
         F.evaluate(pr.steps,v,p,null,w,h);
         const a=Object.fromEntries(pr.signals.map(([key,i])=>[key,v[i]]));
         q.x=clamp(q.x+(a.dx??0),-1e6,1e6);q.y=clamp(q.y+(a.dy??0),-1e6,1e6);
@@ -597,10 +598,12 @@ const Particle=(()=>{
   }
   // Evaluate a bounded parametric curve per input, retaining sample order
   // for overdraw. No list of expanded particles or per-point allocations.
-  function plot(n,source,items,w,h,ox,oy,reuse,mirror){
+  function plot(n,source,items,w,h,ox,oy,reuse,mirror,underlay){
     const pr=compile(code(n)),v=pr.initial.slice(),ports=Object.fromEntries(pr.signals);
     const p=n.p,seed=source.p.seed,[frame,frames,fps]=source.fieldClock||[0,24,12];
-    const base=new Uint8ClampedArray(w*h*4),light=new Uint8ClampedArray(base.length);
+    const pair=L.split(underlay);
+    const base=(pair?.base||underlay)?.slice()||new Uint8ClampedArray(w*h*4);
+    const light=pair?.light.slice()||new Uint8ClampedArray(base.length);
     const colors=F.colors.map((_,i)=>rgb(p['c'+i])),tint=rgb(p.lightColor);
     const ticks=stepClock(source.p,frame,fps);
     let work=2000000;
@@ -610,7 +613,7 @@ const Particle=(()=>{
       if((work-=pr.work*count)<0)throw Error('Reduce plot samples or simplify the curve.');
       const r=rng(seed,q.id);
       v.set([q.id,q.copy,count,seed,q.x,q.y,q.vx,q.vy,q.age,q.life,0,frame,frames,fps,frame/fps,frame/frames,w,h,ox,oy,
-        p.size,p.rate,p.width,p.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1,q.bornTime??0,q.randStart??0]);
+        p.size,p.rate,p.width,p.amount,Math.PI,Math.PI*2,r(),r(),r(),r(),r(),r(),r(),r(),ticks,q.rotation??0,q.hitAge??-1,q.bornTime??0,q.randStart??0,q.endX,q.endY,q.brightness??1]);
       for(let i=0;i<count;i++){
         v[10]=i/count;
         F.evaluate(pr.steps,v,p,null,w,h);
@@ -618,7 +621,13 @@ const Particle=(()=>{
         const x=ox+Math.floor(q.x+(v[ports.dx]??0)),y=oy+Math.floor(q.y+(v[ports.dy]??0));
         if(x<0||y<0||x>=w||y>=h)continue;
         const at=4*(y*w+x),a=q.alpha*(v[ports.alpha]??1);
-        if(a>(bayer[(y&3)*4+((mirror?w-1-x:x)&3)]+.5)/16){
+        const opacity=clamp(q.alpha*(v[ports.blendAlpha]??0));
+        if(opacity>.004){
+          const ink=colors[clamp(Math.floor(v[ports.index]??q.ink??0),0,7)];
+          const da=base[at+3]/255, coverage=opacity+da*(1-opacity), t=opacity/coverage;
+          for(let j=0;j<3;j++)base[at+j]=Math.floor(ink[j]*t+base[at+j]*(1-t));
+          base[at+3]=Math.floor(coverage*255);
+        }else if(a>(bayer[(y&3)*4+((mirror?w-1-x:x)&3)]+.5)/16){
           base.set(colors[clamp(Math.floor(v[ports.index]??q.ink??0),0,7)],at);
           base[at+3]=255;
         }
@@ -736,7 +745,7 @@ const Particle=(()=>{
     }
     return out;
   }
-  function render(n,w,h,reuse){
+  function render(n,w,h,reuse,underlay){
     const chain=n.particleChain||[n],{items,ox,oy}=calculate(chain,w,h);
     const source=chain[0];
     // Domain rules stay local. Only the completed flight is moved back to
@@ -757,7 +766,7 @@ const Particle=(()=>{
       for(const q of items)q.index=q.ink??0;
       return paintItems(w,h,paint,items,ox,oy,reuse,n.stageMirror);
     }
-    if(n.type==='particle_plot')return plot(n,source,items,w,h,ox,oy,reuse,n.stageMirror);
+    if(n.type==='particle_plot')return plot(n,source,items,w,h,ox,oy,reuse,n.stageMirror,n.inputs.length===2?underlay:undefined);
     if(n.type==='particle_band')return bands(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_polar')return polar(items,n.p,w,h,ox,oy,reuse,n.stageMirror);
     if(n.type==='particle_taper')return taper(items,n.p,w,h,ox,oy,reuse,n.stageMirror);

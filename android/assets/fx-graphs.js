@@ -3110,6 +3110,166 @@ index = 0`);
     doc.output=stack('Rocket passes',plume,specks,sparkLight,tongues,flameLight,...short,...long,jet,hull,trim,lamps,shaftLight);
     return doc;
   }
-  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket};
+  // Bubble rims and surface adapted from Patch PixelFX and Sprite Fusion
+  // (MIT, see pixelfx/NOTICE.md). Color, light and the vent are independent.
+  function bubbles(E,part,palette){
+    const C=palette||['#0a1630','#123063','#1b5596','#2a7fc4','#45a9e3','#86d3f5','#cdf1ff','#ffffff'];
+    const white='#ffffff',inks={...Object.fromEntries(C.map((c,i)=>['c'+i,c])),c7:white};
+    const {doc,surface,particles,stack,add}=build(E,'Bubbles · Vent and shafts',104,112,52,104,120,C,{bubbleSeed:[4]});
+    const clock=`period = frames/fps
+ph = stepTime%period/period
+surf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3
+ray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65`;
+    const origin={origin:'Top left',x:52,y:104};
+    let back;
+    if(part!=='front'){
+      const haze=surface('Water depth and refracted shafts',{extentX:48},`${clock}
+edge = 1-smooth(34,48,abs(x))
+depth = (y+92)/92
+wet = y>=surf(x) && y<0
+s = ray(x,y)*(1-depth*.7)*edge
+coatIndex = 1
+coatAlpha = if(wet,(.22+.22*depth)*edge,0)
+index = 0
+alpha = 0
+emitIndex = 4
+emitPower = if(wet && s>.05,.2*s,0)`);
+      const caustic=surface('Floor caustics',{extentX:48},`${clock}
+edge = 1-smooth(34,48,abs(x))
+c = max(0,1-abs(sin(x*.42+sin(x*.11+ph*tau*2)*2.2))*2.4)
+s = ray(x,-2)
+row = floor(y)
+index = 0
+alpha = 0
+emitIndex = if(row==-1,5,4)
+emitPower = if(s*c*edge>.05 && row>=-2 && row<=0,if(row==-1,.5,if(row==-2,.25,.3))*s*c*edge,0)`);
+      const rock=['#141219','#221f2b','#34303f','#4a4558','#655f74','#8a8498'];
+      const stoneInk=Object.fromEntries(rock.map((c,i)=>['c'+i,c]));
+      const pebbles=[[-9,-1.5,2.4],[-4,-1,1.8],[3.5,-1.2,2.2],[9,-1.4,2.6],[0,-.6,1.4],[-12.5,-.8,1.6]];
+      const stones=pebbles.map(([x,y,r],i)=>surface('Vent pebble '+(i+1),{...stoneInk,extentX:17,extentY:6},`
+dx = x-(${x})
+dy = y-(${y})
+d = hypot(dx*1.1,dy)
+index = if(d>${r},0,if(dx+dy<-${r}*.6,5,if(dx+dy<${r}*.3,3,2)))
+alpha = d<=${r}+.7 && y<=0`));
+      const mouths=surface('Three vent openings',{c0:rock[0],extentX:7,extentY:2},`
+col = floor(x)
+index = 0
+alpha = floor(y)==-1 && (col==-5 || col==1 || col==6)`);
+      back=stack('Submerged vent',haze,caustic,...stones,mouths);
+      if(part==='back'){doc.output=back;return doc;}
+    }
+    const specks=particles('Drifting specks',{mode:'Array',count:26},'bubbleSeed+7',{},`${clock}
+born = rngAt(mixSeed(mixSeed(seedHash(seed),id),911),0)*period
+elapsed = ((stepTime%period-born)%period+period)%period
+dx = -42+84*r0+sin(elapsed/period*tau+tau*r1)*3
+dy = -86+((86*r2+elapsed*4)%86)
+s = ray(dx,dy)
+tw = sin(elapsed/period*tau*3+tau*r3)
+visible = tw>=-.3 || s>=.2
+index = if(s>.4,0,if(tw>.6,1,2))
+glow = if(s>.4,.25*s,0)`,null,{shape:'Pixel',c0:white,c1:C[5],c2:C[4],radiusLight:3,lightColor:C[5]});
+    const births=add('particle_emit','Vent bubbles',[],{...origin,mode:'Array',count:46},null,{seed:'bubbleSeed'});
+    const timing=`${clock}
+schedule = mixSeed(mixSeed(seedHash(seed),id),911)
+born = rngAt(schedule,0)*period
+elapsed = ((stepTime%period-born)%period+period)%period
+r = if(r0<.7,.5+(1.4-.5)*r1,1.6+(2.6-1.6)*r1)
+ascent = 30+9*r+(-4+8*r2)
+frequency = 3+3*r3
+osc = elapsed*frequency+r4*tau
+by = -2-ascent*elapsed
+depth = clamp(-by/92,0,1)
+bx = if(id%3==0,-5,if(id%3==1,1,6))+(-4+8*r5)*depth+sin(osc)*(.8+r*1.2)*depth
+rr = r*(1+.45*depth)
+squash = .12*sin(elapsed*frequency*2+r4*tau)*min(1,r/2)
+sy = surf(bx)
+lit = ray(bx,by)
+live = by>sy+rr
+since = (sy+rr-by)/ascent
+big = rr>=1.4
+dome = since<.12 && big
+pop = clamp((since-if(big,.12,0))/.2,0,1)
+spread = max(1,rr+1+pop*4)`;
+    const motion=add('particle_rule','Rise, wobble and swell',[births],{},`${timing}
+visible = elapsed<2.2+(3.4-2.2)*rngAt(schedule,1) && (live || since<if(big,.32,.2))
+dx = bx
+dy = by
+speedX = rr
+speedY = squash
+endX = sy
+endY = ascent
+brightness = lit
+velocity = if(live,if(rr<.9,1,if(rr<1.5,4,124)),if(dome,floor((pi+.01)/(.4/rr))+2,ceil(pi/(.5/spread))+2))`);
+    const body=add('particle_plot','Bubble body, refracted flecks and pops',back?[motion,stack('Water and suspended particles',back,specks)]:[motion,specks],inks,`
+r = vx
+rx = r*(1+vy)
+ry = r*(1-vy)
+i = round(progress*count)
+sy = endDx
+rise = y>sy+r
+small = r<1.5
+lx = (floor(x)+i%11-5+.5-x)/rx
+ly = (floor(y)+floor(i/11)-5+.5-y)/ry
+d = hypot(lx,ly)*r
+inside = d<=r-.6
+s = (-lx-ly)/sqrt(2)/max(.01,d/r)
+lit = energy
+hx = round(x-rx*.45)
+hy = round(y-ry*.45)
+since = (sy+r-y)/endDy
+big = r>=1.4
+dome = since<.12 && big
+k = clamp((since-if(big,.12,0))/.2,0,1)
+spread = max(1,r+1+k*4)
+a = if(dome,pi+i*(.4/r),i*(.5/spread))
+arc = i<count-if(dome,1,2)
+glint = if(dome,i==count-1,big && k<.6 && arc==0)
+visible = if(rise,small || if(i<121,d<=r+.5,i==121 || r>=if(i==122,2.5,2)),arc && if(dome,a<=tau+.01,a<pi && sin(a)>.15) || glint)
+px0 = if(small,floor(x)+i%2,if(i<121,floor(x)+i%11-5,if(i==123,round(x+rx*.5),hx+(i==122))))
+py0 = if(small,floor(y)+floor(i/2),if(i<121,floor(y)+floor(i/11)-5,if(i==123,round(y+ry*.5),hy)))
+popX = if(arc,x+cos(a)*if(dome,r,spread),if(dome,x-r*.4,x+if(i==count-2,-2,2)))
+popY = if(arc,sy+sin(a)*if(dome,r*.9,spread*.3),if(dome,sy-r*.6,sy-if(i==count-2,2+k*4,3+k*5)))
+dx = if(rise,px0+.5,popX)-x
+dy = if(rise,py0+.5,popY)-y
+blendAlpha = if(rise && small==0 && i<121 && inside,.16+.2*lit,0)
+alpha = if(rise || dome || arc==0,1,1.2-k)
+medium = 7-i
+large = if(i>=121,6+(i==121),if(inside,5,4+2*(s>.45)-(s<-.55)))
+index = if(rise,if(r<.9,if(lit>.3,7,5+(r>=.7)),if(small,medium,large)),6+if(dome,arc==0,if(arc,2*(k<.4)-1,0)))`);
+    doc.nodes[body-1].screenDither=true;
+    const lamps=add('particle_rule','Light through bubbles',[births],{},`${timing}
+visible = elapsed<2.2+(3.4-2.2)*rngAt(schedule,1) && live && rr>=.9
+dx = bx+if(rr<1.5,.5,0)
+dy = by+if(rr<1.5,.5,0)
+scale = if(rr<1.5,3,rr*2.4+2)/16
+glow = .12+if(rr<1.5,.2,.3)*lit
+index = 0`);
+    const refraction=add('particle_paint','Bubble halos',[lamps],{shape:'Light',radiusLight:16,c0:C[5],intensity:100});
+    const meniscus=particles('Surface line and running glints',{count:96},'bubbleSeed',{},`${clock}
+col = id-48
+sx = col+.5
+dx = col
+dy = surf(sx)
+edge = 1-smooth(36,48,abs(sx))
+tw = sin(sx*.37-ph*tau*3)*sin(sx*.13+ph*tau)>.55
+alpha = edge*1.3
+index = if(tw,0,1)`,null,{shape:'Pixel',intensity:0,c0:white,c1:C[5]});
+    const band=particles('Shadow below the surface',{count:96},'bubbleSeed',{},`${clock}
+dx = id-48
+sx = dx+.5
+dy = surf(sx)+1
+alpha = (1-smooth(36,48,abs(sx)))*1.3
+index = 0`,null,{shape:'Pixel',intensity:0,c0:C[3]});
+    const edgeLight=particles('Surface glow',{count:24},'bubbleSeed',{},`${clock}
+dx = id*4-48+.5
+dy = surf(dx)+1
+tw = sin(dx*.37-ph*tau*3)*sin(dx*.13+ph*tau)>.55
+glow = if(tw,.22,.1)*(1-smooth(36,48,abs(dx)))
+index = 0`,null,{shape:'Light',radiusLight:7,c0:C[5]});
+    doc.output=stack('Water and vent bubbles',body,refraction,meniscus,band,edgeLight);
+    return doc;
+  }
+  return {whirlpool,coin,orb,bolt,gem,heart,burst,impact,scenery,arrow,disc,tracer,sun,keyGlint,eclipse,powerStar,potion,shard,loot,ripples,drip,hit,parry,pistol,shotgun,smg,plasma,cannon,rocket,bubbles};
 })();
 if(typeof module!=='undefined')module.exports=FxGraphs;

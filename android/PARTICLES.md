@@ -138,3 +138,5 @@ The Particle metaballs node combines the density of nearby points. Set each radi
 Select the source ID in a burst and give it an initial velocity. Distance emission replaces that point with particles along its ballistic flight. All other IDs pass through. Travel sets spacing in hundredths of a pixel. Emission ends at the chosen time. Within each step a seeded draw picks the position, even when the X limits exclude it. Each accepted birth reserves the configured number of following draws. Read `randStart` with `rngAt(seed,randStart)` and `bornTime` in seconds in a downstream rule.
 
 [Cannonball](examples/Cannonball.pcm.json) combines 34 initial puffs with smoke emitted every two pixels by ID 34. Each wisp inherits velocity before the rule scales it back. The simulation replays from launch on every seek with limits of 1,024 live points and 240,000 steps and emission opportunities.
+
+Bubbles uses the optional second surface input on Parametric plot to blend individual samples over earlier layers in order. Use `blendAlpha` for translucent coverage. Particle expressions allow 256 expanded operations and plots retain the two million work limit.

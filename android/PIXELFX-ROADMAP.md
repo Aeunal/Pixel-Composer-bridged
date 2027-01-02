@@ -36,7 +36,7 @@ Tests compared four 90-frame sequences (local, released particles, released part
 
 [Preview 0.37.0, build 83](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/52758663591) delivered the milestone 6 comparison tools and initial coverage audit. [PixelFX comparison](FX-REVIEW.md) explains the gallery, inspector, assistant tools and reproducible tests. The default effect audit traced 21,912 frames across all 244 references. The coverage CSV generator lists imports, shared children, runtime requirements, observed drawing calls, missing routes and suggested graph nodes. The index regenerated identically. Calls through a painter are only part of the work. Fog uses a direct row helper, for example. Keep source dependencies visible when checking coverage.
 
-**Current verification boundary.** 28 native effect graphs have passed full timeline comparison. There are 216 reference-only effects. An operation mapping is an approximate reconstruction lead until a fixture proves the specific use. 26 effects use one or more unmapped painter operations. The remaining effects still need a helper-by-helper review before they can be classified as reconstructible. Character choreography and simulations require separate tests. The draft comparator measures raw effects. It does not score a staged performance. The stage placement fixture covers 64 Laser Bolt transformations, and the inspector reports local timings. Physical device profiling and broad option sweeps remain open.
+**Current verification boundary.** 29 native effect graphs have passed full timeline comparison. There are 215 reference-only effects. An operation mapping is an approximate reconstruction lead until a fixture proves the specific use. 26 effects use one or more unmapped painter operations. The remaining effects still need a helper-by-helper review before they can be classified as reconstructible. Character choreography and simulations require separate tests. The draft comparator measures raw effects. It does not score a staged performance. The stage placement fixture covers 64 Laser Bolt transformations, and the inspector reports local timings. Physical device profiling and broad option sweeps remain open.
 
 ### Slideshow templates and pivot motion
 
@@ -108,7 +108,9 @@ Rocket Launcher's [Shotgun blast cue](STAGE-TEMPLATES.md#impact-timing) matched 
 
 [Rocket](examples/Rocket.pcm.json) matched 144 staged frames and both exports. Edit hull and paint stamps, exhaust diamonds, drifting gas, sparks and nozzle lighting separately.
 
-**Next work continues milestone 7.** Check the flying Rocket cue inside Rocket Launcher, then Magic Missile. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
+[Bubbles](examples/Bubbles.pcm.json) matched 480 staged frames and both exports. Edit the vent, shafts, translucent bubble rims, drift and pops separately.
+
+**Next work continues milestone 7.** Check Ricochet and Halo. Chest Open needs shared random streams for timed births and collisions. Test the actual children of a chained move before promoting cue instances. Keep a reference option for light overrides, character reactions, and other combinations outside verified coverage. Continue recording source dependencies, editable controls, measurements, differences and teaching examples per effect.
 
 ## First benchmark
 

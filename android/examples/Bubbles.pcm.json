@@ -1,0 +1,828 @@
+{
+  "format": "pcm-1",
+  "schema": 2,
+  "title": "Bubbles · Vent and shafts",
+  "width": 104,
+  "height": 112,
+  "output": 39,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 48,
+        "extentY": 0
+      },
+      "label": "Water depth and refracted shafts",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\nedge = 1-smooth(34,48,abs(x))\ndepth = (y+92)/92\nwet = y>=surf(x) && y<0\ns = ray(x,y)*(1-depth*.7)*edge\ncoatIndex = 1\ncoatAlpha = if(wet,(.22+.22*depth)*edge,0)\nindex = 0\nalpha = 0\nemitIndex = 4\nemitPower = if(wet && s>.05,.2*s,0)"
+    },
+    {
+      "id": 2,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 48,
+        "extentY": 0
+      },
+      "label": "Floor caustics",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\nedge = 1-smooth(34,48,abs(x))\nc = max(0,1-abs(sin(x*.42+sin(x*.11+ph*tau*2)*2.2))*2.4)\ns = ray(x,-2)\nrow = floor(y)\nindex = 0\nalpha = 0\nemitIndex = if(row==-1,5,4)\nemitPower = if(s*c*edge>.05 && row>=-2 && row<=0,if(row==-1,.5,if(row==-2,.25,.3))*s*c*edge,0)"
+    },
+    {
+      "id": 3,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#221f2b",
+        "c2": "#34303f",
+        "c3": "#4a4558",
+        "c4": "#655f74",
+        "c5": "#8a8498",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 17,
+        "extentY": 6
+      },
+      "label": "Vent pebble 1",
+      "field": "dx = x-(-9)\ndy = y-(-1.5)\nd = hypot(dx*1.1,dy)\nindex = if(d>2.4,0,if(dx+dy<-2.4*.6,5,if(dx+dy<2.4*.3,3,2)))\nalpha = d<=2.4+.7 && y<=0"
+    },
+    {
+      "id": 4,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#221f2b",
+        "c2": "#34303f",
+        "c3": "#4a4558",
+        "c4": "#655f74",
+        "c5": "#8a8498",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 17,
+        "extentY": 6
+      },
+      "label": "Vent pebble 2",
+      "field": "dx = x-(-4)\ndy = y-(-1)\nd = hypot(dx*1.1,dy)\nindex = if(d>1.8,0,if(dx+dy<-1.8*.6,5,if(dx+dy<1.8*.3,3,2)))\nalpha = d<=1.8+.7 && y<=0"
+    },
+    {
+      "id": 5,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#221f2b",
+        "c2": "#34303f",
+        "c3": "#4a4558",
+        "c4": "#655f74",
+        "c5": "#8a8498",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 17,
+        "extentY": 6
+      },
+      "label": "Vent pebble 3",
+      "field": "dx = x-(3.5)\ndy = y-(-1.2)\nd = hypot(dx*1.1,dy)\nindex = if(d>2.2,0,if(dx+dy<-2.2*.6,5,if(dx+dy<2.2*.3,3,2)))\nalpha = d<=2.2+.7 && y<=0"
+    },
+    {
+      "id": 6,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#221f2b",
+        "c2": "#34303f",
+        "c3": "#4a4558",
+        "c4": "#655f74",
+        "c5": "#8a8498",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 17,
+        "extentY": 6
+      },
+      "label": "Vent pebble 4",
+      "field": "dx = x-(9)\ndy = y-(-1.4)\nd = hypot(dx*1.1,dy)\nindex = if(d>2.6,0,if(dx+dy<-2.6*.6,5,if(dx+dy<2.6*.3,3,2)))\nalpha = d<=2.6+.7 && y<=0"
+    },
+    {
+      "id": 7,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#221f2b",
+        "c2": "#34303f",
+        "c3": "#4a4558",
+        "c4": "#655f74",
+        "c5": "#8a8498",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 17,
+        "extentY": 6
+      },
+      "label": "Vent pebble 5",
+      "field": "dx = x-(0)\ndy = y-(-0.6)\nd = hypot(dx*1.1,dy)\nindex = if(d>1.4,0,if(dx+dy<-1.4*.6,5,if(dx+dy<1.4*.3,3,2)))\nalpha = d<=1.4+.7 && y<=0"
+    },
+    {
+      "id": 8,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#221f2b",
+        "c2": "#34303f",
+        "c3": "#4a4558",
+        "c4": "#655f74",
+        "c5": "#8a8498",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 17,
+        "extentY": 6
+      },
+      "label": "Vent pebble 6",
+      "field": "dx = x-(-12.5)\ndy = y-(-0.8)\nd = hypot(dx*1.1,dy)\nindex = if(d>1.6,0,if(dx+dy<-1.6*.6,5,if(dx+dy<1.6*.3,3,2)))\nalpha = d<=1.6+.7 && y<=0"
+    },
+    {
+      "id": 9,
+      "type": "math_field",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "originX": 52,
+        "originY": 104,
+        "size": 40,
+        "width": 34,
+        "rate": 3,
+        "amount": 8,
+        "seed": 2,
+        "c0": "#141219",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff",
+        "extentX": 7,
+        "extentY": 2
+      },
+      "label": "Three vent openings",
+      "field": "col = floor(x)\nindex = 0\nalpha = floor(y)==-1 && (col==-5 || col==1 || col==6)"
+    },
+    {
+      "id": 10,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        1,
+        2
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 11,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        10,
+        3
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 12,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        11,
+        4
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 13,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        12,
+        5
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 14,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        13,
+        6
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 15,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        14,
+        7
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 16,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        15,
+        8
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 17,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        16,
+        9
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Submerged vent"
+    },
+    {
+      "id": 18,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 26,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 52,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Drifting specks · spawn",
+      "expressions": {
+        "seed": "bubbleSeed+7"
+      }
+    },
+    {
+      "id": 19,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        18
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Drifting specks · path",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\nborn = rngAt(mixSeed(mixSeed(seedHash(seed),id),911),0)*period\nelapsed = ((stepTime%period-born)%period+period)%period\ndx = -42+84*r0+sin(elapsed/period*tau+tau*r1)*3\ndy = -86+((86*r2+elapsed*4)%86)\ns = ray(dx,dy)\ntw = sin(elapsed/period*tau*3+tau*r3)\nvisible = tw>=-.3 || s>=.2\nindex = if(s>.4,0,if(tw>.6,1,2))\nglow = if(s>.4,.25*s,0)"
+    },
+    {
+      "id": 20,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        19
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#86d3f5",
+        "c2": "#45a9e3",
+        "c3": "#d8243a",
+        "radiusLight": 3,
+        "intensity": 100,
+        "lightColor": "#86d3f5"
+      },
+      "label": "Drifting specks",
+      "screenDither": true
+    },
+    {
+      "id": 21,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 46,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 52,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Vent bubbles",
+      "expressions": {
+        "seed": "bubbleSeed"
+      }
+    },
+    {
+      "id": 22,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Rise, wobble and swell",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\nschedule = mixSeed(mixSeed(seedHash(seed),id),911)\nborn = rngAt(schedule,0)*period\nelapsed = ((stepTime%period-born)%period+period)%period\nr = if(r0<.7,.5+(1.4-.5)*r1,1.6+(2.6-1.6)*r1)\nascent = 30+9*r+(-4+8*r2)\nfrequency = 3+3*r3\nosc = elapsed*frequency+r4*tau\nby = -2-ascent*elapsed\ndepth = clamp(-by/92,0,1)\nbx = if(id%3==0,-5,if(id%3==1,1,6))+(-4+8*r5)*depth+sin(osc)*(.8+r*1.2)*depth\nrr = r*(1+.45*depth)\nsquash = .12*sin(elapsed*frequency*2+r4*tau)*min(1,r/2)\nsy = surf(bx)\nlit = ray(bx,by)\nlive = by>sy+rr\nsince = (sy+rr-by)/ascent\nbig = rr>=1.4\ndome = since<.12 && big\npop = clamp((since-if(big,.12,0))/.2,0,1)\nspread = max(1,rr+1+pop*4)\nvisible = elapsed<2.2+(3.4-2.2)*rngAt(schedule,1) && (live || since<if(big,.32,.2))\ndx = bx\ndy = by\nspeedX = rr\nspeedY = squash\nendX = sy\nendY = ascent\nbrightness = lit\nvelocity = if(live,if(rr<.9,1,if(rr<1.5,4,124)),if(dome,floor((pi+.01)/(.4/rr))+2,ceil(pi/(.5/spread))+2))"
+    },
+    {
+      "id": 23,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        17,
+        20
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Water and suspended particles"
+    },
+    {
+      "id": 24,
+      "type": "particle_plot",
+      "version": 1,
+      "inputs": [
+        22,
+        23
+      ],
+      "p": {
+        "samples": 96,
+        "size": 2,
+        "rate": 1,
+        "width": 1,
+        "amount": 6,
+        "intensity": 100,
+        "lightColor": "#fdaf54",
+        "c0": "#0a1630",
+        "c1": "#123063",
+        "c2": "#1b5596",
+        "c3": "#2a7fc4",
+        "c4": "#45a9e3",
+        "c5": "#86d3f5",
+        "c6": "#cdf1ff",
+        "c7": "#ffffff"
+      },
+      "label": "Bubble body, refracted flecks and pops",
+      "field": "r = vx\nrx = r*(1+vy)\nry = r*(1-vy)\ni = round(progress*count)\nsy = endDx\nrise = y>sy+r\nsmall = r<1.5\nlx = (floor(x)+i%11-5+.5-x)/rx\nly = (floor(y)+floor(i/11)-5+.5-y)/ry\nd = hypot(lx,ly)*r\ninside = d<=r-.6\ns = (-lx-ly)/sqrt(2)/max(.01,d/r)\nlit = energy\nhx = round(x-rx*.45)\nhy = round(y-ry*.45)\nsince = (sy+r-y)/endDy\nbig = r>=1.4\ndome = since<.12 && big\nk = clamp((since-if(big,.12,0))/.2,0,1)\nspread = max(1,r+1+k*4)\na = if(dome,pi+i*(.4/r),i*(.5/spread))\narc = i<count-if(dome,1,2)\nglint = if(dome,i==count-1,big && k<.6 && arc==0)\nvisible = if(rise,small || if(i<121,d<=r+.5,i==121 || r>=if(i==122,2.5,2)),arc && if(dome,a<=tau+.01,a<pi && sin(a)>.15) || glint)\npx0 = if(small,floor(x)+i%2,if(i<121,floor(x)+i%11-5,if(i==123,round(x+rx*.5),hx+(i==122))))\npy0 = if(small,floor(y)+floor(i/2),if(i<121,floor(y)+floor(i/11)-5,if(i==123,round(y+ry*.5),hy)))\npopX = if(arc,x+cos(a)*if(dome,r,spread),if(dome,x-r*.4,x+if(i==count-2,-2,2)))\npopY = if(arc,sy+sin(a)*if(dome,r*.9,spread*.3),if(dome,sy-r*.6,sy-if(i==count-2,2+k*4,3+k*5)))\ndx = if(rise,px0+.5,popX)-x\ndy = if(rise,py0+.5,popY)-y\nblendAlpha = if(rise && small==0 && i<121 && inside,.16+.2*lit,0)\nalpha = if(rise || dome || arc==0,1,1.2-k)\nmedium = 7-i\nlarge = if(i>=121,6+(i==121),if(inside,5,4+2*(s>.45)-(s<-.55)))\nindex = if(rise,if(r<.9,if(lit>.3,7,5+(r>=.7)),if(small,medium,large)),6+if(dome,arc==0,if(arc,2*(k<.4)-1,0)))",
+      "screenDither": true
+    },
+    {
+      "id": 25,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        21
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Light through bubbles",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\nschedule = mixSeed(mixSeed(seedHash(seed),id),911)\nborn = rngAt(schedule,0)*period\nelapsed = ((stepTime%period-born)%period+period)%period\nr = if(r0<.7,.5+(1.4-.5)*r1,1.6+(2.6-1.6)*r1)\nascent = 30+9*r+(-4+8*r2)\nfrequency = 3+3*r3\nosc = elapsed*frequency+r4*tau\nby = -2-ascent*elapsed\ndepth = clamp(-by/92,0,1)\nbx = if(id%3==0,-5,if(id%3==1,1,6))+(-4+8*r5)*depth+sin(osc)*(.8+r*1.2)*depth\nrr = r*(1+.45*depth)\nsquash = .12*sin(elapsed*frequency*2+r4*tau)*min(1,r/2)\nsy = surf(bx)\nlit = ray(bx,by)\nlive = by>sy+rr\nsince = (sy+rr-by)/ascent\nbig = rr>=1.4\ndome = since<.12 && big\npop = clamp((since-if(big,.12,0))/.2,0,1)\nspread = max(1,rr+1+pop*4)\nvisible = elapsed<2.2+(3.4-2.2)*rngAt(schedule,1) && live && rr>=.9\ndx = bx+if(rr<1.5,.5,0)\ndy = by+if(rr<1.5,.5,0)\nscale = if(rr<1.5,3,rr*2.4+2)/16\nglow = .12+if(rr<1.5,.2,.3)*lit\nindex = 0"
+    },
+    {
+      "id": 26,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        25
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 2,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#86d3f5",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 16,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Bubble halos"
+    },
+    {
+      "id": 27,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 96,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 52,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Surface line and running glints · spawn",
+      "expressions": {
+        "seed": "bubbleSeed"
+      }
+    },
+    {
+      "id": 28,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        27
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Surface line and running glints · path",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\ncol = id-48\nsx = col+.5\ndx = col\ndy = surf(sx)\nedge = 1-smooth(36,48,abs(sx))\ntw = sin(sx*.37-ph*tau*3)*sin(sx*.13+ph*tau)>.55\nalpha = edge*1.3\nindex = if(tw,0,1)"
+    },
+    {
+      "id": 29,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        28
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#ffffff",
+        "c1": "#86d3f5",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Surface line and running glints",
+      "screenDither": true
+    },
+    {
+      "id": 30,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 96,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 52,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Shadow below the surface · spawn",
+      "expressions": {
+        "seed": "bubbleSeed"
+      }
+    },
+    {
+      "id": 31,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        30
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Shadow below the surface · path",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\ndx = id-48\nsx = dx+.5\ndy = surf(sx)+1\nalpha = (1-smooth(36,48,abs(sx)))*1.3\nindex = 0"
+    },
+    {
+      "id": 32,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        31
+      ],
+      "p": {
+        "shape": "Pixel",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#2a7fc4",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 4,
+        "intensity": 0,
+        "lightColor": "#ff9551"
+      },
+      "label": "Shadow below the surface",
+      "screenDither": true
+    },
+    {
+      "id": 33,
+      "type": "particle_emit",
+      "version": 1,
+      "inputs": [],
+      "p": {
+        "mode": "Array",
+        "clock": "Timeline",
+        "count": 24,
+        "seed": 17,
+        "origin": "Top left",
+        "x": 52,
+        "y": 104,
+        "start": 0,
+        "period": 0,
+        "rate": 30,
+        "life": 600,
+        "variation": 200
+      },
+      "label": "Surface glow · spawn",
+      "expressions": {
+        "seed": "bubbleSeed"
+      }
+    },
+    {
+      "id": 34,
+      "type": "particle_rule",
+      "version": 1,
+      "inputs": [
+        33
+      ],
+      "p": {
+        "size": 24,
+        "rate": 1,
+        "width": 12,
+        "amount": 6,
+        "stream": 0
+      },
+      "label": "Surface glow · path",
+      "field": "period = frames/fps\nph = stepTime%period/period\nsurf(u) = -92+sin(u*.13+ph*tau*2)*1.1+sin(u*.051-ph*tau)*1.3\nray(u,v) = max(0,sin((u+(v+92)*.32)*.16+ph*tau)*.6+sin((u+(v+92)*.32)*.07-ph*tau+1)*.4-.35)/.65\ndx = id*4-48+.5\ndy = surf(dx)+1\ntw = sin(dx*.37-ph*tau*3)*sin(dx*.13+ph*tau)>.55\nglow = if(tw,.22,.1)*(1-smooth(36,48,abs(dx)))\nindex = 0"
+    },
+    {
+      "id": 35,
+      "type": "particle_paint",
+      "version": 1,
+      "inputs": [
+        34
+      ],
+      "p": {
+        "shape": "Light",
+        "radius": 1,
+        "shrink": 0,
+        "fade": 0,
+        "c0": "#86d3f5",
+        "c1": "#ffe185",
+        "c2": "#ff8850",
+        "c3": "#d8243a",
+        "radiusLight": 7,
+        "intensity": 100,
+        "lightColor": "#ff9551"
+      },
+      "label": "Surface glow",
+      "screenDither": true
+    },
+    {
+      "id": 36,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        24,
+        26
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Water and vent bubbles"
+    },
+    {
+      "id": 37,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        36,
+        29
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Water and vent bubbles"
+    },
+    {
+      "id": 38,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        37,
+        32
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Water and vent bubbles"
+    },
+    {
+      "id": 39,
+      "type": "blend",
+      "version": 1,
+      "inputs": [
+        38,
+        35
+      ],
+      "p": {
+        "mode": "Normal",
+        "opacity": 100,
+        "alpha": "Composite"
+      },
+      "label": "Water and vent bubbles"
+    }
+  ],
+  "frames": 120,
+  "fps": 30,
+  "loop": true,
+  "variables": {
+    "bubbleSeed": [
+      4
+    ]
+  },
+  "points": [
+    {
+      "name": "Origin",
+      "x": 52,
+      "y": 104
+    }
+  ]
+}

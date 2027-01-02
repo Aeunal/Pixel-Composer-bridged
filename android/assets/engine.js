@@ -49,6 +49,7 @@ const Engine = (() => {
   const int = (v,lo,hi) => Number.isInteger(v) && v >= lo && v <= hi;
   function inputLabels(n){
     const spec=types[n.type],maps=n.renderParams?.maps;
+    if(n.type==='particle_plot'&&n.inputs.length===2)return ['Particles','Underlay'];
     if(n.type==='smoke_density'&&n.renderParams?.linkedDomain)return ['Emitter'];
     if(n.type==='3d_particle'&&n.renderParams?.mesh)return ['Cube mesh'];
     if(n.type==='scene3d'&&n.renderParams?.ports)return n.inputs.map((_,i)=>'Object '+(i+1));
@@ -286,7 +287,7 @@ const Engine = (() => {
     return b;
   }
   function process(n,w,h,src,fg,reuse,extra=[]) {
-    if(particles.active(n.type))return particles.render(n,w,h,reuse);
+    if(particles.active(n.type))return particles.render(n,w,h,reuse,fg);
     if(lighting.active(n.type)||lighting.has(src)||lighting.has(fg)){
       const out=lighting.process(n,w,h,src,fg,reuse,plain);
       if(out)return out;

@@ -36,14 +36,14 @@ const Fields=(()=>{
     if(typeof source!=='string'||source.length>4096)throw Error('Expected a field up to 4096 characters');
     const key=domain?'particle:'+source:'field:'+source;
     if(cache.has(key))return cache.get(key);
-    const inputs=domain?.slots||slots;
+    const inputs=domain?.slots||slots, limit=domain?.expandedLimit||192;
     const lines=source.split(/\r?\n/);
     if(lines.length>48)throw Error('Use at most 48 field lines');
     const names=new Map(inputs.map((s,i)=>[s,i])),groups=new Map(),values=new Array(inputs.length).fill(0),steps=[];
     // A pre-existing formula may declare these newer particle inputs as
     // locals (for example Sunburst's rotation). Keep its slot layout intact.
     if(domain)for(const line of lines){
-      const local=line.match(/^\s*(rotation|hitAge|bornTime|randStart)\s*[=(]/);
+      const local=line.match(/^\s*(rotation|hitAge|bornTime|randStart|endDx|endDy|energy)\s*[=(]/);
       if(local)names.delete(local[1]);
     }
     const inputCount=names.size;
@@ -59,7 +59,7 @@ const Fields=(()=>{
         g.ports.forEach((key,i)=>scope.set(key,ids[i]));
         return emit(g.body,scope,nesting+1);
       }
-      if(steps.length>=192)throw Error('Use at most 192 expanded operations');
+      if(steps.length>=limit)throw Error('Use at most '+limit+' expanded operations');
       const dest=values.push(0)-1;
       steps.push([ops.indexOf(op),dest,ids[0],ids[1]??0,ids[2]??0]);
       work+=op==='rngAt'?8:op==='heartSdf'?30:op==='noise'?10:op==='sample'?4:1;
