@@ -149,3 +149,7 @@ These files stay outside the APK and verified totals. Keep each handoff with its
 ### Nine-effect batch
 
 Round 1 produced three editable drafts. [Damage Number](migration/damage-number.md) and [Sleep](migration/sleep.md) passed isolated transformed playback. [Blinds](migration/blinds.md) still needs accurate slat boundaries and dust. All remain outside the verified library.
+
+### Automatic translation experiment
+
+The [offline shade compiler](migration/translator/README.md) reproduced three previously hand-built layers across 144 standalone frames and 192 staged frames. Other nodes and wiring came from the existing recipes. No verified totals changed. Run the survey before expanding syntax support, and retain isolated layer comparisons so opaque foreground pixels cannot hide errors.
