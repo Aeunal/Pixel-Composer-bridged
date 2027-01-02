@@ -2,11 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const E=require('../../assets/engine'),V=require('../../assets/fx-review'),S=require('../../assets/stage'),M=require('../../assets/motion');
 const translate=require('./shade.cjs');
-const examples=[
-  ['bullet-tracer',4,{length:'size',seed:'seed'},[{},{seed:7,length:137,speed:729},{seed:42,length:83}],{palette:'F',offset:1}],
-  ['laser-bolt',1,{length:'size'},[{},{seed:7,length:20},{seed:42,length:80}]],
-  ['energy-disc',12,{size:'size',teeth:'width'},[{},{seed:7,size:13,teeth:11,speed:320},{seed:42,size:8,teeth:6}]]
-];
+const examples=require('./catalog.cjs'),manual=require('./manual.json');
 (async()=>{
  const {core,fx}=await S.ready();
  for(const [slug,nodeId,inputs,variants,config] of examples){
@@ -17,7 +13,8 @@ const examples=[
    for(const opts of variants){
      const original=V.recipe(id,opts),doc=structuredClone(original);
      const node=doc.nodes.find(n=>n.id===nodeId);
-     node.field=field;
+     assert.equal(node.field,field,'Production field is stale');
+     original.nodes.find(n=>n.id===nodeId).field=manual[slug].join('\n');
      E.validate(doc);
      const job=await V.open(doc,{effect_id:id});
      try{

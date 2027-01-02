@@ -3,6 +3,70 @@
 // spiral and the pickup glints/shadow follow Sprite Fusion, © 2026 Hugo
 // Duprez (MIT). See pixelfx/NOTICE.md and the bundled source attributions.
 const FxGraphs=(()=>{
+  // BEGIN compiled PixelFX fields
+  const compiled={
+    'bullet-tracer':[
+      "src_L = size",
+      "src_HOT = (src_L*0.32)",
+      "src_d = (-x)",
+      "src_u = (src_d/src_HOT)",
+      "branch0 = -1",
+      "src_D = (frames/fps)",
+      "src_ph = ((tau*stepTime)/src_D)",
+      "src_w = (0.7+((2.3*pow((1-src_u),1.4))*(0.9+(0.1*sin(((src_d*0.8)-(src_ph*12)))))))",
+      "src_v = (abs((y-((0.5+((sin(((src_d*0.09)+(src_ph*2)))*(src_d/src_L))*0.8)))))/src_w)",
+      "branch1 = -1",
+      "src_S = seed",
+      "noise11X = ((src_d*0.12)-(stepTime*40))",
+      "noise11I = floor(noise11X)",
+      "noise11F = noise11X-noise11I",
+      "src_h = ((((1-pow((src_d/src_L),0.8))+((mix(rand(noise11I,src_S),rand(noise11I+1,src_S),noise11F*noise11F*(3-2*noise11F))*2-1)*0.12))+(0.08*sin(((src_d*0.35)-(src_ph*9))))))",
+      "branch2 = if((src_v<0.38),if((src_h>0.8),7,(7-1)),if((src_v<0.7),if((src_h>0.75),(7-1),if((src_h>0.6),(6-1),(5-1))),if((src_u<0.5),(5-1),(4-1))))",
+      "index = if(((src_u<0)||(src_u>1)),branch0,if((src_v>1),branch1,branch2))",
+      "alpha = index>=0 && floor(x)>=floor(((-src_HOT)-1)) && floor(x)<=ceil(1) && floor(y)>=floor((-4)) && floor(y)<=ceil(5)"
+    ].join('\n'),
+    'laser-bolt':[
+      "src_L = size",
+      "src_d = ((-x)+3)",
+      "src_u = (src_d/(src_L+3))",
+      "branch0 = -1",
+      "src_head = if((src_d<3),sqrt(max(0,(1-pow(((3-src_d)/3),2)))),1)",
+      "src_D = (frames/fps)",
+      "src_ph = (stepTime/src_D)",
+      "src_w = (((((width/10)*pow((1-src_u),0.9))+0.5)*src_head)*(1+((amount/100)*sin(((src_d*0.9)-((src_ph*tau)*4))))))",
+      "src_v = (abs((y-0.5))/src_w)",
+      "branch1 = -1",
+      "src_fr = floor(((stepTime*30)+0.000001))",
+      "branch2 = -1",
+      "src_pulse = if(((((((src_d*0.05)-(src_ph*(rate)))%1)+1)%1)<0.12),1,0)",
+      "src_lvl = if((src_v<0.22),if((src_u<0.6),7,6),if((src_v<0.45),(6-if((src_u>0.5),1,0)),if((src_v<0.72),4,if((src_v<=1),3,2))))",
+      "branch3 = min(7,(src_lvl+if((src_v<0.72),src_pulse,0)))",
+      "index = if(((src_u<0)||(src_u>1)),branch0,if((src_v>1.2),branch1,if(((src_v>1)&&((src_u>0.5)||(rand(floor(x),src_fr)>0.6))),branch2,branch3)))",
+      "alpha = index>=0 && floor(x)>=floor(((-src_L)-1)) && floor(x)<=ceil(4) && floor(y)>=floor((-5)) && floor(y)<=ceil(6)"
+    ].join('\n'),
+    'energy-disc':[
+      "src_R = size",
+      "src_r = hypot(x,y)",
+      "src_th = atan2(y,x)",
+      "branch0 = -1",
+      "branch1 = 7",
+      "branch2 = 1",
+      "branch3 = 5",
+      "src_D = (frames/fps)",
+      "src_rot = (((tau*3)*stepTime)/src_D)",
+      "src_arm = sin(((3*(src_th-(src_rot*0.5)))-(src_r*0.85)))",
+      "branch4 = if((src_arm>0.65),5,if((src_arm>0.2),4,if((src_arm>(-0.3)),3,2)))",
+      "src_N = width",
+      "src_seg = (tau/src_N)",
+      "src_ph = ((((src_th-src_rot)/src_seg)-floor(((src_th-src_rot)/src_seg))))",
+      "src_h = (4.2*pow(src_ph,1.4))",
+      "branch5 = if((src_ph>0.86),7,if((src_ph>0.6),6,if((src_ph>0.35),5,4)))",
+      "branch6 = 2",
+      "index = if((src_r>(src_R+4.6)),branch0,if(((src_r<=src_R)&&(src_r<1.8)),branch1,if(((src_r<=src_R)&&(src_r<2.9)),branch2,if(((src_r<=src_R)&&(src_r>(src_R-1.1))),branch3,if((src_r<=src_R),branch4,if(((src_r-src_R)<src_h),branch5,if(((src_r-src_R)<1.6),branch6,-1)))))))",
+      "alpha = index>=0 && floor(x)>=floor(((-src_R)-5)) && floor(x)<=ceil((src_R+5)) && floor(y)>=floor(((-src_R)-5)) && floor(y)<=ceil((src_R+5))"
+    ].join('\n')
+  };
+  // END compiled PixelFX fields
   function build(E,title,w,h,x,y,frames,palette,variables){
     const doc={...E.blank(w,h),title,frames,fps:30,loop:true,nodes:[],variables,points:[{name:'Origin',x,y}]};
     const colors=Object.fromEntries(palette.map((c,i)=>['c'+i,c]));
@@ -274,6 +338,7 @@ glow = .4`,{shape:'Glint',c0:'#ffffff'});
   }
   function bolt(E,C){
     const doc=E.particles.example(E);
+    doc.nodes.find(n=>n.id===1).field=compiled['laser-bolt'];
     if(C){
       const params=id=>doc.nodes.find(n=>n.id===id).p;
       C.forEach((color,i)=>params(1)['c'+i]=color);
@@ -747,17 +812,7 @@ glow = .45*(1-progress)`,bind);
     const taps=add('particle_repeat','Head and tail',[flight],{repeats:2});
     const lines=add('particle_rule','Stretch along velocity',[taps],{size:7,rate:14},sparkSegments);
     const sparks=add('particle_paint','Tangent sparks',[lines],{...tones,shape:'Line'});
-    const disc=surface('Hooked teeth and hub',knobs,`${pose}
-r = hypot(x,y)
-a = atan2(y,x)
-arm = sin(3*(a-rot*.5)-r*.85)
-spiral = if(arm>.65,5,if(arm>.2,4,if(arm>-.3,3,2)))
-body = if(r<1.8,7,if(r<2.9,1,if(r>size-1.1,5,spiral)))
-u0 = fract((a-rot)/(tau/width))
-tooth = r-size<4.2*pow(u0,1.4)
-edge = if(tooth,if(u0>.86,7,if(u0>.6,6,if(u0>.35,5,4))),2)
-index = if(r<=size,body,edge)
-alpha = r<size+1.6 || tooth`,bind);
+    const disc=surface('Hooked teeth and hub',knobs,compiled['energy-disc'],bind);
     const arcs=particles('Crackling filaments',{count:12},'discSeed',knobs,`
 strand = floor(id/4)
 j = id%4
@@ -809,12 +864,7 @@ f = fract(pos)
 h0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1
 temp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)
 level = .5+sin(d*.09+ph*2)*u0*.8`;
-    const flame=surface('Banded heat field',knobs,`d = -x${heat}
-hot = d/(size*.32)
-span = .7+2.3*pow(max(0,1-hot),1.4)*(.9+.1*sin(d*.8-ph*12))
-v0 = abs(y-level)/span
-index = if(v0<.38,if(temp>.8,7,6),if(v0<.7,if(temp>.75,6,if(temp>.6,5,4)),if(hot<.5,4,3)))
-alpha = hot>=0 && hot<=1 && v0<=1`,{...bind,seed:'tracerSeed'});
+    const flame=surface('Banded heat field',knobs,compiled['bullet-tracer'],{...bind,seed:'tracerSeed'});
     const points=spawn('Half-pixel samples','tracerSeed','Array',288,1,0);
     const cooled=add('particle_rule','Cooling and sputter',[points],knobs,`d = size*.32+id*.5${heat}
 dx = -d

@@ -1,0 +1,45 @@
+{
+  "bullet-tracer": [
+    "d = -x",
+    "ph = tau*stepTime/(frames/fps)",
+    "u0 = d/size",
+    "pos = d*.12-stepTime*40",
+    "i = floor(pos)",
+    "f = fract(pos)",
+    "h0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1",
+    "temp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)",
+    "level = .5+sin(d*.09+ph*2)*u0*.8",
+    "hot = d/(size*.32)",
+    "span = .7+2.3*pow(max(0,1-hot),1.4)*(.9+.1*sin(d*.8-ph*12))",
+    "v0 = abs(y-level)/span",
+    "index = if(v0<.38,if(temp>.8,7,6),if(v0<.7,if(temp>.75,6,if(temp>.6,5,4)),if(hot<.5,4,3)))",
+    "alpha = hot>=0 && hot<=1 && v0<=1"
+  ],
+  "laser-bolt": [
+    "cap(d) = if(d < 3, sqrt(max(0,1-pow((3-d)/3,2))), 1)",
+    "taper(q) = width/10*pow(max(0,1-q),0.9) + 0.5",
+    "wave(d,t) = 1 + amount/100*sin(d*0.9 - t*tau*4)",
+    "dist = 3 - x",
+    "along = dist / (size + 3)",
+    "radius = taper(along)*cap(dist)*wave(dist,phase)",
+    "side = abs(y-0.5) / max(radius,0.000001)",
+    "edge = side <= 1 || (along <= 0.5 && rand(floor(x),frame) <= 0.6)",
+    "alpha = along >= 0 && along <= 1 && side <= 1.2 && edge",
+    "pulse = fract(dist*0.05 - phase*rate) < 0.12",
+    "band = if(side < 0.22, if(along < 0.6,7,6), if(side < 0.45,6-(along > 0.5), if(side < 0.72,4,if(side <= 1,3,2))))",
+    "index = band + if(side < 0.72,pulse,0)"
+  ],
+  "energy-disc": [
+    "rot = tau*3*stepTime/(frames/fps)",
+    "r = hypot(x,y)",
+    "a = atan2(y,x)",
+    "arm = sin(3*(a-rot*.5)-r*.85)",
+    "spiral = if(arm>.65,5,if(arm>.2,4,if(arm>-.3,3,2)))",
+    "body = if(r<1.8,7,if(r<2.9,1,if(r>size-1.1,5,spiral)))",
+    "u0 = fract((a-rot)/(tau/width))",
+    "tooth = r-size<4.2*pow(u0,1.4)",
+    "edge = if(tooth,if(u0>.86,7,if(u0>.6,6,if(u0>.35,5,4))),2)",
+    "index = if(r<=size,body,edge)",
+    "alpha = r<size+1.6 || tooth"
+  ]
+}

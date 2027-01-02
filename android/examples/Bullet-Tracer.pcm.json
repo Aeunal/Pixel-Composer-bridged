@@ -13,6 +13,7 @@
       "inputs": [],
       "p": {
         "mode": "Beat",
+        "clock": "Timeline",
         "count": 18,
         "seed": 17,
         "origin": "Top left",
@@ -70,7 +71,15 @@
         "c4": "#a39caa",
         "c5": "#ff8a94",
         "c6": "#ffd0d4",
-        "c7": "#ffffff"
+        "c7": "#ffffff",
+        "hot0": "#2a0610",
+        "hot1": "#5c0d1c",
+        "hot2": "#9a1428",
+        "hot3": "#d8243a",
+        "hot4": "#ff4d5e",
+        "hot5": "#ff8a94",
+        "hot6": "#ffd0d4",
+        "hot7": "#ffffff"
       },
       "label": "Merge smoke and light crowns"
     },
@@ -94,10 +103,12 @@
         "c4": "#ffc23d",
         "c5": "#ffe26b",
         "c6": "#fff3a6",
-        "c7": "#ffffff"
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
       },
       "label": "Banded heat field",
-      "field": "d = -x\nph = tau*stepTime/(frames/fps)\nu0 = d/size\npos = d*.12-stepTime*40\ni = floor(pos)\nf = fract(pos)\nh0 = mix(rand(i,seed),rand(i+1,seed),f*f*(3-2*f))*2-1\ntemp = 1-pow(max(0,u0),.8)+h0*.12+.08*sin(d*.35-ph*9)\nlevel = .5+sin(d*.09+ph*2)*u0*.8\nhot = d/(size*.32)\nspan = .7+2.3*pow(max(0,1-hot),1.4)*(.9+.1*sin(d*.8-ph*12))\nv0 = abs(y-level)/span\nindex = if(v0<.38,if(temp>.8,7,6),if(v0<.7,if(temp>.75,6,if(temp>.6,5,4)),if(hot<.5,4,3)))\nalpha = hot>=0 && hot<=1 && v0<=1",
+      "field": "src_L = size\nsrc_HOT = (src_L*0.32)\nsrc_d = (-x)\nsrc_u = (src_d/src_HOT)\nbranch0 = -1\nsrc_D = (frames/fps)\nsrc_ph = ((tau*stepTime)/src_D)\nsrc_w = (0.7+((2.3*pow((1-src_u),1.4))*(0.9+(0.1*sin(((src_d*0.8)-(src_ph*12)))))))\nsrc_v = (abs((y-((0.5+((sin(((src_d*0.09)+(src_ph*2)))*(src_d/src_L))*0.8)))))/src_w)\nbranch1 = -1\nsrc_S = seed\nnoise11X = ((src_d*0.12)-(stepTime*40))\nnoise11I = floor(noise11X)\nnoise11F = noise11X-noise11I\nsrc_h = ((((1-pow((src_d/src_L),0.8))+((mix(rand(noise11I,src_S),rand(noise11I+1,src_S),noise11F*noise11F*(3-2*noise11F))*2-1)*0.12))+(0.08*sin(((src_d*0.35)-(src_ph*9))))))\nbranch2 = if((src_v<0.38),if((src_h>0.8),7,(7-1)),if((src_v<0.7),if((src_h>0.75),(7-1),if((src_h>0.6),(6-1),(5-1))),if((src_u<0.5),(5-1),(4-1))))\nindex = if(((src_u<0)||(src_u>1)),branch0,if((src_v>1),branch1,branch2))\nalpha = index>=0 && floor(x)>=floor(((-src_HOT)-1)) && floor(x)<=ceil(1) && floor(y)>=floor((-4)) && floor(y)<=ceil(5)",
       "expressions": {
         "size": "traceLength",
         "seed": "tracerSeed"
@@ -110,6 +121,7 @@
       "inputs": [],
       "p": {
         "mode": "Array",
+        "clock": "Timeline",
         "count": 288,
         "seed": 17,
         "origin": "Top left",
@@ -154,6 +166,7 @@
         6
       ],
       "p": {
+        "shape": "Pixel",
         "c0": "#8a1f17",
         "c1": "#c9281f",
         "c2": "#f2561d",
@@ -173,6 +186,7 @@
       "inputs": [],
       "p": {
         "mode": "Array",
+        "clock": "Timeline",
         "count": 2,
         "seed": 17,
         "origin": "Top left",
@@ -239,6 +253,7 @@
       "inputs": [],
       "p": {
         "mode": "Beat",
+        "clock": "Timeline",
         "count": 16,
         "seed": 17,
         "origin": "Top left",
@@ -381,6 +396,7 @@
       "inputs": [],
       "p": {
         "mode": "Array",
+        "clock": "Timeline",
         "count": 2,
         "seed": 17,
         "origin": "Top left",

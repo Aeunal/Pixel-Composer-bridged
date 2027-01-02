@@ -13,6 +13,7 @@
       "inputs": [],
       "p": {
         "mode": "Beat",
+        "clock": "Timeline",
         "count": 8,
         "seed": 17,
         "origin": "Top left",
@@ -114,6 +115,7 @@
       "inputs": [],
       "p": {
         "mode": "Beat",
+        "clock": "Timeline",
         "count": 20,
         "seed": 17,
         "origin": "Top left",
@@ -245,10 +247,12 @@
         "c4": "#7cc8ff",
         "c5": "#c8f0ff",
         "c6": "#ffffff",
-        "c7": "#ffffff"
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
       },
       "label": "Hooked teeth and hub",
-      "field": "rot = tau*3*stepTime/(frames/fps)\nr = hypot(x,y)\na = atan2(y,x)\narm = sin(3*(a-rot*.5)-r*.85)\nspiral = if(arm>.65,5,if(arm>.2,4,if(arm>-.3,3,2)))\nbody = if(r<1.8,7,if(r<2.9,1,if(r>size-1.1,5,spiral)))\nu0 = fract((a-rot)/(tau/width))\ntooth = r-size<4.2*pow(u0,1.4)\nedge = if(tooth,if(u0>.86,7,if(u0>.6,6,if(u0>.35,5,4))),2)\nindex = if(r<=size,body,edge)\nalpha = r<size+1.6 || tooth",
+      "field": "src_R = size\nsrc_r = hypot(x,y)\nsrc_th = atan2(y,x)\nbranch0 = -1\nbranch1 = 7\nbranch2 = 1\nbranch3 = 5\nsrc_D = (frames/fps)\nsrc_rot = (((tau*3)*stepTime)/src_D)\nsrc_arm = sin(((3*(src_th-(src_rot*0.5)))-(src_r*0.85)))\nbranch4 = if((src_arm>0.65),5,if((src_arm>0.2),4,if((src_arm>(-0.3)),3,2)))\nsrc_N = width\nsrc_seg = (tau/src_N)\nsrc_ph = ((((src_th-src_rot)/src_seg)-floor(((src_th-src_rot)/src_seg))))\nsrc_h = (4.2*pow(src_ph,1.4))\nbranch5 = if((src_ph>0.86),7,if((src_ph>0.6),6,if((src_ph>0.35),5,4)))\nbranch6 = 2\nindex = if((src_r>(src_R+4.6)),branch0,if(((src_r<=src_R)&&(src_r<1.8)),branch1,if(((src_r<=src_R)&&(src_r<2.9)),branch2,if(((src_r<=src_R)&&(src_r>(src_R-1.1))),branch3,if((src_r<=src_R),branch4,if(((src_r-src_R)<src_h),branch5,if(((src_r-src_R)<1.6),branch6,-1)))))))\nalpha = index>=0 && floor(x)>=floor(((-src_R)-5)) && floor(x)<=ceil((src_R+5)) && floor(y)>=floor(((-src_R)-5)) && floor(y)<=ceil((src_R+5))",
       "expressions": {
         "size": "discRadius",
         "width": "discTeeth",
@@ -262,6 +266,7 @@
       "inputs": [],
       "p": {
         "mode": "Array",
+        "clock": "Timeline",
         "count": 12,
         "seed": 17,
         "origin": "Top left",
@@ -343,7 +348,9 @@
         "c4": "#7cc8ff",
         "c5": "#c8f0ff",
         "c6": "#ffffff",
-        "c7": "#ffffff"
+        "c7": "#ffffff",
+        "extentX": 0,
+        "extentY": 0
       },
       "label": "Bright edge",
       "field": "index = 6\nalpha = abs(hypot(x,y)-size)<=.5",
@@ -360,6 +367,7 @@
       "inputs": [],
       "p": {
         "mode": "Array",
+        "clock": "Timeline",
         "count": 3,
         "seed": 17,
         "origin": "Top left",
