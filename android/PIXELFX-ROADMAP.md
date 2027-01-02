@@ -129,3 +129,7 @@ For each reconstruction, document the source revision and options, inventory the
 ## Baseline
 
 Preview 0.31.0 includes 244 authored origins, 228 away from the canvas center, 73 performed actions and 132 effect factories. The general compositor rotates clips about their centers. Keep that behavior for files without explicit pivot data.
+
+### Parallel migration pilot
+
+[Build 119](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/53220264132) verified Bubbles, Ricochet and Water Jet. [Build 121](https://github.com/Aeunal/Pixel-Composer-bridged/actions/runs/53221164205) added standalone Halo and passed 308 editor tests, desktop shaders, phone workflows and the Android 15 launch check. The signed Preview 0.67.0 payload passed all four [stage and export checks](FX-REVIEW.md). Keep actor-linked Halo and Hit Flash on their reference paths until a native pose mask can reproduce the head, outlines and recoloring. Magic Missile still has pixel differences.
